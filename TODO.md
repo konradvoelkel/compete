@@ -15,7 +15,11 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
       Danach wird neu gemessen (abgebrochene Antwort, ein Abruf über `http://` vor der Umleitung,
       ob Caddy die Adresse vor dem Dienst streicht), und der Absatz „Ihre IP-Adresse“ in
       `texte/datenschutz-abgabe-an.html` wird auf das Ergebnis gekürzt. **Bis dahin wird der
-      Dienst nicht geliefert.**
+      Dienst nicht geliefert.** Stand: Der Filter läuft seit dem 2026-11-17, 22:09 (dein Wort in
+      der Server-Sitzung), mit ihm die Wache für die vier Einheiten von compete. **Es fehlt die
+      Messung:** Die Server-Sitzung hat um 22:10:45 fünf abgebrochene Abrufe, drei Abrufe über
+      `http://` und eine 502 ausgelöst; du liest als root mit `bin/caddy-journal-adressen`. Grün
+      ist es bei Exit 0 und mindestens fünf gezählten Warnungen im Fenster.
    2. **`site/deploy-app.sh`**, zuerst mit `DRY_RUN=1`. Das Skript ist noch nie gegen den Server
       gelaufen. Danach sieht die Server-Sitzung nach, ob `compete-web` in der Sandbox startet.
    3. **`SUBMIT=1` in `site/site.env`**, bauen, `site/deploy.sh`, dann messen: eine echte Abgabe,
@@ -85,9 +89,6 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   müsste dann beide Sprachen fahren. Mit der Prüfung im Browser (`DEVELOPMENT_PLAN.md` §18.4) wird
   das dringender: Dort sind die Meldungen sichtbarer Text auf einer deutschen Seite.
 - `hreflang` auch in der `sitemap.xml`, wenn es sie gibt.
-- **Merken, wenn die Warteschlange liegen bleibt.** Scheitert der Push tagelang oder legt der
-  Worker etwas als abgelehnt beiseite, endet er mit einem Fehler, den nur liest, wer nachsieht.
-  Offen auf beiden Seiten (§19.11).
 - Am Abgabeweg (`DEVELOPMENT_PLAN.md` §19.4): der Rückweg vom Verwerfen zum Zähler des Dienstes
   (bis dahin läuft er zu früh in den Error-State, nie zu spät); Verwerfen nach der Zählgrenze 1000
   und der Platzgrenze; die Moderation als Oberfläche statt als Kommando; der statische Prüfer;

@@ -175,7 +175,13 @@ ausgeliefert.
   der Dienst läuft, kann eine abgebrochene Antwort eine solche Zeile erzeugen. Der Entwurf des
   Datenschutztexts sagt das jetzt; an compete selbst ist es nicht gemessen, weil der Dienst noch
   nicht läuft. **Konrad hat entschieden, mit der Auslieferung auf den Filter im Server-Repo (B38)
-  zu warten.**
+  zu warten.** Der Filter ist in einer VM gemessen (vier Journalzeilen mit Adresse ohne ihn, keine
+  mit; `X-Forwarded-For` kommt hinter Caddy nicht an) und läuft auf der Maschine seit dem
+  2026-11-17, 22:09. **Auf der Maschine gemessen ist er noch nicht**: Die Proben sind ausgelöst,
+  gelesen hat sie niemand. Alles nach Angabe der Server-Sitzung.
+- **Dass ein gescheiterter Push oder ein `.refused`-Eintrag jemanden erreicht**, hängt an der
+  Wache des Servers. Sie kennt die vier Einheiten von compete seit 22:09; ausgelöst hat sie für
+  compete noch nie, und `GET /api/health` prüft sie erst nach dem ersten `deploy-app.sh`.
 - **Die neuen Absätze im Datenschutztext hat niemand gelesen.** Dass der Zustand in keiner
   Sicherung liegt, sagt die Server-Sitzung aus ihrer Konfiguration; nachgemessen hat es niemand.
   Ob GitHub hier Auftragsverarbeiter ist, ist nicht geklärt; der Text behauptet es nicht.

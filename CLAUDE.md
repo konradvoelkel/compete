@@ -100,7 +100,8 @@ DRY_RUN=1 site/deploy-app.sh
 - **Der Abgabeweg** (`DEVELOPMENT_PLAN.md` §19) hat vier Teile an drei Orten. `service/web.py` und
   `service/app.py` nehmen das Formular an, zählen und prüfen; `service/store.py` hält Zähler,
   Hauptbuch und Warteschlange; `service/worker.py` schreibt je Abgabe einen Commit in das
-  Abgabe-Depot und hält als einziger den Schlüssel. Bewertet wird bei Konrad:
+  Abgabe-Depot und hält als einziger den Schlüssel. `GET /api/health` ist das Lebenszeichen für
+  die Wache des Servers (204, liest nichts). Bewertet wird bei Konrad:
   `tools/moderate.py` schreibt die Punktetabelle `<slug>/data/scores.json`, aus der der Bau die
   Bestenliste macht. `tools/dev.py` spielt alle Teile lokal, `tools/rules.py` hält jede Zahl der
   Regeln.

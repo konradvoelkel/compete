@@ -53,6 +53,10 @@ Datenschutztext. Live ist weiterhin nichts davon.
   Datenschutztexts behauptet deshalb nicht mehr „speichert Ihre IP-Adresse nicht“, sondern sagt,
   was belegt ist: Der Dienst wertet die Adresse nicht aus und speichert sie nicht, der Webserver
   vermerkt sie in bestimmten Fällen, zum Beispiel bei einem Abbruch. Ein Filter dagegen ist Sache des Server-Repos (B38).
+- **`GET /api/health`** antwortet mit 204, ohne Zustand zu lesen: das Lebenszeichen für die Wache
+  des Servers, die damit prüft, ob `compete-web` antwortet. Von außen gibt es die Adresse nicht,
+  Caddy reicht nur `POST` durch. Dieselbe Wache meldet einen gescheiterten Push und einen
+  beiseitegelegten Eintrag, sobald sie ausgespielt ist.
 - 294 Tests, die CI ist auf `c180a72` grün.
 
 ## 2026-11-17: Logo und Favicon

@@ -1912,6 +1912,8 @@ Ende, denn der Eintrag kann selbst ein Link sein:
     sudo rm -r /var/lib/compete/queue/.refused-<id>
     sudo systemctl reset-failed compete-worker
 
+Die Wache des Servers meldet die fehlgeschlagene Einheit, bis `reset-failed` gelaufen ist (§19.11).
+
 **Dazu das Journal.** Was ein Prozess auf den Fehlerkanal schreibt, liegt bis zu drei Monate im
 Journal. Ein gescheiterter Git-Aufruf nannte im Traceback den Team-Schlüssel, und eine unbehandelte
 Ausnahme im Web-Prozess hätte den Traceback gedruckt, in dem pandas gern den Wert zitiert, an dem
@@ -1963,5 +1965,20 @@ der Sandbox, `pipx` als `admin`). Wo sie von §19.8 abweicht, gilt die Rolle:
 dem ergänzten Satz im Datenschutztext sofort zu liefern (der Text wäre wahr gewesen) oder auf B38
 zu warten. Er wartet: erst der Filter und eine neue Messung, dann `site/deploy-app.sh`.
 
-Offen bei beiden Seiten: **Niemand merkt, wenn die Schlange liegen bleibt**, etwa bei einem Push,
-der tagelang scheitert. Der Worker endet dann mit einem Fehler, aber den liest nur, wer nachsieht.
+**Wer merkt, wenn die Schlange liegen bleibt** (berichtigt von der Server-Sitzung am 2026-11-17;
+ihre erste Auskunft, niemand lese `systemctl --failed`, war falsch): Die Wache des Servers
+(`caddy-watchdog`, alle zehn Minuten) prüft gelistete Einheiten und meldet eine fehlgeschlagene
+an healthchecks.io, wie seit dem 2026-11-06 für hainrich2. Die vier Einheiten von compete stehen
+seit dem 2026-11-17, 22:09 in dieser Liste. Ein Push, der scheitert, und ein
+`.refused`-Eintrag melden sich damit bei Konrad. Ob `compete-web` antwortet, prüft die Wache über
+`GET /api/health`: Der Dienst antwortet dort mit 204, ohne Zustand zu lesen; Caddy reicht nur
+`POST` durch, von außen gibt es die Adresse nicht.
+
+**B38, der Filter am Standard-Logger**, ist im Server-Repo gebaut, in der VM gemessen (Caddy
+2.11.9 wie auf der Maschine) und seit dem 2026-11-17, 22:09 ausgespielt; **die Messung auf der
+Maschine steht aus**. Dort gemessen: Dieselben Anfragen ergaben
+vier Journalzeilen mit Adresse ohne Filter und keine mit; die Warnung zur abgebrochenen Antwort
+bleibt, ohne Adresse. Und `header_up -X-Forwarded-For` wirkt: Die Gegenstelle hinter Caddy sah die
+Adresse nicht, auch wenn der Absender selbst eine mitschickte. Nicht gemessen ist ein Abruf über
+`http://` vor der Umleitung; die VM hat keine Domains. Der Absatz „Ihre IP-Adresse“ im
+Datenschutztext wird erst gekürzt, wenn auf der Maschine gemessen ist.

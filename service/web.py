@@ -22,6 +22,9 @@ from service.app import App
 from service.store import Store
 
 SUBMIT = re.compile(r"/api/([a-z0-9]+)/submit")
+# For the watchdog on the server: is the process there? No state is read and nothing is touched.
+# Caddy passes only POST on to this process, so from outside this address does not exist.
+HEALTH = "/api/health"
 # How much of a body is read at most. Up to BODY_MAX it is kept; above that it is read and thrown
 # away, so that the sender gets a page; above this the line is closed without reading.
 DRAIN_MAX = 8_000_000
@@ -103,6 +106,8 @@ def make_handler(app: App, base: type[BaseHTTPRequestHandler] = BaseHTTPRequestH
         def do_GET(self):  # noqa: N802
             if base is not BaseHTTPRequestHandler and not self.path.startswith("/api/"):
                 return super().do_GET()
+            if self.path == HEALTH:
+                return self.plain(204)
             return self.plain(405 if SUBMIT.fullmatch(self.path) else 404, {"Allow": "POST"})
 
     return Handler

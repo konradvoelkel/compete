@@ -225,6 +225,14 @@ def test_the_addresses_answer_as_the_role_is_meant_to(stack, labels):
     assert get(stack, "/api/geomforms1/submit")[0] == 405
     assert get(stack, "/api/geomforms1/")[0] == 404
 
+    # The sign of life for the server's watchdog: 204, no body, nothing read and nothing stored.
+    # It answers GET only, and a competition cannot be named "health".
+    before = sorted(p.name for p in stack.store.dir.rglob("*"))
+    status, headers, body = get(stack, "/api/health")
+    assert (status, body, headers["Cache-Control"]) == (204, "", "no-store")
+    assert sorted(p.name for p in stack.store.dir.rglob("*")) == before
+    assert get(stack, "/api/health/")[0] == 404 and get(stack, "/api/health?x=1")[0] == 404
+
     def post(path: str, body: bytes, headers: dict) -> tuple[int, str]:
         request = urllib.request.Request(stack.url + path, data=body, headers=headers)
         try:
@@ -235,6 +243,8 @@ def test_the_addresses_answer_as_the_role_is_meant_to(stack, labels):
 
     content_type, body = form({"team": "x"}, [("submission", "s.csv", predictions(labels))])
     assert post("/api/nothere/submit", body, {"Content-Type": content_type})[0] == 404
+    assert post("/api/health", body, {"Content-Type": content_type})[0] == 404
+    assert post("/api/health/submit", body, {"Content-Type": content_type})[0] == 404
     assert post("/geomforms1/submit/", body, {"Content-Type": content_type})[0] == 404
 
     # An answer carries each header once. The role leaves /api/ to the service; if both sent
