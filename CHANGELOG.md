@@ -34,3 +34,5 @@ Gegenüber der Cloud-Fassung:
   selbst fest. Die Meldungen zu abgelehnten Abgaben sind dafür Schlüssel mit Zahlen statt fertiger
   englischer Sätze. Neue Sperre im Build: Die Verweise müssen auf die eigene Herkunft und auf gebaute
   Seiten zeigen, in der angekündigten Sprache stehen und gegenseitig gleich sein.
+- **Privates Repo auf GitHub** (`konradvoelkel/compete`). Der CI-Workflow lief beim ersten Push grün,
+  mit allen Tests und ohne übersprungene (Runner-Image `ubuntu-26.04`, Node 24).

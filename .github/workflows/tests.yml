@@ -1,13 +1,10 @@
 # Lint and tests on every push and pull request to main.
 #
-# Written 2026-11-17 and NOT RUN YET: the repository has no remote. The day it gets one, push a
-# trivial commit and watch this run (Playbook §2); a workflow that was never pushed never ran.
-#
 # No secret is needed: the tests build their own labels over the ids of the tracked sample
 # submission (tests/conftest.py). The hidden ground truth stays on the machine that builds the site.
 #
-# Actions are pinned by commit SHA, the comment names the tag. The two SHAs are copied from
-# bubatzblick's tests.yml as of 2026-11-17, not resolved again here.
+# Actions are pinned by commit SHA, the comment names the tag. The two SHAs come from
+# bubatzblick's tests.yml as of 2026-11-17.
 name: tests
 
 on:

@@ -30,18 +30,14 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
    frame-ancestors 'none'` genügt, die Seite lädt nur ihr Stylesheet. Erst DNS, dann Caddy.
 6. **Echtes Testset** aus dem Dreiecke/Quadrate-Datensatz. Bis dahin sind die Labels Zufall
    (`tools/placeholder_data.py`), und jede Kennzahl auf der Seite ist bedeutungslos.
-7. **GitHub-Repo** (privat) anlegen und pushen. Es gibt noch keinen Commit und kein Remote.
-8. **Farbton 295** bestätigen oder einen eigenen aus dem Ledger vergeben (`DEVELOPMENT_PLAN.md` §1.9).
-9. **Deutsche Texte gegenlesen.** Die deutsche Fassung der Oberfläche hat eine Sitzung geschrieben
+7. **Farbton 295** bestätigen oder einen eigenen aus dem Ledger vergeben (`DEVELOPMENT_PLAN.md` §1.9).
+8. **Deutsche Texte gegenlesen.** Die deutsche Fassung der Oberfläche hat eine Sitzung geschrieben
    (`STRINGS` in `tools/sitelib.py`, `TEXT` in `geomforms1/evaluate.py`). Dabei drei Vorgaben, die du
    kippen kannst (`DEVELOPMENT_PLAN.md` §1.8): Dezimalkomma auf der deutschen Seite, `x-default`
    englisch, die Adressen `/geomforms1/` und `/geomforms1/en/`.
 
 ## Nicht geprüft
 
-- **Der CI-Workflow ist nie gelaufen** (`.github/workflows/tests.yml`). Die beiden Action-SHAs sind aus
-  bubatzblick übernommen, nicht selbst aufgelöst. Am Tag des ersten Push einen trivialen Commit
-  schieben und zusehen.
 - **Der Deploy ist nie gegen den Server gelaufen**, auch nicht als Probelauf. `site/deploy.sh` ist nur
   gegen ein Ersatz-rsync geprüft.
 - **Der Stand der Cloud-Sitzung ist nicht eins zu eins nachgestellt.** Die acht Testabgaben von dort
