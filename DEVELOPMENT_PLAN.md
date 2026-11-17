@@ -1780,3 +1780,79 @@ für sich ein, unabhängig von `site.env`; ein Test hält fest, dass die Datei i
 
 Eingeschaltet wird am selben Tag, an dem der Dienst läuft, die Rolle den dritten Matcher hat und
 der Datenschutztext sagt, was gespeichert wird.
+
+### §19.8 Was die Rolle `compete` für den Dienst braucht (2026-11-17)
+
+**Konrad, 2026-11-17:** „Kümmere dich jetzt bitte um: das Depot compete-submissions mit Deploy-Key;
+in der Server-Rolle der Web-Prozess, der Worker und ein dritter CSP-Matcher für die Formularseite;
+ein Skript, das den Dienst ausliefert; die neuen Absätze im Datenschutztext.“
+
+Die Rolle gehört dem Server-Repo; dieser Abschnitt ist die Vorgabe von dieser Seite, an die sich
+`service/` und `site/deploy-app.sh` halten. Was die Server-Sitzung anders baut, wird hier
+nachgezogen.
+
+**Benutzer und Verzeichnisse.**
+
+| Was | Wem | Wozu |
+|---|---|---|
+| `/srv/compete/app` | `admin` | Ziel von `site/deploy-app.sh`: die 16 Dateien aus `tools/app_files.py` |
+| `/srv/compete/venv` | `admin` | Python-Umgebung, von `deploy-app.sh` nach `service/requirements.txt` gefüllt |
+| `/var/lib/compete` | `compete`, Gruppe `compete`, `2770` | Zustand des Web-Prozesses: `state.sqlite`, `queue/`, `incoming/` |
+| `/var/lib/compete-worker` | `compete-worker`, `0700` | Klon des Abgabe-Depots |
+| `/etc/compete/deploy_key`, `known_hosts` | `root`, `0600` und `0644` | Schlüssel des Workers, GitHubs Host-Keys |
+
+Der Zustand liegt **nicht in `/run`**: In `queue/` warten angenommene Abgaben auf den Push, sie
+müssen einen Neustart überleben. Er sollte **nicht in die Sicherung**; liegt er doch darin, muss
+der Datenschutztext es sagen (`texte/datenschutz-abgabe-an.html`).
+
+**`compete-web.service`**, dauerhaft, Benutzer `compete`:
+`/srv/compete/venv/bin/python -m service.web --state /var/lib/compete --port <Port>`, Arbeitsverzeichnis
+`/srv/compete/app`. Hört nur auf `127.0.0.1`. Kein Geheimnis, kein Weg hinaus (`IPAddressDeny=any`,
+`IPAddressAllow=localhost`, wie `hainrich2-web`). `UMask=0007`, damit der Worker über die Gruppe
+löschen kann, was der Web-Prozess in `queue/` gelegt hat. `PYTHONDONTWRITEBYTECODE=1`, denn `app/`
+gehört `admin`. Er schreibt außer einer Startzeile nichts ins Journal und liest die Adresse des
+Absenders nicht (ein Test hält das).
+
+**`compete-worker.service`**, oneshot, Benutzer `compete-worker` in der Gruppe `compete`:
+`/srv/compete/venv/bin/python -m service.worker --state /var/lib/compete --clone
+/var/lib/compete-worker/clone --remote git@github.com:konradvoelkel/compete-submissions.git`.
+Der Schlüssel kommt per `LoadCredential`, Git findet ihn über
+`GIT_SSH_COMMAND=ssh -F /dev/null -i %d/deploy_key -o IdentitiesOnly=yes -o
+UserKnownHostsFile=/etc/compete/known_hosts -o StrictHostKeyChecking=yes`. Er ist der einzige
+Prozess, der nach außen darf.
+
+**Ausgelöst wird er über die Flanke und eine Uhr, nicht über den Pegel.** Bei `hainrich2` startet
+`DirectoryNotEmpty=` den Worker, solange etwas in der Schlange liegt; dort endet jeder Auftrag mit
+einem Ergebnis. Hier leert ein gescheiterter Push die Schlange nicht (das ist Absicht, sonst ginge
+eine Abgabe verloren), der Pegel würde den Worker also im Kreis starten, bis systemd die Einheit
+wegen der Startgrenze stilllegt, und danach bliebe alles liegen. Also `PathChanged=` auf `queue/`
+für den schnellen Weg und ein Timer alle paar Minuten für den Rest.
+
+**Der Schlüssel entsteht auf der Maschine**, nicht im Vault: `ssh-keygen -t ed25519` in der Rolle,
+der private Teil verlässt den Server nie. Den öffentlichen Teil trägt diese Seite bei GitHub als
+Deploy-Key mit Schreibrecht ein.
+
+**Caddy.** `POST /api/*` geht an den Web-Prozess, mit einer Körpergrenze von 8 MB: Bis dahin liest
+der Dienst eine zu große Anfrage zu Ende und antwortet mit einer Seite (`service/web.py`,
+`DRAIN_MAX`), darüber soll Caddy abweisen. Die Antworten des Dienstes bringen CSP,
+`Cache-Control: no-store`, `X-Content-Type-Options` und `Referrer-Policy` selbst mit; die Rolle
+muss `/api/*` deshalb aus ihren eigenen Matchern für diese Kopfzeilen herausnehmen, sonst trägt
+jede Antwort sie doppelt. Der dritte CSP-Matcher: `/*/submit/` und `/*/*/submit/` bekommen die enge
+Zeile mit `form-action 'self'` statt `'none'`, sonst nichts. Weiterhin kein `log`-Block.
+
+**Was `site/deploy-app.sh` voraussetzt:** `admin` darf `sudo systemctl restart compete-web`; `uv`
+liegt für `admin` im Pfad einer SSH-Sitzung ohne Terminal (sonst `VPS_UV`); `/usr/bin/python3` ist
+3.13; der Server erreicht PyPI.
+
+**Reihenfolge bis zum Betrieb**, jeder Schritt mit Konrads Wort an der Stelle, die ihn ausführt:
+Rolle ausspielen (Server-Repo), öffentlichen Schlüssel bei GitHub eintragen (hier),
+`site/deploy-app.sh` (hier), dann `SUBMIT=1` und `site/deploy.sh` (hier), dann messen.
+
+### §19.9 Was am Depot nicht geht: keine Regel gegen Force-Push
+
+§15.5.1 verlangt, `main` per Ruleset zu schützen. **GitHub lehnt Rulesets und Branch-Schutz auf
+einem privaten Depot ohne GitHub Pro ab** (gemessen am 2026-11-17, HTTP 403). Der Deploy-Key kann
+also jeden Zweig überschreiben und löschen. Was es trotzdem merkt: `tools/moderate.py` holt mit
+`git pull --ff-only`, und das scheitert laut, wenn die Geschichte umgeschrieben wurde; und die
+Punktetabelle nennt je Abgabe den Commit, der dann nicht mehr existiert (§15.6). Verhindern lässt
+es sich nur mit GitHub Pro oder einem öffentlichen Depot. **Offen (Konrad).**

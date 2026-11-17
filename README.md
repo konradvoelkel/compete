@@ -17,11 +17,12 @@ service that takes submissions; it runs locally and is not in operation yet.
 | `service/` | The submit service: `web.py`/`app.py` take the form, count and check; `store.py` keeps counters and the queue; `worker.py` commits each submission to the submissions repository |
 | `tools/moderate.py` | Scores the submissions repository against the hidden labels and writes `geomforms1/data/scores.json`, the table the leaderboard is built from |
 | `tools/dev.py` | The whole submission path on one machine, to try it |
+| `tools/app_files.py`, `site/deploy-app.sh` | What of the service goes to the server (an allowlist by name), and the script that ships it and installs `service/requirements.txt` |
 | `tools/rules.py` | Every number of the submission rules; the page prints them, the service enforces them |
 | `tools/brand.py` | Generator of the mark (a podium in front of a scalene triangle): writes `web/brand/`, favicon and logo, from data and the palette |
 | `tools/palette.py` | Source of every colour: writes the colour blocks of `web/style.css`, `--check` holds the text contrasts |
 | `.githooks/pre-push` | Runs what the CI workflow runs, before every push |
-| `web/`, `texte/` | Stylesheet and legal texts |
+| `web/`, `texte/` | Stylesheet and legal texts; the privacy text's paragraphs about submitting are switched with the form (`datenschutz-abgabe-an.html` / `-aus.html`) |
 | `site/` | `site.env` (address, contact, preview switch) and `deploy.sh` (rsync) |
 | `tests/` | Scoring against an independent oracle, validator/evaluator parity, the build gates |
 

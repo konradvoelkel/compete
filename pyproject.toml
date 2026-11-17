@@ -15,6 +15,12 @@ dev = [
     "pytest>=8.3",
     "ruff>=0.6",
 ]
+# What the submit service needs on the server: it checks the shape of a CSV with the evaluator's
+# own code and never scores, so pandas is enough. service/requirements.txt is this group, exported
+# from the lockfile with hashes; tests/test_deploy.py holds the two together.
+service = [
+    "pandas>=2.0",
+]
 
 # Scripts, not an installable package: `uv sync` installs the dependencies only.
 [tool.uv]

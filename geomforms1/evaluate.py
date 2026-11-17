@@ -39,7 +39,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import pandas as pd
-from sklearn.metrics import accuracy_score, f1_score
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "tools"))
@@ -339,6 +338,9 @@ def score_submission(path: Path, truth: pd.Series, participant: str = "", submit
     labels, res.problems = check_submission(path, truth.index)
     if res.problems:
         return res
+    # Imported here and not at the top: the service loads this module to check a file's shape
+    # and never scores, so the server gets by without scikit-learn (service/requirements.txt).
+    from sklearn.metrics import accuracy_score, f1_score
 
     pred = labels.reindex(truth.index)
     res.accuracy = float(accuracy_score(truth, pred))

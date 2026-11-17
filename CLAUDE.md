@@ -76,6 +76,12 @@ DRY_RUN=1 site/deploy.sh
 env -u DRY_RUN site/deploy.sh
 ```
 
+Der Abgabedienst hat sein eigenes Skript, mit derselben Regel (es lehnt jeden Wert außer `1` ab):
+
+```bash
+DRY_RUN=1 site/deploy-app.sh
+```
+
 ## Aufbau
 
 - `geomforms1/evaluate.py` wertet aus und rendert die Seite des Wettbewerbs. Ein Wettbewerb ist ein
@@ -98,6 +104,11 @@ env -u DRY_RUN site/deploy.sh
   `tools/moderate.py` schreibt die Punktetabelle `<slug>/data/scores.json`, aus der der Bau die
   Bestenliste macht. `tools/dev.py` spielt alle Teile lokal, `tools/rules.py` hält jede Zahl der
   Regeln.
+- **Auf den Server** geht vom Dienst nur, was `tools/app_files.py` beim Namen nennt (16 Dateien),
+  geliefert von `site/deploy-app.sh` nach `/srv/compete/app`; installiert wird dort
+  `service/requirements.txt`. Was die Rolle `compete` dafür bereitstellt, steht in
+  `DEVELOPMENT_PLAN.md` §19.8. Die Abgaben liegen im privaten Depot
+  `konradvoelkel/compete-submissions`, Zweig `submissions`.
 - `tools/brand.py` hält die Form des Logos und schreibt `web/brand/` (Favicon in drei Formaten,
   Logo). Der Bau liefert drei davon aus und bricht ab, wenn das Verzeichnis nicht die Ausgabe des
   Generators ist; `sitelib.mark()` zeichnet dasselbe Zeichen inline vor zwei Überschriften.
@@ -155,9 +166,17 @@ env -u DRY_RUN site/deploy.sh
     prüft und später zählt, hält unter gleichzeitigen Anfragen nicht; ein Test schickt 25 zugleich.
 15. **`SUBMIT=1` in `site/site.env` erst, wenn der Dienst läuft.** Ohne den Schalter baut die Seite
     kein Formular. Eingeschaltet wird am selben Tag wie der dritte CSP-Matcher der Rolle
-    (`form-action 'self'` nur auf `/*/submit/`) und die neuen Absätze im Datenschutztext. Für die
+    (`form-action 'self'` nur auf `/*/submit/`). Am selben Schalter hängt der Datenschutztext:
+    `texte/datenschutz-abgabe-an.html` ersetzt `-aus.html`. Wer ändert, was der Dienst speichert
+    oder wohin er es gibt, ändert am selben Tag diese Datei. Für die
     Formularseiten gilt dasselbe wie für die Prüfseiten: nur mit Schrägstrich verlinken, nie
     tiefer als zwei Ebenen, eingetragen in `FORM_PAGES` in `tests/test_build.py`.
+17. **Der Dienst braucht auf dem Server nur pandas.** `evaluate.py` lädt scikit-learn erst beim
+    Bewerten; ein Import oben in der Datei bricht den Dienst auf dem Server, und
+    `tests/test_deploy.py` startet ihn deshalb aus den ausgelieferten Dateien mit gesperrtem
+    scikit-learn. `service/requirements.txt` ist Ausgabe: `uv lock`, dann der Befehl aus ihrem Kopf.
+    Ein neues Modul unter `service/` oder ein neuer Import aus `tools/` gehört in
+    `tools/app_files.py`.
 16. **Die Bytes einer Abgabe werden nicht angefasst.** Vom Formular bis in den Commit bleibt jede
     Datei Byte für Byte, auch CRLF; ein Test mit `curl` hält das.
 

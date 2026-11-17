@@ -369,6 +369,22 @@ def test_limits_hold_when_everybody_asks_at_once(app, store, good, monkeypatch):
     assert statuses.count(200) == rules.TEAM_PER_DAY and statuses.count(429) == 25 - rules.TEAM_PER_DAY
 
 
+def test_the_service_never_looks_at_the_senders_address_and_writes_no_log():
+    """The privacy text says the service does not store an IP address. It cannot store what it
+    never reads: no module of it touches the client's address, and the request log is silent."""
+    from conftest import ROOT
+
+    from service import web
+
+    for module in sorted((ROOT / "service").glob("*.py")):
+        source = module.read_text(encoding="utf-8")
+        for word in ("client_address", "X-Forwarded-For", "X-Real-IP", "REMOTE_ADDR", "getpeername"):
+            assert word not in source, (module.name, word)
+    handler = web.make_handler(app=None)
+    assert handler.log_message(None, "%s", "anything") is None
+    assert "def log_message" in (ROOT / "service" / "web.py").read_text(encoding="utf-8")
+
+
 # ------------------------------------------------------------------------------ the worker
 
 
@@ -391,10 +407,17 @@ def test_the_worker_writes_one_commit_per_submission_with_the_time_of_receipt(ap
 
     assert worker.run(store.queue, clone, str(remote)) == [first["id"], second["id"]]
     assert list(store.queue.iterdir()) == []
-    log = git(remote, "log", "--format=%s|%cI|%aI|%an", "submissions").splitlines()
+    # Dates as seconds: how git writes an ISO date differs between its versions (2.43 prints
+    # +00:00 for UTC, 2.56 prints Z), and the CI runner has another git than this machine.
+    log = git(remote, "log", "--format=%s|%ct|%at|%an", "submissions").splitlines()
+
+    def seconds(iso: str) -> int:
+        return int(dt.datetime.fromisoformat(iso).timestamp())
+
+    assert (first["received"], second["received"]) == ("2026-11-17T10:00:01+00:00", "2026-11-17T10:00:02+00:00")
     assert log == [
-        f"geomforms1: team beta {second['id']}|2026-11-17T10:00:02+00:00|2026-11-17T10:00:02+00:00|compete",
-        f"geomforms1: team alpha {first['id']}|2026-11-17T10:00:01+00:00|2026-11-17T10:00:01+00:00|compete",
+        f"geomforms1: team beta {second['id']}|{seconds(second['received'])}|{seconds(second['received'])}|compete",
+        f"geomforms1: team alpha {first['id']}|{seconds(first['received'])}|{seconds(first['received'])}|compete",
         log[2],
     ]
     assert "Abgabe-Depot angelegt" in log[2]

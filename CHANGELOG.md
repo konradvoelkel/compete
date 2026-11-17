@@ -2,6 +2,34 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-17: Vorbereitung für den Betrieb des Abgabewegs
+
+Konrads Auftrag: das Depot mit Deploy-Key, die Rolle, ein Auslieferungsskript, der
+Datenschutztext. Live ist weiterhin nichts davon.
+
+- **Depot `konradvoelkel/compete-submissions`** angelegt, privat und leer. Den Zweig `submissions`
+  legt der Worker beim ersten Lauf an. **Eine Regel gegen Force-Push gibt es nicht**: GitHub lehnt
+  Rulesets auf einem privaten Depot ohne GitHub Pro ab (`DEVELOPMENT_PLAN.md` §19.9).
+- **`site/deploy-app.sh`** liefert den Dienst nach `/srv/compete/app`, installiert dort
+  `service/requirements.txt` mit `uv pip sync --require-hashes` in das Python des Systems und
+  startet `compete-web` neu. Geliefert wird eine Positivliste (`tools/app_files.py`, 16 Dateien),
+  die verborgenen Labels können nicht darauf stehen. Das Skript lehnt jeden Wert von `DRY_RUN`
+  außer `1` ab. **Gegen den Server ist es noch nie gelaufen.**
+- **Der Dienst braucht auf dem Server nur pandas.** `evaluate.py` lädt scikit-learn erst beim
+  Bewerten; ein Test startet den Dienst aus genau den ausgelieferten Dateien mit gesperrtem
+  scikit-learn.
+- **Datenschutztext:** Die Absätze zur Abgabe (was der Server festhält, GitHub in den USA als
+  Ablage, was öffentlich wird, Fristen und Löschen) stehen in `texte/datenschutz-abgabe-an.html`
+  und hängen am selben Schalter wie das Formular. Entwurf, von dir zu lesen.
+- **Vorgabe für die Rolle** in `DEVELOPMENT_PLAN.md` §19.8, an die Server-Sitzung gegeben: zwei
+  Benutzer, Web-Prozess ohne Netz, Worker mit Schlüssel an Flanke und Uhr, Schlüssel auf der
+  Maschine erzeugt, `/api/*` hinter Caddy, dritter CSP-Matcher.
+- **Der erste CI-Lauf des Abgabewegs war rot** (`cabfd5c`): Ein Test verglich ein Git-Datum als
+  Text, und Git 2.56 auf dem Runner schreibt UTC als `Z`, Git 2.43 hier als `+00:00`. Der Test
+  vergleicht jetzt Sekunden.
+- Der Dienst liest die Adresse des Absenders nicht, und ein Test hält das fest; seine Antworten
+  tragen jede Kopfzeile genau einmal. 255 Tests.
+
 ## 2026-11-17: Logo und Favicon
 
 Konrads Vorgabe: ein stilisiertes Siegertreppchen vor einem Dreieck in allgemeiner Lage.

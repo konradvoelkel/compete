@@ -110,8 +110,11 @@ class Stack:
                 super().__init__(*args, directory=str(stack.dist), **kwargs)
 
             def end_headers(self):
-                self.send_header("Content-Security-Policy", csp_for(self.path))
-                self.send_header("Cache-Control", "no-cache")
+                # The answers of the service bring their own headers; the role leaves /api/ alone
+                # as well, or every answer would carry each of them twice.
+                if not self.path.startswith("/api/"):
+                    self.send_header("Content-Security-Policy", csp_for(self.path))
+                    self.send_header("Cache-Control", "no-cache")
                 super().end_headers()
 
         app = DevApp(self.store, self.site, now=self.now)

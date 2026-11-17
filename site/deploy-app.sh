@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# Liefert den Abgabedienst nach /srv/compete/app, richtet seine Python-Umgebung nach
+# service/requirements.txt ein und startet compete-web neu. Der Worker ist eine Oneshot-Unit und
+# nimmt den neuen Stand beim nächsten Lauf. Benutzer, Units, Caddy und der Schlüssel des Workers
+# gehören dem Server-Repo (~/files/work/server, Rolle compete); dieses Skript fasst nichts davon an
+# und nie den Zustand des Dienstes (Zähler, Hauptbuch, Warteschlange).
+# Jeder echte Lauf braucht die Zustimmung des Eigentümers, zuerst immer der Probelauf.
+#
+# Geliefert wird eine Positivliste (tools/app_files.py), nicht das Depot: Die verborgenen Labels
+# stehen nicht darauf und kommen nicht darauf.
+#
+# Alle Schritte laufen über eine einzige SSH-Verbindung: `ufw limit` zählt neue Verbindungen auf
+# Port 22 und weist die dritte ab (hainrich2, 2026-11-16). Scheitert ein Schritt, sagt die letzte
+# Zeile, was schon auf dem Server liegt.
+#
+# Umgebung:
+#   VPS_HOST   user@<server>, in der gitignorten site/deploy.local.env
+#   VPS_APP    /srv/compete/app
+#   VPS_VENV   /srv/compete/venv
+#   VPS_UV     uv auf dem Server, Vorgabe: uv im Pfad
+#   DRY_RUN=1  zeigt, was rsync täte; lädt nichts hoch, installiert nichts, startet nichts neu.
+#              Jeder andere Wert wird abgelehnt: DRY_RUN=0 wäre sonst auch ein Probelauf.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+case "${DRY_RUN-}" in
+  '' | 1) ;;
+  *)
+    echo "deploy-app.sh: DRY_RUN kennt nur den Wert 1. Für den echten Lauf die Variable weglassen (env -u DRY_RUN)." >&2
+    exit 2
+    ;;
+esac
+
+[ -f site/deploy.local.env ] && . site/deploy.local.env
+VPS_HOST=${VPS_HOST:?VPS_HOST=user@host in site/deploy.local.env setzen}
+VPS_APP=${VPS_APP:-/srv/compete/app}
+VPS_VENV=${VPS_VENV:-/srv/compete/venv}
+VPS_UV=${VPS_UV:-uv}
+
+out=$(mktemp -d)
+ctl=$(mktemp -d)
+# Der erste Aufruf öffnet die Verbindung, alle weiteren nehmen sie über den Socket.
+SSH=(ssh -o ControlMaster=auto -o "ControlPath=$ctl/v" -o ControlPersist=30)
+schritt='Zusammenstellen'
+lage='nichts übertragen'
+# was auf dem Server liegt, falls der nächste Schritt scheitert; im Probelauf ändert sich dort nichts
+stand() { if [ -n "${DRY_RUN-}" ]; then lage='Probelauf, auf dem Server ist nichts verändert'; else lage=$1; fi; }
+ende() {
+  local status=$?
+  "${SSH[@]}" -O exit "$VPS_HOST" 2>/dev/null || true
+  rm -rf "$out" "$ctl"
+  [ "$status" -eq 0 ] || echo "deploy-app.sh: gescheitert bei „$schritt“ (Status $status): $lage." >&2
+}
+trap ende EXIT
+
+uv run --frozen python tools/app_files.py --copy "$out"
+
+schritt='Verbindung'
+lage='nichts übertragen. Bei „Connection refused“ ist es fast immer ufw limit: eine Minute warten, nicht nachproben'
+"${SSH[@]}" "$VPS_HOST" true
+
+echo "deploy-app.sh: $out -> $VPS_HOST:$VPS_APP${DRY_RUN:+ (Probelauf)}"
+schritt='Code'
+stand 'der Code kann halb übertragen sein, compete-web läuft mit dem alten weiter: noch einmal starten'
+# Kanonische Zeile aus Playbook §3.10: --chmod ohne --no-perms, kein grep hinter rsync.
+rsync -a -e "${SSH[*]}" --chmod=D755,F644 --delete --itemize-changes ${DRY_RUN:+--dry-run} "$out/" "$VPS_HOST:$VPS_APP/"
+
+if [ -n "${DRY_RUN-}" ]; then
+  echo "deploy-app.sh: compete-web ist $("${SSH[@]}" "$VPS_HOST" systemctl is-active compete-web || true), im Probelauf keine Installation und kein Neustart"
+  exit 0
+fi
+
+schritt='Python-Umgebung'
+stand "der Code ist übertragen, die Umgebung $VPS_VENV vielleicht nicht vollständig, compete-web läuft mit dem alten Stand weiter: noch einmal starten"
+# Das Python des Systems, nie ein nachgeladenes; installiert wird nur, was mit seinem Hash in
+# service/requirements.txt steht. Danach muss sich der Dienst mit genau dieser Umgebung laden lassen.
+"${SSH[@]}" "$VPS_HOST" "set -eu
+  export UV_PYTHON_DOWNLOADS=never
+  '$VPS_UV' venv --quiet --allow-existing --python /usr/bin/python3 '$VPS_VENV'
+  '$VPS_UV' pip sync --quiet --require-hashes --python '$VPS_VENV/bin/python' '$VPS_APP/service/requirements.txt'
+  cd '$VPS_APP' && PYTHONDONTWRITEBYTECODE=1 '$VPS_VENV/bin/python' -c 'import service.app, service.web, service.worker'"
+
+schritt='Neustart'
+stand "Code und Umgebung sind übertragen, aber compete-web ist nicht neu gestartet oder läuft nicht stabil: ssh $VPS_HOST sudo systemctl restart compete-web"
+# Die Unit ist vom Typ simple mit Restart=always: Ein Prozess, der beim Start stirbt, sieht
+# zwischendurch aktiv aus. Die Zahl der automatischen Neustarts verrät ihn.
+"${SSH[@]}" "$VPS_HOST" 'sudo systemctl restart compete-web && sleep 5 && systemctl is-active --quiet compete-web && [ "$(systemctl show -p NRestarts --value compete-web)" = 0 ]'
+echo 'deploy-app.sh: compete-web neu gestartet, nach fünf Sekunden aktiv und ohne automatischen Neustart'

@@ -25,6 +25,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import brand  # noqa: E402
+import rules  # noqa: E402
 from sitelib import (  # noqa: E402
     BANNER_CLASS,
     LANG_NAMES,
@@ -107,6 +108,11 @@ def brand_files() -> dict[str, bytes]:
 def legal_page(site: Site, name: str) -> str:
     title, description = LEGAL[name]
     text = (ROOT / "texte" / f"{name}.html").read_text(encoding="utf-8")
+    # What the privacy text says about submitting hangs on the same switch as the form itself:
+    # the form and the paragraphs about what it stores go online together or not at all.
+    part = ROOT / "texte" / f"datenschutz-abgabe-{'an' if site.submit else 'aus'}.html"
+    text = text.replace("__ABGABE__", part.read_text(encoding="utf-8").rstrip("\n"))
+    text = text.replace("__BEHALTEN__", str(rules.KEEP_PER_TEAM))
     text = text.replace("__KONTAKT__", esc(site.kontakt))
     text = text.replace("__ANSCHRIFT__", "".join(f"<br>{esc(line)}" for line in site.anschrift))
     return page(

@@ -388,3 +388,26 @@ def test_gate_brand_files_that_are_not_the_generators(tmp_path, staging_site, so
             build_module.build(tmp_path / "dist", staging_site, **sources)
     finally:
         build_module.brand_files.cache_clear()
+
+
+def test_the_privacy_text_speaks_of_submitting_exactly_when_the_form_is_built(tmp_path, staging_site, sources):
+    """One switch for the form and for the paragraphs about what it stores. With the form: who
+    stores what and where, in the numbers of the rules. Without: nothing about a service that is
+    not there. The hoster paragraph is the same words in both (RECHTSTEXTE.md § 3)."""
+    from dataclasses import replace
+
+    import rules
+
+    def privacy(name: str, site) -> str:
+        build_module.build(tmp_path / name, site, **sources)
+        return (tmp_path / name / "datenschutz/index.html").read_text(encoding="utf-8")
+
+    with_form, without = privacy("open", staging_site), privacy("closed", replace(staging_site, submit=False))
+    for words in ("GitHub, Inc.", "USA", "Teamnamen, den Zeitpunkt und die Größe", "Zahl der Versuche"):
+        assert words in with_form and words not in without, words
+    assert f"höchstens {rules.KEEP_PER_TEAM} Abgaben" in with_form and "Versionsgeschichte" in with_form
+    assert "Namen der\nAbgabedatei" in without and "Abgabedatei" not in with_form
+    hoster = "Zugriffsprotokolle werden nicht geführt."
+    for text in (with_form, without):
+        assert text.count(hoster) == 1 and "setzt keine Cookies" in text and "__" not in text
+        assert text.count("<h2>Ihre Rechte</h2>") == 1

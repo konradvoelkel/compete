@@ -237,6 +237,18 @@ def test_the_addresses_answer_as_the_role_is_meant_to(stack, labels):
     assert post("/api/nothere/submit", body, {"Content-Type": content_type})[0] == 404
     assert post("/geomforms1/submit/", body, {"Content-Type": content_type})[0] == 404
 
+    # An answer carries each header once. The role leaves /api/ to the service; if both sent
+    # them, every answer would have two policies, and the stricter reading of two is a guess.
+    import http.client
+
+    connection = http.client.HTTPConnection("127.0.0.1", int(stack.url.rsplit(":", 1)[1]), timeout=10)
+    connection.request("POST", "/api/geomforms1/submit", body=body, headers={"Content-Type": content_type})
+    answer_headers = connection.getresponse().msg
+    connection.close()
+    assert answer_headers.get_all("Content-Security-Policy") == [web.HEADERS["Content-Security-Policy"]]
+    assert answer_headers.get_all("Cache-Control") == ["no-store"]
+    assert answer_headers.get_all("Server") == ["compete"]
+
     # Too large: nothing is kept, and the sender is told so on a page, not by a dropped line.
     status, answer = post("/api/geomforms1/submit", b"x" * (rules.BODY_MAX + 1), {"Content-Type": content_type})
     assert status == 413 and f"größer als {rules.kb(rules.BODY_MAX)} kB" in answer

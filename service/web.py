@@ -41,8 +41,10 @@ HEADERS = {
 
 def make_handler(app: App, base: type[BaseHTTPRequestHandler] = BaseHTTPRequestHandler):
     class Handler(base):
-        server_version = "compete"
-        sys_version = ""
+        def version_string(self) -> str:
+            # Not the library's name and version: a visitor has no use for them.
+            return "compete"
+
         # A client that sends nothing more is let go; without this one slow upload holds a thread.
         timeout = 30
 

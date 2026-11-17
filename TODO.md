@@ -5,20 +5,29 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 
 ## Wartet auf Konrad
 
-1. **Den Abgabeweg ausprobieren, dann live schalten.** Gebaut ist er lokal (`DEVELOPMENT_PLAN.md`
-   §19): `uv run python tools/dev.py serve`, dann `http://127.0.0.1:8772/geomforms1/submit/`, nach
-   einer Abgabe in einem zweiten Terminal `uv run python tools/dev.py moderate`. Für den Betrieb
-   fehlt, jedes mit deinem Wort (§19.5): das Depot `compete-submissions` mit Deploy-Key und
-   Ruleset; in der Rolle `compete` der Web-Prozess, der Worker, `POST /api/*` hinter Caddy und ein
-   dritter CSP-Matcher (`form-action 'self'` nur auf `/*/submit/`); ein Skript, das den Dienst
-   ausliefert; und am selben Tag die neuen Absätze im Datenschutztext (was gespeichert wird,
-   GitHub als Ablage). Bis dahin zeigt die ausgelieferte Seite weiter den alten Satz zur Abgabe,
-   und ein Deploy des heutigen Baus brächte ein Formular, das ins Leere schickt.
-   Dabei hat die Sitzung sieben Dinge festgelegt, die du kippen kannst (§19.3): eine Abgabe ist
-   ein eigenes Verzeichnis im Depot; die Bestenliste zeigt jedes Team einmal; Pflicht sind nur
-   Teamname und CSV; die Punktetabelle `geomforms1/data/scores.json` wird hier committet; die
-   vier offenen Punkte 4, 9, 15 und 17 aus §14 gelten wie vorgeschlagen; kein neues Paket; die
-   Antwort ist eine Seite ohne Weiterleitung.
+1. **Den Abgabeweg live schalten.** Lokal läuft er (`uv run python tools/dev.py serve`, danach
+   `tools/dev.py moderate`); die Schritte bis zum Betrieb stehen in `DEVELOPMENT_PLAN.md` §19.8,
+   jeder braucht dein Wort an der Stelle, die ihn ausführt:
+   1. **Rolle `compete` ausspielen** (Server-Repo). Die Server-Sitzung hat die Vorgabe am
+      2026-11-17 bekommen; was sie gebaut hat und was sie anders macht, steht dort.
+   2. **Deploy-Key eintragen.** Er entsteht mit der Rolle auf der Maschine; den öffentlichen Teil
+      trägt diese Seite bei GitHub ein (`gh repo deploy-key add … --allow-write`).
+   3. **`site/deploy-app.sh`**, zuerst mit `DRY_RUN=1`. Das Skript ist noch nie gegen den Server
+      gelaufen.
+   4. **`SUBMIT=1` in `site/site.env`**, bauen, `site/deploy.sh`, dann messen: eine echte Abgabe,
+      ein Commit im Depot, CSP je Adresse.
+   Vorher von dir zu lesen und zu entscheiden:
+   - **Die neuen Absätze im Datenschutztext** (`texte/datenschutz-abgabe-an.html`). Sie sagen zwei
+     Dinge zu, die du dann halten musst: Löschen auf Wunsch auch aus der Versionsgeschichte des
+     Depots, und dass der Zustand des Dienstes mit dem Ende des Wettbewerbs gelöscht wird.
+   - **GitHub ohne Vertrag zur Auftragsverarbeitung?** GitHubs Data Protection Agreement ist Teil
+     des „GitHub Customer Agreement“; ob ein kostenloses persönliches Konto darunter fällt, habe
+     ich nicht klären können. Der Text nennt GitHub deshalb als Ort und die USA als Land, aber
+     nicht als Auftragsverarbeiter. Das ist eine Rechtsfrage, keine technische.
+   - **Kein Schutz gegen Force-Push** (§19.9): Rulesets verlangt GitHub auf einem privaten Depot
+     erst mit GitHub Pro. Hinnehmen, Pro, oder das Depot öffentlich.
+   - **Die sieben Festlegungen der Sitzung** aus §19.3, vor allem: eine Abgabe ist ein eigenes
+     Verzeichnis im Depot (teuer zu ändern, sobald es Abgaben hat).
 2. **Label-Probing.** Accuracy ist bei 200 Bildern genau k/200, und Abgaben sind unbegrenzt. Wer ein
    Label nach dem anderen umdreht, hat nach etwa 200 Abgaben alle Labels. Dagegen: Public/Private-Split
    des Testsets, ein Limit je Person, oder gröbere Anzeige. Aus der Cloud-Sitzung als offen übernommen.

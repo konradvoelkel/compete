@@ -28,7 +28,7 @@ Abgabewegs: was gebaut ist, was die Sitzung dabei festgelegt hat, was für den B
 | Prüfer, Kern plus Node- und Browser-Schale | `tools/validate.js` | 13 kB |
 | Browser-Schale der Prüfseite | `web/check.js` | 3,6 kB |
 | Platzhalterdaten | `tools/placeholder_data.py` | 1,4 kB |
-| Tests | `tests/test_build.py`, `test_evaluate.py`, `test_i18n.py`, `test_parity.py`, `test_palette.py`, `test_hook.py`, `test_brand.py`, `test_service.py`, `test_workflow.py`, `conftest.py` | |
+| Tests | `tests/test_build.py`, `test_evaluate.py`, `test_i18n.py`, `test_parity.py`, `test_palette.py`, `test_hook.py`, `test_brand.py`, `test_service.py`, `test_workflow.py`, `test_deploy.py`, `conftest.py` | |
 | Stylesheet | `web/style.css` | Farbblöcke aus `tools/palette.py` |
 | Farben und ihre Kontraste | `tools/palette.py` | 12 Textpaare je Modus |
 | Pre-push-Hook | `.githooks/pre-push` | dasselbe wie die CI |
@@ -43,6 +43,9 @@ Abgabewegs: was gebaut ist, was die Sitzung dabei festgelegt hat, was für den B
 | Bewerten, Verwerfen, Punktetabelle | `tools/moderate.py` | bei Konrad |
 | Zahlen aller Regeln | `tools/rules.py` | Seite und Dienst lesen dort |
 | Lokaler Probierstand | `tools/dev.py` | unter `.dev/` |
+| Was vom Dienst auf den Server geht | `tools/app_files.py`, `service/requirements.txt` | 16 Dateien, vier Pakete mit Hash |
+| Auslieferung des Dienstes | `site/deploy-app.sh` | rsync, `uv pip sync`, Neustart |
+| Datenschutz zur Abgabe | `texte/datenschutz-abgabe-an.html`, `-aus.html` | am Schalter `SUBMIT` |
 
 Gebaut werden siebzehn Dateien, mit `SUBMIT=1` neunzehn (`EXPECTED_FILES` in
 `tests/test_build.py`): Stylesheet, Prüfer, Browser-Schale, drei Bilder des Zeichens (`favicon.ico`,
@@ -56,15 +59,15 @@ ausgeliefert.
 
 ## Was geprüft ist
 
-- **247 Tests grün** (`uv run pytest`, 22 s, keiner übersprungen, Node und `curl` vorhanden). Die
-  neun Testdateien prüfen: Kennzahlen gegen eine unabhängige Nachrechnung ohne gemeinsamen Code;
+- **255 Tests grün** (`uv run pytest`, 21 s, keiner übersprungen, Node, `curl` und `uv` vorhanden). Die
+  zehn Testdateien prüfen: Kennzahlen gegen eine unabhängige Nachrechnung ohne gemeinsamen Code;
   Validator gegen Evaluator an 25 Fällen, mit der Zusicherung, dass der Validator nie eine Datei
   durchlässt, die der Evaluator ablehnt; gleiche Schlüssel, Platzhalter und Struktur in beiden
   Sprachkatalogen; jede Sperre des Builds einmal in der Richtung, in der sie scheitern muss; die
   Farben des Stylesheets gegen `tools/palette.py`; den Hook gegen den CI-Workflow; die Dateien
   des Zeichens gegen ihren Generator; jede Regel des Abgabedienstes in der Richtung, in der sie
   ablehnt; und den ganzen Abgabeweg über HTTP.
-- **Lint grün** (`uv run ruff check .`, `uv run ruff format --check .`, 32 Dateien).
+- **Lint grün** (`uv run ruff check .`, `uv run ruff format --check .`, 34 Dateien).
 - **Der Abgabeweg läuft lokal von der Seite bis zur Bestenliste** (2026-11-17, diese Sitzung).
   `tests/test_workflow.py` holt die Formularseite über HTTP, schickt das Formular, das darauf
   steht, lässt den Worker in ein nacktes Depot pushen, die Moderation daraus bewerten und liest
@@ -130,6 +133,19 @@ ausgeliefert.
 
 ## Was nicht geprüft ist
 
+- **`site/deploy-app.sh` ist nie gegen den Server gelaufen**, auch nicht als Probelauf: Das Ziel
+  `/srv/compete/app` gibt es erst mit der erweiterten Rolle. Geprüft sind die Liste der Dateien,
+  dass der Dienst aus genau ihnen ohne scikit-learn startet, die Syntax und die Ablehnung von
+  `DRY_RUN=0`. Ungeprüft: `uv` auf dem Server, die Installation dort, der Neustart.
+- **Die Rolle mit dem Dienst gibt es noch nicht.** Die Vorgabe (§19.8) hat die Server-Sitzung am
+  2026-11-17 bekommen; ob Units, Rechte der Warteschlange und der Auslöser des Workers so
+  tragen, zeigt erst deren Bau und ein Lauf.
+- **Der CI-Lauf zu `cabfd5c` ist rot** (ein Test, Git-Datum als Text). Berichtigt, aber die
+  Berichtigung ist noch nicht auf dem Runner gelaufen.
+- **Die neuen Absätze im Datenschutztext hat niemand gelesen**, und zwei Aussagen darin hängen an
+  Antworten der Server-Sitzung (liegt der Zustand in der Sicherung, schreibt Caddy für `/api/*`
+  etwas mit). Ob GitHub hier Auftragsverarbeiter ist, ist nicht geklärt; der Text behauptet es
+  nicht.
 - **Der Abgabeweg lief nie außerhalb dieses Rechners.** Der Web-Prozess stand nie hinter Caddy,
   der Worker hat nie über SSH nach GitHub gepusht (in allen Tests ist das Abgabe-Depot ein nacktes
   Depot auf der Platte), `tools/moderate.py` hat nie ein echtes Depot gesehen, und sein Aufruf als
@@ -173,8 +189,9 @@ ausgeliefert.
   Skript überall sonst — von der Server-Sitzung an 25 Adressen gemessen, von dieser Sitzung nicht
   selbst nachgemessen. Die Rolle kennt keinen Dienstnutzer, keinen Moderationspfad und keinen
   Container; `basic_auth` kommt im ganzen Server-Repo nicht vor.
-- **Kein Abgabe-Depot.** `compete-submissions` ist beschlossen (§15.5.2), aber nicht angelegt: kein
-  Depot, kein Deploy-Key, kein Ruleset auf `main`, kein Geheimnis in `vault.yml`.
+- **Keinen Deploy-Key und keinen Schutz gegen Force-Push.** Das Depot
+  `konradvoelkel/compete-submissions` gibt es seit dem 2026-11-17, privat und leer. Der Schlüssel
+  entsteht mit der Rolle; Rulesets lehnt GitHub auf einem privaten Depot ohne Pro ab (§19.9).
 - **Keine Punktetabelle.** `geomforms1/data/scores.json` entsteht mit der ersten echten Auswertung.
 - **Keine Bilder, kein echter Datensatz**, also auch keinen Weg, wie Teilnehmende an die Testbilder
   kommen.
