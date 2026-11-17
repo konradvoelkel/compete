@@ -14,16 +14,21 @@ import sitelib
 from conftest import SAMPLE, write_csv
 
 EXPECTED_FILES = [
+    "assets/apple-touch-icon.png",
     "assets/check.js",
+    "assets/favicon.svg",
     "assets/style.css",
     "datenschutz/index.html",
     "en/index.html",
+    "favicon.ico",
     "geomforms1/check/index.html",
     "geomforms1/data/sample_submission.csv",
     "geomforms1/en/check/index.html",
     "geomforms1/en/index.html",
+    "geomforms1/en/submit/index.html",
     "geomforms1/index.html",
     "geomforms1/leaderboard.json",
+    "geomforms1/submit/index.html",
     "impressum/index.html",
     "index.html",
     "robots.txt",
@@ -34,6 +39,11 @@ EXPECTED_FILES = [
 # (DEVELOPMENT_PLAN.md §18.2). Everything else on the site stays script-free.
 SCRIPTED_PAGES = ("geomforms1/check/index.html", "geomforms1/en/check/index.html")
 ALLOWED_SCRIPTS = {"/tools/validate.js", "/assets/check.js"}
+
+# The only pages that carry a form, and the one place it may post to (DEVELOPMENT_PLAN.md §19):
+# the role's CSP allows form-action only there.
+FORM_PAGES = ("geomforms1/en/submit/index.html", "geomforms1/submit/index.html")
+FORM_ACTION = "/api/geomforms1/submit"
 
 
 def files(tree) -> list[str]:
@@ -52,7 +62,12 @@ def sources(tmp_path, truth_file, labels):
     write_csv(subs / "ada.csv", labels.items())
     write_csv(subs / "baseline.csv", ((i, "triangle") for i in labels))
     write_csv(subs / "broken.csv", [("0", "circle")])
-    return {"ground_truth": {"geomforms1": truth_file}, "submissions": {"geomforms1": subs}}
+    # A table that does not exist: no test may read the repository's own data/scores.json.
+    return {
+        "ground_truth": {"geomforms1": truth_file},
+        "submissions": {"geomforms1": subs},
+        "scores": {"geomforms1": tmp_path / "no-scores.json"},
+    }
 
 
 def test_the_tree_is_exactly_the_allowlist(tmp_path, staging_site, sources):
@@ -64,6 +79,29 @@ def test_the_tree_is_exactly_the_allowlist(tmp_path, staging_site, sources):
     english = (out / "geomforms1" / "en" / "index.html").read_text(encoding="utf-8")
     assert "ada" in german and "Abgelehnte Abgaben" in german
     assert "ada" in english and "Rejected submissions" in english
+
+
+def test_without_the_switch_no_form_ships(tmp_path, staging_site, sources):
+    """SUBMIT is off unless site.env turns it on. Then the tree has no submit page, no page links
+    to one, and the competition page says that submitting is not open -- so a deploy for any
+    other reason cannot put a form online that posts to a service that is not there."""
+    from dataclasses import replace
+
+    out = tmp_path / "dist"
+    build_module.build(out, replace(staging_site, submit=False), **sources)
+    assert files(out) == [rel for rel in EXPECTED_FILES if rel not in FORM_PAGES]
+    for rel in files(out):
+        if rel.endswith(".html"):
+            text = (out / rel).read_text(encoding="utf-8")
+            assert "<form" not in text and "submit/" not in text and "/api/" not in text, rel
+    assert "noch nicht freigeschaltet" in (out / "geomforms1/index.html").read_text(encoding="utf-8")
+    assert "not open yet" in (out / "geomforms1/en/index.html").read_text(encoding="utf-8")
+    assert "freigeschaltet" not in build_page(tmp_path / "open", staging_site, sources)
+
+
+def build_page(out, site, sources) -> str:
+    build_module.build(out, site, **sources)
+    return (out / "geomforms1/index.html").read_text(encoding="utf-8")
 
 
 def test_no_labels_and_no_submissions_in_the_tree(tmp_path, staging_site, sources, truth_file, labels):
@@ -88,7 +126,7 @@ def test_preview_marks_every_page(tmp_path, staging_site, sources):
     out = tmp_path / "dist"
     build_module.build(out, staging_site, **sources)
     pages = [rel for rel in files(out) if rel.endswith(".html")]
-    assert len(pages) == 8
+    assert len(pages) == 10
     for rel in pages:
         text = (out / rel).read_text(encoding="utf-8")
         assert text.count(sitelib.ROBOTS_META) == 1, rel
@@ -116,12 +154,22 @@ def test_pages_load_nothing_but_the_own_stylesheet(tmp_path, staging_site, sourc
     out = tmp_path / "dist"
     build_module.build(out, staging_site, **sources)
     seen_scripted = []
+    seen_forms = []
     for rel in files(out):
         if not rel.endswith(".html"):
             continue
         text = (out / rel).read_text(encoding="utf-8")
         # Forbidden on every page, check page included.
-        assert not re.search(r"<style|\sstyle=|<img|<iframe|<form|\son\w+=", text), rel
+        assert not re.search(r"<style|\sstyle=|<img|<iframe|\son\w+=", text), rel
+        forms = re.findall(r"<form\b[^>]*>", text)
+        if rel in FORM_PAGES:
+            seen_forms.append(rel)
+            assert len(forms) == 1, rel
+            assert f'action="{FORM_ACTION}"' in forms[0] and 'method="post"' in forms[0], rel
+            assert 'enctype="multipart/form-data"' in forms[0], rel
+            assert "formaction" not in text, rel
+        else:
+            assert forms == [], rel
         if rel in SCRIPTED_PAGES:
             seen_scripted.append(rel)
             bodies = re.findall(r"<script[^>]*>(.*?)</script>", text, re.S)
@@ -135,9 +183,12 @@ def test_pages_load_nothing_but_the_own_stylesheet(tmp_path, staging_site, sourc
         assert [kind for kind, _, _ in links].count("canonical") == 1, rel
         assert all(href.startswith(staging_site.origin + "/") for _, _, href in links), rel
         rest = build_module.HEAD_LINK.sub("", text)
-        assert re.findall(r'<link[^>]*href="([^"]*)"', rest) == ["/assets/style.css"], rel
+        # The stylesheet, and the three pictures of the mark (img-src 'self'). Nothing else.
+        own = ["/assets/style.css", "/favicon.ico", "/assets/favicon.svg", "/assets/apple-touch-icon.png"]
+        assert re.findall(r'<link[^>]*href="([^"]*)"', rest) == own, rel
         assert not re.search(r"https?://", rest), rel
     assert sorted(seen_scripted) == sorted(SCRIPTED_PAGES)
+    assert sorted(seen_forms) == sorted(FORM_PAGES)
     assert not re.search(r"url\(|@import", (out / "assets/style.css").read_text(encoding="utf-8"))
 
 
@@ -259,13 +310,17 @@ def test_the_repo_site_env_is_a_preview():
     site = sitelib.load_site()
     assert site.staging is True
     assert site.host == "compete.konradvoelkel.com"
+    # Not before the service runs and the privacy text says what it stores (TODO.md, first item).
+    assert site.submit is False
 
 
-def test_check_pages_are_only_ever_linked_with_a_trailing_slash(tmp_path, staging_site, sources):
+@pytest.mark.parametrize("special", ["check", "submit"])
+def test_special_pages_are_only_ever_linked_with_a_trailing_slash(tmp_path, staging_site, sources, special):
     """The Caddy matcher that grants the check page its script is a path pattern ending in
     "check/" (role compete, 2026-11-17). /geomforms1/check/index.html does not match it, falls
     into the script-free matcher and would load as a dead page. So no link may name index.html,
-    and every link to a check page must end in the slash.
+    and every link to a check page must end in the slash. The submit page is the same case with
+    form-action in place of script: under another address its form would not be sent.
     """
     out = tmp_path / "dist"
     build_module.build(out, staging_site, **sources)
@@ -276,12 +331,13 @@ def test_check_pages_are_only_ever_linked_with_a_trailing_slash(tmp_path, stagin
         text = (out / rel).read_text(encoding="utf-8")
         links = re.findall(r'(?:href|src)="([^"]*)"', text)
         assert [url for url in links if url.endswith("index.html")] == [], rel
-        to_check += [url for url in links if re.search(r"(^|/)check/?$", url.split("#")[0].split("?")[0])]
-    assert to_check, "no page links to a check page at all"
+        to_check += [url for url in links if re.search(rf"(^|/){special}/?$", url.split("#")[0].split("?")[0])]
+    assert to_check, f"no page links to a {special} page at all"
     assert [url for url in to_check if not url.endswith("/")] == []
 
 
-def test_every_check_page_lies_where_the_role_grants_script(tmp_path, staging_site, sources):
+@pytest.mark.parametrize("special", ["check", "submit"])
+def test_every_special_page_lies_where_the_role_grants_it(tmp_path, staging_site, sources, special):
     """The role's matcher is a pattern, not a list: /*/check/ and /*/*/check/ get the wide CSP,
     and a star does not reach across a slash. Measured against the live role on 2026-11-17:
     /a/b/c/check/ and /check/ fall to the narrow line. A check page built deeper than two levels
@@ -289,7 +345,46 @@ def test_every_check_page_lies_where_the_role_grants_script(tmp_path, staging_si
     """
     out = tmp_path / "dist"
     build_module.build(out, staging_site, **sources)
-    pages = [rel for rel in files(out) if rel.endswith("check/index.html")]
-    assert pages, "no check page was built at all"
+    pages = [rel for rel in files(out) if rel.endswith(f"{special}/index.html")]
+    assert pages, f"no {special} page was built at all"
     for rel in pages:
-        assert re.fullmatch(r"[^/]+(/[^/]+)?/check/index\.html", rel), rel
+        assert re.fullmatch(rf"[^/]+(/[^/]+)?/{special}/index\.html", rel), rel
+
+
+def test_every_page_carries_the_mark_and_the_tree_carries_its_files(tmp_path, staging_site, sources):
+    """The icons a page names are shipped, with the generator's bytes; the mark in the headings is
+    drawn inline, so it costs no request and needs no exception in the CSP."""
+    import brand
+
+    out = tmp_path / "dist"
+    build_module.build(out, staging_site, **sources)
+    generated = brand.files()
+    shipped = {"favicon.ico": "favicon.ico", "assets/favicon.svg": "favicon.svg"}
+    shipped["assets/apple-touch-icon.png"] = "apple-touch-icon.png"
+    for rel, name in shipped.items():
+        assert (out / rel).read_bytes() == generated[name], rel
+    for rel in files(out):
+        if rel.endswith(".html"):
+            text = (out / rel).read_text(encoding="utf-8")
+            assert text.count(sitelib.ICON_LINKS) == 1, rel
+            assert set(re.findall(r'<link rel="(?:icon|apple-touch-icon)" href="/([^"]*)"', text)) == set(shipped), rel
+    for rel in ("index.html", "en/index.html", "geomforms1/index.html", "geomforms1/en/index.html"):
+        text = (out / rel).read_text(encoding="utf-8")
+        assert text.count('<svg class="mark"') == 1 and 'aria-hidden="true"' in text, rel
+
+
+def test_gate_brand_files_that_are_not_the_generators(tmp_path, staging_site, sources, monkeypatch):
+    import brand
+
+    copy = tmp_path / "brand"
+    copy.mkdir()
+    for name, content in brand.files().items():
+        (copy / name).write_bytes(content)
+    (copy / "favicon.svg").write_bytes(b"<svg xmlns='http://www.w3.org/2000/svg'/>")
+    monkeypatch.setattr(brand, "OUT", copy)
+    build_module.brand_files.cache_clear()
+    try:
+        with pytest.raises(SystemExit, match="brand files are not the generator's output"):
+            build_module.build(tmp_path / "dist", staging_site, **sources)
+    finally:
+        build_module.brand_files.cache_clear()

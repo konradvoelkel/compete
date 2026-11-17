@@ -6,12 +6,14 @@ from __future__ import annotations
 import csv
 import random
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT))  # the package service/
 
 import build as build_module  # noqa: E402
 from sitelib import Site  # noqa: E402
@@ -49,9 +51,31 @@ def truth_file(tmp_path, labels) -> Path:
 
 @pytest.fixture
 def staging_site() -> Site:
-    return Site("https://compete.example", "mail [at] compete [punkt] example", ("Musterstr. 1", "12345 Ort"), True)
+    """A preview with the submit form switched on: the whole site, as it will be."""
+    return Site(
+        "https://compete.example", "mail [at] compete [punkt] example", ("Musterstr. 1", "12345 Ort"), True, submit=True
+    )
 
 
 @pytest.fixture
 def public_site(staging_site) -> Site:
-    return Site(staging_site.origin, staging_site.kontakt, staging_site.anschrift, False)
+    return replace(staging_site, staging=False)
+
+
+def form(
+    fields: dict[str, str], files: list[tuple[str, str, bytes]], boundary: str = "----testboundary7MA4YWxk"
+) -> tuple[str, bytes]:
+    """A multipart/form-data body the way a browser writes it: (Content-Type, body)."""
+    out = []
+    for name, value in fields.items():
+        out.append(
+            f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n'.encode() + value.encode("utf-8")
+        )
+    for name, filename, data in files:
+        head = f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"; filename="{filename}"\r\n'
+        out.append(head.encode("utf-8") + b"Content-Type: application/octet-stream\r\n\r\n" + data)
+    return f"multipart/form-data; boundary={boundary}", b"\r\n".join(out) + f"\r\n--{boundary}--\r\n".encode()
+
+
+def csv_bytes(rows, header: str = "id,label") -> bytes:
+    return (header + "\n" + "".join(f"{i},{label}\n" for i, label in rows)).encode("utf-8")

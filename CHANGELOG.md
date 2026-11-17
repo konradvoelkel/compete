@@ -2,6 +2,65 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-17: Logo und Favicon
+
+Konrads Vorgabe: ein stilisiertes Siegertreppchen vor einem Dreieck in allgemeiner Lage.
+
+- **`tools/brand.py`** hält die Form als Daten auf einem Raster von 64 Einheiten (Dreieck
+  ungleichseitig, keine Seite waagerecht oder senkrecht; Treppchen 2–1–3) und erzeugt daraus
+  `web/brand/`: `favicon.ico` (16, 32, 48 px), `favicon.svg`, `apple-touch-icon.png`,
+  `icon-192.png`, `logo.svg`. Erzeugt, nicht gezeichnet; die Farben kommen aus `tools/palette.py`.
+  Nur Standardbibliothek: Das Skript füllt die Flächen selbst und packt die PNG-Daten selbst, die
+  Bytes hängen also weder am Rechner noch an der zlib-Fassung.
+- **Ausgeliefert werden drei Dateien**, `/favicon.ico`, `/assets/favicon.svg` und
+  `/assets/apple-touch-icon.png`; jede Seite nennt sie im Kopf. Der Bau bricht ab, wenn
+  `web/brand/` nicht das ist, was der Generator schreibt.
+- **Auf der Startseite und der Wettbewerbsseite** steht das Zeichen vor der Überschrift, inline
+  gezeichnet aus derselben Geometrie und über das Stylesheet gefärbt: Es folgt dem Farbschema und
+  kostet keine Anfrage. Dafür hat die Palette einen zweiten Markenton `--soft` bekommen.
+- **Das Favicon ist in beiden Farbschemata die helle Kachel.** Eine dunkle Fassung über ein
+  `<style>` in der SVG-Datei blockt die eigene CSP (`style-src 'self'`); im Browser gesehen.
+- Erzeugt und geprüft von einem Subagenten nach Vorgabe, eingebunden und im Browser angesehen von
+  dieser Sitzung (Chromium, hell und dunkel, lokal). 247 Tests, davon 26 für das Zeichen.
+- **Schwach bei 16 px:** Das Treppchen liest sich, das Dreieck dahinter ist dort ein blasser,
+  schräger Keil. Kachel gegen Dreieck hat 1,98 und Dreieck gegen Treppchen 2,49 Kontrast, beides
+  unter den 3:1, die WCAG für Grafik nennt; Treppchen gegen Kachel hat 4,92.
+
+## 2026-11-17: Abgabeweg, lokal lauffähig
+
+Bisher sagte die Seite, man solle eine Datei „abgeben“, ohne dass es einen Weg gab. Jetzt gibt es
+ihn von der Formularseite bis zur Bestenliste, zum Ausprobieren auf dem eigenen Rechner. Live ist
+davon nichts; die ausgelieferte Seite ändert sich erst mit `SUBMIT=1`. Entscheidungen und
+Begründung in `DEVELOPMENT_PLAN.md` §19.
+
+- **Ausprobieren:** `uv run python tools/dev.py serve`, dann
+  `http://127.0.0.1:8772/geomforms1/submit/`; nach einer Abgabe `uv run python tools/dev.py
+  moderate` und die Bestenliste neu laden. Alles liegt unter `.dev/`, nichts verlässt den Rechner.
+- **Formularseite je Sprache**, ohne Skript: Teamname, `submission.csv`, Code, `UMGEBUNG.md`,
+  `margins.csv`, darunter die Regeln. Die Zahlen stehen einmal in `tools/rules.py`; die Seite
+  druckt sie von dort, der Dienst hält sie von dort ein.
+- **Der Dienst** (`service/`): liest das Formular, normalisiert den Teamnamen, zählt zehn am Tag
+  je Team und 500 am Tag je Wettbewerb, hält die Deckel, prüft die CSV mit dem Code des Evaluators
+  gegen die öffentlichen IDs und reiht ein. Ist der Platz voll, sagt er das und nimmt nichts an.
+  Ein Label sieht er nie. Prüfen und Zählen sind je eine Transaktion.
+- **Der Worker** schreibt je Abgabe einen Commit in ein eigenes Depot, mit der Annahmezeit als
+  Datum, und räumt die Warteschlange erst nach dem Push.
+- **Auswerten bei dir** (`tools/moderate.py`): bewertet gegen die Labels, schreibt die
+  Punktetabelle `geomforms1/data/scores.json` und verwirft mit `--prune` nach der Regel „vier
+  beste plus die neuste“ als einen Commit.
+- **Die Bestenliste** liest die Tabelle und zeigt jedes Team einmal, mit seiner besten Abgabe.
+  `evaluate.py` hat dafür `check_submission()` bekommen: die Formatprüfung ohne Labels, eine
+  Stelle für Dienst und Bewertung.
+- **Schalter `SUBMIT`** in `site/site.env`, aus als Vorgabe: Ohne ihn baut die Seite kein Formular,
+  `dist/` bleibt also auslieferbar.
+- **Tests:** 218 statt 139. `tests/test_service.py` hält jede Regel in der Richtung, in der sie
+  ablehnt, auch unter 25 gleichzeitigen Anfragen. `tests/test_workflow.py` geht den ganzen Weg
+  über HTTP: Seite holen, das Formular darauf abschicken, Commit im Depot, Auswertung, Team auf
+  der gebauten Bestenliste; einmal mit `curl` als Client, den hier niemand geschrieben hat.
+- **Im Browser angesehen** (Chromium, lokal): Formular bei 800 und 375 px, eine angenommene und
+  zwei abgelehnte Abgaben, die Bestenliste danach. Die Dateien kamen per Skript ins Feld, nicht
+  über den Dateidialog.
+
 ## 2026-11-17: Pre-push-Hook und Paletten-Werkzeug
 
 Zwei Dinge, die bisher nur behauptet waren, hält jetzt etwas fest. An der ausgelieferten Seite

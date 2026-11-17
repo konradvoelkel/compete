@@ -12,6 +12,7 @@
   --row: oklch(0.97 0.008 var(--h));
   --tint: oklch(0.95 0.03 var(--h));
   --accent: oklch(0.52 0.12 var(--h));
+  --soft: oklch(0.75 0.12 var(--h));
   --gold: oklch(0.5 0.11 85);
   --err: oklch(0.5 0.16 25);
 }
@@ -25,6 +26,7 @@
     --row: oklch(0.26 0.014 var(--h));
     --tint: oklch(0.3 0.04 var(--h));
     --accent: oklch(0.75 0.12 var(--h));
+    --soft: oklch(0.52 0.12 var(--h));
     --gold: oklch(0.8 0.12 85);
     --err: oklch(0.76 0.13 25);
   }
@@ -50,6 +52,12 @@ a { color: var(--accent); }
   font-size: .9rem;
   text-align: center;
 }
+
+/* The mark in a heading (tools/brand.py holds its shape): the podium in the brand tone, the
+   triangle behind it in the softer one. Both follow the colour scheme through the variables. */
+.mark { height: 1.15em; width: auto; vertical-align: -.2em; margin-right: .4em; }
+.mark .triangle { fill: var(--soft); }
+.mark .podium { fill: var(--accent); }
 
 /* Language switcher: a way out, not a headline. Small, at the end of the top row. */
 nav.lang { float: right; margin: .25rem 0 0 1rem; font-size: .85rem; color: var(--muted); }
@@ -123,6 +131,49 @@ ul.msgs strong { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, mon
 ul.msgs.errors strong { color: var(--err); }
 ul.msgs.warnings strong { color: var(--gold); }
 .hint { color: var(--muted); font-size: .9em; }
+
+/* Submit page: one field per line, the hint under its input. No script: the browser's own
+   "required" and the service's answer page do the talking. */
+form.submit {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: .4rem 1.2rem .8rem;
+  margin: 1.2rem 0;
+}
+form.submit label { display: block; font-weight: 600; margin-bottom: .2rem; }
+form.submit input { max-width: 100%; font: inherit; }
+/* The edge of a field is what shows that it is one, so it takes a tone that reads (3:1 and more). */
+form.submit input[type="text"] {
+  width: 22rem;
+  padding: .35rem .5rem;
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+}
+form.submit .hint { display: block; margin-top: .2rem; }
+form.submit button {
+  font: inherit;
+  font-weight: 600;
+  padding: .5rem 1.2rem;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--bg);
+  cursor: pointer;
+}
+/* The service's answer. It repeats a team name and file names, so it wraps like .checked. */
+.answer {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: .4rem 1.2rem;
+  margin: 1.2rem 0;
+  overflow-wrap: anywhere;
+}
+.answer.ok { border-color: var(--accent); }
+.answer.bad { border-color: var(--err); }
 
 /* Names wrap at every width, so one long file name cannot push the scores out of view. */
 td.name { white-space: normal; overflow-wrap: anywhere; min-width: 7rem; }

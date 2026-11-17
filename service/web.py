@@ -1,0 +1,124 @@
+"""The web process: one address, POST /api/<slug>/submit, answered with a page.
+
+    uv run python -m service.web --state DIR [--port 8772]
+
+It listens on 127.0.0.1 only; Caddy stands in front of it and serves everything else as files.
+It holds no key and needs no way out (DEVELOPMENT_PLAN.md §15.5.3). It writes no access log: the
+privacy text says none is kept, so not here either.
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import rules
+import sitelib
+
+from service.app import App
+from service.store import Store
+
+SUBMIT = re.compile(r"/api/([a-z0-9]+)/submit")
+# How much of a body is read at most. Up to BODY_MAX it is kept; above that it is read and thrown
+# away, so that the sender gets a page; above this the line is closed without reading.
+DRAIN_MAX = 8_000_000
+
+# The answer page loads the stylesheet and nothing else. Sent from here, so the page is locked
+# down the same way behind Caddy and on a developer's machine.
+HEADERS = {
+    "Content-Type": "text/html; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "Content-Security-Policy": (
+        "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; "
+        "frame-ancestors 'none'"
+    ),
+}
+
+
+def make_handler(app: App, base: type[BaseHTTPRequestHandler] = BaseHTTPRequestHandler):
+    class Handler(base):
+        server_version = "compete"
+        sys_version = ""
+        # A client that sends nothing more is let go; without this one slow upload holds a thread.
+        timeout = 30
+
+        def log_message(self, format, *args):  # noqa: A002
+            pass
+
+        def plain(self, status: int, extra: dict[str, str] | None = None) -> None:
+            self.send_response(status)
+            for name, value in {"Content-Length": "0", "Cache-Control": "no-store", **(extra or {})}.items():
+                self.send_header(name, value)
+            self.end_headers()
+
+        def do_POST(self):  # noqa: N802
+            # One request per connection, and its body is always read to the end (up to
+            # DRAIN_MAX): what is left unread would be taken for the next request, and a sender
+            # that is cut off mid-upload sees a broken line instead of the answer.
+            self.close_connection = True
+            found = SUBMIT.fullmatch(self.path)
+            length = self.headers.get("Content-Length", "")
+            if not length.isdigit():
+                return self.plain(411, {"Connection": "close"})
+            size = int(length)
+            if size > DRAIN_MAX:
+                return self.plain(413, {"Connection": "close"})
+            keep = found is not None and size <= rules.BODY_MAX
+            chunks, left = [], size
+            while left > 0:
+                chunk = self.rfile.read(min(left, 65536))
+                if not chunk:
+                    return self.plain(400, {"Connection": "close"})
+                left -= len(chunk)
+                if keep:
+                    chunks.append(chunk)
+            if found is None:
+                return self.plain(404, {"Connection": "close"})
+            if keep:
+                response = app.submit(found.group(1), self.headers.get("Content-Type", ""), b"".join(chunks))
+            else:
+                response = app.too_large(found.group(1))
+            if response is None:
+                return self.plain(404, {"Connection": "close"})
+            data = response.html.encode("utf-8")
+            self.send_response(response.status)
+            for name, value in {**HEADERS, "Content-Length": str(len(data)), "Connection": "close"}.items():
+                self.send_header(name, value)
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_GET(self):  # noqa: N802
+            if base is not BaseHTTPRequestHandler and not self.path.startswith("/api/"):
+                return super().do_GET()
+            return self.plain(405 if SUBMIT.fullmatch(self.path) else 404, {"Allow": "POST"})
+
+    return Handler
+
+
+def serve(app: App, host: str, port: int) -> ThreadingHTTPServer:
+    server = ThreadingHTTPServer((host, port), make_handler(app))
+    server.daemon_threads = True
+    return server
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    p.add_argument("--state", type=Path, required=True, help="directory for counters, ledger and queue")
+    p.add_argument("--port", type=int, default=8772)
+    args = p.parse_args(argv)
+    app = App(Store(args.state), sitelib.load_site())
+    server = serve(app, "127.0.0.1", args.port)
+    print(f"service.web: 127.0.0.1:{args.port}, state in {args.state}", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

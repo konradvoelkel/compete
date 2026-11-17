@@ -4,6 +4,7 @@
 
 # Built or installed
 dist/
+.dev/
 .build-*/
 .venv/
 node_modules/

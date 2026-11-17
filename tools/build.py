@@ -24,6 +24,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import brand  # noqa: E402
 from sitelib import (  # noqa: E402
     BANNER_CLASS,
     LANG_NAMES,
@@ -37,6 +38,7 @@ from sitelib import (  # noqa: E402
     home_path,
     in_language,
     load_site,
+    mark,
     page,
     t,
 )
@@ -87,8 +89,19 @@ def landing(site: Site, lang: str, competitions: list[dict]) -> str:
         alternates={code: home_path(code) for code in SITE_LANGS},
         title=t(lang, "home.title"),
         description=t(lang, "home.description", course=first["course"]),
-        body=f"<header>\n<h1>{esc(t(lang, 'home.title'))}</h1>\n<p>{course}</p>\n</header>\n" + "\n".join(cards),
+        body=f"<header>\n<h1>{mark()}{esc(t(lang, 'home.title'))}</h1>\n<p>{course}</p>\n</header>\n"
+        + "\n".join(cards),
     )
+
+
+@functools.cache
+def brand_files() -> dict[str, bytes]:
+    """The files of web/brand/, after checking that they are what tools/brand.py writes. Once per
+    process: drawing them takes a moment, and they cannot change in between."""
+    stale = brand.problems()
+    if stale:
+        raise SystemExit("build.py: the brand files are not the generator's output:\n  " + "\n  ".join(stale))
+    return {name: (brand.OUT / name).read_bytes() for name in brand.files()}
 
 
 def legal_page(site: Site, name: str) -> str:
@@ -107,6 +120,7 @@ def assemble(
     ground_truth: dict[str, Path] | None = None,
     submissions: dict[str, Path] | None = None,
     samples: dict[str, Path] | None = None,
+    scores: dict[str, Path] | None = None,
 ) -> tuple[list[str], dict[str, list]]:
     """Write the whole site into the empty directory *out*.
 
@@ -124,6 +138,12 @@ def assemble(
     write("tools/validate.js", (ROOT / "tools" / "validate.js").read_bytes())
     # The browser shell of the validator; the check page loads both (DEVELOPMENT_PLAN.md §18.1).
     write("assets/check.js", (ROOT / "web" / "check.js").read_bytes())
+    # The mark, where sitelib.ICON_LINKS points. /favicon.ico is the one address a browser asks
+    # for unprompted, so it lies at the root.
+    icons = brand_files()
+    write("favicon.ico", icons["favicon.ico"])
+    write("assets/favicon.svg", icons["favicon.svg"])
+    write("assets/apple-touch-icon.png", icons["apple-touch-icon.png"])
 
     results = {}
     meta = []
@@ -136,6 +156,7 @@ def assemble(
             (ground_truth or {}).get(slug),
             (submissions or {}).get(slug),
             (samples or {}).get(slug),
+            (scores or {}).get(slug),
         )
         written.extend(f.relative_to(out).as_posix() for f in files)
 

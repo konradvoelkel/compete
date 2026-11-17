@@ -8,11 +8,17 @@ Usage
 The ground-truth path can also be set via the environment variable ``GROUND_TRUTH_PATH``.
 The hidden labels are git-ignored and never part of the built site.
 
+Two sources feed the leaderboard (DEVELOPMENT_PLAN.md §19): the score table that
+``tools/moderate.py`` writes from the submissions repository (``data/scores.json``), and, as the
+fallback by hand, flat files ``submissions/<name>.csv`` scored right here. A team appears once,
+with its best submission.
+
 Outputs (in ``dist/geomforms1/`` by default)
 --------------------------------------------
 * ``index.html``                   – leaderboard page in the competition's first language
 * ``<lang>/index.html``            – the same page in every further language
 * ``check/index.html``             – the check page, once per language (DEVELOPMENT_PLAN.md §18)
+* ``submit/index.html``            – the submit form, once per language (§19)
 * ``leaderboard.json``             – the same results in machine-readable form
 * ``data/sample_submission.csv``   – the public format example
 
@@ -40,6 +46,7 @@ sys.path.insert(0, str(HERE.parent / "tools"))
 
 from sitelib import (  # noqa: E402
     ROOT,
+    Problem,
     Site,
     check_page,
     check_paths,
@@ -49,7 +56,10 @@ from sitelib import (  # noqa: E402
     home_path,
     in_language,
     load_site,
+    mark,
     page,
+    submit_page,
+    submit_paths,
     t,
 )
 
@@ -92,9 +102,7 @@ Die Labels schreibst du als <code>triangle</code>/<code>square</code> oder als <
 nicht hochgeladen. Oder auf der Kommandozeile (Node.js ≥ 16, ohne Installation):
 <pre>node validate.js deinname.csv --sample sample_submission.csv</pre>
 (<a href="/tools/validate.js" download><code>validate.js</code> herunterladen</a>; seine Meldungen sind englisch)</li>
-<li>Gib die Datei als <code>{slug}/submissions/&lt;deinname&gt;.csv</code> ab.
-Der Dateiname (ohne <code>.csv</code>) steht öffentlich auf der Bestenliste;
-wähle also einen Namen, den du dort lesen möchtest.</li>
+{submit_step}
 </ol>""",
     "en": """<h2>Task</h2>
 <p>Classify each image of the hidden test set ({n_test} images) as
@@ -116,10 +124,27 @@ Labels may be written as <code>triangle</code>/<code>square</code> or <code>0</c
 uploaded. Or on the command line (Node.js ≥ 16, no installation needed):
 <pre>node validate.js yourname.csv --sample sample_submission.csv</pre>
 (<a href="/tools/validate.js" download>download <code>validate.js</code></a>)</li>
-<li>Submit the file as <code>{slug}/submissions/&lt;yourname&gt;.csv</code>.
-The file name (without <code>.csv</code>) is shown publicly on the leaderboard,
-so pick a name you are comfortable seeing there.</li>
+{submit_step}
 </ol>""",
+}
+
+# The last step of TEXT, by language and by whether the submit form is switched on
+# (SUBMIT in site/site.env). Trusted HTML like TEXT.
+SUBMIT_STEP = {
+    "de": {
+        True: """<li><a href="submit/">Gib sie hier ab</a>, zusammen mit einem Teamnamen und deinem Code.
+Der Teamname steht öffentlich auf der Bestenliste;
+wähle also einen Namen, den du dort lesen möchtest.</li>""",
+        False: """<li>Die Abgabe ist noch nicht freigeschaltet. Sobald sie es ist, gibst du die Datei
+hier zusammen mit einem Teamnamen und deinem Code ab.</li>""",
+    },
+    "en": {
+        True: """<li><a href="submit/">Submit it here</a>, together with a team name and your code.
+The team name is shown publicly on the leaderboard,
+so pick a name you are comfortable seeing there.</li>""",
+        False: """<li>Submitting is not open yet. Once it is, you hand in the file
+here, together with a team name and your code.</li>""",
+    },
 }
 
 # Canonical classes; numeric aliases are accepted (0 = triangle, 1 = square).
@@ -127,18 +152,8 @@ CLASSES = ("triangle", "square")
 ALIASES = {"0": "triangle", "1": "square"}
 
 SAMPLE = HERE / "data" / "sample_submission.csv"
-
-
-@dataclass(frozen=True)
-class Problem:
-    """Why a submission was rejected: a key of sitelib.STRINGS plus its numbers, so each page
-    can say it in its own language."""
-
-    key: str
-    params: dict = field(default_factory=dict)
-
-    def text(self, lang: str) -> str:
-        return t(lang, self.key, **self.params)
+# Written by tools/moderate.py, read by build(): one row per scored submission of a team.
+SCORES = HERE / "data" / "scores.json"
 
 
 @dataclass
@@ -150,6 +165,15 @@ class Result:
     macro_f1: float | None = None
     rank: int | None = None
     problems: list[Problem] = field(default_factory=list)
+    # What makes two results the same team: the normalised team name, or the file's own name.
+    team: str = ""
+    # Only for rows of the score table: the submission's id and its commit in the submissions repository.
+    submission: str = ""
+    commit: str = ""
+    size: int = 0
+
+    def __post_init__(self) -> None:
+        self.team = self.team or self.participant
 
     @property
     def valid(self) -> bool:
@@ -265,37 +289,58 @@ def check_public_sample(sample_path: Path, truth: pd.Series) -> None:
         )
 
 
-def score_submission(path: Path, truth: pd.Series) -> Result:
-    res = Result(
-        participant=path.stem,
-        file=path.name,
-        submitted=submission_time(path).isoformat(timespec="seconds"),
-    )
+def sample_ids(sample_path: Path = SAMPLE) -> list[str]:
+    """The test ids, from the public sample submission. They are no secret, so the service can
+    check a file's shape without ever holding a label (DEVELOPMENT_PLAN.md §15.6.1)."""
+    return list(read_label_csv(sample_path)["id"].str.strip())
+
+
+def check_submission(path: Path, ids) -> tuple[pd.Series | None, list[Problem]]:
+    """Everything about a submission that needs no label: readable, the two columns, the ids, the
+    label words. Returns the predictions (id -> class) of a file without problems.
+
+    This is the one definition of "valid" on the Python side. score_submission() uses it with the
+    ground truth's ids, the service with the sample's; tests/test_parity.py holds it against the
+    validator students run.
+    """
     try:
         sub = read_label_csv(path)
     except Exception as exc:  # malformed CSV, encoding problems, empty file, ...
-        res.problems.append(Problem("err.parse", {"detail": type(exc).__name__}))
-        return res
+        return None, [Problem("err.parse", {"detail": type(exc).__name__})]
 
     missing = {"id", "label"} - set(sub.columns)
     if missing:
-        res.problems.append(Problem("err.columns", {"columns": ", ".join(sorted(missing))}))
-        return res
+        return None, [Problem("err.columns", {"columns": ", ".join(sorted(missing))})]
 
     sub["id"] = sub["id"].str.strip()
     sub["label"] = normalize_labels(sub["label"])
 
+    expected = set(ids)
     counts = {
         "err.duplicate": int(sub["id"].duplicated().sum()),
-        "err.missing": len(set(truth.index) - set(sub["id"])),
-        "err.unknown": len(set(sub["id"]) - set(truth.index)),
+        "err.missing": len(expected - set(sub["id"])),
+        "err.unknown": len(set(sub["id"]) - expected),
         "err.label": int((~sub["label"].isin(CLASSES)).sum()),
     }
-    res.problems.extend(Problem(key, {"n": n}) for key, n in counts.items() if n)
+    problems = [Problem(key, {"n": n}) for key, n in counts.items() if n]
+    if problems:
+        return None, problems
+    return sub.set_index("id")["label"], []
+
+
+def score_submission(path: Path, truth: pd.Series, participant: str = "", submitted: str = "") -> Result:
+    """Score one file. *participant* and *submitted* come from the submission's own record where
+    there is one (tools/moderate.py); a flat file is named by its stem and timed by its commit."""
+    res = Result(
+        participant=participant or path.stem,
+        file=path.name,
+        submitted=submitted or submission_time(path).isoformat(timespec="seconds"),
+    )
+    labels, res.problems = check_submission(path, truth.index)
     if res.problems:
         return res
 
-    pred = sub.set_index("id")["label"].reindex(truth.index)
+    pred = labels.reindex(truth.index)
     res.accuracy = float(accuracy_score(truth, pred))
     # zero_division=0: a class that is never predicted scores F1 = 0, without a warning.
     res.macro_f1 = float(f1_score(truth, pred, average="macro", labels=list(CLASSES), zero_division=0))
@@ -319,6 +364,52 @@ def rank(results: list[Result]) -> list[Result]:
         prev, prev_rank = key, r.rank
     invalid = sorted((r for r in results if not r.valid), key=lambda r: r.participant)
     return valid + invalid
+
+
+def for_the_board(results: list[Result]) -> list[Result]:
+    """What a team shows on the page: its best valid submission, and its newest one if that one
+    was rejected, so the reason stays readable (DEVELOPMENT_PLAN.md §4.9). A flat file is a team
+    of its own, so nothing changes for the way by hand."""
+    teams: dict[str, list[Result]] = {}
+    for r in results:
+        teams.setdefault(r.team, []).append(r)
+    shown = []
+    for group in teams.values():
+        valid = [r for r in group if r.valid]
+        if valid:
+            shown.append(min(valid, key=lambda r: (-r.accuracy, -r.macro_f1, r.submitted)))
+        newest = max(group, key=lambda r: r.submitted)
+        if not newest.valid:
+            shown.append(newest)
+    return shown
+
+
+def load_scores(path: Path, n_test: int) -> list[Result]:
+    """The rows of the score table as results. The table was scored elsewhere, so the one thing
+    checked here is that it was scored against a test set of the same size."""
+    if not path.is_file():
+        return []
+    table = json.loads(path.read_text(encoding="utf-8"))
+    if table.get("competition") != COMPETITION["slug"] or table.get("n_test") != n_test:
+        sys.exit(
+            f"[evaluate] {path.name} belongs to {table.get('competition')!r} with {table.get('n_test')} test ids, "
+            f"this is {COMPETITION['slug']!r} with {n_test}.\n  Score again: uv run python tools/moderate.py"
+        )
+    return [
+        Result(
+            participant=row["team"],
+            file="submission.csv",
+            submitted=row["submitted"],
+            accuracy=row["accuracy"],
+            macro_f1=row["macro_f1"],
+            problems=[Problem(p["key"], p["params"]) for p in row["problems"]],
+            team=row["key"],
+            submission=row["id"],
+            commit=row["commit"],
+            size=row["bytes"],
+        )
+        for row in table["scored"]
+    ]
 
 
 # ------------------------------------------------------------------------ HTML
@@ -358,11 +449,11 @@ def render_page(results: list[Result], n_test: int, site: Site, lang: str) -> st
     invalid_html = ""
     if invalid:
         rows = "\n".join(
-            f'<tr><td class="name">{esc(r.file)}</td><td class="when">{esc(fmt_time(r.submitted, lang))}</td>'
+            f'<tr><td class="name">{esc(r.participant)}</td><td class="when">{esc(fmt_time(r.submitted, lang))}</td>'
             f'<td class="err">{esc("; ".join(p.text(lang) for p in r.problems))}</td></tr>'
             for r in invalid
         )
-        head = th("col.file") + th("col.submitted", "when") + th("col.problem")
+        head = th("col.name") + th("col.submitted", "when") + th("col.problem")
         invalid_html = (
             f"<h2>{esc(t(lang, 'rejected.heading'))}</h2>"
             f'<div class="card"><table><thead><tr>{head}</tr></thead><tbody>\n{rows}\n</tbody></table></div>'
@@ -373,7 +464,7 @@ def render_page(results: list[Result], n_test: int, site: Site, lang: str) -> st
 
     body = f"""<header>
 <p><a href="{home_path(lang)}">{esc(site.host)}</a> / {esc(c["slug"])}</p>
-<h1>{esc(c["title"][lang])}</h1>
+<h1>{mark()}{esc(c["title"][lang])}</h1>
 <p>{in_language(c["course"], c["course_lang"], lang)}</p>
 </header>
 
@@ -381,7 +472,7 @@ def render_page(results: list[Result], n_test: int, site: Site, lang: str) -> st
 {board}
 {invalid_html}
 
-{TEXT[lang].format(n_test=n_test, slug=esc(c["slug"]))}"""
+{TEXT[lang].format(n_test=n_test, slug=esc(c["slug"]), submit_step=SUBMIT_STEP[lang][site.submit])}"""
 
     return page(
         site,
@@ -404,8 +495,10 @@ def build(
     ground_truth: Path | None = None,
     submissions: Path | None = None,
     sample: Path | None = None,
+    scores: Path | None = None,
 ) -> tuple[list[Result], list[Path]]:
-    """Score everything and write this competition's part of the site into *out_dir*.
+    """Score the flat files, read the score table, and write this competition's part of the site
+    into *out_dir*.
 
     Returns the ranked results and the files written.
     """
@@ -413,7 +506,8 @@ def build(
     sample = sample or SAMPLE
     check_public_sample(sample, truth)
     files = sorted((submissions or HERE / "submissions").glob("*.csv"))
-    results = rank([score_submission(f, truth) for f in files])
+    scored = [score_submission(f, truth) for f in files] + load_scores(scores or SCORES, len(truth))
+    results = rank(for_the_board(scored))
 
     written = []
     slug = COMPETITION["slug"]
@@ -431,6 +525,12 @@ def build(
             check_page(site, competition=COMPETITION, lang=lang, n_test=len(truth), sample_url=sample_url),
             encoding="utf-8",
         )
+        written.append(target)
+
+    for lang, path in submit_paths(slug, COMPETITION["languages"]).items() if site.submit else ():
+        target = out_dir / path.removeprefix(f"/{slug}/") / "index.html"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(submit_page(site, competition=COMPETITION, lang=lang), encoding="utf-8")
         written.append(target)
 
     board = out_dir / "leaderboard.json"

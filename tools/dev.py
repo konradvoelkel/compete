@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+"""The whole submission path on this machine, to try it by hand.
+
+    uv run python tools/dev.py serve       then open http://127.0.0.1:8772/geomforms1/submit/
+    uv run python tools/dev.py moderate    score what came in and rebuild the pages (--prune to discard)
+    uv run python tools/dev.py reset       forget everything under .dev/
+
+Everything lives under .dev/ (git-ignored): a bare repository that stands in for the submissions
+repository at GitHub, the worker's clone and the moderation's clone of it, the service's state,
+the score table and the built pages. Nothing leaves the machine and nothing in the repository
+changes -- in particular not geomforms1/data/scores.json.
+
+`serve` is one process that plays three parts: Caddy (the pages as files, with the headers the
+role sends), the web process (the form's address) and, after every accepted submission, the
+worker. In production these are three (DEVELOPMENT_PLAN.md §19.5).
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import shutil
+import subprocess
+import sys
+from dataclasses import dataclass, field, replace
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tools"))
+
+import build as site_build  # noqa: E402
+import moderate as moderation  # noqa: E402
+import sitelib  # noqa: E402
+
+from service import worker  # noqa: E402
+from service.app import App, utc_now  # noqa: E402
+from service.store import Store  # noqa: E402
+from service.web import make_handler  # noqa: E402
+
+DEV = ROOT / ".dev"
+BRANCH = "submissions"
+PORT = 8772
+
+# What the role `compete` sends, per address (the server repository is the authority; this is its
+# mirror for a local try). Script only on the check pages, a form target only on the submit pages.
+NARROW = (
+    "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+)
+CHECK = NARROW.replace("default-src 'none';", "default-src 'none'; script-src 'self'; connect-src 'self';")
+SUBMIT = NARROW.replace("form-action 'none'", "form-action 'self'")
+SPECIAL = re.compile(r"/[^/]+(?:/[^/]+)?/(check|submit)/")
+
+
+def csp_for(path: str) -> str:
+    found = SPECIAL.fullmatch(path.split("?")[0])
+    return {None: NARROW, "check": CHECK, "submit": SUBMIT}[found.group(1) if found else None]
+
+
+@dataclass
+class Stack:
+    """Everything the path needs, under one directory. tools/dev.py uses .dev/, and
+    tests/test_workflow.py a temporary one with its own labels and clock."""
+
+    base: Path
+    site: sitelib.Site
+    sources: dict = field(default_factory=dict)  # further sources for the build, e.g. ground_truth
+    now: object = utc_now
+
+    def __post_init__(self) -> None:
+        # Trying the path means having the form, whatever site.env says about the live site.
+        self.site = replace(self.site, submit=True)
+        self.base.mkdir(parents=True, exist_ok=True)
+        self.remote = self.base / "submissions.git"
+        self.dist = self.base / "dist"
+        self.store = Store(self.base / "state")
+        if not self.remote.is_dir():
+            subprocess.run(["git", "init", "--quiet", "--bare", str(self.remote)], check=True)
+
+    def scores(self, slug: str) -> Path:
+        return self.base / f"scores-{slug}.json"
+
+    def truth(self, slug: str) -> Path:
+        given = (self.sources.get("ground_truth") or {}).get(slug)
+        return given or site_build.load_competition(slug).default_ground_truth()
+
+    def rebuild(self) -> None:
+        tables = {slug: self.scores(slug) for slug in site_build.COMPETITIONS}
+        site_build.build(self.dist, self.site, **{**self.sources, "scores": tables})
+
+    def work(self) -> list[str]:
+        """The worker's turn: queue -> commits -> push."""
+        return worker.run(self.store.queue, self.base / "worker-clone", str(self.remote), BRANCH)
+
+    def server(self, port: int = 0, work_after_submit: bool = True) -> ThreadingHTTPServer:
+        """One process in three parts: the files with the role's headers, the web process, and
+        (if asked) the worker right behind every accepted submission."""
+        stack = self
+
+        class DevApp(App):
+            def submit(self, slug, content_type, body):
+                response = super().submit(slug, content_type, body)
+                if work_after_submit and response is not None and response.status == 200:
+                    stack.work()
+                return response
+
+        class Files(SimpleHTTPRequestHandler):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, directory=str(stack.dist), **kwargs)
+
+            def end_headers(self):
+                self.send_header("Content-Security-Policy", csp_for(self.path))
+                self.send_header("Cache-Control", "no-cache")
+                super().end_headers()
+
+        app = DevApp(self.store, self.site, now=self.now)
+        server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(app, base=Files))
+        server.daemon_threads = True
+        return server
+
+    def moderate(self, prune: bool = False) -> dict[str, tuple[list[dict], list[dict]]]:
+        """Pull what the worker pushed, score it, write the tables, rebuild the pages."""
+        clone = self.base / "moderation-clone"
+        if not clone.is_dir():
+            subprocess.run(["git", "clone", "--quiet", "--branch", BRANCH, str(self.remote), str(clone)], check=True)
+        else:
+            moderation.git(clone, "pull", "--quiet", "--ff-only")
+        outcome = {}
+        for slug in site_build.COMPETITIONS:
+            rows, dropped = moderation.moderate(clone, slug, self.truth(slug), self.scores(slug), prune=prune)
+            outcome[slug] = (rows, dropped)
+            if prune and dropped:
+                # In production this step has no channel yet (TODO.md): here the service's ledger
+                # learns that what was discarded no longer counts against the limits.
+                self.store.forget([row["id"] for row in dropped])
+        self.rebuild()
+        return outcome
+
+
+def serve(port: int) -> int:
+    stack = Stack(DEV, sitelib.load_site())
+    stack.rebuild()
+    server = stack.server(port)
+    print(f"dev.py: http://127.0.0.1:{port}/geomforms1/submit/   (Ctrl-C ends it)", flush=True)
+    print("dev.py: after submitting, in a second terminal:  uv run python tools/dev.py moderate", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
+def moderate(prune: bool) -> int:
+    stack = Stack(DEV, sitelib.load_site())
+    arrived = subprocess.run(
+        ["git", "-C", str(stack.remote), "rev-parse", "--verify", "--quiet", f"refs/heads/{BRANCH}"],
+        capture_output=True,
+    )
+    if arrived.returncode:
+        raise SystemExit("dev.py: no submission has arrived yet; start with `serve` and submit something")
+    for slug, (rows, dropped) in stack.moderate(prune).items():
+        moderation.report(slug, rows, dropped, prune)
+    print(f"dev.py: pages rebuilt; reload http://127.0.0.1:{PORT}/geomforms1/", flush=True)
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    sub = p.add_subparsers(dest="command", required=True)
+    sub.add_parser("serve").add_argument("--port", type=int, default=PORT)
+    sub.add_parser("moderate").add_argument("--prune", action="store_true")
+    sub.add_parser("reset")
+    args = p.parse_args(argv)
+    if args.command == "serve":
+        return serve(args.port)
+    if args.command == "moderate":
+        return moderate(args.prune)
+    shutil.rmtree(DEV, ignore_errors=True)
+    print("dev.py: .dev/ is gone")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

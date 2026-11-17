@@ -1653,3 +1653,130 @@ Entscheidungen, die beim Bauen fielen; Sitzung, soweit nicht anders vermerkt.
   jetzt dieselben 25 Fälle zweimal — einmal über das CLI, einmal über den Kern als Bibliothek — und
   verlangt gleiche Urteile **und** gleichen Wortlaut.
 
+
+## §19 Der Abgabeweg, erster Bau (2026-11-17)
+
+**Konrad, 2026-11-17:** „man kann ja noch nichts abgeben. bastel das bitte ein, ich will es
+testen.“ Dazu: Es soll Integrationstests geben, in denen jemand einreicht und man sieht, dass der
+Ablauf funktioniert. Das ist die Freigabe für Schritt 1 aus §11, und nur für ihn.
+
+### §19.1 Was gebaut ist
+
+Variante A aus §15.2 (Teamname, CSV, Code), von der Seite bis zur Bestenliste, **lokal lauffähig
+und nicht live**. Die Teile, in der Reihenfolge einer Abgabe:
+
+| Teil | Datei | Wo es läuft |
+|---|---|---|
+| Formularseite je Sprache, ohne Skript | `sitelib.submit_page()`, gebaut nach `/<slug>/submit/` | `dist/`, also Caddy |
+| Annahme: Formular lesen, zählen, prüfen, einreihen | `service/web.py`, `service/app.py` | Web-Prozess auf dem Server |
+| Zähler, Hauptbuch, Warteschlange | `service/store.py` (SQLite und ein Verzeichnis) | Zustand des Web-Prozesses |
+| Ein Commit je Abgabe, Push | `service/worker.py` | Worker auf dem Server, hält den Schlüssel |
+| Bewerten, Verwerfen, Punktetabelle | `tools/moderate.py` | bei Konrad, mit den Labels |
+| Bestenliste aus der Tabelle | `evaluate.load_scores()`, `for_the_board()` | Bau, bei Konrad |
+| Alles zusammen zum Ausprobieren | `tools/dev.py` | lokal, unter `.dev/` |
+
+Die Zahlen aller Regeln stehen einmal, in `tools/rules.py`; die Seite druckt sie von dort, der
+Dienst hält sie von dort ein, und ein Test verbietet Ziffern in den Regelsätzen des Katalogs.
+
+### §19.2 Die Reihenfolge einer Annahme ist die Regel, was zählt
+
+1. Formular lesen. Was kein Formular ist: 400, zählt gegen niemanden.
+2. Teamname normalisieren (§4.1). Ungültig: 422, zählt gegen niemanden, weil es niemanden gibt.
+3. Einen der zehn Versuche des Teams buchen, oder 429.
+4. Deckel und Form der CSV prüfen. Abgelehnt: 422, der Versuch bleibt gebucht (§4.2). Geprüft
+   wird mit `check_submission()` aus `evaluate.py`, gegen die öffentlichen IDs der
+   Beispielabgabe: derselbe Code wie beim Bewerten, kein eigener Parser (§2, §13.6), und der
+   Dienst sieht nie ein Label. Alles, was falsch ist, wird auf einmal gemeldet.
+5. Platz im Wettbewerb buchen: die 500 des Tages (429), die 1000 und die Bytes (507, der
+   Error-State aus §4.10). Abgelehnt: der Versuch wird zurückgegeben, es liegt nicht an der Datei.
+6. In die Warteschlange, mit einem `rename`.
+
+Schritt 3 und Schritt 5 sind je eine Transaktion. Ein Test schickt 25 Anfragen zugleich und zählt;
+gegengeprobt mit einem Zähler, der erst prüft und dann zählt, und der Test scheitert.
+
+### §19.3 Was die Sitzung dabei festgelegt hat
+
+Nichts davon hat Konrad entschieden. Jeder Punkt lässt sich kippen; wo es teuer würde, steht es.
+
+- **Eine Abgabe ist ein Verzeichnis:** `<slug>/submissions/<team key>/<id>/`. §3 zeigte ein
+  Verzeichnis je Team; damit ein Team fünf Abgaben halten kann (§4.9) und Verwerfen ein Commit
+  ist, der Dateien löscht (§15.3), braucht jede ihr eigenes. Die Kennung ist die Annahmezeit plus
+  sechs Hex-Zeichen, sortiert also nach Zeit. **Teuer zu ändern, sobald das Depot Abgaben hat.**
+- **Die Bestenliste zeigt jedes Team einmal**, mit seiner besten Abgabe. Ist die neuste eines
+  Teams abgelehnt, steht sie zusätzlich unter „Abgelehnte Abgaben“, damit der Grund lesbar bleibt.
+- **Pflicht sind Teamname und `submission.csv`.** Code, `UMGEBUNG.md` und `margins.csv` werden
+  angenommen und gedeckelt, aber nicht verlangt; die Seite sagt, dass die Gewinnerprüfung den Code
+  braucht. `margins.csv` wird nur auf Größe und Text geprüft, nicht auf ihr Format.
+- **Die Punktetabelle ist `<slug>/data/scores.json` in diesem Depot** und wird committet: Sie ist
+  die veröffentlichte Bestenliste samt Commit-Hash, kein Geheimnis, und macht den Bau
+  nachvollziehbar. Der Bau liest sie zusätzlich zu flachen Dateien in `submissions/` (der Weg von
+  Hand aus §15.5.4 bleibt) und braucht die Labels weiter für die Zahl der Testbilder und die
+  Sperren. Die volle Trennung aus §3.1 (Bau ganz ohne Labels) ist das nicht.
+- **Offene Punkte aus §14, wie vorgeschlagen genommen:** Berliner Tag (4), Reserve 500/550 MB
+  (15), Teamnamen ohne Passwort samt Normalisierung (9), Tageskontingent als einzige Schranke für
+  Unbewertetes (17). Zum Tor für `/mod` (5) war nichts zu wählen: Es gibt keine Oberfläche, die
+  Moderation ist ein Kommando.
+- **Keine neue Abhängigkeit.** `cgi` gibt es seit Python 3.13 nicht mehr; statt eines Pakets liest
+  ein eigener, enger Leser das Formular (`service/multipart.py`, 70 Zeilen): ganzer, vorab
+  gedeckelter Körper, jeder Teil Byte für Byte, kein Vorspann, keine Transferkodierung. Gegen ihn
+  stehen ein Browser (Chromium, von Hand am 2026-11-17) und `curl` als Schreiber, die niemand hier
+  geschrieben hat. Der Web-Prozess ist `http.server` aus der Standardbibliothek hinter Caddy.
+- **Die Antwort ist eine Seite, keine Weiterleitung.** Ein Neuladen schickt das Formular noch
+  einmal; der Browser fragt vorher nach. Dafür braucht die Antwort keinen gespeicherten Zustand.
+
+### §19.4 Was nicht gebaut ist
+
+- **Der Rückweg vom Verwerfen zum Zähler.** Die Moderation verwirft bei Konrad, das Hauptbuch des
+  Dienstes liegt auf dem Server und erfährt davon nichts. `Store.forget()` gibt es, einen Kanal
+  dorthin nicht. Bis dahin zählt der Dienst alles, was er je angenommen hat: Er läuft also zu früh
+  in den Error-State, nie zu spät. Für einen Kurs dauert das Wochen, nicht Tage; es steht in
+  `TODO.md`.
+- **Die Zählgrenze 1000 und die Platzgrenze als Verwerf-Auslöser** (§4, §4.7). Verworfen wird nur
+  nach dem Deckel je Team (§4.9).
+- **Die Moderationsoberfläche** (§6), der statische Prüfer (§7), Variante B mit Pyodide (§15.2),
+  das Grandfathering (§17).
+- **Die neuen Absätze im Datenschutztext** (§13.3). Sie gehören zum selben Tag wie der erste echte
+  Lauf, nicht zu diesem Stand.
+
+### §19.5 Was für den Betrieb fehlt, jedes mit Konrads Wort
+
+Nichts davon hat diese Sitzung angefasst.
+
+- Das Depot `compete-submissions` (§15.5.2), ein Deploy-Key mit Schreibrecht, das Ruleset auf
+  `main`. Der Worker legt beim ersten Lauf den Zweig `submissions` an, mit einer `.gitignore`
+  gegen `ground_truth.csv`.
+- In der Rolle `compete`: Dienstnutzer und Zustandsverzeichnis; der Web-Prozess ohne Netz, der
+  Worker als oneshot an einer `.path`-Einheit über `queue/`, mit dem Schlüssel (§15.5.3); Caddy
+  reicht `POST /api/*` an `127.0.0.1` durch, mit einer Körpergrenze knapp über `rules.BODY_MAX`.
+- **Ein dritter CSP-Matcher:** `form-action 'self'` nur für `/*/submit/` und `/*/*/submit/`,
+  sonst wie die enge Zeile. `tools/dev.py` spiegelt alle drei Zeilen (`csp_for`), und die zwei
+  Tests aus §18.2 gelten jetzt für beide Sonderseiten: nur mit Schrägstrich verlinkt, nie tiefer
+  als zwei Ebenen. Die Antwortseiten des Dienstes bringen ihre Kopfzeilen selbst mit.
+- Der Dienst braucht auf dem Server Python 3.13 mit pandas und scikit-learn, weil die
+  Formatprüfung der Code des Evaluators ist und der beides oben importiert. scikit-learn ließe
+  sich dort herausnehmen (später Import), pandas nicht ohne eine zweite Definition von „gültig“.
+- Ein Skript, das den Dienst ausliefert (`site/deploy.sh` kennt nur `dist/`).
+
+### §19.6 Wie es geprüft ist
+
+`tests/test_service.py` hält jede Regel einmal in der Richtung, in der sie ablehnen muss.
+`tests/test_workflow.py` geht den Weg von außen: Seite über HTTP holen, das Formular lesen, das
+auf ihr steht, genau dieses abschicken, der Worker pusht in ein echtes (nacktes) Depot, die
+Moderation klont und bewertet, und die neu gebaute Seite zeigt das Team mit seiner Zahl. Dazu der
+Fall, in dem zwei schreiben: Die Moderation pusht ihren Verwerf-Commit auf den Zweig, auf den der
+Worker pusht, und die nächste Abgabe muss trotzdem ankommen.
+
+### §19.7 Der Schalter: ohne `SUBMIT=1` baut die Seite kein Formular
+
+**Sitzung.** `site/site.env` kennt `SUBMIT`; nur der Wert `1` baut die Abgabeseiten und den Satz,
+der auf sie zeigt. Ohne ihn hat der Baum keine Formularseite, keine Seite verlinkt eine, und die
+Wettbewerbsseite sagt, die Abgabe sei noch nicht freigeschaltet. Dieselbe Haltung wie bei der
+Vorschau (§1.7): Die sichere Fassung ist die Vorgabe.
+
+Der Grund ist `site/deploy.sh`: Es liefert den ganzen Baum. Ohne Schalter hätte der nächste
+Deploy aus irgendeinem anderen Anlass ein Formular online gestellt, das an einen Dienst schickt,
+den es noch nicht gibt, unter einer CSP, die das Abschicken verbietet. `tools/dev.py` schaltet
+für sich ein, unabhängig von `site.env`; ein Test hält fest, dass die Datei im Depot aus ist.
+
+Eingeschaltet wird am selben Tag, an dem der Dienst läuft, die Rolle den dritten Matcher hat und
+der Datenschutztext sagt, was gespeichert wird.

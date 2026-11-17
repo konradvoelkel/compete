@@ -1,8 +1,9 @@
 # compete
 
-Statische Bestenliste im Kaggle-Stil zur Vorlesung „Einführung in Deep Learning“: Studierende geben
+Bestenliste im Kaggle-Stil zur Vorlesung „Einführung in Deep Learning“: Studierende geben
 Vorhersagen als CSV ab, `evaluate.py` wertet sie gegen verborgene Labels aus, die Seite zeigt die
-Rangliste. Läuft unter `compete.konradvoelkel.com`; erster Wettbewerb ist `geomforms1` (Dreiecke
+Rangliste. Die Seite ist statisch; dazu kommt ein kleiner Dienst, der Abgaben annimmt (`service/`,
+lokal lauffähig, noch nicht im Betrieb). Läuft unter `compete.konradvoelkel.com`; erster Wettbewerb ist `geomforms1` (Dreiecke
 gegen Quadrate).
 
 Cross-Projekt-Regeln stehen in `~/files/work/PLAYBOOK.md` (§5 Startliste, §3.10 Deploy). Den Server
@@ -37,6 +38,20 @@ uv run python tools/build.py
 
 ```bash
 uv run python tools/palette.py --check
+```
+
+```bash
+uv run python tools/brand.py --check
+```
+
+Den ganzen Abgabeweg lokal ausprobieren (alles unter `.dev/`, nichts verlässt den Rechner):
+
+```bash
+uv run python tools/dev.py serve
+```
+
+```bash
+uv run python tools/dev.py moderate
 ```
 
 Einmal je Checkout, damit vor jedem Push dasselbe läuft wie in der CI:
@@ -76,6 +91,16 @@ env -u DRY_RUN site/deploy.sh
   `assets/check.js`) liest dort die Datei und zeigt die Meldungen; was gültig ist, entscheidet nur
   der Kern. Hochgeladen wird dabei nichts.
 - `web/style.css`, `texte/*.html` (Rechtstexte als HTML-Fragmente mit `__KONTAKT__`, `__ANSCHRIFT__`).
+- **Der Abgabeweg** (`DEVELOPMENT_PLAN.md` §19) hat vier Teile an drei Orten. `service/web.py` und
+  `service/app.py` nehmen das Formular an, zählen und prüfen; `service/store.py` hält Zähler,
+  Hauptbuch und Warteschlange; `service/worker.py` schreibt je Abgabe einen Commit in das
+  Abgabe-Depot und hält als einziger den Schlüssel. Bewertet wird bei Konrad:
+  `tools/moderate.py` schreibt die Punktetabelle `<slug>/data/scores.json`, aus der der Bau die
+  Bestenliste macht. `tools/dev.py` spielt alle Teile lokal, `tools/rules.py` hält jede Zahl der
+  Regeln.
+- `tools/brand.py` hält die Form des Logos und schreibt `web/brand/` (Favicon in drei Formaten,
+  Logo). Der Bau liefert drei davon aus und bricht ab, wenn das Verzeichnis nicht die Ausgabe des
+  Generators ist; `sitelib.mark()` zeichnet dasselbe Zeichen inline vor zwei Überschriften.
 - `tools/palette.py` hält alle Farben und schreibt die zwei Farbblöcke oben in `web/style.css`.
   `.githooks/pre-push` läuft die Befehle des CI-Workflows.
 
@@ -114,13 +139,30 @@ env -u DRY_RUN site/deploy.sh
    richtige Sprache, gegenseitig gleich.
 9. **Der Build ist deterministisch.** Kein „erzeugt am“ in der Seite; die Abgabezeit ist der letzte
    Commit der Datei, außerhalb von Git die mtime.
-10. **Keine Farbe von Hand ins Stylesheet.** Wer einen Ton ändert oder einen neuen braucht, trägt ihn
+10. **Nichts in `web/brand/` von Hand ändern**, und kein `<style>` in eine SVG-Datei, die die Seite
+    ausliefert: Die eigene CSP blockt es. Form in `tools/brand.py` ändern, Werkzeug laufen lassen.
+    **Keine Farbe von Hand ins Stylesheet.** Wer einen Ton ändert oder einen neuen braucht, trägt ihn
     in `tools/palette.py` ein, mit den Textpaaren, in denen er vorkommt, und lässt das Werkzeug
     schreiben. Ein Test verbietet Hex-Werte und Farbfunktionen im übrigen Stylesheet.
 11. **Ein neuer Schritt im CI-Workflow gehört am selben Tag in `.githooks/pre-push`.**
     `tests/test_hook.py` hält beide gegeneinander.
+12. **Der Dienst sieht nie ein Label, und er bekommt keinen eigenen Parser.** Die Form einer CSV
+    prüft er mit `check_submission()` aus `evaluate.py` gegen die öffentlichen IDs. Wer dort eine
+    Regel ändert, ändert sie für Dienst, Bewertung und (über `tests/test_parity.py`) den Validator.
+13. **Keine Zahl einer Regel in einem Satz.** Deckel und Kontingente stehen in `tools/rules.py`;
+    Seite und Dienst lesen sie dort. Ein Test verbietet Ziffern in den Regelsätzen des Katalogs.
+14. **Prüfen und Zählen sind eine Transaktion** (`service/store.py`). Ein Kontingent, das erst
+    prüft und später zählt, hält unter gleichzeitigen Anfragen nicht; ein Test schickt 25 zugleich.
+15. **`SUBMIT=1` in `site/site.env` erst, wenn der Dienst läuft.** Ohne den Schalter baut die Seite
+    kein Formular. Eingeschaltet wird am selben Tag wie der dritte CSP-Matcher der Rolle
+    (`form-action 'self'` nur auf `/*/submit/`) und die neuen Absätze im Datenschutztext. Für die
+    Formularseiten gilt dasselbe wie für die Prüfseiten: nur mit Schrägstrich verlinken, nie
+    tiefer als zwei Ebenen, eingetragen in `FORM_PAGES` in `tests/test_build.py`.
+16. **Die Bytes einer Abgabe werden nicht angefasst.** Vom Formular bis in den Commit bleibt jede
+    Datei Byte für Byte, auch CRLF; ein Test mit `curl` hält das.
 
 ## Nur lokal, gitignored
 
 `site/deploy.local.env` (trägt `VPS_HOST`; fehlt sie, nachfragen statt raten),
-`geomforms1/data/ground_truth.csv`, `BRANDING.md` (Farbton und sein Stand), dazu die erzeugten `dist/`, `.venv/`, `node_modules/`, `.claude/`.
+`geomforms1/data/ground_truth.csv`, `BRANDING.md` (Farbton und sein Stand), `.dev/` (der lokale
+Probierstand mit seinem Abgabe-Depot), dazu die erzeugten `dist/`, `.venv/`, `node_modules/`, `.claude/`.

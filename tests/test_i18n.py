@@ -51,7 +51,7 @@ def test_competition_texts_have_the_same_shape(ev):
 
     reference = ev.TEXT["en"]
     for lang, text in ev.TEXT.items():
-        assert placeholders(text) == placeholders(reference) == {"n_test", "slug"}, lang
+        assert placeholders(text) == placeholders(reference) == {"n_test", "slug", "submit_step"}, lang
         assert shape(text) == shape(reference), lang
     # What is typed, not translated: the same commands and the same file format everywhere.
     for literal in ("id,label\n0,triangle\n1,square", "--sample sample_submission.csv", "index=False"):
@@ -127,15 +127,16 @@ def test_a_competition_in_one_language(tmp_path, public_site, sources, ev, monke
     build_module.build(out, public_site, **sources)
 
     assert "geomforms1/index.html" in files(out)
-    # One language means one address per page: the competition page and its check page, no
-    # second language level under geomforms1/.
+    # One language means one address per page: the competition page, its check page and its
+    # submit page, no second language level under geomforms1/.
+    own = ("geomforms1/check/index.html", "geomforms1/submit/index.html")
     extra = [
         rel
         for rel in files(out)
-        if rel.startswith("geomforms1/") and rel.count("/") > 1 and "data" not in rel and "check/" not in rel
+        if rel.startswith("geomforms1/") and rel.count("/") > 1 and "data" not in rel and rel not in own
     ]
     assert not extra
-    assert "geomforms1/check/index.html" in files(out)
+    assert set(own) <= set(files(out))
     lang, alternates, text = head(out, "geomforms1/index.html")
     assert (lang, alternates) == (only, {})
     assert 'class="lang"' not in text
@@ -259,3 +260,44 @@ def test_the_browser_shell_has_no_words_of_its_own():
         for key, value in strings.items():
             if len(value) > 12:
                 assert value not in code, (lang, key)
+
+
+def test_the_submit_page_exists_in_both_languages_and_says_its_rules_in_numbers(tmp_path, public_site, sources):
+    """The page prints the numbers the service enforces, from the one place both read
+    (tools/rules.py). A limit typed into a sentence would drift from the limit that is kept."""
+    import rules
+
+    out = tmp_path / "dist"
+    build_module.build(out, public_site, **sources)
+    origin = public_site.origin
+    both = {"de": f"{origin}/geomforms1/submit/", "en": f"{origin}/geomforms1/en/submit/"}
+    for rel, lang in (("geomforms1/submit/index.html", "de"), ("geomforms1/en/submit/index.html", "en")):
+        found_lang, alternates, text = head(out, rel)
+        assert found_lang == lang, rel
+        assert alternates == {**both, "x-default": both[sitelib.X_DEFAULT]}, rel
+        assert f'<input type="hidden" name="lang" value="{lang}">' in text, rel
+        for name in ("team", "submission", "code", "environment", "margins"):
+            assert f'name="{name}"' in text, (rel, name)
+        for key in ("submit.heading", "submit.intro", "submit.team", "submit.send", "rule.name", "rule.later"):
+            assert sitelib.esc(sitelib.STRINGS[lang][key]) in text, (rel, key)
+        quota = sitelib.t(lang, "rule.quota", team=rules.TEAM_PER_DAY, all=rules.ALL_PER_DAY)
+        keep = sitelib.t(lang, "rule.keep", n=rules.KEEP_PER_TEAM, best=rules.KEEP_BEST)
+        assert sitelib.esc(quota) in text and sitelib.esc(keep) in text, rel
+        assert f'maxlength="{rules.TEAM_MAX_LEN}"' in text, rel
+
+
+def test_no_number_of_the_rules_is_typed_into_the_catalogue():
+    """Every sentence about a limit takes its number as a placeholder."""
+    for lang, strings in sitelib.STRINGS.items():
+        for key, value in strings.items():
+            if key.startswith(("rule.", "sub.", "submit.", "result.")):
+                assert not re.search(r"\d", value), (lang, key, value)
+
+
+def test_the_submit_step_exists_in_every_language_open_and_closed(ev):
+    for lang in ev.COMPETITION["languages"]:
+        assert set(ev.SUBMIT_STEP[lang]) == {True, False}
+        assert 'href="submit/"' in ev.SUBMIT_STEP[lang][True] and "href" not in ev.SUBMIT_STEP[lang][False]
+        assert "{submit_step}" in ev.TEXT[lang]
+        for text in ev.SUBMIT_STEP[lang].values():
+            assert text.startswith("<li>") and text.endswith("</li>") and "{" not in text

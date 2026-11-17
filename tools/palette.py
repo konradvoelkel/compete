@@ -36,6 +36,7 @@ LIGHT = {
     "row": (0.97, 0.008, HUE),
     "tint": (GROUND_L, GROUND_C, HUE),
     "accent": (BRAND_L, BRAND_C, HUE),
+    "soft": (BRAND_L_DARK, BRAND_C, HUE),  # the brand's other tone: the triangle behind the podium
     "gold": (0.5, 0.11, GOLD),
     "err": (0.5, 0.16, RED),
 }
@@ -48,6 +49,7 @@ DARK = {
     "row": (0.26, 0.014, HUE),
     "tint": (0.3, 0.04, HUE),
     "accent": (BRAND_L_DARK, BRAND_C, HUE),
+    "soft": (BRAND_L, BRAND_C, HUE),
     "gold": (0.8, 0.12, GOLD),
     "err": (0.76, 0.13, RED),
 }
@@ -68,6 +70,7 @@ PAIRS = [
     ("gold", "row", "rank of a shared first place in an even row"),
     ("err", "card", "rejected submissions, errors on the check page"),
     ("err", "row", "rejected submissions in an even row"),
+    ("bg", "accent", "the button of the submit form"),
 ]
 
 GAMUT_SLACK = 1e-4

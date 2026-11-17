@@ -1,0 +1,235 @@
+"""What happens to one submitted form (DEVELOPMENT_PLAN.md §19.2).
+
+In this order, and the order is the rule about what counts (§4.2):
+
+1. Read the form. What is not a form is refused and counted against nobody.
+2. Take the team name. Without a valid one there is nobody to count against.
+3. Count one attempt of this team today, or refuse: ten a day.
+4. Check the caps and the CSV's shape -- the same check_submission() the scoring uses, against
+   the public ids, never a parser of the service's own (§2, §13.6). A refusal here keeps its count.
+5. Ask the competition for room: today's 500, the 1000, the bytes. A refusal here is not about
+   the file, so the attempt is given back.
+6. Hand the submission to the worker's queue.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import secrets
+import zoneinfo
+from dataclasses import dataclass
+
+import build as site_build
+import rules
+import sitelib
+from sitelib import Problem, Site, t
+
+from service import multipart, teams
+from service.store import Store
+
+
+@dataclass(frozen=True)
+class Response:
+    status: int
+    html: str
+
+
+def utc_now() -> dt.datetime:
+    return dt.datetime.now(dt.UTC)
+
+
+def as_text(data: bytes) -> bool:
+    if b"\0" in data:
+        return False
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError:
+        return False
+    return True
+
+
+def read_code(parts: list[multipart.Part]) -> tuple[dict[str, bytes], list[Problem]]:
+    """The files of code/: flat, a positive list of names, text only, no archives, no weights."""
+    files: dict[str, bytes] = {}
+    problems: list[Problem] = []
+    seen: set[str] = set()
+    for part in parts:
+        name = part.filename
+        shown = name[:60]
+        if (
+            not name
+            or len(name) > rules.CODE_NAME_MAX_LEN
+            or name.startswith(".")
+            or any(ch not in rules.CODE_NAME_CHARS for ch in name)
+        ):
+            problems.append(Problem("sub.code.name", {"name": shown}))
+        elif name.lower().endswith(rules.REFUSED_SUFFIXES):
+            problems.append(Problem("sub.code.type", {"name": shown}))
+        elif name.casefold() in seen:
+            problems.append(Problem("sub.code.twice", {"name": shown}))
+        elif not as_text(part.data):
+            problems.append(Problem("sub.code.binary", {"name": shown}))
+        else:
+            seen.add(name.casefold())
+            files[f"code/{name}"] = part.data
+    if len(parts) > rules.CODE_FILES_MAX:
+        problems.append(Problem("sub.code.count", {"n": rules.CODE_FILES_MAX}))
+    if sum(len(part.data) for part in parts) > rules.CODE_MAX:
+        problems.append(Problem("sub.code.big", {"kb": rules.kb(rules.CODE_MAX)}))
+    return files, problems
+
+
+class App:
+    def __init__(self, store: Store, site: Site, slugs: tuple[str, ...] = site_build.COMPETITIONS, now=utc_now):
+        self.store = store
+        self.site = site
+        self.now = now
+        self.competitions = {slug: site_build.load_competition(slug) for slug in slugs}
+        # The public ids, read once: the service checks shape against them and never holds a label.
+        self.ids = {slug: module.sample_ids() for slug, module in self.competitions.items()}
+        self.zone = zoneinfo.ZoneInfo(rules.DAY_ZONE)
+
+    def too_large(self, slug: str) -> Response | None:
+        """The answer to a body nobody read because it was over the limit. The page language is
+        the competition's first: which one was asked for is inside the body."""
+        module = self.competitions.get(slug)
+        if module is None:
+            return None
+        competition = module.COMPETITION
+        lang = competition["languages"][0]
+        html = sitelib.result_page(
+            self.site,
+            competition=competition,
+            lang=lang,
+            accepted=False,
+            lines=[t(lang, "result.rejected")],
+            problems=[Problem("sub.toolarge", {"kb": rules.kb(rules.BODY_MAX)})],
+        )
+        return Response(413, html)
+
+    def submit(self, slug: str, content_type: str, body: bytes) -> Response | None:
+        """Answer one POST. None for a competition that does not exist."""
+        module = self.competitions.get(slug)
+        if module is None:
+            return None
+        competition = module.COMPETITION
+        lang = competition["languages"][0]
+
+        def answer(status: int, lines: list[str], problems: list[Problem] = (), accepted: bool = False) -> Response:
+            html = sitelib.result_page(
+                self.site, competition=competition, lang=lang, accepted=accepted, lines=lines, problems=problems
+            )
+            return Response(status, html)
+
+        def refuse(status: int, problems: list[Problem], counted: bool = False) -> Response:
+            lines = [t(lang, "result.rejected")]
+            return answer(
+                status,
+                lines + ([t(lang, "result.counted", n=rules.TEAM_PER_DAY)] if counted else []),
+                problems,
+            )
+
+        # 1. the form
+        try:
+            parts = multipart.parse(content_type, body)
+        except multipart.BadRequest:
+            return refuse(400, [Problem("sub.request")])
+        fields: dict[str, list[multipart.Part]] = {}
+        for part in parts:
+            # A file input nothing was chosen in arrives as an empty part with an empty file name.
+            if part.filename != "":
+                fields.setdefault(part.name, []).append(part)
+        asked = [p for p in fields.get("lang", []) if p.filename is None]
+        if asked and asked[-1].data.decode("ascii", "replace") in competition["languages"]:
+            lang = asked[-1].data.decode("ascii")
+
+        known = {"lang", "team", "submission", "code", "environment", "margins"}
+        single = {name: fields.get(name, []) for name in ("team", "submission", "environment", "margins")}
+        if set(fields) - known or any(len(found) > 1 for found in single.values()):
+            return refuse(400, [Problem("sub.request")])
+        team_field = single["team"][0] if single["team"] else None
+        if (
+            team_field is None
+            or team_field.filename is not None
+            or any(p.filename is None for p in fields.get("code", []))
+        ):
+            return refuse(400, [Problem("sub.request")])
+
+        # 2. the team
+        try:
+            raw_team = team_field.data.decode("utf-8")
+        except UnicodeDecodeError:
+            return refuse(400, [Problem("sub.request")])
+        shown, team, problems = teams.normalise(raw_team)
+        if problems:
+            return refuse(422, problems)
+
+        # 3. one of the team's ten
+        received = self.now().astimezone(dt.UTC).replace(microsecond=0)
+        day = received.astimezone(self.zone).date().isoformat()
+        left = self.store.reserve(slug, team, day)
+        if left is None:
+            return refuse(429, [Problem("sub.quota.team", {"n": rules.TEAM_PER_DAY})])
+
+        # 4. caps and shape
+        files: dict[str, bytes] = {}
+        named = (
+            ("submission", "submission.csv", rules.CSV_MAX),
+            ("margins", "margins.csv", rules.MARGINS_MAX),
+            ("environment", "UMGEBUNG.md", rules.ENVIRONMENT_MAX),
+        )
+        for name, stored_as, cap in named:
+            for part in single[name]:
+                if part.filename is None:
+                    problems.append(Problem("sub.request"))
+                elif len(part.data) > cap:
+                    problems.append(Problem("sub.big", {"name": stored_as, "kb": rules.kb(cap)}))
+                elif name != "submission" and not as_text(part.data):
+                    problems.append(Problem("sub.code.binary", {"name": stored_as}))
+                else:
+                    files[stored_as] = part.data
+        if not single["submission"]:
+            problems.append(Problem("sub.csv.missing"))
+        code, code_problems = read_code(fields.get("code", []))
+        files.update(code)
+        problems += code_problems
+
+        sid = f"{received:%Y%m%dT%H%M%SZ}-{secrets.token_hex(3)}"
+        # The CSV is read whenever there is one of a size worth reading, also when something else
+        # is already wrong: whoever submits should see everything at once, not one thing per try.
+        if "submission.csv" in files:
+            staged = self.store.stage(sid, files)
+            problems += module.check_submission(staged / "submission.csv", self.ids[slug])[1]
+        if problems:
+            self.store.discard(sid)
+            return refuse(422, problems, counted=True)
+
+        # 5. room in the competition
+        size = sum(len(data) for data in files.values())
+        refusal = self.store.accept(
+            sid=sid, slug=slug, team=team, shown=shown, received=received.isoformat(), day=day, size=size
+        )
+        if refusal:
+            self.store.discard(sid)
+            self.store.release(slug, team, day)
+            number = {"n": rules.ALL_PER_DAY} if refusal == "sub.quota.day" else {}
+            return refuse(507 if refusal == "sub.full" else 429, [Problem(refusal, number)])
+
+        # 6. the queue
+        self.store.enqueue(
+            sid,
+            {
+                "competition": slug,
+                "id": sid,
+                "team": shown,
+                "key": team,
+                "received": received.isoformat(),
+                "bytes": size,
+                "files": sorted(files),
+            },
+        )
+        lines = [
+            t(lang, "result.accepted", team=shown, time=module.fmt_time(received.isoformat(), lang)),
+            t(lang, "result.left", n=left),
+        ]
+        return answer(200, lines, accepted=True)

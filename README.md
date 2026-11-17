@@ -2,7 +2,8 @@
 
 A static, Kaggle-style CSV leaderboard for *Einführung in Deep Learning* (HHU Düsseldorf).
 Students submit predictions as a CSV file, the evaluator scores them against hidden labels, and
-the site shows the ranking. There is no server-side code: the site is a tree of static files.
+the site shows the ranking. The site itself is a tree of static files. Next to it stands a small
+service that takes submissions; it runs locally and is not in operation yet.
 
 | Path | Purpose |
 |---|---|
@@ -13,6 +14,11 @@ the site shows the ranking. There is no server-side code: the site is a tree of 
 | `web/check.js` | Browser glue of the check page: reads the chosen file, shows the core's messages, uploads nothing |
 | `tools/build.py` | Assembles the site into `dist/` and checks it |
 | `tools/placeholder_data.py` | Placeholder test set until the real one exists |
+| `service/` | The submit service: `web.py`/`app.py` take the form, count and check; `store.py` keeps counters and the queue; `worker.py` commits each submission to the submissions repository |
+| `tools/moderate.py` | Scores the submissions repository against the hidden labels and writes `geomforms1/data/scores.json`, the table the leaderboard is built from |
+| `tools/dev.py` | The whole submission path on one machine, to try it |
+| `tools/rules.py` | Every number of the submission rules; the page prints them, the service enforces them |
+| `tools/brand.py` | Generator of the mark (a podium in front of a scalene triangle): writes `web/brand/`, favicon and logo, from data and the palette |
 | `tools/palette.py` | Source of every colour: writes the colour blocks of `web/style.css`, `--check` holds the text contrasts |
 | `.githooks/pre-push` | Runs what the CI workflow runs, before every push |
 | `web/`, `texte/` | Stylesheet and legal texts |
@@ -58,6 +64,31 @@ node tools/validate.js path/to/submission.csv --sample geomforms1/data/sample_su
 The same check runs in the browser at `/geomforms1/check/` (English: `/geomforms1/en/check/`), without
 Node. These two pages are the only ones that load script; every other page is plain HTML and CSS.
 
+## Submitting
+
+A submission is a form: a team name, `submission.csv`, optionally code, `UMGEBUNG.md` and
+`margins.csv`. The service checks the caps and the file's shape (with the evaluator's own check,
+against the public ids; it never holds a label), counts ten submissions a day per team name and 500
+a day per competition, and queues what it accepts. A worker commits each submission to a
+repository of its own, one commit each. Scoring happens on the owner's machine:
+`tools/moderate.py` writes the score table, and the next build shows each team once, with its best
+submission. `DEVELOPMENT_PLAN.md` §19 has the decisions.
+
+Try the whole path locally; everything stays under `.dev/`:
+
+```bash
+uv run python tools/dev.py serve
+```
+
+Then open `http://127.0.0.1:8772/geomforms1/submit/`, submit, and in a second terminal:
+
+```bash
+uv run python tools/dev.py moderate
+```
+
+The form is built only with `SUBMIT=1` in `site/site.env`. Without it the site says that
+submitting is not open yet, so the built tree can be deployed at any time.
+
 ## The real test set
 
 Replace the two files in `geomforms1/data/`: `ground_truth.csv` (`id,label`; labels `triangle`/`square`
@@ -78,9 +109,9 @@ shared by all pages live in `STRINGS` in `tools/sitelib.py`, a competition's own
 ## Rules of the leaderboard
 
 Labels are `triangle`/`square` or `0`/`1` (0 = triangle). Ranking: accuracy ↓, then macro F1 ↓, then
-earlier submission; equal scores share a rank. The submission time is the time of the last git
-commit touching the file, and the file's mtime outside git. The file name without `.csv` is the
-name shown on the leaderboard.
+earlier submission; equal scores share a rank. A team is listed once, with its best submission;
+the time shown is when the service received it. For a file placed by hand in
+`geomforms1/submissions/<name>.csv` the name is the file name and the time is its last commit.
 
 ## Hosting
 

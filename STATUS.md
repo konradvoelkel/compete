@@ -1,12 +1,11 @@
 # Status
 
-Stand 2026-11-17, nach dem Projektstart und vor dem Einreichdienst. Was es gibt, was davon geprüft
-ist und was nicht. Offene Aufgaben stehen in `TODO.md`, Entscheidungen samt Begründung in
+Stand 2026-11-17: Die Seite ist als Vorschau live, der Abgabeweg ist lokal gebaut und nicht im
+Betrieb. Was es gibt, was davon geprüft ist und was nicht. Offene Aufgaben stehen in `TODO.md`, Entscheidungen samt Begründung in
 `DEVELOPMENT_PLAN.md`, größere Änderungen datiert in `CHANGELOG.md`.
 
-Der Abschnitt „Nicht geprüft“ in `TODO.md` sagt dasselbe wie „Was nicht geprüft ist“ hier. Eines
-von beiden sollte weg — nach deiner Regel (ein TODO enthält offene Aufgaben) wohl das dort. Diese
-Sitzung hat es stehen gelassen, weil parallel eine andere Sitzung in `TODO.md` arbeitet.
+„Nicht geprüft“ in `TODO.md` führt nur, was davon eine Aufgabe ist; die vollständige Liste steht
+hier.
 
 ## Abweichung von Playbook §5.1
 
@@ -17,9 +16,9 @@ Reihenfolge ist also einmal verletzt; die drei Dokumente sind jetzt vollständig
 
 ## Was es gibt
 
-Drei Commits auf `main`, Repo privat auf GitHub (`konradvoelkel/compete`). Entscheidungen
-§1.1–§1.13 (erster Stand) und §2–§18 (Entwurf des Einreichdienstes, nichts davon gebaut; §15.6
-teilt auf, was im Abgabe-Depot liegt und was auf dem Server).
+Repo privat auf GitHub (`konradvoelkel/compete`). Entscheidungen §1.1–§1.13 (erster Stand),
+§2–§17 (Entwurf des Einreichdienstes), §18 (Prüfseite, gebaut und live) und §19 (erster Bau des
+Abgabewegs: was gebaut ist, was die Sitzung dabei festgelegt hat, was für den Betrieb fehlt).
 
 | Teil | Datei | Umfang |
 |---|---|---|
@@ -29,28 +28,56 @@ teilt auf, was im Abgabe-Depot liegt und was auf dem Server).
 | Prüfer, Kern plus Node- und Browser-Schale | `tools/validate.js` | 13 kB |
 | Browser-Schale der Prüfseite | `web/check.js` | 3,6 kB |
 | Platzhalterdaten | `tools/placeholder_data.py` | 1,4 kB |
-| Tests | `tests/test_build.py`, `test_evaluate.py`, `test_i18n.py`, `test_parity.py`, `test_palette.py`, `test_hook.py`, `conftest.py` | |
+| Tests | `tests/test_build.py`, `test_evaluate.py`, `test_i18n.py`, `test_parity.py`, `test_palette.py`, `test_hook.py`, `test_brand.py`, `test_service.py`, `test_workflow.py`, `conftest.py` | |
 | Stylesheet | `web/style.css` | Farbblöcke aus `tools/palette.py` |
 | Farben und ihre Kontraste | `tools/palette.py` | 12 Textpaare je Modus |
 | Pre-push-Hook | `.githooks/pre-push` | dasselbe wie die CI |
+| Logo und Favicon | `tools/brand.py`, `web/brand/` | erzeugt; drei Dateien werden ausgeliefert |
 | Rechtstexte als HTML-Fragmente | `texte/impressum.html`, `texte/datenschutz.html` | Entwürfe |
 | Auslieferung per rsync | `site/deploy.sh`, `site/site.env` | |
 | CI | `.github/workflows/tests.yml` | Lint und Tests |
+| Formularseite und Antwortseite | `sitelib.submit_page()`, `result_page()` | je Sprache, ohne Skript |
+| Annahme einer Abgabe | `service/web.py`, `app.py`, `multipart.py`, `teams.py` | Web-Prozess |
+| Zähler, Hauptbuch, Warteschlange | `service/store.py` | SQLite und ein Verzeichnis |
+| Commit je Abgabe, Push | `service/worker.py` | hält als einziger den Schlüssel |
+| Bewerten, Verwerfen, Punktetabelle | `tools/moderate.py` | bei Konrad |
+| Zahlen aller Regeln | `tools/rules.py` | Seite und Dienst lesen dort |
+| Lokaler Probierstand | `tools/dev.py` | unter `.dev/` |
 
-Gebaut werden vierzehn Dateien (`EXPECTED_FILES` in `tests/test_build.py`): Stylesheet, Prüfer,
-Browser-Schale, Startseite deutsch und englisch, `geomforms1` deutsch und englisch, die Prüfseite
-deutsch und englisch, `leaderboard.json`, die öffentliche Beispielabgabe, Impressum, Datenschutz,
-`robots.txt`. Alle vierzehn sind seit dem 2026-11-17 ausgeliefert.
+Gebaut werden siebzehn Dateien, mit `SUBMIT=1` neunzehn (`EXPECTED_FILES` in
+`tests/test_build.py`): Stylesheet, Prüfer, Browser-Schale, drei Bilder des Zeichens (`favicon.ico`,
+`favicon.svg`, `apple-touch-icon.png`), Startseite, `geomforms1` und die Prüfseite je deutsch und
+englisch, `leaderboard.json`, die öffentliche Beispielabgabe, Impressum, Datenschutz, `robots.txt`;
+mit dem Schalter dazu die Abgabeseite deutsch und englisch.
+
+**Ausgeliefert ist der Stand vom Nachmittag des 2026-11-17, vierzehn Dateien.** Der heutige Bau
+weicht davon ab (Zeichen und Favicon, der Satz zur Abgabe, das Stylesheet) und ist nicht
+ausgeliefert.
 
 ## Was geprüft ist
 
-- **139 Tests grün** (`uv run pytest`, 4,6 s, keiner übersprungen, Node vorhanden). Die sechs
-  Testdateien prüfen: Kennzahlen gegen eine unabhängige Nachrechnung ohne gemeinsamen Code;
+- **247 Tests grün** (`uv run pytest`, 22 s, keiner übersprungen, Node und `curl` vorhanden). Die
+  neun Testdateien prüfen: Kennzahlen gegen eine unabhängige Nachrechnung ohne gemeinsamen Code;
   Validator gegen Evaluator an 25 Fällen, mit der Zusicherung, dass der Validator nie eine Datei
   durchlässt, die der Evaluator ablehnt; gleiche Schlüssel, Platzhalter und Struktur in beiden
   Sprachkatalogen; jede Sperre des Builds einmal in der Richtung, in der sie scheitern muss; die
-  Farben des Stylesheets gegen `tools/palette.py`; den Hook gegen den CI-Workflow.
-- **Lint grün** (`uv run ruff check .`, `uv run ruff format --check .`, 18 Dateien).
+  Farben des Stylesheets gegen `tools/palette.py`; den Hook gegen den CI-Workflow; die Dateien
+  des Zeichens gegen ihren Generator; jede Regel des Abgabedienstes in der Richtung, in der sie
+  ablehnt; und den ganzen Abgabeweg über HTTP.
+- **Lint grün** (`uv run ruff check .`, `uv run ruff format --check .`, 32 Dateien).
+- **Der Abgabeweg läuft lokal von der Seite bis zur Bestenliste** (2026-11-17, diese Sitzung).
+  `tests/test_workflow.py` holt die Formularseite über HTTP, schickt das Formular, das darauf
+  steht, lässt den Worker in ein nacktes Depot pushen, die Moderation daraus bewerten und liest
+  das Team von der neu gebauten Seite; einmal mit `curl` als Client. Unter 25 gleichzeitigen
+  Anfragen halten die Kontingente; gegengeprobt mit einem Zähler, der erst prüft und dann zählt.
+  Im Browser (Chromium, `tools/dev.py`): Formular bei 800 und 375 px ohne Überbreite, eine
+  angenommene und zwei abgelehnte Abgaben mit dem Formular-Schreiber des Browsers, danach die
+  Bestenliste. Die Dateien kamen per Skript ins Feld.
+- **Das Zeichen ist erzeugt und gegen seinen Generator gehalten** (2026-11-17). Die Rasterung
+  aller drei ICO-Größen ist Pixel für Pixel gegen eine Zählung ohne gemeinsamen Code verglichen,
+  das PNG-Packen gegen zlib zurückgelesen (Subagent, eigene Tests). Diese Sitzung hat es auf
+  Start- und Wettbewerbsseite hell und dunkel in Chromium gesehen, die Symbolgrößen als
+  vergrößertes Vorschaubild. Im Reiter eines Browsers hat es noch niemand gesehen.
 - **Die Kontraste sind gerechnet und gehalten** (2026-11-17, `tools/palette.py --check`, läuft in
   den Tests): zwölf Textpaare je Modus, alle über 4,5; das knappste ist `accent` auf `bg` im
   Hellmodus mit 5,48. Gerechnet aus den Bytes, die ein Bildschirm zeigt; die Rechnung selbst ist
@@ -71,6 +98,9 @@ deutsch und englisch, `leaderboard.json`, die öffentliche Beispielabgabe, Impre
   Urteil und Wortlaut wie das CLI; beide Sprachen; keine Konsolenmeldung; im Netzmitschnitt nur
   GETs auf die eigene Herkunft, also wird nichts hochgeladen; bei 375 px keine Seitenbreite über
   dem Fenster.
+- **Die Prüfseite hat Konrad geprüft** (2026-11-17, sein Wort: „Prüfseite ist geprüft“). Das war
+  der eine Schritt, den vorher nur Skripte gemacht hatten; mit welchem Browser und Gerät, steht
+  hier nicht.
 - **Der Bau ist deterministisch**: kein „erzeugt am“, ein Neubau ohne neue Abgabe ergibt denselben
   Baum.
 - Angesehen wurde die Seite **nur in Chromium**, lokal über `python3 -m http.server` und
@@ -100,10 +130,15 @@ deutsch und englisch, `leaderboard.json`, die öffentliche Beispielabgabe, Impre
 
 ## Was nicht geprüft ist
 
-- **Niemand hat die Prüfseite je über den echten Dateidialog bedient.** Beide Messungen, hier und
-  auf der Server-Seite, haben die CSV per Skript in das Eingabefeld gelegt. Dass `<input
-  type="file">` mit einer von Hand gewählten Datei dasselbe tut, ist plausibel und ungeprüft; es
-  ist der einzige Schritt der Seite, den ein Mensch machen muss.
+- **Der Abgabeweg lief nie außerhalb dieses Rechners.** Der Web-Prozess stand nie hinter Caddy,
+  der Worker hat nie über SSH nach GitHub gepusht (in allen Tests ist das Abgabe-Depot ein nacktes
+  Depot auf der Platte), `tools/moderate.py` hat nie ein echtes Depot gesehen, und sein Aufruf als
+  Kommando samt `git pull` ist nicht von einem Test gedeckt, nur die Funktion dahinter.
+- **Das Abgabeformular hat niemand über den Dateidialog bedient**, und kein Firefox und kein
+  Safari hat es abgeschickt. Den Formular-Leser (`service/multipart.py`) haben Chromium und `curl`
+  beschrieben, sonst nur der Schreiber der Tests.
+- **Die Regeln des Abgabetexts hat niemand gegengelesen**, auch nicht die sieben Festlegungen der
+  Sitzung in `DEVELOPMENT_PLAN.md` §19.3.
 
 - **Die Kennzahlen auf der Seite sind bedeutungslos.** `geomforms1/data/ground_truth.csv` ist
   Zufall aus `tools/placeholder_data.py` (200 IDs 0–199, Seed 20261117, geschrieben am 2026-11-17).
@@ -125,10 +160,12 @@ deutsch und englisch, `leaderboard.json`, die öffentliche Beispielabgabe, Impre
 
 ## Was es nicht gibt
 
-- **Keinen Einreichdienst.** Der Entwurf steht in `DEVELOPMENT_PLAN.md` §2–§18 und ist nicht
-  gebaut; keine Zeile Dienst-Code existiert. Heute sagt die Seite den Studierenden, sie sollten die
-  Datei als `geomforms1/submissions/<name>.csv` abgeben, ohne zu sagen, wie sie dorthin kommt
-  (`TODO.md`, erster Punkt).
+- **Keinen Einreichdienst im Betrieb.** Gebaut ist er lokal (§19), auf dem Server läuft nichts
+  davon, und `SUBMIT` in `site/site.env` ist aus: Die Seite sagt, die Abgabe sei noch nicht
+  freigeschaltet. Es fehlen (§19.5) das Abgabe-Depot samt Schlüssel, die Einheiten und der dritte
+  CSP-Matcher in der Rolle, ein Skript, das den Dienst ausliefert, und die neuen Absätze im
+  Datenschutztext. Nicht gebaut sind (§19.4) der Rückweg vom Verwerfen zum Zähler des Dienstes,
+  die Moderation als Oberfläche, der statische Prüfer, Variante B und das Grandfathering.
 - **Keinen Prozess auf dem Server.** Die Rolle `compete` ist seit dem 2026-11-17 ausgespielt
   (Server-Repo, `TODO.md` B34) und liefert nur Dateien: Docroot `/srv/compete/www`, kein `log`-Block,
   `X-Robots-Tag noindex`, alles `no-cache`. Seit 16:59 trägt sie zwei CSP-Matcher (B35): die weite
@@ -138,6 +175,7 @@ deutsch und englisch, `leaderboard.json`, die öffentliche Beispielabgabe, Impre
   Container; `basic_auth` kommt im ganzen Server-Repo nicht vor.
 - **Kein Abgabe-Depot.** `compete-submissions` ist beschlossen (§15.5.2), aber nicht angelegt: kein
   Depot, kein Deploy-Key, kein Ruleset auf `main`, kein Geheimnis in `vault.yml`.
+- **Keine Punktetabelle.** `geomforms1/data/scores.json` entsteht mit der ersten echten Auswertung.
 - **Keine Bilder, kein echter Datensatz**, also auch keinen Weg, wie Teilnehmende an die Testbilder
   kommen.
 - **Keine Open-Graph-Karte, kein Favicon, keine `security.txt`, keine `sitemap.xml`**, keine

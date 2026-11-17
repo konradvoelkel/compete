@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 6 55 50" width="55" height="50">
+<style>@media (prefers-color-scheme:dark){.triangle{fill:#6f59a6}.podium{fill:#b39ef2}}</style>
+<path d="M27 6L59 34L4 53Z" class="triangle" fill="#b39ef2"/>
+<path d="M16 56L16 40L28 40L28 28L44 28L44 48L56 48L56 56Z" class="podium" fill="#6f59a6"/>
+</svg>
