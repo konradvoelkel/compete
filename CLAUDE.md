@@ -36,6 +36,16 @@ uv run python tools/build.py
 ```
 
 ```bash
+uv run python tools/palette.py --check
+```
+
+Einmal je Checkout, damit vor jedem Push dasselbe läuft wie in der CI:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+```bash
 python3 -m http.server 8771 --bind 127.0.0.1 -d dist
 ```
 
@@ -66,6 +76,8 @@ env -u DRY_RUN site/deploy.sh
   `assets/check.js`) liest dort die Datei und zeigt die Meldungen; was gültig ist, entscheidet nur
   der Kern. Hochgeladen wird dabei nichts.
 - `web/style.css`, `texte/*.html` (Rechtstexte als HTML-Fragmente mit `__KONTAKT__`, `__ANSCHRIFT__`).
+- `tools/palette.py` hält alle Farben und schreibt die zwei Farbblöcke oben in `web/style.css`.
+  `.githooks/pre-push` läuft die Befehle des CI-Workflows.
 
 ## Was beißt
 
@@ -102,8 +114,13 @@ env -u DRY_RUN site/deploy.sh
    richtige Sprache, gegenseitig gleich.
 9. **Der Build ist deterministisch.** Kein „erzeugt am“ in der Seite; die Abgabezeit ist der letzte
    Commit der Datei, außerhalb von Git die mtime.
+10. **Keine Farbe von Hand ins Stylesheet.** Wer einen Ton ändert oder einen neuen braucht, trägt ihn
+    in `tools/palette.py` ein, mit den Textpaaren, in denen er vorkommt, und lässt das Werkzeug
+    schreiben. Ein Test verbietet Hex-Werte und Farbfunktionen im übrigen Stylesheet.
+11. **Ein neuer Schritt im CI-Workflow gehört am selben Tag in `.githooks/pre-push`.**
+    `tests/test_hook.py` hält beide gegeneinander.
 
 ## Nur lokal, gitignored
 
 `site/deploy.local.env` (trägt `VPS_HOST`; fehlt sie, nachfragen statt raten),
-`geomforms1/data/ground_truth.csv`, dazu die erzeugten `dist/`, `.venv/`, `node_modules/`, `.claude/`.
+`geomforms1/data/ground_truth.csv`, `BRANDING.md` (Farbton und sein Stand), dazu die erzeugten `dist/`, `.venv/`, `node_modules/`, `.claude/`.

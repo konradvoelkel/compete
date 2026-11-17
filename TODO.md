@@ -71,9 +71,6 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   geteilter Link eine nackte Adresse.
 - `favicon`, `/.well-known/security.txt` samt Ausnahme im Caddy-Block, `sitemap.xml` für die
   öffentliche Fassung.
-- Paletten-Generator mit `--check` und `BRANDING.md` (Playbook §3.13). Die Kontraste sind einmal im
-  Browser gemessen, aber nichts hält sie fest.
-- Pre-push-Hook, der dasselbe läuft wie die CI.
 - Eigene 404-Seite in beiden Sprachen. Bisher antwortet der Server mit leerem Körper; die Rolle
   `compete` braucht dann ein `handle_errors` wie bei hainrich2.
 - Englische Fassung von Impressum und Datenschutz, sobald die deutsche freigegeben ist.

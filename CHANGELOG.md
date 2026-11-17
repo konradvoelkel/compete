@@ -2,6 +2,29 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-17: Pre-push-Hook und Paletten-Werkzeug
+
+Zwei Dinge, die bisher nur behauptet waren, hält jetzt etwas fest. An der ausgelieferten Seite
+ändert sich nichts: `web/style.css` ist Byte für Byte geblieben.
+
+- **`.githooks/pre-push`** läuft vor jedem Push dasselbe wie die CI (Lockfile, Lint, Node, Tests),
+  etwa zehn Sekunden. Einrichten einmal je Checkout mit `git config core.hooksPath .githooks`.
+  `tests/test_hook.py` liest die Befehle aus dem Workflow und verlangt jeden im Hook, in derselben
+  Reihenfolge; gegengeprobt, indem eine Zeile im Hook fehlte.
+- **`tools/palette.py`** ist die Quelle der Farben, die zwei Farbblöcke oben im Stylesheet sind
+  seine Ausgabe. `--check` scheitert, wenn die Datei abweicht, ein Textpaar unter 4,5 fällt oder
+  eine Farbe sRGB verlässt, ohne als Ausnahme benannt zu sein. Zwölf Paare je Modus, das knappste
+  ist `accent` auf `bg` im Hellmodus mit 5,48. Die Rechnung ist an den sRGB-Grundfarben und an den
+  Enden der WCAG-Skala geprüft, nicht an eigenen Werten.
+- **Kein Farbwert mehr außerhalb der Tabelle**: Ein Test verlangt, dass im übrigen Stylesheet weder
+  ein Hex-Wert noch eine Farbfunktion steht.
+- **Zwei Töne liegen knapp außerhalb von sRGB**, der helle Grund der Familienregel bei 295° und das
+  Gold im Hellmodus. Beide sind als Ausnahme mit Grund benannt; die Kontraste rechnet das Werkzeug
+  aus den Bytes, die ein Bildschirm zeigt.
+- `BRANDING.md` liegt lokal und gitignored, wie bei den Geschwistern. Der Farbton 295 ist darin
+  weiter als vorläufig geführt.
+- 139 Tests statt 123.
+
 ## 2026-11-17: Abgaben im Browser prüfen
 
 Die Seite sagte den Studierenden, sie sollten ihre CSV mit `node validate.js` im Terminal prüfen.

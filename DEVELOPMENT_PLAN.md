@@ -96,7 +96,9 @@ ein späterer Wettbewerb darf nur eine haben. Sitzung: alles Weitere in diesem A
 
 Sitzung, vorläufig. Farbton 295, den EiDL-Skript, hAInrich2 und `assess` teilen; alle Töne als
 `oklch()` über L und C abgeleitet (Playbook §3.13). Die Cloud-Fassung hatte ein eigenes Blau in Hex.
-Es gibt noch kein `BRANDING.md` und keinen Generator mit `--check`.
+Seit dem 2026-11-17 hält `tools/palette.py` die Töne und schreibt die Farbblöcke in `web/style.css`;
+`--check` läuft in den Tests. `BRANDING.md` liegt lokal und gitignored. Der Farbton selbst bleibt
+vorläufig, bis Konrad ihn bestätigt.
 
 ### §1.10 Lizenz und Versionen
 

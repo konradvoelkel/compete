@@ -29,8 +29,10 @@ teilt auf, was im Abgabe-Depot liegt und was auf dem Server).
 | Prüfer, Kern plus Node- und Browser-Schale | `tools/validate.js` | 13 kB |
 | Browser-Schale der Prüfseite | `web/check.js` | 3,6 kB |
 | Platzhalterdaten | `tools/placeholder_data.py` | 1,4 kB |
-| Tests | `tests/test_build.py`, `test_evaluate.py`, `test_i18n.py`, `test_parity.py`, `conftest.py` | 36 kB |
-| Stylesheet | `web/style.css` | |
+| Tests | `tests/test_build.py`, `test_evaluate.py`, `test_i18n.py`, `test_parity.py`, `test_palette.py`, `test_hook.py`, `conftest.py` | |
+| Stylesheet | `web/style.css` | Farbblöcke aus `tools/palette.py` |
+| Farben und ihre Kontraste | `tools/palette.py` | 12 Textpaare je Modus |
+| Pre-push-Hook | `.githooks/pre-push` | dasselbe wie die CI |
 | Rechtstexte als HTML-Fragmente | `texte/impressum.html`, `texte/datenschutz.html` | Entwürfe |
 | Auslieferung per rsync | `site/deploy.sh`, `site/site.env` | |
 | CI | `.github/workflows/tests.yml` | Lint und Tests |
@@ -42,12 +44,21 @@ deutsch und englisch, `leaderboard.json`, die öffentliche Beispielabgabe, Impre
 
 ## Was geprüft ist
 
-- **123 Tests grün** (`uv run pytest`, 4,8 s, keiner übersprungen, Node vorhanden). Die vier
+- **139 Tests grün** (`uv run pytest`, 4,6 s, keiner übersprungen, Node vorhanden). Die sechs
   Testdateien prüfen: Kennzahlen gegen eine unabhängige Nachrechnung ohne gemeinsamen Code;
   Validator gegen Evaluator an 25 Fällen, mit der Zusicherung, dass der Validator nie eine Datei
   durchlässt, die der Evaluator ablehnt; gleiche Schlüssel, Platzhalter und Struktur in beiden
-  Sprachkatalogen; jede Sperre des Builds einmal in der Richtung, in der sie scheitern muss.
-- **Lint grün** (`uv run ruff check .`, `uv run ruff format --check .`, 15 Dateien).
+  Sprachkatalogen; jede Sperre des Builds einmal in der Richtung, in der sie scheitern muss; die
+  Farben des Stylesheets gegen `tools/palette.py`; den Hook gegen den CI-Workflow.
+- **Lint grün** (`uv run ruff check .`, `uv run ruff format --check .`, 18 Dateien).
+- **Die Kontraste sind gerechnet und gehalten** (2026-11-17, `tools/palette.py --check`, läuft in
+  den Tests): zwölf Textpaare je Modus, alle über 4,5; das knappste ist `accent` auf `bg` im
+  Hellmodus mit 5,48. Gerechnet aus den Bytes, die ein Bildschirm zeigt; die Rechnung selbst ist
+  an den sRGB-Grundfarben geprüft. Zwei Töne liegen knapp außerhalb von sRGB und sind als Ausnahme
+  benannt. Gesehen hat die Farben weiter nur Chromium.
+- **Der Pre-push-Hook läuft dasselbe wie die CI** (2026-11-17): Ein Test liest die Befehle aus dem
+  Workflow und verlangt jeden im Hook. Von Hand gestartet lief er grün; **einen echten Push hat er
+  noch nicht begleitet.**
 - **CI grün** beim ersten Push (Runner-Image `ubuntu-26.04`, Node 24, Actions per SHA).
 - **`EXPECTED_ROWS = 200`** in `tools/validate.js` wird von einem Test gegen die Beispielabgabe
   gehalten, ist also keine zweite, frei driftende Definition der Testsatzgröße.
@@ -105,9 +116,7 @@ deutsch und englisch, `leaderboard.json`, die öffentliche Beispielabgabe, Impre
   nicht gesetzt, also baut nur die Vorschau.
 - **Die deutschen Oberflächentexte hat niemand gegengelesen** (`STRINGS` in `tools/sitelib.py`,
   `TEXT` in `geomforms1/evaluate.py`).
-- **Firefox, Safari und ein echtes Telefon** haben die Seite nicht gesehen. Die Kontraste sind
-  einmal im Browser gemessen, aber nichts hält sie fest (kein Paletten-Generator mit `--check`,
-  kein `BRANDING.md`).
+- **Firefox, Safari und ein echtes Telefon** haben die Seite nicht gesehen.
 - **Der Stand der Cloud-Sitzung ist nicht eins zu eins nachgestellt**: deren acht Testabgaben
   liegen hier nicht vor, die Tests hier sind neu geschrieben.
 - **`hreflang` und Canonical** prüft der Bau gegen die gebauten Seiten, aber kein Crawler hat die
@@ -130,6 +139,6 @@ deutsch und englisch, `leaderboard.json`, die öffentliche Beispielabgabe, Impre
   Depot, kein Deploy-Key, kein Ruleset auf `main`, kein Geheimnis in `vault.yml`.
 - **Keine Bilder, kein echter Datensatz**, also auch keinen Weg, wie Teilnehmende an die Testbilder
   kommen.
-- **Keine Open-Graph-Karte, kein Favicon, keine `security.txt`, keine `sitemap.xml`**, keinen
-  Pre-push-Hook, keine englische Fassung der Rechtstexte, keine Spalte für compete in der
+- **Keine Open-Graph-Karte, kein Favicon, keine `security.txt`, keine `sitemap.xml`**, keine
+  eigene 404-Seite, keine englische Fassung der Rechtstexte, keine Spalte für compete in der
   Audit-Matrix des Playbooks (§4).

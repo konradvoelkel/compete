@@ -14,3 +14,4 @@ __pycache__/
 # Local only
 .claude/
 site/deploy.local.env
+BRANDING.md

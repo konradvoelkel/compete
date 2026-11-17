@@ -13,6 +13,8 @@ the site shows the ranking. There is no server-side code: the site is a tree of 
 | `web/check.js` | Browser glue of the check page: reads the chosen file, shows the core's messages, uploads nothing |
 | `tools/build.py` | Assembles the site into `dist/` and checks it |
 | `tools/placeholder_data.py` | Placeholder test set until the real one exists |
+| `tools/palette.py` | Source of every colour: writes the colour blocks of `web/style.css`, `--check` holds the text contrasts |
+| `.githooks/pre-push` | Runs what the CI workflow runs, before every push |
 | `web/`, `texte/` | Stylesheet and legal texts |
 | `site/` | `site.env` (address, contact, preview switch) and `deploy.sh` (rsync) |
 | `tests/` | Scoring against an independent oracle, validator/evaluator parity, the build gates |
@@ -39,6 +41,12 @@ python3 -m http.server 8771 --bind 127.0.0.1 -d dist
 
 ```bash
 uv run pytest
+```
+
+Once per checkout, so that a push runs lint and tests first:
+
+```bash
+git config core.hooksPath .githooks
 ```
 
 Check a single submission the way a student would:

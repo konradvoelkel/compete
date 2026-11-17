@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Vor jedem Push dasselbe wie .github/workflows/tests.yml: Abhängigkeiten wie im Lockfile, Lint,
+# Node vorhanden, Tests. Etwa zehn Sekunden. tests/test_hook.py hält die Befehle gegen den Workflow.
+#
+#   Einrichten, einmal je Checkout:   git config core.hooksPath .githooks
+#   Überspringen:                     git push --no-verify
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+# Die Tests legen eigene Git-Depots in Temp-Verzeichnissen an (Abgabezeit = letzter Commit).
+# Was Git einem Hook mitgibt, darf dort nicht hineinreichen.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+
+echo "pre-push: Abhängigkeiten wie im Lockfile"
+uv sync --frozen --quiet
+
+echo "pre-push: Lint"
+uv run ruff check .
+uv run ruff format --check .
+
+# tests/test_parity.py überspringt ohne Node, und ein Skip liest sich wie ein Erfolg.
+echo "pre-push: Node"
+node --version
+
+echo "pre-push: Tests"
+uv run pytest
