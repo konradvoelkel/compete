@@ -57,8 +57,9 @@ deutsch und englisch, `leaderboard.json`, die öffentliche Beispielabgabe, Impre
   an den sRGB-Grundfarben geprüft. Zwei Töne liegen knapp außerhalb von sRGB und sind als Ausnahme
   benannt. Gesehen hat die Farben weiter nur Chromium.
 - **Der Pre-push-Hook läuft dasselbe wie die CI** (2026-11-17): Ein Test liest die Befehle aus dem
-  Workflow und verlangt jeden im Hook. Von Hand gestartet lief er grün; **einen echten Push hat er
-  noch nicht begleitet.**
+  Workflow und verlangt jeden im Hook. Er hat am selben Tag den ersten Push begleitet (`cf7736a`,
+  139 Tests), die CI lief danach mit derselben Zahl grün. Er prüft den Arbeitsbaum, nicht die
+  Commits, die hinausgehen: Was nicht committet daneben liegt, läuft mit.
 - **CI grün** beim ersten Push (Runner-Image `ubuntu-26.04`, Node 24, Actions per SHA).
 - **`EXPECTED_ROWS = 200`** in `tools/validate.js` wird von einem Test gegen die Beispielabgabe
   gehalten, ist also keine zweite, frei driftende Definition der Testsatzgröße.
@@ -140,5 +141,6 @@ deutsch und englisch, `leaderboard.json`, die öffentliche Beispielabgabe, Impre
 - **Keine Bilder, kein echter Datensatz**, also auch keinen Weg, wie Teilnehmende an die Testbilder
   kommen.
 - **Keine Open-Graph-Karte, kein Favicon, keine `security.txt`, keine `sitemap.xml`**, keine
-  eigene 404-Seite, keine englische Fassung der Rechtstexte, keine Spalte für compete in der
-  Audit-Matrix des Playbooks (§4).
+  eigene 404-Seite, keine englische Fassung der Rechtstexte, kein `SECURITY.md`, kein
+  Versionsschema mit Tags und keinen Smoke-Test im Browser (Audit-Matrix des Playbooks, §4, Spalte
+  compete seit dem 2026-11-17).

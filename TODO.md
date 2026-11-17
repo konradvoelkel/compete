@@ -78,4 +78,6 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   müsste dann beide Sprachen fahren. Mit der Prüfung im Browser (`DEVELOPMENT_PLAN.md` §18.4) wird
   das dringender: Dort sind die Meldungen sichtbarer Text auf einer deutschen Seite.
 - `hreflang` auch in der `sitemap.xml`, wenn es sie gibt.
-- Spalte für compete in der Audit-Matrix des Playbooks (§4).
+- Was die Audit-Matrix des Playbooks (§4) für compete als fehlend führt und hier sonst nirgends
+  steht: ein Smoke-Test im Browser, der die laufende Seite wiederholt misst (fremde Anfragen,
+  Konsole, Prüfseite), `SECURITY.md`, ein Versionsschema mit Tags.
