@@ -14,6 +14,7 @@ submissions, the hidden labels and working documents cannot ship by being added 
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import functools
 import importlib.util
 import re
@@ -41,6 +42,7 @@ from sitelib import (  # noqa: E402
     load_site,
     mark,
     page,
+    submit_paths,
     t,
 )
 
@@ -51,6 +53,8 @@ LEGAL = {
     "impressum": ("Impressum", "Impressum und Kontakt."),
     "datenschutz": ("Datenschutz", "Welche Daten diese Website verarbeitet."),
 }
+# The terms belong to submitting and exist only with the form (the same switch, SUBMIT).
+TERMS = {"nutzungsbedingungen": ("Nutzungsbedingungen", "Was für eine Abgabe gilt.")}
 
 # Scanned in the *built* pages. The legal texts are HTML fragments, so a marker survives until here.
 PLACEHOLDER = re.compile(r"__[A-Z][A-Z0-9_]*__")
@@ -76,10 +80,15 @@ def landing(site: Site, lang: str, competitions: list[dict]) -> str:
         foreign = shown != lang
         attrs = f' hreflang="{shown}" lang="{shown}"' if foreign else ""
         note = f' <span class="only" lang="{lang}">({esc(t(lang, f"only.{shown}"))})</span>' if foreign else ""
+        actions = [f'<a href="{paths[shown]}#data"{attrs}>{esc(t(lang, "option.data"))}</a>']
+        if site.submit:
+            go = submit_paths(c["slug"], c["languages"])[shown]
+            actions.append(f'<a class="button" href="{go}"{attrs}>{esc(t(lang, "option.submit"))}</a>')
         cards.append(
-            f'<a class="comp" href="{paths[shown]}"{attrs}>'
-            f"<strong>{esc(c['slug'])} · {esc(c['title'][shown])}</strong>{note}"
-            f"<br>{esc(c['summary'][shown])}</a>"
+            f'<div class="comp"><a href="{paths[shown]}"{attrs}>'
+            f"<strong>{esc(c['slug'])} · {esc(c['title'][shown])}</strong></a>{note}"
+            f"<br>{esc(c['summary'][shown])}"
+            f'<p class="actions">{" ".join(actions)}</p></div>'
         )
     first = competitions[0]
     course = in_language(first["course"], first["course_lang"], lang)
@@ -106,8 +115,10 @@ def brand_files() -> dict[str, bytes]:
 
 
 def legal_page(site: Site, name: str) -> str:
-    title, description = LEGAL[name]
+    title, description = (LEGAL | TERMS)[name]
     text = (ROOT / "texte" / f"{name}.html").read_text(encoding="utf-8")
+    day = dt.date.fromisoformat(rules.TERMS_VERSION)
+    text = text.replace("__FASSUNG__", f"{day.day}.{day.month}.{day.year}")
     # What the privacy text says about submitting hangs on the same switch as the form itself:
     # the form and the paragraphs about what it stores go online together or not at all.
     part = ROOT / "texte" / f"datenschutz-abgabe-{'an' if site.submit else 'aus'}.html"
@@ -168,7 +179,7 @@ def assemble(
 
     for lang in SITE_LANGS:
         write(f"{home_path(lang).lstrip('/')}index.html", landing(site, lang, meta))
-    for name in LEGAL:
+    for name in LEGAL | (TERMS if site.submit else {}):
         write(f"{name}/index.html", legal_page(site, name))
     write("robots.txt", "User-agent: *\nDisallow: /\n" if site.staging else "User-agent: *\nAllow: /\n")
     return written, results

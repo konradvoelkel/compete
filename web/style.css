@@ -63,20 +63,34 @@ a { color: var(--accent); }
 nav.lang { float: right; margin: .25rem 0 0 1rem; font-size: .85rem; color: var(--muted); }
 nav.lang [aria-current] { color: var(--fg); font-weight: 600; }
 
-/* Landing page: one card per competition */
-a.comp {
-  display: block;
+/* Landing page: one card per competition, with the two things one comes for */
+.comp {
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 1rem 1.2rem;
   margin: 1rem 0;
-  color: var(--fg);
+}
+.comp .only { color: var(--muted); font-size: .85rem; }
+.comp .actions { margin: .8rem 0 0; }
+.comp .actions a { margin-right: .8rem; }
+
+/* A link that is the next step. Same tones as the button of the form. */
+a.button {
+  display: inline-block;
+  padding: .45rem 1.1rem;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
   text-decoration: none;
 }
-a.comp:hover, a.comp:focus-visible { border-color: var(--accent); }
-a.comp strong { color: var(--accent); }
-a.comp .only { color: var(--muted); font-size: .85rem; }
+
+/* Competition page: get the data, hand in a file. Side by side where there is room. */
+.options { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; margin: 1.2rem 0; }
+.options section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: .2rem 1.2rem .6rem; }
+.options h2 { margin: .8rem 0 .5rem; }
+.options ul { margin: 0; padding-left: 1.2rem; }
 
 /* Leaderboard */
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; }
@@ -153,6 +167,15 @@ form.submit input[type="text"] {
   color: var(--fg);
 }
 form.submit .hint { display: block; margin-top: .2rem; }
+/* The predictions come first and are checked on the spot: the check's own box, without a second
+   frame inside the form's. */
+form.submit #check { background: none; border: 0; border-radius: 0; padding: 0; margin: 0; }
+form.submit #check p { margin: 1em 0; }
+form.submit details { margin: 1rem 0; border-top: 1px solid var(--line); padding-top: .6rem; }
+form.submit summary { cursor: pointer; font-weight: 600; }
+/* The consent: a box and its sentence on one line, the link to the terms under it. */
+form.submit .consent label { display: inline; font-weight: 400; }
+form.submit .consent input { margin-right: .4rem; }
 form.submit button {
   font: inherit;
   font-weight: 600;

@@ -5,49 +5,60 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 
 ## Wartet auf Konrad
 
-1. **Die erste echte Abgabe schicken**, du, über `https://compete.konradvoelkel.com/geomforms1/submit/`.
-   Das Formular ist seit dem 2026-11-17, 22:39 online, der Dienst läuft seit 22:32. Ungeprüft ist
-   bis dahin der zweite Teil des Wegs: Der Worker ist auf dem Server noch nie gelaufen, und der
-   Deploy-Key hat noch nie gepusht. Danach hier auswerten (`tools/moderate.py` gegen einen Klon von
-   `compete-submissions`, Zweig `submissions`), bauen und ausliefern; auch das ist gegen das echte
-   Depot noch nie gelaufen. Bei der Server-Sitzung steht dazu aus, mit deinem Wort dort:
-   `/api/health` in die Wache.
-   Von dir zu lesen und zu entscheiden, jetzt wo es live ist:
-   - **Die neuen Absätze im Datenschutztext** (`texte/datenschutz-abgabe-an.html`), seit 22:39 als
-     Vorschau im Netz und von dir nicht gelesen. Sie sagen zwei
-     Dinge zu, die du dann halten musst: Löschen auf Wunsch auch aus der Versionsgeschichte des
-     Depots, und dass der Zustand des Dienstes mit dem Ende des Wettbewerbs gelöscht wird.
+1. **Den neuen Ablauf ausliefern, dann die erste echte Abgabe schicken.** Gebaut und lokal
+   angesehen ist (`DEVELOPMENT_PLAN.md` §20): zwei Optionen auf der Wettbewerbsseite, die
+   Abgabeseite mit den Vorhersagen zuerst und der Prüfung beim Wählen, Nutzungsbedingungen mit
+   Pflicht-Häkchen. Live ist noch der Stand von 22:39 ohne Häkchen; die Rolle erlaubt den
+   Abgabeseiten seit 23:21 das Skript für die Prüfung. In dieser Reihenfolge, mit deinem Wort:
+   1. **`site/deploy-app.sh` und `site/deploy.sh` unmittelbar nacheinander.** Die neue Seite
+      schickt das Feld `terms`, das der alte Dienst ablehnt, und der neue Dienst verlangt es.
+   2. **Die erste Abgabe**, du, über `https://compete.konradvoelkel.com/geomforms1/submit/`. Der
+      Worker ist auf dem Server noch nie gelaufen, der Deploy-Key hat noch nie gepusht. Danach
+      hier auswerten (`tools/moderate.py` gegen einen Klon von `compete-submissions`, Zweig
+      `submissions`), bauen und ausliefern; auch das lief gegen das echte Depot noch nie.
+   Bei der Server-Sitzung steht dazu aus, mit deinem Wort dort: `/api/health` in die Wache.
+   Von dir zu lesen und zu entscheiden:
+   - **Die Nutzungsbedingungen** (`texte/nutzungsbedingungen.html`). Ein Entwurf in einfacher
+     Sprache nach dem Muster von hAInrich2, **nicht juristisch geprüft**. Deine vier Punkte
+     stehen darin; ob das „rechtssicher“ ist, kann ich nicht beurteilen.
+   - **Woher die Trainingsdaten kommen.** Die Seite hat den Platz dafür und sagt bis dahin, dass
+     es sie hier noch nicht gibt. Im Depot liegen weder Bilder noch ein Trainingssatz, auch die
+     Testbilder nicht (Punkt 4).
+   - **Die Absätze im Datenschutztext zur Abgabe** (`texte/datenschutz-abgabe-an.html`), als
+     Vorschau im Netz und von dir nicht gelesen. Sie sagen zwei Dinge zu, die du dann halten
+     musst: Löschen auf Wunsch auch aus der Versionsgeschichte des Depots, und dass der Zustand
+     des Dienstes mit dem Ende des Wettbewerbs gelöscht wird.
    - **GitHub ohne Vertrag zur Auftragsverarbeitung?** GitHubs Data Protection Agreement ist Teil
      des „GitHub Customer Agreement“; ob ein kostenloses persönliches Konto darunter fällt, habe
      ich nicht klären können. Der Text nennt GitHub deshalb als Ort und die USA als Land, aber
      nicht als Auftragsverarbeiter. Das ist eine Rechtsfrage, keine technische.
    - **Kein Schutz gegen Force-Push** (§19.9): Rulesets verlangt GitHub auf einem privaten Depot
-     erst mit GitHub Pro. Hinnehmen, Pro, oder das Depot öffentlich.
+     erst mit GitHub Pro. Hinnehmen oder Pro; öffentlich wird das Depot nach §20.1 nicht.
+   - **Ob `margins.csv` bleibt.** Das Feld heißt jetzt „Modell-Ausgaben“ und erklärt sich; wenn
+     es dir zu viel ist, fliegt es heraus.
    - **Die sieben Festlegungen der Sitzung** aus §19.3, vor allem: eine Abgabe ist ein eigenes
      Verzeichnis im Depot (teuer zu ändern, sobald es Abgaben hat).
 2. **Label-Probing.** Accuracy ist bei 200 Bildern genau k/200, und Abgaben sind unbegrenzt. Wer ein
    Label nach dem anderen umdreht, hat nach etwa 200 Abgaben alle Labels. Dagegen: Public/Private-Split
    des Testsets, ein Limit je Person, oder gröbere Anzeige. Aus der Cloud-Sitzung als offen übernommen.
    Die Kontingente des Entwurfs halten es nicht auf, und zwar absichtlich (`DEVELOPMENT_PLAN.md` §4.6).
-3. **Namen auf der Bestenliste.** Der Dateiname steht öffentlich im Netz. Klarnamen, Pseudonyme oder
-   freie Wahl? Die Seite sagt bisher nur, dass der Name öffentlich ist.
-4. **Rechtstexte freigeben** (`texte/impressum.html`, `texte/datenschutz.html`). Entwürfe nach `assess`, seit dem
+3. **Rechtstexte freigeben** (`texte/impressum.html`, `texte/datenschutz.html`). Entwürfe nach `assess`, seit dem
    2026-11-17 als Vorschau im Netz. Übernommen ist der Satz „privat, keine Verbindung zur HHU“; die Startseite nennt zugleich die
    HHU als Ort der Vorlesung. Weggelassen ist der Satz aus `assess`, die Nutzung habe keinen Einfluss
    auf Prüfungen, weil das hier niemand entschieden hat. Die Anschrift in `site/site.env` folgt dem
    Muster der Geschwister und ist nicht bestätigt. Danach `RECHTSTEXTE_FREIGEGEBEN` setzen und die
    Seite in `~/files/work/RECHTSTEXTE.md` § 2 eintragen.
-5. **Echtes Testset** aus dem Dreiecke/Quadrate-Datensatz. Bis dahin sind die Labels Zufall
+4. **Echtes Testset** aus dem Dreiecke/Quadrate-Datensatz. Bis dahin sind die Labels Zufall
    (`tools/placeholder_data.py`), und jede Kennzahl auf der Seite ist bedeutungslos.
-6. **Farbton 295** bestätigen oder einen eigenen aus dem Ledger vergeben (`DEVELOPMENT_PLAN.md` §1.9).
+5. **Farbton 295** bestätigen oder einen eigenen aus dem Ledger vergeben (`DEVELOPMENT_PLAN.md` §1.9).
    Dazu das **Logo ansehen** (`web/brand/`, lokal mit `uv run python tools/dev.py serve`): Treppchen
    vor einem Dreieck nach deiner Vorgabe, Proportionen und Töne von einer Sitzung gewählt.
-7. **Deutsche Texte gegenlesen.** Die deutsche Fassung der Oberfläche hat eine Sitzung geschrieben
+6. **Deutsche Texte gegenlesen.** Die deutsche Fassung der Oberfläche hat eine Sitzung geschrieben
    (`STRINGS` in `tools/sitelib.py`, `TEXT` in `geomforms1/evaluate.py`). Dabei drei Vorgaben, die du
    kippen kannst (`DEVELOPMENT_PLAN.md` §1.8): Dezimalkomma auf der deutschen Seite, `x-default`
    englisch, die Adressen `/geomforms1/` und `/geomforms1/en/`.
 
-8. **Einreichdienst: die offenen Punkte aus §14 entscheiden.** `DEVELOPMENT_PLAN.md` §2–§17 hält
+7. **Einreichdienst: die offenen Punkte aus §14 entscheiden.** `DEVELOPMENT_PLAN.md` §2–§17 hält
    fest, was du am 2026-11-17 festgelegt hast; §19 ist der erste Bau davon. Offen sind in §14 die
    Punkte 2 (Größe des echten Testsatzes), 3 (Toleranzen der Gewinnerprüfung), 5 (Tor für eine
    Moderationsoberfläche, sobald es eine gibt), 8 (Label-Probing), 11 (Einzelheiten des
@@ -78,6 +89,9 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   müsste dann beide Sprachen fahren. Mit der Prüfung im Browser (`DEVELOPMENT_PLAN.md` §18.4) wird
   das dringender: Dort sind die Meldungen sichtbarer Text auf einer deutschen Seite.
 - `hreflang` auch in der `sitemap.xml`, wenn es sie gibt.
+- **Zum Start der öffentlichen Fassung: die Sitemap in der Search Console einreichen.** Die
+  Property `sc-domain:compete.konradvoelkel.com` gibt es seit dem 2026-11-17; eingereicht ist
+  nichts, weil die Vorschau nicht indexierbar ist und es keine `sitemap.xml` gibt.
 - Am Abgabeweg (`DEVELOPMENT_PLAN.md` §19.4): der Rückweg vom Verwerfen zum Zähler des Dienstes
   (bis dahin läuft er zu früh in den Error-State, nie zu spät); Verwerfen nach der Zählgrenze 1000
   und der Platzgrenze; die Moderation als Oberfläche statt als Kommando; der statische Prüfer;

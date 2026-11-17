@@ -16,6 +16,8 @@ import rules
 SLUG = re.compile(r"[a-z0-9]+")
 # A submission's id: the second it was received and six hex digits (service/app.py).
 SID = re.compile(r"\d{8}T\d{6}Z-[0-9a-f]{6}")
+# The wording of the terms a submission accepted, by its date (rules.TERMS_VERSION).
+TERMS = re.compile(r"\d{4}-\d{2}-\d{2}")
 # The files with a fixed name, and how large each may be.
 STORED = {"submission.csv": rules.CSV_MAX, "margins.csv": rules.MARGINS_MAX, "UMGEBUNG.md": rules.ENVIRONMENT_MAX}
 CODE_DIR = "code"

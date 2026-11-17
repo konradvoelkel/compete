@@ -52,7 +52,7 @@ def good(ids) -> bytes:
 
 
 def post(app: App, team: str, files: list[tuple[str, str, bytes]], lang: str | None = None, slug: str = "geomforms1"):
-    fields = {"team": team} | ({"lang": lang} if lang else {})
+    fields = {"team": team, "terms": rules.TERMS_VERSION} | ({"lang": lang} if lang else {})
     return app.submit(slug, *form(fields, files))
 
 
@@ -257,6 +257,28 @@ def test_everything_that_is_wrong_is_said_at_once(app, store, ids):
     # First what is wrong, then what it costs.
     assert response.html.index("3 test id(s) missing") < response.html.index("It counts towards")
     assert queued(store) == [] and list(store.incoming.iterdir()) == []
+
+
+@pytest.mark.parametrize("terms", [None, "", "on", "1", "2020-01-01", rules.TERMS_VERSION + " "])
+def test_without_the_consent_to_the_terms_nothing_is_read_and_nothing_counts(app, store, good, terms):
+    """The checkbox of the form carries the wording of the terms it stands under. No consent, or
+    consent to another wording: refused before the team name is even looked at."""
+    fields = {"team": "Team Alpha", "lang": "en"} | ({} if terms is None else {"terms": terms})
+    response = app.submit("geomforms1", *form(fields, [("submission", "s.csv", good)]))
+    assert response.status == 422
+    assert f"The terms of use in the version of {rules.TERMS_VERSION} have to be accepted" in response.html
+    assert "counts towards" not in response.html
+    assert queued(store) == [] and list(store.incoming.iterdir()) == []
+    assert store.reserve("geomforms1", "team alpha", "2026-11-17") == rules.TEAM_PER_DAY - 1
+
+
+def test_the_accepted_wording_goes_into_the_record(app, store, good, tmp_path, remote):
+    post(app, "Team Alpha", [("submission", "s.csv", good)])
+    (meta,) = queued(store)
+    assert meta["terms"] == rules.TERMS_VERSION
+    (sid,) = worker.run(store.queue, tmp_path / "worker-clone", str(remote))
+    stored = json.loads(git(remote, "show", f"submissions:geomforms1/submissions/team alpha/{sid}/meta.json"))
+    assert stored["terms"] == rules.TERMS_VERSION
 
 
 def test_an_unknown_competition_has_no_answer(app, good):
@@ -555,6 +577,8 @@ SPOILS = {
     "sizes_do_not_add_up": lambda item, secret: rewrite(item, bytes=1),
     "size_is_a_boolean": lambda item, secret: rewrite(item, bytes=True),
     "no_time": lambda item, secret: rewrite(item, received="yesterday; rm -rf /"),
+    "no_terms": lambda item, secret: rewrite(item, terms=None),
+    "terms_that_are_no_date": lambda item, secret: rewrite(item, terms="yes; of course"),
     "time_without_zone": lambda item, secret: rewrite(item, received="2026-11-17T10:00:01"),
     "files_is_not_a_list": lambda item, secret: rewrite(item, files="submission.csv"),
     "no_submission_listed": lambda item, secret: rewrite(item, files=["code/predict.py"]),
@@ -732,7 +756,7 @@ def test_what_the_worker_stores_is_the_checked_record_not_the_file_it_was_given(
     rewrite(item, smuggled="TOP-SECRET-0815", received="2026-11-17T11:00:01+01:00")
     assert worker.run(store.queue, tmp_path / "worker-clone", str(remote)) == [item.name]
     stored = json.loads(git(remote, "show", f"submissions:geomforms1/submissions/team alpha/{item.name}/meta.json"))
-    assert sorted(stored) == ["bytes", "competition", "files", "id", "key", "received", "team"]
+    assert sorted(stored) == ["bytes", "competition", "files", "id", "key", "received", "team", "terms"]
     assert stored["received"] == "2026-11-17T11:00:01+01:00"
     assert git(remote, "log", "-1", "--format=%ct", "submissions") == "1794909601"
 

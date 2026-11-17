@@ -31,19 +31,29 @@ EXPECTED_FILES = [
     "geomforms1/submit/index.html",
     "impressum/index.html",
     "index.html",
+    "nutzungsbedingungen/index.html",
     "robots.txt",
     "tools/validate.js",
 ]
 
 # The only pages allowed to load script, and the only files they may load
-# (DEVELOPMENT_PLAN.md §18.2). Everything else on the site stays script-free.
-SCRIPTED_PAGES = ("geomforms1/check/index.html", "geomforms1/en/check/index.html")
+# (DEVELOPMENT_PLAN.md §18.2): the check pages, and since 2026-11-17 the submit pages, which
+# check the chosen file with the same two files before anything is sent (§19.12). Everything
+# else on the site stays script-free.
+SCRIPTED_PAGES = (
+    "geomforms1/check/index.html",
+    "geomforms1/en/check/index.html",
+    "geomforms1/en/submit/index.html",
+    "geomforms1/submit/index.html",
+)
 ALLOWED_SCRIPTS = {"/tools/validate.js", "/assets/check.js"}
 
 # The only pages that carry a form, and the one place it may post to (DEVELOPMENT_PLAN.md §19):
 # the role's CSP allows form-action only there.
 FORM_PAGES = ("geomforms1/en/submit/index.html", "geomforms1/submit/index.html")
 FORM_ACTION = "/api/geomforms1/submit"
+# What exists only together with the form: its two pages and the terms of use.
+WITH_THE_FORM = (*FORM_PAGES, "nutzungsbedingungen/index.html")
 
 
 def files(tree) -> list[str]:
@@ -89,11 +99,12 @@ def test_without_the_switch_no_form_ships(tmp_path, staging_site, sources):
 
     out = tmp_path / "dist"
     build_module.build(out, replace(staging_site, submit=False), **sources)
-    assert files(out) == [rel for rel in EXPECTED_FILES if rel not in FORM_PAGES]
+    assert files(out) == [rel for rel in EXPECTED_FILES if rel not in WITH_THE_FORM]
     for rel in files(out):
         if rel.endswith(".html"):
             text = (out / rel).read_text(encoding="utf-8")
             assert "<form" not in text and "submit/" not in text and "/api/" not in text, rel
+            assert "nutzungsbedingungen" not in text, rel
     assert "noch nicht freigeschaltet" in (out / "geomforms1/index.html").read_text(encoding="utf-8")
     assert "not open yet" in (out / "geomforms1/en/index.html").read_text(encoding="utf-8")
     assert "freigeschaltet" not in build_page(tmp_path / "open", staging_site, sources)
@@ -126,7 +137,7 @@ def test_preview_marks_every_page(tmp_path, staging_site, sources):
     out = tmp_path / "dist"
     build_module.build(out, staging_site, **sources)
     pages = [rel for rel in files(out) if rel.endswith(".html")]
-    assert len(pages) == 10
+    assert len(pages) == 11
     for rel in pages:
         text = (out / rel).read_text(encoding="utf-8")
         assert text.count(sitelib.ROBOTS_META) == 1, rel
@@ -406,6 +417,11 @@ def test_the_privacy_text_speaks_of_submitting_exactly_when_the_form_is_built(tm
     with_form, without = privacy("open", staging_site), privacy("closed", replace(staging_site, submit=False))
     for words in ("GitHub, Inc.", "USA", "Teamnamen, den Zeitpunkt und die Größe", "Zahl der Versuche"):
         assert words in with_form and words not in without, words
+    # Decided on 2026-11-17: the repository is never published; the winner's code may be, and
+    # uploaded code is released into the public domain by the terms the form makes one accept.
+    assert "das Depot mit den Abgaben wird nicht veröffentlicht" in with_form
+    assert "Code der Gewinnerlösung" in with_form and "gemeinfrei" in with_form
+    assert 'href="/nutzungsbedingungen/"' in with_form and "später zu veröffentlichen" not in with_form
     assert f"höchstens {rules.KEEP_PER_TEAM} Abgaben" in with_form and "Versionsgeschichte" in with_form
     # The sentence about the address says what was measured on 2026-11-17, and says when: the
     # service does not get to see it (Caddy strips it, measured), and Caddy's journal did not
@@ -419,3 +435,38 @@ def test_the_privacy_text_speaks_of_submitting_exactly_when_the_form_is_built(tm
     for text in (with_form, without):
         assert text.count(hoster) == 1 and "setzt keine Cookies" in text and "__" not in text
         assert text.count("<h2>Ihre Rechte</h2>") == 1
+
+
+def test_the_terms_say_what_the_owner_decided_and_every_page_leads_to_them(tmp_path, staging_site, sources):
+    """The terms of use (Konrad, 2026-11-17): no personal data, uploaded code goes into the public
+    domain without a claim to publication, no warranty and no prizes, names may be changed and
+    submissions deleted. The page carries the date of its wording, which is the value the form's
+    checkbox sends and the service insists on."""
+    import datetime as dt
+
+    import rules
+
+    out = tmp_path / "dist"
+    build_module.build(out, staging_site, **sources)
+    terms = (out / "nutzungsbedingungen/index.html").read_text(encoding="utf-8")
+    day = dt.date.fromisoformat(rules.TERMS_VERSION)
+    assert f"Fassung vom {day.day}.{day.month}.{day.year}" in terms and "__" not in terms
+    for words in (
+        "Es gibt keine Preise",
+        "ohne Gewähr",
+        "Laden Sie nichts hoch, was zu einer Person führt",
+        "geben Sie den hochgeladenen Code gemeinfrei",
+        "CC0",
+        "Einen Anspruch darauf, dass Ihr Code veröffentlicht wird, haben Sie\nnicht",
+        "dieses Depot wird nicht veröffentlicht",
+        "Wir können Teamnamen ändern und Abgaben löschen",
+    ):
+        assert words in terms, words
+    for rel in files(out):
+        if rel.endswith(".html"):
+            text = (out / rel).read_text(encoding="utf-8")
+            assert text.count('<a href="/nutzungsbedingungen/"') >= 1, rel
+    for rel in FORM_PAGES:
+        form = (out / rel).read_text(encoding="utf-8").split("<form")[1].split("</form>")[0]
+        box = f'<input id="terms" name="terms" type="checkbox" value="{rules.TERMS_VERSION}" required>'
+        assert box in form and form.index("<details>") < form.index(box) < form.index("<button"), rel

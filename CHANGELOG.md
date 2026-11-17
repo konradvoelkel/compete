@@ -2,6 +2,33 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-17, abends: Neuer Ablauf der Abgabe und Nutzungsbedingungen
+
+Deine Entscheidungen nach dem ersten Blick auf das Formular (`DEVELOPMENT_PLAN.md` §20). Gebaut
+und lokal angesehen, **nicht ausgeliefert**: Live ist noch das Formular von 22:39.
+
+- **Zwei Optionen statt drei Schritte.** Die Wettbewerbsseite zeigt vor der Bestenliste „Daten“
+  und „Abgeben“; die Startseite trägt je Wettbewerb dieselben zwei Wege.
+- **Trainingsdaten gibt es nicht**, auch keine Testbilder. Die Seite hat den Platz dafür
+  (`COMPETITION["training"]`) und sagt bis dahin, dass es sie hier noch nicht gibt.
+- **Abgabeseite:** zuerst die Vorhersagen, dann der Teamname, der Rest zugeklappt unter
+  „Optional“. Die Datei wird beim Wählen im Browser geprüft, mit den zwei Skripten und dem Kern
+  der Prüfseite, ohne neuen Prüfcode. Bei Fehlern sagt die Seite, dass man trotzdem abgeben kann
+  und was es kostet.
+- **Nutzungsbedingungen** unter `/nutzungsbedingungen/`: keine personenbezogenen Daten;
+  hochgeladener Code gemeinfrei (CC0), ohne Anspruch auf Veröffentlichung; ohne Gewähr und ohne
+  Preise; Teamnamen können geändert, Abgaben gelöscht werden. Entwurf nach dem Muster von
+  hAInrich2, nicht juristisch geprüft.
+- **Pflicht-Häkchen**, auch im Dienst: Das Feld trägt die Fassung des Texts, der Dienst verlangt
+  genau sie und prüft sie vor allem anderen; die Fassung steht mit der Abgabe im Depot.
+- **Das Depot wird nie öffentlich**, der Code der Gewinnerlösung kann es werden. Regeln und
+  Datenschutz-Entwurf sagen beides; der Teamname ist jetzt ausdrücklich ein Pseudonym.
+- **`margins.csv` heißt „Modell-Ausgaben“** und sagt, was hineingehört.
+- 306 Tests. Lokal im Browser: beide Seiten bei 800 und 375 px, die Prüfung beim Wählen mit einer
+  kaputten und einer gültigen Datei. Die Dateien kamen per Skript ins Feld.
+- **Für den Betrieb fehlt:** die CSP der Abgabeseiten braucht Skript (Server-Repo), und Seite und
+  Dienst müssen unmittelbar nacheinander hinaus.
+
 ## 2026-11-17: Vorbereitung für den Betrieb des Abgabewegs
 
 Konrads Auftrag: das Depot mit Deploy-Key, die Rolle, ein Auslieferungsskript, der

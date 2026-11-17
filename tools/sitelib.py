@@ -44,6 +44,7 @@ STRINGS = {
         "lang.label": "Sprache",
         "nav.imprint": "Impressum",
         "nav.privacy": "Datenschutz",
+        "nav.terms": "Nutzungsbedingungen",
         "only.de": "nur auf Deutsch",
         "only.en": "nur auf Englisch",
         "home.title": "Wettbewerbe",
@@ -87,22 +88,41 @@ STRINGS = {
         "submit.description": "Abgabe für „{title}“: Teamname, Vorhersagen und Code.",
         "submit.heading": "Abgeben",
         "submit.crumb": "abgeben",
-        "submit.intro": "Hier gibst du Teamname, Vorhersagen und Code ab. Auf der Bestenliste erscheint "
+        "submit.intro": "Wähle deine Vorhersagen und gib einen Teamnamen an. Auf der Bestenliste erscheint "
         "die Abgabe, sobald sie ausgewertet ist.",
         "submit.team": "Teamname",
-        "submit.team.hint": "Steht öffentlich auf der Bestenliste, ein Pseudonym genügt. Buchstaben, Ziffern, "
-        "Leerzeichen, - und _, höchstens {n} Zeichen.",
+        "submit.team.hint": "Steht öffentlich auf der Bestenliste. Nimm ein Pseudonym, nicht deinen Namen. "
+        "Buchstaben, Ziffern, Leerzeichen, - und _, höchstens {n} Zeichen.",
+        "submit.terms": "Ich akzeptiere die Nutzungsbedingungen: Ich lade keine personenbezogenen Daten hoch, "
+        "und hochgeladenen Code gebe ich gemeinfrei.",
+        "submit.terms.read": "Nutzungsbedingungen lesen",
         "submit.csv": "Vorhersagen (submission.csv)",
-        "submit.csv.hint": "Pflicht. Spalten id und label, höchstens {kb} kB.",
+        "submit.csv.hint": "Spalten id und label, höchstens {kb} kB. Die Datei wird hier im Browser geprüft, "
+        "sobald du sie gewählt hast; hochgeladen wird sie erst mit „Abgeben“.",
+        "submit.noscript": "Ohne JavaScript wird die Datei erst nach dem Abschicken geprüft.",
+        "submit.badnote": "Du kannst trotzdem abgeben. Eine abgelehnte Datei zählt aber gegen deine Abgaben pro Tag.",
+        "submit.checkonly": "Nur prüfen, ohne abzugeben",
+        "submit.optional": "Optional: Code, Umgebung, Modell-Ausgaben",
         "submit.code": "Code",
         "submit.code.hint": "Dein Inferenzcode: höchstens {files} Textdateien, zusammen {kb} kB. Keine Unterordner, "
         "keine Archive, keine Gewichte.",
         "submit.env": "UMGEBUNG.md",
         "submit.env.hint": "Fassungen, Seed, Startbefehl und die Hardware, auf der du trainiert hast. "
         "Höchstens {kb} kB.",
-        "submit.margins": "Ränder (margins.csv)",
-        "submit.margins.hint": "Empfohlen. Spalten id und score: die Ausgabe vor der Schwelle. Höchstens {kb} kB.",
+        "submit.margins": "Modell-Ausgaben (margins.csv)",
+        "submit.margins.hint": "Je Testbild die Zahl, die dein Modell vor der Entscheidung ausgibt, zum Beispiel die "
+        "Sigmoid-Ausgabe: Spalten id und score. Daran sieht man bei der Gewinnerprüfung, wie knapp eine "
+        "Entscheidung war. Höchstens {kb} kB.",
         "submit.send": "Abgeben",
+        "option.data": "Daten",
+        "option.data.training": "Trainingsdaten",
+        "option.data.sample": "Beispielabgabe (sample_submission.csv)",
+        "option.data.pending": "Trainingsdaten und Testbilder gibt es hier noch nicht.",
+        "option.submit": "Abgeben",
+        "option.submit.text": "Vorhersagen als CSV und ein Teamname. Die Datei wird vor dem Abschicken im "
+        "Browser geprüft.",
+        "option.submit.go": "Zur Abgabe",
+        "option.submit.closed": "Die Abgabe ist noch nicht freigeschaltet.",
         "submit.rules": "Regeln",
         "rule.name": "Unter demselben Teamnamen zählen alle deine Abgaben zusammen. Es gibt kein Passwort dazu: "
         "Wer deinen Teamnamen kennt, kann unter ihm abgeben.",
@@ -114,12 +134,15 @@ STRINGS = {
         "vorübergehend nichts mehr an und sagt das; das liegt dann nicht an deiner Datei.",
         "rule.delay": "Abgaben werden in Durchläufen ausgewertet. Bis dahin ist deine Datei angekommen, steht "
         "aber noch nicht auf der Bestenliste.",
-        "rule.public": "Öffentlich werden der Teamname, die Kennzahlen und der Zeitpunkt, nicht deine "
-        "Vorhersagen und nicht dein Code.",
-        "rule.later": "Die Abgaben liegen in einem privaten Depot bei GitHub. Wir behalten uns vor, es später "
-        "zu veröffentlichen; dann wären Code und Vorhersagen aller Abgaben lesbar, auch älterer.",
+        "rule.public": "Öffentlich werden der Teamname, die Kennzahlen und der Zeitpunkt, nicht deine Vorhersagen.",
+        "rule.private": "Die Abgaben liegen in einem privaten Depot bei GitHub. Das Depot wird nicht veröffentlicht.",
+        "rule.code": "Hochgeladenen Code gibst du gemeinfrei. Den Code der Gewinnerlösung können wir "
+        "veröffentlichen, etwa am Ende eines Semesters; einen Anspruch darauf gibt es nicht.",
+        "rule.nopersonal": "Lade keine personenbezogenen Daten hoch, auch nicht in Kommentaren oder Dateinamen.",
+        "rule.nowarranty": "Der Wettbewerb ist ohne Gewähr und ohne Preise. Wir können Teamnamen ändern und "
+        "Abgaben löschen, etwa bei Anhaltspunkten für Missbrauch.",
         "rule.winner": "Beim Gewinner prüfen wir von Hand, ob aus dem eingereichten Code die eingereichte Datei "
-        "herauskommt. Gib deshalb deinen Code mit ab.",
+        "herauskommt. Gib deshalb deinen Code mit ab, auch wenn er hier unter „Optional“ steht.",
         "result.title": "{title} · Abgabe",
         "result.description": "Antwort auf eine Abgabe für „{title}“.",
         "result.accepted.heading": "Angekommen",
@@ -133,6 +156,8 @@ STRINGS = {
         "result.board": "Zur Bestenliste",
         "sub.request": "Die Anfrage war kein ausgefülltes Abgabeformular.",
         "sub.toolarge": "Die Abgabe ist insgesamt größer als {kb} kB.",
+        "sub.terms": "Die Nutzungsbedingungen in der Fassung vom {version} müssen akzeptiert sein. Setz das "
+        "Häkchen; lade die Abgabeseite vorher neu, falls sie schon länger offen ist.",
         "sub.team.empty": "Der Teamname fehlt.",
         "sub.team.long": "Der Teamname hat mehr als {n} Zeichen.",
         "sub.team.chars": "Der Teamname enthält Zeichen, die nicht erlaubt sind. Erlaubt sind Buchstaben, Ziffern, "
@@ -156,6 +181,7 @@ STRINGS = {
         "lang.label": "Language",
         "nav.imprint": "Legal notice (in German)",
         "nav.privacy": "Privacy (in German)",
+        "nav.terms": "Terms (in German)",
         "only.de": "in German only",
         "only.en": "in English only",
         "home.title": "Competitions",
@@ -199,21 +225,40 @@ STRINGS = {
         "submit.description": "Submit to {title}: team name, predictions and code.",
         "submit.heading": "Submit",
         "submit.crumb": "submit",
-        "submit.intro": "Hand in your team name, predictions and code here. A submission appears on the "
+        "submit.intro": "Pick your predictions and give a team name. A submission appears on the "
         "leaderboard once it has been evaluated.",
         "submit.team": "Team name",
-        "submit.team.hint": "Shown publicly on the leaderboard; a pseudonym is fine. Letters, digits, spaces, "
-        "- and _, at most {n} characters.",
+        "submit.team.hint": "Shown publicly on the leaderboard. Take a pseudonym, not your name. "
+        "Letters, digits, spaces, - and _, at most {n} characters.",
+        "submit.terms": "I accept the terms of use: I upload no personal data, "
+        "and I release the code I upload into the public domain.",
+        "submit.terms.read": "Read the terms of use (in German)",
         "submit.csv": "Predictions (submission.csv)",
-        "submit.csv.hint": "Required. Columns id and label, at most {kb} kB.",
+        "submit.csv.hint": "Columns id and label, at most {kb} kB. The file is checked here in your browser as "
+        "soon as you have picked it; it is uploaded only with “Submit”.",
+        "submit.noscript": "Without JavaScript the file is checked only after you have sent it.",
+        "submit.badnote": "You can submit anyway. A rejected file counts towards your submissions per day, though.",
+        "submit.checkonly": "Check only, without submitting",
+        "submit.optional": "Optional: code, environment, model outputs",
         "submit.code": "Code",
         "submit.code.hint": "Your inference code: at most {files} text files, {kb} kB together. No subfolders, "
         "no archives, no weights.",
         "submit.env": "UMGEBUNG.md",
         "submit.env.hint": "Versions, seed, start command and the hardware you trained on. At most {kb} kB.",
-        "submit.margins": "Margins (margins.csv)",
-        "submit.margins.hint": "Recommended. Columns id and score: the output before the threshold. At most {kb} kB.",
+        "submit.margins": "Model outputs (margins.csv)",
+        "submit.margins.hint": "Per test image the number your model puts out before deciding, for example the "
+        "sigmoid output: columns id and score. It shows in the winner check how close a decision was. "
+        "At most {kb} kB.",
         "submit.send": "Submit",
+        "option.data": "Data",
+        "option.data.training": "Training data",
+        "option.data.sample": "Sample submission (sample_submission.csv)",
+        "option.data.pending": "Training data and test images are not here yet.",
+        "option.submit": "Submit",
+        "option.submit.text": "Predictions as a CSV and a team name. The file is checked in your browser "
+        "before it is sent.",
+        "option.submit.go": "Go to submit",
+        "option.submit.closed": "Submitting is not open yet.",
         "submit.rules": "Rules",
         "rule.name": "All submissions under one team name count together. There is no password: "
         "whoever knows your team name can submit under it.",
@@ -225,12 +270,16 @@ STRINGS = {
         "nothing for the time being and says so; that is then not about your file.",
         "rule.delay": "Submissions are evaluated in rounds. Until then your file has arrived but is not "
         "on the leaderboard yet.",
-        "rule.public": "What becomes public: the team name, the scores and the time. Not your "
-        "predictions and not your code.",
-        "rule.later": "Submissions are kept in a private repository at GitHub. We reserve the right to publish "
-        "it later; code and predictions of all submissions would then be readable, older ones included.",
+        "rule.public": "What becomes public: the team name, the scores and the time. Not your predictions.",
+        "rule.private": "Submissions are kept in a private repository at GitHub. The repository will not be "
+        "made public.",
+        "rule.code": "Code you upload is released into the public domain. We may publish the code of the "
+        "winning solution, for example at the end of a term; there is no claim to that.",
+        "rule.nopersonal": "Upload no personal data, not in comments or file names either.",
+        "rule.nowarranty": "The competition comes without warranty and without prizes. We may change team names "
+        "and delete submissions, for example on signs of misuse.",
         "rule.winner": "For the winner we check by hand that the submitted code produces the submitted file. "
-        "So hand in your code as well.",
+        "So hand in your code as well, even though it is listed under “Optional” here.",
         "result.title": "{title} · Submission",
         "result.description": "Answer to a submission for {title}.",
         "result.accepted.heading": "Received",
@@ -244,6 +293,8 @@ STRINGS = {
         "result.board": "To the leaderboard",
         "sub.request": "The request was not a filled-in submission form.",
         "sub.toolarge": "The submission is larger than {kb} kB in total.",
+        "sub.terms": "The terms of use in the version of {version} have to be accepted. Tick the box; "
+        "reload the submit page first if it has been open for a while.",
         "sub.team.empty": "The team name is missing.",
         "sub.team.long": "The team name has more than {n} characters.",
         "sub.team.chars": "The team name contains characters that are not allowed. Allowed are letters, digits, "
@@ -400,6 +451,9 @@ def switcher(lang: str, alternates: dict[str, str]) -> str:
     return f'<nav class="lang" aria-label="{esc(t(lang, "lang.label"))}">{" · ".join(items)}</nav>\n'
 
 
+# Where the terms of use stand, German only like the other legal texts.
+TERMS_PATH = "/nutzungsbedingungen/"
+
 # The mark as the browser's own picture of the site. tools/build.py ships exactly these three.
 ICON_LINKS = (
     '<link rel="icon" href="/favicon.ico" sizes="32x32">\n'
@@ -456,6 +510,8 @@ def page(
             f'<a href="{home_path(lang)}">{esc(site.host)}</a>',
             f'<a href="/impressum/"{legal}>{esc(t(lang, "nav.imprint"))}</a>',
             f'<a href="/datenschutz/"{legal}>{esc(t(lang, "nav.privacy"))}</a>',
+            # The terms exist only together with the form (tools/build.py, TERMS).
+            *([f'<a href="{TERMS_PATH}"{legal}>{esc(t(lang, "nav.terms"))}</a>'] if site.submit else []),
         ]
     )
     return f"""<!doctype html>
@@ -505,17 +561,7 @@ def check_page(
     comp = competition_paths(slug, competition["languages"])[lang]
     paths = check_paths(slug, competition["languages"])
 
-    data = {
-        "sample": sample_url,
-        "rows": str(n_test),
-        "ok": t(lang, "check.ok"),
-        "bad": t(lang, "check.bad", n="{n}"),
-        "file": t(lang, "check.file", name="{name}"),
-        "reading": t(lang, "check.reading"),
-        "nosample": t(lang, "check.nosample"),
-        "unreadable": t(lang, "check.unreadable"),
-    }
-    attrs = " ".join(f'data-{key}="{esc(value)}"' for key, value in data.items())
+    attrs = check_attributes(lang, sample_url=sample_url, n_test=n_test)
 
     crumb = esc(t(lang, "check.crumb"))
     body = f"""<header>
@@ -548,17 +594,73 @@ def check_page(
     )
 
 
-def submit_page(site: Site, *, competition: dict, lang: str) -> str:
-    """The submit page of one competition, in one language: a plain form, no script.
+def check_attributes(lang: str, *, sample_url: str, n_test: int, bad_note: str = "") -> str:
+    """The data-* attributes web/check.js reads: where the test ids are, and every word it shows.
+    The script carries no text of its own, so the catalogue stays the only place with any."""
+    data = {
+        "sample": sample_url,
+        "rows": str(n_test),
+        "ok": t(lang, "check.ok"),
+        "bad": t(lang, "check.bad", n="{n}"),
+        "file": t(lang, "check.file", name="{name}"),
+        "reading": t(lang, "check.reading"),
+        "nosample": t(lang, "check.nosample"),
+        "unreadable": t(lang, "check.unreadable"),
+    }
+    if bad_note:
+        data["badnote"] = bad_note
+    return " ".join(f'data-{key}="{esc(value)}"' for key, value in data.items())
 
-    It posts to the service (api_path); the page itself is static. The numbers in the hints and
-    rules are those the service enforces (tools/rules.py), and the field names are the ones
-    service/app.py reads.
+
+def options(site: Site, *, competition: dict, lang: str) -> str:
+    """The two things a participant comes for, side by side: get the data, hand in a file."""
+    slug = competition["slug"]
+    links = []
+    if competition.get("training"):
+        links.append(
+            f'<a href="/{slug}/{esc(competition["training"])}" download>{esc(t(lang, "option.data.training"))}</a>'
+        )
+    links.append(f'<a href="/{slug}/data/sample_submission.csv" download>{esc(t(lang, "option.data.sample"))}</a>')
+    items = "\n".join(f"<li>{link}</li>" for link in links)
+    pending = "" if competition.get("training") else f'\n<p class="hint">{esc(t(lang, "option.data.pending"))}</p>'
+    if site.submit:
+        go = submit_paths(slug, competition["languages"])[lang]
+        handing_in = (
+            f"<p>{esc(t(lang, 'option.submit.text'))}</p>\n"
+            f'<p><a class="button" href="{go}">{esc(t(lang, "option.submit.go"))}</a></p>'
+        )
+    else:
+        handing_in = f"<p>{esc(t(lang, 'option.submit.closed'))}</p>"
+    return f"""<div class="options">
+<section id="data">
+<h2>{esc(t(lang, "option.data"))}</h2>
+<ul>
+{items}
+</ul>{pending}
+</section>
+<section id="submit">
+<h2>{esc(t(lang, "option.submit"))}</h2>
+{handing_in}
+</section>
+</div>"""
+
+
+def submit_page(site: Site, *, competition: dict, lang: str, n_test: int, sample_url: str) -> str:
+    """The submit page of one competition, in one language.
+
+    A form that works without script and posts to the service (api_path). With script, the
+    predictions are checked in the browser the moment they are picked, by the very code of the
+    check page (web/check.js calling tools/validate.js): no second definition of "valid", and
+    nothing is uploaded before "Submit". The predictions come first; everything else is optional.
+
+    The numbers in the hints and rules are those the service enforces (tools/rules.py), and the
+    field names are the ones service/app.py reads.
     """
     slug = competition["slug"]
     title = competition["title"][lang]
     comp = competition_paths(slug, competition["languages"])[lang]
     paths = submit_paths(slug, competition["languages"])
+    check_only = check_paths(slug, competition["languages"])[lang]
 
     def field_row(name: str, key: str, attrs: str, **params: object) -> str:
         return (
@@ -569,24 +671,21 @@ def submit_page(site: Site, *, competition: dict, lang: str) -> str:
 
     text_attrs = f'type="text" required maxlength="{rules.TEAM_MAX_LEN}" autocomplete="off"'
     csv_attrs = 'type="file" accept=".csv,text/csv"'
-    rows = [
-        ("team", "submit.team", text_attrs, {"n": rules.TEAM_MAX_LEN}),
-        ("submission", "submit.csv", csv_attrs + " required", {"kb": rules.kb(rules.CSV_MAX)}),
-        (
-            "code",
-            "submit.code",
-            'type="file" multiple',
-            {"files": rules.CODE_FILES_MAX, "kb": rules.kb(rules.CODE_MAX)},
-        ),
-        (
-            "environment",
-            "submit.env",
-            'type="file" accept=".md,text/markdown,text/plain"',
-            {"kb": rules.kb(rules.ENVIRONMENT_MAX)},
-        ),
-        ("margins", "submit.margins", csv_attrs, {"kb": rules.kb(rules.MARGINS_MAX)}),
-    ]
-    fields = "\n".join(field_row(name, key, attrs, **params) for name, key, attrs, params in rows)
+    team = field_row("team", "submit.team", text_attrs, n=rules.TEAM_MAX_LEN)
+    optional = "\n".join(
+        [
+            field_row(
+                "code", "submit.code", 'type="file" multiple', files=rules.CODE_FILES_MAX, kb=rules.kb(rules.CODE_MAX)
+            ),
+            field_row(
+                "environment",
+                "submit.env",
+                'type="file" accept=".md,text/markdown,text/plain"',
+                kb=rules.kb(rules.ENVIRONMENT_MAX),
+            ),
+            field_row("margins", "submit.margins", csv_attrs, kb=rules.kb(rules.MARGINS_MAX)),
+        ]
+    )
     rule_params = {
         "rule.name": {},
         "rule.quota": {"team": rules.TEAM_PER_DAY, "all": rules.ALL_PER_DAY},
@@ -594,12 +693,18 @@ def submit_page(site: Site, *, competition: dict, lang: str) -> str:
         "rule.limit": {"n": rules.STORED_MAX, "mb": rules.mb(rules.BYTES_MAX)},
         "rule.delay": {},
         "rule.public": {},
-        "rule.later": {},
+        "rule.private": {},
+        "rule.code": {},
         "rule.winner": {},
+        "rule.nopersonal": {},
+        "rule.nowarranty": {},
     }
     rule_items = "\n".join(f"<li>{esc(t(lang, key, **params))}</li>" for key, params in rule_params.items())
+    attrs = check_attributes(lang, sample_url=sample_url, n_test=n_test, bad_note=t(lang, "submit.badnote"))
+    terms_lang = "" if lang == LEGAL_LANG else f' hreflang="{LEGAL_LANG}"'
 
     crumb = esc(t(lang, "submit.crumb"))
+    # The file input is named "submission" for the service and has the id "csv" for check.js.
     body = f"""<header>
 <p><a href="{home_path(lang)}">{esc(site.host)}</a> / <a href="{comp}">{esc(slug)}</a> / {crumb}</p>
 <h1>{esc(t(lang, "submit.heading"))}</h1>
@@ -608,9 +713,25 @@ def submit_page(site: Site, *, competition: dict, lang: str) -> str:
 
 <form class="submit" method="post" enctype="multipart/form-data" action="{api_path(slug)}">
 <input type="hidden" name="lang" value="{esc(lang)}">
-{fields}
+<div id="check" {attrs}>
+<p><label for="csv">{esc(t(lang, "submit.csv"))}</label>
+<input id="csv" name="submission" {csv_attrs} required>
+<span class="hint">{esc(t(lang, "submit.csv.hint", kb=rules.kb(rules.CSV_MAX)))}</span></p>
+<div id="result" role="status" aria-live="polite"></div>
+<noscript><p class="hint">{esc(t(lang, "submit.noscript"))}</p></noscript>
+</div>
+{team}
+<details>
+<summary>{esc(t(lang, "submit.optional"))}</summary>
+{optional}
+</details>
+<p class="consent"><input id="terms" name="terms" type="checkbox" value="{rules.TERMS_VERSION}" required>
+<label for="terms">{esc(t(lang, "submit.terms"))}</label>
+<span class="hint"><a href="{TERMS_PATH}"{terms_lang}>{esc(t(lang, "submit.terms.read"))}</a></span></p>
 <p><button type="submit">{esc(t(lang, "submit.send"))}</button></p>
 </form>
+
+<p class="hint"><a href="{check_only}">{esc(t(lang, "submit.checkonly"))}</a></p>
 
 <h2>{esc(t(lang, "submit.rules"))}</h2>
 <ul>
@@ -625,6 +746,7 @@ def submit_page(site: Site, *, competition: dict, lang: str) -> str:
         title=t(lang, "submit.title", title=title),
         description=t(lang, "submit.description", title=title),
         body=body,
+        scripts=("/tools/validate.js", "/assets/check.js"),
     )
 
 

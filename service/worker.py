@@ -193,6 +193,7 @@ def read_open_item(sid_of_directory: str, root: int) -> tuple[dict, dict[str, by
         raise Refused("meta.json is not a record")
     slug, sid, team, key = (meta.get(name) for name in ("competition", "id", "team", "key"))
     received, size, names = meta.get("received"), meta.get("bytes"), meta.get("files")
+    terms = meta.get("terms")
 
     if not isinstance(slug, str) or not shape.SLUG.fullmatch(slug):
         raise Refused("no competition by that name")
@@ -209,6 +210,9 @@ def read_open_item(sid_of_directory: str, root: int) -> tuple[dict, dict[str, by
         raise Refused("no time of receipt") from None
     if moment.tzinfo is None:
         raise Refused("a time of receipt without a zone")
+    # Which wording of the terms was accepted goes into the repository with the submission.
+    if not isinstance(terms, str) or not shape.TERMS.fullmatch(terms):
+        raise Refused("no accepted terms")
     listed_ok = isinstance(names, list) and all(isinstance(name, str) for name in names)
     if not listed_ok or len(set(names)) != len(names) or "submission.csv" not in names:
         raise Refused("no proper list of files")
@@ -238,6 +242,7 @@ def read_open_item(sid_of_directory: str, root: int) -> tuple[dict, dict[str, by
         "team": team,
         "key": key,
         "received": moment.isoformat(),
+        "terms": terms,
         "bytes": size,
         "files": sorted(names),
     }

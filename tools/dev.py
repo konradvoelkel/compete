@@ -44,12 +44,14 @@ BRANCH = "submissions"
 PORT = 8772
 
 # What the role `compete` sends, per address (the server repository is the authority; this is its
-# mirror for a local try). Script only on the check pages, a form target only on the submit pages.
+# mirror for a local try). Script on the check and the submit pages, a form target only on the
+# submit pages.
 NARROW = (
     "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 )
 CHECK = NARROW.replace("default-src 'none';", "default-src 'none'; script-src 'self'; connect-src 'self';")
-SUBMIT = NARROW.replace("form-action 'none'", "form-action 'self'")
+# The submit page checks the chosen file with the check page's script before anything is sent.
+SUBMIT = CHECK.replace("form-action 'none'", "form-action 'self'")
 SPECIAL = re.compile(r"/[^/]+(?:/[^/]+)?/(check|submit)/")
 
 

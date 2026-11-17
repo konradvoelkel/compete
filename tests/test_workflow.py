@@ -72,13 +72,19 @@ def send(stack, page_path: str, team: str, files: list[tuple[str, str, bytes]]):
     names = set(re.findall(r'<input[^>]*\bname="([^"]*)"', page))
     assert {"team", "lang"} | {name for name, _, _ in files} <= names
     hidden = dict(re.findall(r'<input type="hidden" name="([^"]*)" value="([^"]*)">', page))
-    content_type, body = form({**hidden, "team": team}, files)
+    # The box somebody ticks: required by the page, and its value is what the browser sends.
+    ticked = re.search(r'<input id="terms" name="terms" type="checkbox" value="([^"]*)" required>', tag_and_after(page))
+    content_type, body = form({**hidden, "team": team, "terms": ticked.group(1)}, files)
     request = urllib.request.Request(stack.url + action, data=body, headers={"Content-Type": content_type})
     try:
         with urllib.request.urlopen(request, timeout=20) as response:
             return response.status, dict(response.headers), response.read().decode("utf-8")
     except urllib.error.HTTPError as error:
         return error.code, dict(error.headers), error.read().decode("utf-8")
+
+
+def tag_and_after(page: str) -> str:
+    return page[page.index("<form") :]
 
 
 def predictions(labels: dict[str, str], wrong: int = 0) -> bytes:
@@ -166,6 +172,7 @@ def test_a_client_we_did_not_write_sends_the_same_form(stack, labels, tmp_path):
     run = subprocess.run(
         ["curl", "--silent", "--output", str(tmp_path / "answer.html"), "--write-out", "%{http_code}"]
         + ["--form", "team=Team Cürl", "--form", "lang=en", "--form", f"submission=@{csv}"]
+        + ["--form", f"terms={rules.TERMS_VERSION}"]
         + ["--form", f"code=@{tmp_path / 'a.py'}", "--form", f"code=@{tmp_path / 'b.py'}"]
         + [f"{stack.url}/api/geomforms1/submit"],
         capture_output=True,
@@ -216,8 +223,12 @@ def test_the_addresses_answer_as_the_role_is_meant_to(stack, labels):
     def csp(path: str) -> str:
         return get(stack, path)[1]["Content-Security-Policy"]
 
-    assert "form-action 'self'" in csp("/geomforms1/submit/") and "script-src" not in csp("/geomforms1/submit/")
-    assert "form-action 'self'" in csp("/geomforms1/en/submit/")
+    # The submit pages may send the form and run the check on the spot; no other page may both.
+    for page in ("/geomforms1/submit/", "/geomforms1/en/submit/"):
+        assert (
+            "form-action 'self'" in csp(page) and "script-src 'self'" in csp(page) and "connect-src 'self'" in csp(page)
+        )
+    assert "script-src" not in csp("/geomforms1/") and "form-action 'self'" not in csp("/geomforms1/check/")
     assert "form-action 'none'" in csp("/geomforms1/") and "form-action 'none'" in csp("/geomforms1/check/")
     # The file name does not match the pattern: under it the form would not be sent.
     assert "form-action 'none'" in csp("/geomforms1/submit/index.html")

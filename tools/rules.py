@@ -31,6 +31,12 @@ STORED_MAX = 1000
 BYTES_MAX = 500_000_000
 BYTES_RESERVE = 550_000_000
 
+# The terms a submission accepts (texte/nutzungsbedingungen.html), by the date of their wording.
+# The form's checkbox carries it, the service refuses anything else, and it is stored with the
+# submission: which wording somebody agreed to must be answerable later. Change the text, change
+# this date.
+TERMS_VERSION = "2026-11-17"
+
 # Team names (§4.1).
 TEAM_MAX_LEN = 40
 TEAM_EXTRA_CHARS = " -_"

@@ -1990,3 +1990,84 @@ bleibt, ohne Adresse. Und `header_up -X-Forwarded-For` wirkt: Die Gegenstelle hi
 Adresse nicht, auch wenn der Absender selbst eine mitschickte. Nicht gemessen ist ein Abruf über
 `http://` vor der Umleitung; die VM hat keine Domains. Der Absatz „Ihre IP-Adresse“ im
 Datenschutztext wird erst gekürzt, wenn auf der Maschine gemessen ist.
+
+## §20 Abgabe: zwei Optionen, Prüfung beim Wählen, Nutzungsbedingungen (2026-11-17, abends)
+
+**Konrad, 2026-11-17**, nach dem ersten Blick auf das Formular im Netz. Vier Entscheidungen, alle
+von ihm; was die Sitzung daraus gemacht hat, steht jeweils dabei.
+
+### §20.1 Das Abgabe-Depot wird nie öffentlich
+
+„Das submission-repo wird nie öffentlich gemacht, das können wir ruhig so zusichern.“ Damit ist
+§15.5.2 an dieser Stelle überholt („vorerst privat, später eventuell öffentlich“), ebenso der
+Satz in §12, der sich die Veröffentlichung vorbehielt. Regeln, Datenschutztext und
+Nutzungsbedingungen sagen es jetzt zu. §19.9 verliert damit einen seiner drei Auswege: Gegen
+Force-Push bleiben nur GitHub Pro oder Hinnehmen.
+
+### §20.2 Der Code der Gewinnerlösung darf veröffentlicht werden, gemeinfrei
+
+„Wir behalten uns vor, den abgegebenen Code der Gewinnerlösung (z.B. am Ende eines Semesters oder
+Jahres) gemeinfrei zu veröffentlichen. Die Nutzer stimmen dem bei der Abgabe zu.“ Alle geben
+hochgeladenen Code gemeinfrei, veröffentlicht werden kann der der Gewinnerlösung; einen Anspruch
+darauf gibt es nicht. Das widerspricht §20.1 nicht: Das Depot bleibt zu, der Code einer Lösung
+kann daraus veröffentlicht werden.
+
+Umgesetzt wie bei hAInrich2 (dort von Konrad freigegeben am 2026-11-06): „gemeinfrei“ heißt CC0
+1.0, „soweit das Gesetz es zulässt“. Die Lizenz steht im Text als Adresse ohne Link, weil die
+Seiten keine fremde Adresse tragen (ein Test hält das). Gemeinfrei wird der Code samt
+`UMGEBUNG.md`, nicht die Vorhersagen.
+
+### §20.3 Nutzungsbedingungen mit Pflicht-Häkchen
+
+„Die Nutzer müssen irgendwo auf jeden Fall ankreuzen, dass sie meine AGB akzeptieren“: keine
+personenbezogenen Daten hochladen; hochgeladener Code gemeinfrei, ohne Anspruch auf
+Veröffentlichung; ohne Gewähr und ohne Preise; Teamnamen können geändert und Einreichungen
+gelöscht werden, etwa bei Anhaltspunkten für Missbrauch.
+
+- **Der Text** ist `texte/nutzungsbedingungen.html`, deutsch wie die anderen Rechtstexte, gebaut
+  nach `/nutzungsbedingungen/` und nur zusammen mit dem Formular (Schalter `SUBMIT`). Er ist ein
+  **Entwurf einer Sitzung in einfacher Sprache, nicht juristisch geprüft**; „rechtssicher“ kann
+  ihn nur Konrad oder jemand vom Fach nennen.
+- **Das Häkchen** im Formular ist Pflicht und trägt als Wert die Fassung des Texts
+  (`rules.TERMS_VERSION`, ein Datum). **Der Dienst verlangt genau diesen Wert**, auch von
+  jemandem, der ohne Formular schickt, und prüft ihn vor allem anderen: Ohne Zustimmung wird
+  nichts gelesen und nichts gezählt. Die Fassung steht in `meta.json` und damit im Depot, sodass
+  sich später sagen lässt, welchem Wortlaut jemand zugestimmt hat. Wer den Text ändert, ändert
+  das Datum; eine Seite, die länger offen war, schickt dann die alte Fassung und wird gebeten,
+  neu zu laden.
+- **Der Teamname ist jetzt ausdrücklich ein Pseudonym.** Vorher hieß es „ein Pseudonym genügt“;
+  ein Klarname wäre ein personenbezogenes Datum, das die Bedingungen verbieten. Damit ist
+  `TODO.md` Punkt 3 (Namen auf der Bestenliste) entschieden.
+
+### §20.4 Der Ablauf: zwei Optionen, und die Prüfung kommt von selbst
+
+„Auf der Startseite will ich eigentlich nur 2 Optionen: Trainingsdaten runterladen,
+Sample-Abgaben-CSV runterladen; Abgeben.“ Und auf der Abgabeseite zuerst und gesondert die
+`submission.csv`, der Rest unter „Optional“, und die lokale Prüfung sofort beim Wählen der Datei,
+nicht erst auf Abruf.
+
+- **Wettbewerbsseite:** zwei Kästen vor der Bestenliste, „Daten“ und „Abgeben“
+  (`sitelib.options()`); die drei nummerierten Schritte sind weg. Die Startseite der Website
+  trägt je Wettbewerb dieselben zwei Wege als Links. Der Text des Wettbewerbs sagt nur noch
+  Aufgabe und Format.
+- **Trainingsdaten gibt es nicht.** Im Depot liegen weder Bilder noch ein Trainingssatz, und die
+  Testbilder, zu denen jemand vorhersagen müsste, auch nicht (§16, `TODO.md`). Die Seite sagt
+  deshalb unter „Daten“, dass es sie hier noch nicht gibt, statt auf nichts zu verlinken. Ein
+  Wettbewerb nennt seine Trainingsdaten in `COMPETITION["training"]`; ist der Eintrag gesetzt,
+  liefert der Bau die Datei aus und die Seite bietet sie als Erstes an.
+- **Abgabeseite:** erst die Vorhersagen, dann der Teamname, dann zugeklappt „Optional“ mit Code,
+  `UMGEBUNG.md` und `margins.csv`, dann das Häkchen. Die Prüfung ist die der Prüfseite, ohne eine
+  Zeile neuen Prüfcode: dieselben zwei Skripte, derselbe Kern (§18.1), ausgelöst vom Wählen der
+  Datei. Findet sie Fehler, sagt die Seite dazu, dass man trotzdem abgeben kann und was das
+  kostet; gesperrt wird nichts, denn der Validator darf strenger sein als der Evaluator (§2).
+  Ohne Skript bleibt es ein Formular, das funktioniert.
+- **Folge für die Rolle:** Die Abgabeseiten laden jetzt Skript. Ihre CSP-Zeile braucht zusätzlich
+  `script-src 'self'` und `connect-src 'self'`, sonst blockt der Browser die Prüfung; das
+  Formular ginge trotzdem. Server-Repo, mit Konrads Wort dort.
+- **Seite und Dienst gehen zusammen hinaus.** Die neue Seite schickt das Feld `terms`, das der
+  alte Dienst als fremd ablehnt; der neue Dienst verlangt es, die alte Seite schickt es nicht.
+  Also `site/deploy-app.sh` und `site/deploy.sh` unmittelbar nacheinander.
+- **`margins.csv`** hat Konrad nicht verstanden („nicht ganz kapiert“), also werden es
+  Studierende auch nicht. Das Feld heißt jetzt „Modell-Ausgaben“ und sagt, was hineingehört: je
+  Testbild die Zahl vor der Entscheidung, etwa die Sigmoid-Ausgabe, damit man bei der
+  Gewinnerprüfung sieht, wie knapp eine Entscheidung war (§9). Ob das Feld bleibt, ist offen.

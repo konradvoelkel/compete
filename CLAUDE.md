@@ -97,6 +97,8 @@ DRY_RUN=1 site/deploy-app.sh
   `assets/check.js`) liest dort die Datei und zeigt die Meldungen; was gültig ist, entscheidet nur
   der Kern. Hochgeladen wird dabei nichts.
 - `web/style.css`, `texte/*.html` (Rechtstexte als HTML-Fragmente mit `__KONTAKT__`, `__ANSCHRIFT__`).
+  `texte/nutzungsbedingungen.html` gibt es nur zusammen mit dem Formular; ihre Fassung ist
+  `TERMS_VERSION` in `tools/rules.py`.
 - **Der Abgabeweg** (`DEVELOPMENT_PLAN.md` §19) hat vier Teile an drei Orten. `service/web.py` und
   `service/app.py` nehmen das Formular an, zählen und prüfen; `service/store.py` hält Zähler,
   Hauptbuch und Warteschlange; `service/worker.py` schreibt je Abgabe einen Commit in das
@@ -131,9 +133,11 @@ DRY_RUN=1 site/deploy-app.sh
 4. **Vorschau ist die Vorgabe.** Nur ein ausdrückliches `STAGING=0` baut die öffentliche Fassung, und
    das verlangt `RECHTSTEXTE_FREIGEGEBEN=<Datum>` in `site/site.env`. Die Rechtstexte sind Entwürfe,
    bis Konrad sie freigibt.
-5. **Skript nur auf den Prüfseiten; nirgends Inline-Skript, Inline-Style oder etwas von fremden
-   Servern.** Die Rolle `compete` gibt die weite CSP mit `script-src 'self'` nur auf `/*/check/` und
-   `/*/*/check/`, überall sonst die enge ohne Skript. `/geomforms1/check/index.html` trifft das
+5. **Skript nur auf den Prüf- und Abgabeseiten; nirgends Inline-Skript, Inline-Style oder etwas von
+   fremden Servern.** Die Abgabeseite prüft die gewählte Datei mit denselben zwei Skripten wie die
+   Prüfseite. Die Rolle `compete` gibt die weite CSP mit `script-src 'self'` nur auf `/*/check/` und
+   `/*/*/check/` (für `/*/submit/` ist sie angefragt, siehe `TODO.md`), überall sonst die enge ohne
+   Skript. `/geomforms1/check/index.html` trifft das
    Muster nicht und wäre eine stumme Seite: Prüfseiten nur mit Schrägstrich am Ende verlinken und
    nie tiefer als zwei Ebenen bauen, zwei Tests halten das fest. Der Skript-Test gilt je Seite: Wer
    eine Seite mit Skript baut, trägt sie in `SCRIPTED_PAGES` in `tests/test_build.py` ein und
@@ -194,6 +198,12 @@ DRY_RUN=1 site/deploy-app.sh
     nimmt sie aus dem Journal. Fällt eines davon weg oder liefert der Dienst je große Antworten,
     wird neu gemessen und der Satz am selben Tag geändert; deshalb trägt er sein Datum. Der zur Sicherung gilt, solange der Zustand in `/var/lib/compete` liegt und die
     Rolle das Verzeichnis nicht sichert.
+20. **Wer `texte/nutzungsbedingungen.html` ändert, ändert `TERMS_VERSION`.** Das Häkchen im
+    Formular trägt die Fassung, der Dienst verlangt genau sie, und sie steht mit jeder Abgabe im
+    Depot. Ein geänderter Text unter altem Datum hieße: Niemand kann mehr sagen, wem was zugesagt
+    wurde. Und weil die Seite das Feld schickt und der Dienst es verlangt, gehen
+    `site/deploy-app.sh` und `site/deploy.sh` nach einer Änderung an den Feldern des Formulars
+    immer unmittelbar nacheinander hinaus.
 16. **Die Bytes einer Abgabe werden nicht angefasst.** Vom Formular bis in den Commit bleibt jede
     Datei Byte für Byte, auch CRLF; ein Test mit `curl` hält das.
 

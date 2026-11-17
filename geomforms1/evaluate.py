@@ -56,6 +56,7 @@ from sitelib import (  # noqa: E402
     in_language,
     load_site,
     mark,
+    options,
     page,
     submit_page,
     submit_paths,
@@ -76,74 +77,44 @@ COMPETITION = {
     # The course's own name. It stays German on every page and is marked as such.
     "course": "Einführung in Deep Learning – HHU Düsseldorf",
     "course_lang": "de",
+    # The public training data, as a path below this directory, once there is a file; the build
+    # ships it and the page offers it. None: the page says that there is none yet.
+    "training": None,
 }
 
-# The task and the way to submit, per language. Trusted HTML; {n_test} and {slug} are filled in.
-# The shared words of the leaderboard itself (headings, columns, problems) live in sitelib.STRINGS.
+# The task and the file format, per language. Trusted HTML; {n_test} is filled in. How to get
+# the data and how to submit is not said here: that is the same for every competition and comes
+# from sitelib.options(). The shared words of the leaderboard (headings, columns, problems) live
+# in sitelib.STRINGS.
 TEXT = {
     "de": """<h2>Aufgabe</h2>
 <p>Ordne jedes Bild des verborgenen Testsets ({n_test} Bilder) einer der beiden Klassen
 <code>triangle</code> oder <code>square</code> zu. Gewertet wird nach <strong>Accuracy</strong>;
 bei Gleichstand entscheidet Macro-F1, danach die frühere Abgabe.</p>
 
-<h2>So gibst du ab</h2>
-<ol>
-<li>Lade <a href="/{slug}/data/sample_submission.csv" download><code>sample_submission.csv</code></a>
-herunter, die Datei zeigt das Format:
+<h2>Format der Abgabe</h2>
+<p>Eine CSV-Datei mit den Spalten <code>id</code> und <code>label</code>, eine Zeile je Testbild:</p>
 <pre>id,label
 0,triangle
 1,square
 …</pre>
-Die Labels schreibst du als <code>triangle</code>/<code>square</code> oder als <code>0</code>/<code>1</code>
+<p>Die Labels schreibst du als <code>triangle</code>/<code>square</code> oder als <code>0</code>/<code>1</code>
 (0&nbsp;=&nbsp;triangle, 1&nbsp;=&nbsp;square). Mit pandas:
-<code>df.to_csv("deinname.csv", index=False)</code>.</li>
-<li><a href="check/">Prüfe deine Datei hier</a> — das läuft in deinem Browser, die Datei wird dabei
-nicht hochgeladen. Oder auf der Kommandozeile (Node.js ≥ 16, ohne Installation):
-<pre>node validate.js deinname.csv --sample sample_submission.csv</pre>
-(<a href="/tools/validate.js" download><code>validate.js</code> herunterladen</a>; seine Meldungen sind englisch)</li>
-{submit_step}
-</ol>""",
+<code>df.to_csv("submission.csv", index=False)</code>.</p>""",
     "en": """<h2>Task</h2>
 <p>Classify each image of the hidden test set ({n_test} images) as
 <code>triangle</code> or <code>square</code>. Submissions are ranked by
 <strong>accuracy</strong>; ties are broken by macro F1 and then by submission time.</p>
 
-<h2>How to submit</h2>
-<ol>
-<li>Download <a href="/{slug}/data/sample_submission.csv" download><code>sample_submission.csv</code></a>
-to see the format:
+<h2>Format of a submission</h2>
+<p>A CSV file with the columns <code>id</code> and <code>label</code>, one row per test image:</p>
 <pre>id,label
 0,triangle
 1,square
 …</pre>
-Labels may be written as <code>triangle</code>/<code>square</code> or <code>0</code>/<code>1</code>
+<p>Labels may be written as <code>triangle</code>/<code>square</code> or <code>0</code>/<code>1</code>
 (0&nbsp;=&nbsp;triangle, 1&nbsp;=&nbsp;square). With pandas:
-<code>df.to_csv("yourname.csv", index=False)</code>.</li>
-<li><a href="check/">Check your file here</a> — it runs in your browser, the file is not
-uploaded. Or on the command line (Node.js ≥ 16, no installation needed):
-<pre>node validate.js yourname.csv --sample sample_submission.csv</pre>
-(<a href="/tools/validate.js" download>download <code>validate.js</code></a>)</li>
-{submit_step}
-</ol>""",
-}
-
-# The last step of TEXT, by language and by whether the submit form is switched on
-# (SUBMIT in site/site.env). Trusted HTML like TEXT.
-SUBMIT_STEP = {
-    "de": {
-        True: """<li><a href="submit/">Gib sie hier ab</a>, zusammen mit einem Teamnamen und deinem Code.
-Der Teamname steht öffentlich auf der Bestenliste;
-wähle also einen Namen, den du dort lesen möchtest.</li>""",
-        False: """<li>Die Abgabe ist noch nicht freigeschaltet. Sobald sie es ist, gibst du die Datei
-hier zusammen mit einem Teamnamen und deinem Code ab.</li>""",
-    },
-    "en": {
-        True: """<li><a href="submit/">Submit it here</a>, together with a team name and your code.
-The team name is shown publicly on the leaderboard,
-so pick a name you are comfortable seeing there.</li>""",
-        False: """<li>Submitting is not open yet. Once it is, you hand in the file
-here, together with a team name and your code.</li>""",
-    },
+<code>df.to_csv("submission.csv", index=False)</code>.</p>""",
 }
 
 # Canonical classes; numeric aliases are accepted (0 = triangle, 1 = square).
@@ -470,11 +441,13 @@ def render_page(results: list[Result], n_test: int, site: Site, lang: str) -> st
 <p>{in_language(c["course"], c["course_lang"], lang)}</p>
 </header>
 
+{options(site, competition=c, lang=lang)}
+
 <h2>{esc(t(lang, "board.heading"))}</h2>
 {board}
 {invalid_html}
 
-{TEXT[lang].format(n_test=n_test, slug=esc(c["slug"]), submit_step=SUBMIT_STEP[lang][site.submit])}"""
+{TEXT[lang].format(n_test=n_test)}"""
 
     return page(
         site,
@@ -532,7 +505,10 @@ def build(
     for lang, path in submit_paths(slug, COMPETITION["languages"]).items() if site.submit else ():
         target = out_dir / path.removeprefix(f"/{slug}/") / "index.html"
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(submit_page(site, competition=COMPETITION, lang=lang), encoding="utf-8")
+        target.write_text(
+            submit_page(site, competition=COMPETITION, lang=lang, n_test=len(truth), sample_url=sample_url),
+            encoding="utf-8",
+        )
         written.append(target)
 
     board = out_dir / "leaderboard.json"
@@ -542,7 +518,13 @@ def build(
     public_sample = out_dir / "data" / "sample_submission.csv"
     public_sample.parent.mkdir(parents=True, exist_ok=True)
     public_sample.write_bytes(sample.read_bytes())
-    return results, [*written, board, public_sample]
+    written += [board, public_sample]
+    if COMPETITION["training"]:
+        training = out_dir / COMPETITION["training"]
+        training.parent.mkdir(parents=True, exist_ok=True)
+        training.write_bytes((HERE / COMPETITION["training"]).read_bytes())
+        written.append(training)
+    return results, written
 
 
 def report(results: list[Result]) -> None:

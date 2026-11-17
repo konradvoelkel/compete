@@ -2,7 +2,8 @@
 
 In this order, and the order is the rule about what counts (§4.2):
 
-1. Read the form. What is not a form is refused and counted against nobody.
+1. Read the form. What is not a form is refused and counted against nobody. The same goes for a
+   form without the consent to the terms of use: nothing of it is looked at, let alone kept.
 2. Take the team name. Without a valid one there is nobody to count against.
 3. Count one attempt of this team today, or refuse: ten a day.
 4. Check the caps and the CSV's shape -- the same check_submission() the scoring uses, against
@@ -138,8 +139,8 @@ class App:
         if asked and asked[-1].data.decode("ascii", "replace") in competition["languages"]:
             lang = asked[-1].data.decode("ascii")
 
-        known = {"lang", "team", "submission", "code", "environment", "margins"}
-        single = {name: fields.get(name, []) for name in ("team", "submission", "environment", "margins")}
+        known = {"lang", "team", "terms", "submission", "code", "environment", "margins"}
+        single = {name: fields.get(name, []) for name in ("team", "terms", "submission", "environment", "margins")}
         if set(fields) - known or any(len(found) > 1 for found in single.values()):
             return refuse(400, [Problem("sub.request")])
         team_field = single["team"][0] if single["team"] else None
@@ -149,6 +150,12 @@ class App:
             or any(p.filename is None for p in fields.get("code", []))
         ):
             return refuse(400, [Problem("sub.request")])
+
+        # The consent: the checkbox of the form carries the wording it stands under. Without it,
+        # or with the wording of another day, nothing further is read.
+        agreed = [p.data for p in single["terms"] if p.filename is None]
+        if agreed != [rules.TERMS_VERSION.encode("ascii")]:
+            return refuse(422, [Problem("sub.terms", {"version": rules.TERMS_VERSION})])
 
         # 2. the team
         try:
@@ -219,6 +226,7 @@ class App:
                 "team": shown,
                 "key": team,
                 "received": received.isoformat(),
+                "terms": rules.TERMS_VERSION,
                 "bytes": size,
                 "files": sorted(files),
             },

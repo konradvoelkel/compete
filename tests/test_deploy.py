@@ -79,7 +79,10 @@ def test_the_service_starts_from_exactly_the_shipped_files_and_without_scikit_le
     assert app_files.copy(copy) == app_files.files()
     assert sorted(p.relative_to(copy).as_posix() for p in copy.rglob("*") if p.is_file()) == app_files.files()
 
-    content_type, body = form({"team": "Team Server"}, [("submission", "s.csv", csv_bytes((i, "square") for i in ids))])
+    import rules
+
+    fields = {"team": "Team Server", "terms": rules.TERMS_VERSION}
+    content_type, body = form(fields, [("submission", "s.csv", csv_bytes((i, "square") for i in ids))])
     (tmp_path / "body").write_bytes(body)
     (tmp_path / "probe.py").write_text(ISOLATED, encoding="utf-8")
     env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "GROUND_TRUTH_PATH")}

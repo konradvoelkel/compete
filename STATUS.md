@@ -1,7 +1,8 @@
 # Status
 
-Stand 2026-11-17, abends: Die Seite ist als Vorschau live, und seit 22:39 kann man über das
-Formular abgeben. Eine Abgabe gab es noch nicht. Was es gibt, was davon geprüft ist und was nicht. Offene Aufgaben stehen in `TODO.md`, Entscheidungen samt Begründung in
+Stand 2026-11-17, spät: Die Seite ist als Vorschau live, und seit 22:39 kann man über das
+Formular abgeben. Eine Abgabe gab es noch nicht. Der neue Ablauf mit Nutzungsbedingungen (§20)
+ist gebaut und **nicht ausgeliefert**. Was es gibt, was davon geprüft ist und was nicht. Offene Aufgaben stehen in `TODO.md`, Entscheidungen samt Begründung in
 `DEVELOPMENT_PLAN.md`, größere Änderungen datiert in `CHANGELOG.md`.
 
 „Nicht geprüft“ in `TODO.md` führt nur, was davon eine Aufgabe ist; die vollständige Liste steht
@@ -47,17 +48,18 @@ Abgabewegs: was gebaut ist, was die Sitzung dabei festgelegt hat, was für den B
 | Auslieferung des Dienstes | `site/deploy-app.sh` | rsync, `uv pip sync`, Neustart |
 | Datenschutz zur Abgabe | `texte/datenschutz-abgabe-an.html`, `-aus.html` | am Schalter `SUBMIT` |
 
-Gebaut werden siebzehn Dateien, mit `SUBMIT=1` neunzehn (`EXPECTED_FILES` in
-`tests/test_build.py`): Stylesheet, Prüfer, Browser-Schale, drei Bilder des Zeichens (`favicon.ico`,
-`favicon.svg`, `apple-touch-icon.png`), Startseite, `geomforms1` und die Prüfseite je deutsch und
-englisch, `leaderboard.json`, die öffentliche Beispielabgabe, Impressum, Datenschutz, `robots.txt`;
-mit dem Schalter dazu die Abgabeseite deutsch und englisch.
+Gebaut werden zwanzig Dateien, ohne `SUBMIT=1` siebzehn (`EXPECTED_FILES` in
+`tests/test_build.py`): Stylesheet, Prüfer, Browser-Schale, drei Bilder des Zeichens, Startseite,
+`geomforms1` und die Prüfseite je deutsch und englisch, `leaderboard.json`, die öffentliche
+Beispielabgabe, Impressum, Datenschutz, `robots.txt`; mit dem Schalter dazu die Abgabeseite
+deutsch und englisch und die Nutzungsbedingungen.
 
-**Ausgeliefert sind alle neunzehn**, seit dem 2026-11-17, 22:39.
+**Ausgeliefert sind neunzehn**, der Stand von 22:39 am 2026-11-17: das Formular ohne Häkchen, ohne
+Nutzungsbedingungen und mit den drei nummerierten Schritten. Der heutige Bau weicht davon ab.
 
 ## Was geprüft ist
 
-- **294 Tests grün** (`uv run pytest`, 23 s, keiner übersprungen, Node, `curl` und `uv` vorhanden). Die
+- **306 Tests grün** (`uv run pytest`, 28 s, keiner übersprungen, Node, `curl` und `uv` vorhanden). Die
   zehn Testdateien prüfen: Kennzahlen gegen eine unabhängige Nachrechnung ohne gemeinsamen Code;
   Validator gegen Evaluator an 25 Fällen, mit der Zusicherung, dass der Validator nie eine Datei
   durchlässt, die der Evaluator ablehnt; gleiche Schlüssel, Platzhalter und Struktur in beiden
@@ -148,6 +150,19 @@ mit dem Schalter dazu die Abgabeseite deutsch und englisch.
   gemeldet von der Server-Sitzung): Zwölf abgebrochene Anfragen an diesen Dienst hinterließen
   keine Zeile, weder mit noch ohne Adresse; der Filter selbst ist an derselben Caddy-Instanz an
   `www` gemessen. Daran hängt der datierte Satz im Datenschutztext.
+- **Der neue Ablauf ist lokal im Browser angesehen** (2026-11-17, spät, Chromium, `tools/dev.py`,
+  von dieser Sitzung): Wettbewerbsseite mit den zwei Optionen, Startseite, Abgabeseite und
+  Nutzungsbedingungen bei 800 und 375 px ohne Überbreite. Auf der Abgabeseite prüft das Wählen
+  einer Datei sofort: eine kaputte Datei bekam drei Fehler samt dem Hinweis, dass man trotzdem
+  abgeben kann, eine gültige „Sieht gültig aus“. Die Dateien kamen per Skript ins Feld.
+- **Google Search Console** (2026-11-17, 23:14, von dieser Sitzung im eingebauten Browser, Konto
+  von Konrad): Domain-Property `sc-domain:compete.konradvoelkel.com` angelegt. Vorher stand sie
+  nicht in der Liste (dort: affilx, assess, code, datascience und `konradvoelkel.com` selbst).
+  Bestätigt sofort als „Ownership auto verified“, Methode „Domain name provider“, also über den
+  DNS-Eintrag von `konradvoelkel.com`; kein eigener Eintrag, keine Datei, am DNS nichts geändert.
+  **Keine Sitemap eingereicht:** Die Seite ist Vorschau und nicht indexierbar (`robots.txt` sperrt
+  alles, `X-Robots-Tag: noindex`, `noindex` im Kopf jeder Seite), und eine `sitemap.xml` gibt es
+  nicht (404).
 - **Die Prüfseite hat Konrad geprüft** (2026-11-17, sein Wort: „Prüfseite ist geprüft“). Das war
   der eine Schritt, den vorher nur Skripte gemacht hatten; mit welchem Browser und Gerät, steht
   hier nicht.
@@ -180,6 +195,14 @@ mit dem Schalter dazu die Abgabeseite deutsch und englisch.
 
 ## Was nicht geprüft ist
 
+- **Die Nutzungsbedingungen sind nicht juristisch geprüft** und von Konrad nicht gelesen. Sie
+  folgen dem Muster von hAInrich2; ob CC0 für Code von Studierenden trägt und ob die Klauseln
+  halten, hat niemand beurteilt, der es könnte.
+- **Der neue Ablauf lief nie auf dem Server.** Die Prüfung beim Wählen ist nur lokal gesehen, mit
+  einem Spiegel der Rolle. Die Rolle selbst erlaubt den Abgabeseiten seit dem 2026-11-17, 23:21
+  Skript (von außen gemessen um 23:22: `script-src 'self'`, `connect-src 'self'` und
+  `form-action 'self'` auf beiden Abgabeseiten, die enge Zeile auf
+  `/geomforms1/submit/index.html`); die Seite, die es nutzt, ist noch nicht ausgeliefert.
 - **Der Worker ist auf dem Server noch nie gelaufen**, und der Schlüssel hat noch nie gepusht:
   Es gab keine Abgabe.
 - **`/api/health` ist noch nicht in der Wache.** Gebaut, nicht ausgespielt.
@@ -226,7 +249,8 @@ mit dem Schalter dazu die Abgabeseite deutsch und englisch.
   (§19.9).
 - **Keine Punktetabelle.** `geomforms1/data/scores.json` entsteht mit der ersten echten Auswertung.
 - **Keine Bilder, kein echter Datensatz**, also auch keinen Weg, wie Teilnehmende an die Testbilder
-  kommen.
+  kommen, und **keine Trainingsdaten**: Die Wettbewerbsseite hat den Platz dafür und sagt, dass es
+  sie hier noch nicht gibt.
 - **Keine Open-Graph-Karte, kein Favicon, keine `security.txt`, keine `sitemap.xml`**, keine
   eigene 404-Seite, keine englische Fassung der Rechtstexte, kein `SECURITY.md`, kein
   Versionsschema mit Tags und keinen Smoke-Test im Browser (Audit-Matrix des Playbooks, §4, Spalte

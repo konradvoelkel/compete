@@ -51,10 +51,10 @@ def test_competition_texts_have_the_same_shape(ev):
 
     reference = ev.TEXT["en"]
     for lang, text in ev.TEXT.items():
-        assert placeholders(text) == placeholders(reference) == {"n_test", "slug", "submit_step"}, lang
+        assert placeholders(text) == placeholders(reference) == {"n_test"}, lang
         assert shape(text) == shape(reference), lang
     # What is typed, not translated: the same commands and the same file format everywhere.
-    for literal in ("id,label\n0,triangle\n1,square", "--sample sample_submission.csv", "index=False"):
+    for literal in ("id,label\n0,triangle\n1,square", 'to_csv("submission.csv", index=False)'):
         assert all(literal in text for text in ev.TEXT.values()), literal
 
 
@@ -110,8 +110,8 @@ def test_both_languages_point_at_each_other(tmp_path, public_site, sources):
     # Each page links home and to the task in its own language.
     assert '<a href="/">compete.example</a>' in text
     assert '<a href="/en/">compete.example</a>' in head(out, "geomforms1/en/index.html")[2]
-    assert '<a class="comp" href="/geomforms1/">' in head(out, "index.html")[2]
-    assert '<a class="comp" href="/geomforms1/en/">' in head(out, "en/index.html")[2]
+    assert '<div class="comp"><a href="/geomforms1/">' in head(out, "index.html")[2]
+    assert '<div class="comp"><a href="/geomforms1/en/">' in head(out, "en/index.html")[2]
     # The legal texts are German only, and the English pages say so on the link.
     assert '<a href="/impressum/" hreflang="de">Legal notice (in German)</a>' in head(out, "en/index.html")[2]
     assert '<a href="/impressum/">Impressum</a>' in head(out, "index.html")[2]
@@ -146,8 +146,8 @@ def test_a_competition_in_one_language(tmp_path, public_site, sources, ev, monke
     home = {"de": "index.html", "en": "en/index.html"}
     same = head(out, home[only])[2]
     foreign = head(out, home[other])[2]
-    assert '<a class="comp" href="/geomforms1/">' in same and "only" not in same.split("<main>")[1]
-    assert f'<a class="comp" href="/geomforms1/" hreflang="{only}" lang="{only}">' in foreign
+    assert '<div class="comp"><a href="/geomforms1/">' in same and "only" not in same.split("<main>")[1]
+    assert f'<div class="comp"><a href="/geomforms1/" hreflang="{only}" lang="{only}">' in foreign
     assert f'<span class="only" lang="{other}">{note}</span>' in foreign
 
 
@@ -278,8 +278,28 @@ def test_the_submit_page_exists_in_both_languages_and_says_its_rules_in_numbers(
         assert f'<input type="hidden" name="lang" value="{lang}">' in text, rel
         for name in ("team", "submission", "code", "environment", "margins"):
             assert f'name="{name}"' in text, (rel, name)
-        for key in ("submit.heading", "submit.intro", "submit.team", "submit.send", "rule.name", "rule.later"):
+        keys = ("submit.heading", "submit.intro", "submit.team", "submit.send", "rule.name", "rule.private")
+        for key in (*keys, "rule.code", "rule.nopersonal", "rule.nowarranty"):
             assert sitelib.esc(sitelib.STRINGS[lang][key]) in text, (rel, key)
+        # The predictions come first, and everything that is not required sits under "Optional".
+        form = text.split("<form")[1].split("</form>")[0]
+        assert form.index('name="submission"') < form.index('name="team"') < form.index("<details>")
+        optional = form.split("<details>")[1].split("</details>")[0]
+        assert sitelib.esc(sitelib.STRINGS[lang]["submit.optional"]) in optional
+        assert all(f'name="{name}"' in optional for name in ("code", "environment", "margins"))
+        assert 'name="submission"' not in optional and 'name="team"' not in optional
+        assert form.count("required") == 3  # the predictions, the team name, the consent
+        assert sitelib.esc(sitelib.STRINGS[lang]["submit.terms"]) in form
+        assert sitelib.esc(sitelib.STRINGS[lang]["submit.terms.read"]) in form
+        # The check on the spot is the check page's: same script, same core, same words, and the
+        # input carries the id the script looks for and the name the service reads.
+        assert '<input id="csv" name="submission" type="file"' in form and '<div id="result"' in form
+        attrs = dict(re.findall(r'data-([a-z]+)="([^"]*)"', form))
+        assert attrs["sample"] == "/geomforms1/data/sample_submission.csv" and int(attrs["rows"]) > 0, rel
+        assert attrs["ok"] == sitelib.STRINGS[lang]["check.ok"], rel
+        assert attrs["badnote"] == sitelib.esc(sitelib.STRINGS[lang]["submit.badnote"]), rel
+        assert sitelib.esc(sitelib.STRINGS[lang]["submit.noscript"]) in form, rel
+        assert re.findall(r'<script src="([^"]*)" defer></script>', text) == ["/tools/validate.js", "/assets/check.js"]
         quota = sitelib.t(lang, "rule.quota", team=rules.TEAM_PER_DAY, all=rules.ALL_PER_DAY)
         keep = sitelib.t(lang, "rule.keep", n=rules.KEEP_PER_TEAM, best=rules.KEEP_BEST)
         assert sitelib.esc(quota) in text and sitelib.esc(keep) in text, rel
@@ -294,10 +314,41 @@ def test_no_number_of_the_rules_is_typed_into_the_catalogue():
                 assert not re.search(r"\d", value), (lang, key, value)
 
 
-def test_the_submit_step_exists_in_every_language_open_and_closed(ev):
-    for lang in ev.COMPETITION["languages"]:
-        assert set(ev.SUBMIT_STEP[lang]) == {True, False}
-        assert 'href="submit/"' in ev.SUBMIT_STEP[lang][True] and "href" not in ev.SUBMIT_STEP[lang][False]
-        assert "{submit_step}" in ev.TEXT[lang]
-        for text in ev.SUBMIT_STEP[lang].values():
-            assert text.startswith("<li>") and text.endswith("</li>") and "{" not in text
+def test_the_competition_page_offers_the_two_things_one_comes_for(tmp_path, public_site, sources):
+    """Get the data, hand in a file: both on the page itself, before the leaderboard, in the
+    page's own language. Until there is training data the page says so instead of linking nothing."""
+    out = tmp_path / "dist"
+    build_module.build(out, public_site, **sources)
+    for rel, lang, go in (
+        ("geomforms1/index.html", "de", "/geomforms1/submit/"),
+        ("geomforms1/en/index.html", "en", "/geomforms1/en/submit/"),
+    ):
+        text = (out / rel).read_text(encoding="utf-8")
+        block = text.split('<div class="options">')[1].split("</div>")[0]
+        assert text.index('<div class="options">') < text.index(f"<h2>{sitelib.STRINGS[lang]['board.heading']}</h2>")
+        assert 'href="/geomforms1/data/sample_submission.csv" download' in block, rel
+        assert f'<a class="button" href="{go}">' in block, rel
+        for key in ("option.data", "option.data.sample", "option.data.pending", "option.submit", "option.submit.go"):
+            assert sitelib.esc(sitelib.STRINGS[lang][key]) in block, (rel, key)
+        # No link to training data, because there is none; only the sentence that says so.
+        assert block.count("<a ") == 2 and "train" not in "".join(re.findall(r'href="([^"]*)"', block)), rel
+
+
+def test_training_data_is_offered_once_a_competition_names_it(public_site):
+    competition = {"slug": "x", "languages": ("de", "en"), "training": "data/train.npz"}
+    for lang in ("de", "en"):
+        block = sitelib.options(public_site, competition=competition, lang=lang)
+        assert f'<a href="/x/data/train.npz" download>{sitelib.STRINGS[lang]["option.data.training"]}</a>' in block
+        assert sitelib.STRINGS[lang]["option.data.pending"] not in block
+        # Training data first, the sample submission second.
+        assert block.index("train.npz") < block.index("sample_submission.csv")
+
+
+def test_the_landing_page_offers_both_per_competition(tmp_path, public_site, sources):
+    out = tmp_path / "dist"
+    build_module.build(out, public_site, **sources)
+    for rel, lang, comp in (("index.html", "de", "/geomforms1/"), ("en/index.html", "en", "/geomforms1/en/")):
+        text = (out / rel).read_text(encoding="utf-8")
+        assert f'<a href="{comp}#data">{sitelib.STRINGS[lang]["option.data"]}</a>' in text, rel
+        assert f'<a class="button" href="{comp}submit/">{sitelib.STRINGS[lang]["option.submit"]}</a>' in text, rel
+        assert 'id="data"' in (out / comp.strip("/") / "index.html").read_text(encoding="utf-8")

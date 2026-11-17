@@ -86,6 +86,8 @@
       bad ? text('bad').replace('{n}', String(bad)) : text('ok'));
     line('checked', text('file').replace('{name}', file.name));
     if (idsFailed) line('note', text('nosample'));
+    // On the submit page only: what an error means for somebody about to send the file.
+    if (bad && text('badnote')) line('note', text('badnote'));
     messageList(result.errors, '[ERROR]', 'errors');
     messageList(result.warnings, '[WARNING]', 'warnings');
   }
