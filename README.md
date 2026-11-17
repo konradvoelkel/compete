@@ -3,7 +3,7 @@
 A static, Kaggle-style CSV leaderboard for *Einführung in Deep Learning* (HHU Düsseldorf).
 Students submit predictions as a CSV file, the evaluator scores them against hidden labels, and
 the site shows the ranking. The site itself is a tree of static files. Next to it stands a small
-service that takes submissions; it runs locally and is not in operation yet.
+service that takes submissions through a form.
 
 | Path | Purpose |
 |---|---|

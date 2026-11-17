@@ -1961,6 +1961,12 @@ der Sandbox, `pipx` als `admin`). Wo sie von §19.8 abweicht, gilt die Rolle:
 - **Sicherung:** `/var/lib/compete` liegt in keiner. Der Schlüssel auch nicht: Nach einem Neubau
   der Maschine gibt es einen neuen, der bei GitHub neu einzutragen ist.
 
+**Eingeschaltet am 2026-11-17, 22:39 (Konrad: „das Formular jetzt einschalten“).** `SUBMIT=1`
+steht in `site/site.env`, die Seite ist mit Formular ausgeliefert. Davor lagen: der Filter grün
+(22:09), der Dienst geliefert (22:32), und die Messung am eigenen Dienst: Zwölf abgebrochene
+Anfragen hinterließen im Journal von Caddy keine Zeile, weil seine Antworten zu klein sind, um
+unterwegs abzubrechen. Der Absatz „Ihre IP-Adresse“ steht seitdem in der kurzen, datierten Fassung.
+
 **Entschieden, Konrad, 2026-11-17: Geliefert wird erst nach dem Filter.** Zur Wahl stand, mit
 dem ergänzten Satz im Datenschutztext sofort zu liefern (der Text wäre wahr gewesen) oder auf B38
 zu warten. Er wartet: erst der Filter und eine neue Messung, dann `site/deploy-app.sh`.
@@ -1975,8 +1981,10 @@ seit dem 2026-11-17, 22:09 in dieser Liste. Ein Push, der scheitert, und ein
 `POST` durch, von außen gibt es die Adresse nicht.
 
 **B38, der Filter am Standard-Logger**, ist im Server-Repo gebaut, in der VM gemessen (Caddy
-2.11.9 wie auf der Maschine) und seit dem 2026-11-17, 22:09 ausgespielt; **die Messung auf der
-Maschine steht aus**. Dort gemessen: Dieselben Anfragen ergaben
+2.11.9 wie auf der Maschine) und seit dem 2026-11-17, 22:09 ausgespielt. **Auf der Maschine
+gemessen** (Konrad als root, Fenster seit 22:09:50): 57 Zeilen, keine mit Adresse, darunter fünf
+Warnungen zu absichtlich abgebrochenen Antworten; drei Abrufe über `http://` hinterließen nichts.
+Damit ist die Bedingung erfüllt, auf die Konrad mit der Auslieferung gewartet hat. Dort gemessen: Dieselben Anfragen ergaben
 vier Journalzeilen mit Adresse ohne Filter und keine mit; die Warnung zur abgebrochenen Antwort
 bleibt, ohne Adresse. Und `header_up -X-Forwarded-For` wirkt: Die Gegenstelle hinter Caddy sah die
 Adresse nicht, auch wenn der Absender selbst eine mitschickte. Nicht gemessen ist ein Abruf über

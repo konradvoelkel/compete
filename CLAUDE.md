@@ -3,7 +3,7 @@
 Bestenliste im Kaggle-Stil zur Vorlesung „Einführung in Deep Learning“: Studierende geben
 Vorhersagen als CSV ab, `evaluate.py` wertet sie gegen verborgene Labels aus, die Seite zeigt die
 Rangliste. Die Seite ist statisch; dazu kommt ein kleiner Dienst, der Abgaben annimmt (`service/`,
-lokal lauffähig, noch nicht im Betrieb). Läuft unter `compete.konradvoelkel.com`; erster Wettbewerb ist `geomforms1` (Dreiecke
+seit dem 2026-11-17 im Betrieb). Läuft unter `compete.konradvoelkel.com`; erster Wettbewerb ist `geomforms1` (Dreiecke
 gegen Quadrate).
 
 Cross-Projekt-Regeln stehen in `~/files/work/PLAYBOOK.md` (§5 Startliste, §3.10 Deploy). Den Server
@@ -188,11 +188,11 @@ DRY_RUN=1 site/deploy-app.sh
 19. **Nichts von einer Abgabe auf den Fehlerkanal.** Was die Prozesse drucken, liegt monatelang im
     Journal. Fehler werden mit ihrer Art gemeldet, nie mit Traceback, Argumenten oder Werten; zwei
     Tests halten den Wortlaut fest. Daran hängen zwei Sätze im Datenschutztext. Der zur
-    IP-Adresse: Der Dienst wertet sie nicht aus und speichert sie nicht (kein Modul liest sie; dass
-    Caddy sie davor auch streicht, ist gelesen und nicht gemessen, der Text behauptet es deshalb
-    nicht). Caddy aber schreibt sie in bestimmten Fällen ins Journal, gemessen bei einer
-    abgebrochenen Antwort; der Text nennt das als Beispiel und nicht als abschließende Liste, bis
-    das Server-Repo die Adresse aus dem Journal filtert (dort B38) und es gemessen ist. Der zur Sicherung gilt, solange der Zustand in `/var/lib/compete` liegt und die
+    IP-Adresse: Der Dienst bekommt sie nicht zu sehen und speichert sie nicht, und Caddys Journal
+    hält sie bei einer Abgabe nicht fest. Beides ist am 2026-11-17 gemessen und hängt an der Rolle:
+    Caddy streicht die Adresse vor dem Dienst, und ein Filter am Standard-Logger (Server-Repo B38)
+    nimmt sie aus dem Journal. Fällt eines davon weg oder liefert der Dienst je große Antworten,
+    wird neu gemessen und der Satz am selben Tag geändert; deshalb trägt er sein Datum. Der zur Sicherung gilt, solange der Zustand in `/var/lib/compete` liegt und die
     Rolle das Verzeichnis nicht sichert.
 16. **Die Bytes einer Abgabe werden nicht angefasst.** Vom Formular bis in den Commit bleibt jede
     Datei Byte für Byte, auch CRLF; ein Test mit `curl` hält das.

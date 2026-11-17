@@ -57,7 +57,21 @@ Datenschutztext. Live ist weiterhin nichts davon.
   des Servers, die damit prüft, ob `compete-web` antwortet. Von außen gibt es die Adresse nicht,
   Caddy reicht nur `POST` durch. Dieselbe Wache meldet einen gescheiterten Push und einen
   beiseitegelegten Eintrag, sobald sie ausgespielt ist.
-- 294 Tests, die CI ist auf `c180a72` grün.
+- **Der Filter gegen Adressen im Journal läuft und ist gemessen** (Server-Repo B38, du als root,
+  seit 22:09:50): keine Zeile mit Adresse, bei fünf abgebrochenen Antworten und drei Abrufen über
+  `http://`. Das war die Bedingung für die Auslieferung des Dienstes.
+- **Der Dienst läuft auf dem Server** (22:32, `site/deploy-app.sh`, dein Wort): 17 Dateien,
+  vier Pakete mit Hash, `compete-web` aktiv. Von außen antwortet er auf eine Anfrage ohne
+  Formular mit seiner Seite und den richtigen Kopfzeilen. Das Formular ist nicht online, eine
+  Abgabe gab es noch nicht, der Worker ist noch nie gelaufen.
+- **Das Formular ist online** (22:39, dein Wort: `SUBMIT=1`, `site/deploy.sh`). Alle 19 Dateien
+  sind bytegleich zurückgelesen, die CSP stimmt je Adresse. Mit dem Formular sind die Absätze des
+  Datenschutztexts zur Abgabe im Netz, ebenso Logo und Favicon.
+- **Der Absatz zur IP-Adresse steht in seiner gemessenen Fassung**: Zwölf abgebrochene Anfragen an
+  diesen Dienst hinterließen im Journal von Caddy keine Zeile (du als root). Der Satz trägt sein
+  Datum, weil er an der Rolle hängt.
+- Eine Abgabe gab es noch nicht; der Worker und der Schlüssel sind bis zur ersten ungeprüft.
+- 294 Tests.
 
 ## 2026-11-17: Logo und Favicon
 

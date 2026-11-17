@@ -310,8 +310,9 @@ def test_the_repo_site_env_is_a_preview():
     site = sitelib.load_site()
     assert site.staging is True
     assert site.host == "compete.konradvoelkel.com"
-    # Not before the service runs and the privacy text says what it stores (TODO.md, first item).
-    assert site.submit is False
+    # Switched on by the owner on 2026-11-17, after the service ran on the server. Whoever turns
+    # the service off turns this off the same day: without it the form posts into nothing.
+    assert site.submit is True
 
 
 @pytest.mark.parametrize("special", ["check", "submit"])
@@ -406,11 +407,12 @@ def test_the_privacy_text_speaks_of_submitting_exactly_when_the_form_is_built(tm
     for words in ("GitHub, Inc.", "USA", "Teamnamen, den Zeitpunkt und die Größe", "Zahl der Versuche"):
         assert words in with_form and words not in without, words
     assert f"höchstens {rules.KEEP_PER_TEAM} Abgaben" in with_form and "Versionsgeschichte" in with_form
-    # The sentence about the address says what is known (2026-11-17): the service does not use
-    # or store it, the web server in front notes it in some cases, one of which was measured. No
-    # flat "stores no address", and no closed list of the cases.
-    assert "wertet Ihre IP-Adresse\nnicht aus und speichert sie nicht" in with_form
-    assert "in bestimmten Fällen" in with_form and "zum Beispiel" in with_form and "Systemprotokoll" in with_form
+    # The sentence about the address says what was measured on 2026-11-17, and says when: the
+    # service does not get to see it (Caddy strips it, measured), and Caddy's journal did not
+    # record it for a submission, also not for one that broke off (measured as root). The date
+    # stands in the text because the second half holds only as long as the server's filter does.
+    assert "bekommt Ihre IP-Adresse\nnicht zu sehen und speichert sie nicht" in with_form
+    assert "nicht in\nseinem Systemprotokoll fest (gemessen am 17.11.2026)" in with_form
     assert "speichert Ihre\nIP-Adresse nicht" not in with_form and "Systemprotokoll" not in without
     assert "Namen der\nAbgabedatei" in without and "Abgabedatei" not in with_form
     hoster = "Zugriffsprotokolle werden nicht geführt."

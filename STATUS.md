@@ -1,7 +1,7 @@
 # Status
 
-Stand 2026-11-17: Die Seite ist als Vorschau live, der Abgabeweg ist lokal gebaut und nicht im
-Betrieb. Was es gibt, was davon geprüft ist und was nicht. Offene Aufgaben stehen in `TODO.md`, Entscheidungen samt Begründung in
+Stand 2026-11-17, abends: Die Seite ist als Vorschau live, und seit 22:39 kann man über das
+Formular abgeben. Eine Abgabe gab es noch nicht. Was es gibt, was davon geprüft ist und was nicht. Offene Aufgaben stehen in `TODO.md`, Entscheidungen samt Begründung in
 `DEVELOPMENT_PLAN.md`, größere Änderungen datiert in `CHANGELOG.md`.
 
 „Nicht geprüft“ in `TODO.md` führt nur, was davon eine Aufgabe ist; die vollständige Liste steht
@@ -53,9 +53,7 @@ Gebaut werden siebzehn Dateien, mit `SUBMIT=1` neunzehn (`EXPECTED_FILES` in
 englisch, `leaderboard.json`, die öffentliche Beispielabgabe, Impressum, Datenschutz, `robots.txt`;
 mit dem Schalter dazu die Abgabeseite deutsch und englisch.
 
-**Ausgeliefert ist der Stand vom Nachmittag des 2026-11-17, vierzehn Dateien.** Der heutige Bau
-weicht davon ab (Zeichen und Favicon, der Satz zur Abgabe, das Stylesheet) und ist nicht
-ausgeliefert.
+**Ausgeliefert sind alle neunzehn**, seit dem 2026-11-17, 22:39.
 
 ## Was geprüft ist
 
@@ -126,6 +124,30 @@ ausgeliefert.
   Server-Sitzung. Sie hat den Fingerabdruck gegen die Ausgabe ihres Laufs gehalten, der die Datei
   auf der Maschine gelesen hat, nicht mit `ssh-keygen` auf der Maschine selbst; er stimmt. Ein Push
   damit hat noch nicht stattgefunden, und erst der beweist es.
+- **Der Abgabedienst läuft auf dem Server** (2026-11-17, 22:32, `site/deploy-app.sh`, Stand
+  `7b5b3d5`, von dieser Sitzung): Probelauf und echter Lauf zeigten dieselben 17 neuen Dateien und
+  keine Löschung; die vier Pakete ließen sich mit Hash installieren, der Dienst ließ sich mit dem
+  Python der Umgebung laden, `compete-web` war nach fünf Sekunden aktiv und ohne automatischen
+  Neustart. Von außen gemessen: Ein `POST` ohne Formular an `/api/geomforms1/submit` bekommt 400
+  mit der Antwortseite des Dienstes, jede Kopfzeile genau einmal (enge CSP, `no-store`), ohne
+  `Server`-Zeile; `GET /api/health` ist von außen 404, ein unbekannter Wettbewerb auch. Eine
+  Abgabe ist nicht geschickt worden, und das Formular ist nicht online (`SUBMIT` ist aus).
+  **Gegengeprüft von der Server-Sitzung** (22:33, eigene Messung): `compete-web` läuft in der
+  Sandbox als Benutzer `compete`, 61 MB von 512, lauscht nur auf `127.0.0.1`, pandas und numpy
+  laden dort; `/api/health` gibt lokal 204; 700 kB bekommen 413 mit der Seite des Dienstes, 9 MB
+  bekommen 413 von Caddy. Zwölf absichtlich abgebrochene Anfragen überstand der Dienst ohne
+  Neustart.
+- **Das Formular ist online und zurückgelesen** (2026-11-17, 22:39, von dieser Sitzung, auf
+  Konrads Wort): Probelauf und echter Lauf von `site/deploy.sh` zeigten dieselben Zeilen (fünf
+  neue Dateien, neun geänderte, keine Löschung). Alle 19 Dateien sind per GET bytegleich mit dem
+  Bau. Je Adresse eine CSP: `form-action 'self'` nur auf den zwei Formularseiten, die enge Zeile
+  sonst, auch auf `/geomforms1/submit/index.html`. `ground_truth.csv`, `scores.json` und
+  `/service/app.py` geben 404. Im Browser (Chromium): Formularseite und Bestenliste mit Zeichen,
+  Konsole leer. Abgeschickt hat das Formular live noch niemand.
+- **Bei einer Abgabe bleibt keine IP-Adresse im Journal von Caddy** (2026-11-17, Konrad als root,
+  gemeldet von der Server-Sitzung): Zwölf abgebrochene Anfragen an diesen Dienst hinterließen
+  keine Zeile, weder mit noch ohne Adresse; der Filter selbst ist an derselben Caddy-Instanz an
+  `www` gemessen. Daran hängt der datierte Satz im Datenschutztext.
 - **Die Prüfseite hat Konrad geprüft** (2026-11-17, sein Wort: „Prüfseite ist geprüft“). Das war
   der eine Schritt, den vorher nur Skripte gemacht hatten; mit welchem Browser und Gerät, steht
   hier nicht.
@@ -158,35 +180,17 @@ ausgeliefert.
 
 ## Was nicht geprüft ist
 
-- **`site/deploy-app.sh` ist nie gegen den Server gelaufen**, auch nicht als Probelauf: Das Ziel
-  `/srv/compete/app` gibt es erst mit der erweiterten Rolle. Geprüft sind die Liste der Dateien,
-  dass der Dienst aus genau ihnen ohne scikit-learn startet, die Syntax und die Ablehnung von
-  `DRY_RUN=0`. Ungeprüft: `uv` auf dem Server, die Installation dort, der Neustart.
-- **Die Rolle ist ausgespielt, der Dienst läuft noch nicht** (2026-11-17, 20:38, Konrads Wort in
-  der Server-Sitzung). `compete-web` ist eingerichtet und inaktiv, bis `site/deploy-app.sh`
-  geliefert hat. Unerprobt nach Angabe der Server-Sitzung: ob `compete-web` mit pandas in der
-  Sandbox startet, und der erste Push mit dem Schlüssel aus `LoadCredential`.
-- **Caddy schreibt bei einer abgebrochenen Antwort die Adresse des Absenders ins Journal**
-  (2026-11-17, Konrad als root mit `bin/caddy-journal-adressen`, gemeldet von der Server-Sitzung;
-  von hier nicht gemessen): 50 Zeilen seit 20:39:30, sechs mit einer Adresse, keine von compete.
-  Fünf stammen vom Proxy-Modul für `www.konradvoelkel.com` („aborting with incomplete response“),
-  eine von einem Scanner an der nackten IP. Die Fehler-Route der Rolle wirkt: Die zwei 502 und die
-  413 hinterließen nichts, die sechs GET dieser Sitzung auch nicht. Für compete heißt das: Sobald
-  der Dienst läuft, kann eine abgebrochene Antwort eine solche Zeile erzeugen. Der Entwurf des
-  Datenschutztexts sagt das jetzt; an compete selbst ist es nicht gemessen, weil der Dienst noch
-  nicht läuft. **Konrad hat entschieden, mit der Auslieferung auf den Filter im Server-Repo (B38)
-  zu warten.** Der Filter ist in einer VM gemessen (vier Journalzeilen mit Adresse ohne ihn, keine
-  mit; `X-Forwarded-For` kommt hinter Caddy nicht an) und läuft auf der Maschine seit dem
-  2026-11-17, 22:09. **Auf der Maschine gemessen ist er noch nicht**: Die Proben sind ausgelöst,
-  gelesen hat sie niemand. Alles nach Angabe der Server-Sitzung.
+- **Der Worker ist auf dem Server noch nie gelaufen**, und der Schlüssel hat noch nie gepusht:
+  Es gab keine Abgabe.
+- **`/api/health` ist noch nicht in der Wache.** Gebaut, nicht ausgespielt.
 - **Dass ein gescheiterter Push oder ein `.refused`-Eintrag jemanden erreicht**, hängt an der
   Wache des Servers. Sie kennt die vier Einheiten von compete seit 22:09; ausgelöst hat sie für
   compete noch nie, und `GET /api/health` prüft sie erst nach dem ersten `deploy-app.sh`.
-- **Die neuen Absätze im Datenschutztext hat niemand gelesen.** Dass der Zustand in keiner
+- **Die Absätze im Datenschutztext zur Abgabe sind im Netz und von Konrad nicht gelesen.** Dass der Zustand in keiner
   Sicherung liegt, sagt die Server-Sitzung aus ihrer Konfiguration; nachgemessen hat es niemand.
   Ob GitHub hier Auftragsverarbeiter ist, ist nicht geklärt; der Text behauptet es nicht.
-- **Der Abgabeweg lief nie außerhalb dieses Rechners.** Der Web-Prozess stand nie hinter Caddy,
-  der Worker hat nie über SSH nach GitHub gepusht (in allen Tests ist das Abgabe-Depot ein nacktes
+- **Die zweite Hälfte des Abgabewegs lief nie außerhalb dieses Rechners.** Der Web-Prozess
+  antwortet hinter Caddy, aber der Worker hat nie über SSH nach GitHub gepusht (in allen Tests ist das Abgabe-Depot ein nacktes
   Depot auf der Platte), `tools/moderate.py` hat nie ein echtes Depot gesehen, und sein Aufruf als
   Kommando samt `git pull` ist nicht von einem Test gedeckt, nur die Funktion dahinter.
 - **Das Abgabeformular hat niemand über den Dateidialog bedient**, und kein Firefox und kein
@@ -215,19 +219,8 @@ ausgeliefert.
 
 ## Was es nicht gibt
 
-- **Keinen Einreichdienst im Betrieb.** Gebaut ist er lokal (§19), auf dem Server läuft nichts
-  davon, und `SUBMIT` in `site/site.env` ist aus: Die Seite sagt, die Abgabe sei noch nicht
-  freigeschaltet. Es fehlen (§19.5) das Abgabe-Depot samt Schlüssel, die Einheiten und der dritte
-  CSP-Matcher in der Rolle, ein Skript, das den Dienst ausliefert, und die neuen Absätze im
-  Datenschutztext. Nicht gebaut sind (§19.4) der Rückweg vom Verwerfen zum Zähler des Dienstes,
-  die Moderation als Oberfläche, der statische Prüfer, Variante B und das Grandfathering.
-- **Keinen Prozess auf dem Server.** Die Rolle `compete` ist seit dem 2026-11-17 ausgespielt
-  (Server-Repo, `TODO.md` B34) und liefert nur Dateien: Docroot `/srv/compete/www`, kein `log`-Block,
-  `X-Robots-Tag noindex`, alles `no-cache`. Seit 16:59 trägt sie zwei CSP-Matcher (B35): die weite
-  Zeile mit `script-src 'self'` nur für `/<slug>/check/` und `/<slug>/<lang>/check/`, die enge ohne
-  Skript überall sonst — von der Server-Sitzung an 25 Adressen gemessen, von dieser Sitzung nicht
-  selbst nachgemessen. Die Rolle kennt keinen Dienstnutzer, keinen Moderationspfad und keinen
-  Container; `basic_auth` kommt im ganzen Server-Repo nicht vor.
+- **Vom Abgabeweg nicht gebaut** (§19.4): der Rückweg vom Verwerfen zum Zähler des Dienstes, die
+  Moderation als Oberfläche, der statische Prüfer, Variante B und das Grandfathering.
 - **Keinen Schutz gegen Force-Push.** Das Depot `konradvoelkel/compete-submissions` gibt es seit
   dem 2026-11-17, privat und leer; Rulesets lehnt GitHub auf einem privaten Depot ohne Pro ab
   (§19.9).
