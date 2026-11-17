@@ -45,6 +45,12 @@ Ausliefern braucht die Zustimmung des Eigentümers, zuerst immer der Probelauf:
 DRY_RUN=1 site/deploy.sh
 ```
 
+`DRY_RUN` wirkt, sobald es gesetzt ist, auch als `DRY_RUN=0`. Der echte Lauf:
+
+```bash
+env -u DRY_RUN site/deploy.sh
+```
+
 ## Aufbau
 
 - `geomforms1/evaluate.py` wertet aus und rendert die Seite des Wettbewerbs. Ein Wettbewerb ist ein
@@ -55,7 +61,10 @@ DRY_RUN=1 site/deploy.sh
 - Jede Seite gibt es je Sprache unter eigener Adresse: Startseite `/` (deutsch) und `/en/`, ein
   Wettbewerb in seiner ersten Sprache unter `/<slug>/`, jede weitere unter `/<slug>/<lang>/`. Welche
   Sprachen ein Wettbewerb hat, steht in `COMPETITION["languages"]` seiner `evaluate.py`; eine genügt.
-- `tools/validate.js` ist der Validator für Studierende. Er wird ausgeliefert und braucht nur Node.
+- `tools/validate.js` ist der Validator für Studierende: ein Kern mit zwei Schalen, Node für die
+  Kommandozeile und der Browser für die Prüfseite `/<slug>/check/`. `web/check.js` (ausgeliefert als
+  `assets/check.js`) liest dort die Datei und zeigt die Meldungen; was gültig ist, entscheidet nur
+  der Kern. Hochgeladen wird dabei nichts.
 - `web/style.css`, `texte/*.html` (Rechtstexte als HTML-Fragmente mit `__KONTAKT__`, `__ANSCHRIFT__`).
 
 ## Was beißt
@@ -73,8 +82,13 @@ DRY_RUN=1 site/deploy.sh
 4. **Vorschau ist die Vorgabe.** Nur ein ausdrückliches `STAGING=0` baut die öffentliche Fassung, und
    das verlangt `RECHTSTEXTE_FREIGEGEBEN=<Datum>` in `site/site.env`. Die Rechtstexte sind Entwürfe,
    bis Konrad sie freigibt.
-5. **Kein Skript, kein Inline-Style, nichts von fremden Servern.** Die CSP im Server-Repo wird das
-   voraussetzen; ein Test prüft die gebauten Seiten darauf.
+5. **Skript nur auf den Prüfseiten; nirgends Inline-Skript, Inline-Style oder etwas von fremden
+   Servern.** Die Rolle `compete` gibt die weite CSP mit `script-src 'self'` nur auf `/*/check/` und
+   `/*/*/check/`, überall sonst die enge ohne Skript. `/geomforms1/check/index.html` trifft das
+   Muster nicht und wäre eine stumme Seite: Prüfseiten nur mit Schrägstrich am Ende verlinken und
+   nie tiefer als zwei Ebenen bauen, zwei Tests halten das fest. Der Skript-Test gilt je Seite: Wer
+   eine Seite mit Skript baut, trägt sie in `SCRIPTED_PAGES` in `tests/test_build.py` ein und
+   lockert nicht die Regel für alle.
 6. **„Zugriffsprotokolle werden nicht geführt“** in `texte/datenschutz.html` ist nur wahr, solange der
    Caddy-Block der Rolle `compete` keinen `log`-Block hat. Wer das eine ändert, ändert am selben Tag
    das andere (`~/files/work/RECHTSTEXTE.md`).

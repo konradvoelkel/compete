@@ -26,8 +26,17 @@ Entscheidung und Begründung in `DEVELOPMENT_PLAN.md` §18.
   121 Tests statt 92.
 - **Bei 375 px gemessen und behoben**: Ein Dateiname aus 80 Zeichen ohne Trennstelle schob die Seite
   auf 707 px Breite.
-- **Noch nicht live.** Die ausgespielte CSP (`default-src 'none'`) blockt jedes Skript; die Rolle
-  `compete` braucht zwei Matcher, bevor diese Seite ausgeliefert wird.
+- **Live seit dem 2026-11-17.** Dafür hat die Rolle `compete` zwei CSP-Matcher bekommen
+  (Server-Repo B35, ausgespielt 16:59): die weite Zeile mit `script-src 'self'` und
+  `connect-src 'self'` nur für `/<slug>/check/` und `/<slug>/<lang>/check/`, die enge ohne Skript
+  überall sonst. Probelauf und echter Lauf zeigten dieselben Zeilen — drei neue Dateien, vier
+  geänderte, keine Löschung —, alle 14 sind per GET bytegleich mit dem Bau.
+- **Live nachgemessen**: Die zwei Prüf-Adressen antworten mit der weiten Zeile, alle anderen mit
+  der engen, `/geomforms1/check/index.html` ebenfalls mit der engen (dort wäre die Seite stumm,
+  deshalb wird sie nie so verlinkt — ein Test hält das fest), und `/geomforms1/check` ohne
+  Schrägstrich ist eine 308 auf die Adresse mit. Im Browser gegen die laufende Seite: beide
+  Sprachen, gültige und kaputte CSV mit demselben Wortlaut wie das CLI, Konsole leer, im
+  Netzmitschnitt nur GETs auf die eigene Herkunft.
 
 ## 2026-11-17: Projektstart
 

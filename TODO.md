@@ -42,8 +42,8 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
    Einreichungs-Depot `compete-submissions` (ein Pull Request braucht ein GitHub-Konto, also fällt
    er weg), nichts gezippt, und auf dem Server liegt nur eine Punktetabelle statt der Abgaben.
    §14 führt neun entschiedene Punkte (einer davon mit offener Einzelheit) und zehn offene. Die
-   Prüfseite aus §18 ist seit dem 2026-11-17 gebaut (`CHANGELOG.md`); offen daran ist nur noch der
-   Server-Teil oben und **in welcher Sprache die Prüfmeldungen erscheinen** (§14 Punkt 19). Zwei
+   Prüfseite aus §18 ist seit dem 2026-11-17 gebaut und live (`CHANGELOG.md`); offen daran ist nur
+   noch, **in welcher Sprache die Prüfmeldungen erscheinen** (§14 Punkt 19). Zwei
    Dinge, die vor dem Bauen gelesen sein sollten: **§15.6.1** — rang-abhängiges Verwerfen passiert
    erst beim Bewerten, die Bestenliste hinkt dem Eingang also nach (und bremst damit nebenbei das
    Label-Probing), und **§16.3** — ein Seed ist ein Rezept, eine Datei ist die Wahrheit. Gebaut
@@ -57,19 +57,15 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 
 ## Nicht geprüft
 
+- **Die Prüfseite hat noch niemand von Hand bedient.** Alle Messungen haben die CSV per Skript in
+  das Eingabefeld gelegt. Einmal unter `https://compete.konradvoelkel.com/geomforms1/check/` eine
+  Datei über den Dateidialog wählen, am besten auch am Telefon.
 - **Der Stand der Cloud-Sitzung ist nicht eins zu eins nachgestellt.** Die acht Testabgaben von dort
   liegen hier nicht vor; die Tests hier sind neu geschrieben.
 - **Die Seite ist nur in Chromium angesehen**, nicht in Firefox oder Safari und auf keinem echten Handy.
 - **Die Rechtstexte hat niemand außer der Sitzung gelesen.**
 
 ## Noch zu bauen
-
-- **Zwei CSP-Matcher in der Rolle `compete`**, sonst bleibt die neue Prüfseite live stumm: Die
-  ausgespielte Zeile ist `default-src 'none'` ohne `script-src`, der Browser blockt dort jedes
-  Skript. Gebraucht wird eine zweite, nur für `/geomforms1/check/` und `/geomforms1/en/check/`,
-  mit `script-src 'self'` und `connect-src 'self'` (für die Beispielabgabe); alle anderen Seiten
-  behalten die enge Zeile. Server-Repo, mit deinem Wort. **Erst dann ausliefern** — ein Deploy
-  davor zeigt eine Seite, auf der nichts passiert.
 
 - Open-Graph-Karte je Seite, erzeugt und nicht gezeichnet (Playbook §3.10). Ohne sie ist ein
   geteilter Link eine nackte Adresse.

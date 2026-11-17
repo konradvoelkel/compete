@@ -38,16 +38,16 @@ teilt auf, was im Abgabe-Depot liegt und was auf dem Server).
 Gebaut werden vierzehn Dateien (`EXPECTED_FILES` in `tests/test_build.py`): Stylesheet, Prüfer,
 Browser-Schale, Startseite deutsch und englisch, `geomforms1` deutsch und englisch, die Prüfseite
 deutsch und englisch, `leaderboard.json`, die öffentliche Beispielabgabe, Impressum, Datenschutz,
-`robots.txt`. Live sind davon elf: die Prüfseite ist gebaut, aber nicht ausgeliefert (`TODO.md`).
+`robots.txt`. Alle vierzehn sind seit dem 2026-11-17 ausgeliefert.
 
 ## Was geprüft ist
 
-- **121 Tests grün** (`uv run pytest`, 4,6 s, keiner übersprungen, Node vorhanden). Die vier
+- **123 Tests grün** (`uv run pytest`, 4,8 s, keiner übersprungen, Node vorhanden). Die vier
   Testdateien prüfen: Kennzahlen gegen eine unabhängige Nachrechnung ohne gemeinsamen Code;
   Validator gegen Evaluator an 25 Fällen, mit der Zusicherung, dass der Validator nie eine Datei
   durchlässt, die der Evaluator ablehnt; gleiche Schlüssel, Platzhalter und Struktur in beiden
   Sprachkatalogen; jede Sperre des Builds einmal in der Richtung, in der sie scheitern muss.
-- **Lint grün** (`uv run ruff check .`, `uv run ruff format --check .`, 14 Dateien).
+- **Lint grün** (`uv run ruff check .`, `uv run ruff format --check .`, 15 Dateien).
 - **CI grün** beim ersten Push (Runner-Image `ubuntu-26.04`, Node 24, Actions per SHA).
 - **`EXPECTED_ROWS = 200`** in `tools/validate.js` wird von einem Test gegen die Beispielabgabe
   gehalten, ist also keine zweite, frei driftende Definition der Testsatzgröße.
@@ -61,16 +61,37 @@ deutsch und englisch, `leaderboard.json`, die öffentliche Beispielabgabe, Impre
   dem Fenster.
 - **Der Bau ist deterministisch**: kein „erzeugt am“, ein Neubau ohne neue Abgabe ergibt denselben
   Baum.
-- Angesehen wurde die Seite **nur in Chromium**, lokal über `python3 -m http.server` und ausgeliefert.
-- **Ausgeliefert und zurückgelesen** (2026-11-17): Probelauf und echter Lauf von `site/deploy.sh`
-  zeigten dieselben 11 neuen Dateien und keine Löschung. Alle 11 sind per GET bytegleich mit `dist/`;
-  `/en` leitet um, Unbekanntes, `ground_truth.csv` und `submissions/` geben 404; eine 200-Antwort
-  trägt `noindex`, die CSP und `no-cache`; die Konsole bleibt unter der CSP leer.
+- Angesehen wurde die Seite **nur in Chromium**, lokal über `python3 -m http.server` und
+  ausgeliefert.
+- **Ausgeliefert und zurückgelesen** (2026-11-17, zweimal): Beim ersten Deploy zeigten Probelauf
+  und echter Lauf dieselben 11 neuen Dateien und keine Löschung, alle 11 per GET bytegleich mit
+  `dist/`; `/en` leitet um, Unbekanntes, `ground_truth.csv` und `submissions/` geben 404; eine
+  200-Antwort trägt `noindex`, die CSP und `no-cache`; die Konsole bleibt unter der CSP leer.
+  Beim zweiten (die Prüfseiten, von dieser Sitzung): drei neue Dateien, vier geänderte, keine
+  Löschung, alle 14 bytegleich.
+- **Die CSP steht live richtig** (2026-11-17, von dieser Sitzung gemessen): weite Zeile mit
+  `script-src 'self'` und `connect-src 'self'` auf `/geomforms1/check/` und
+  `/geomforms1/en/check/`, enge Zeile auf allen anderen Adressen **einschließlich**
+  `/geomforms1/check/index.html`; `/geomforms1/check` ohne Schrägstrich ist eine 308 auf die
+  Adresse mit. Auf der laufenden Seite im Browser: beide Sprachen, gültige und kaputte CSV mit
+  demselben Wortlaut wie das CLI, Konsole leer, im Netzmitschnitt nur GETs auf die eigene
+  Herkunft. Der Link `check/` von der Aufgabenseite löst auf die Adresse mit Schrägstrich auf.
+- **Unabhängig gegengeprüft von der Server-Sitzung** (2026-11-17, 17:14, eigene Zahlen): alle 14
+  Dateien bytegleich, die zwei Prüf-Adressen mit der weiten Zeile und die zwölf anderen mit der
+  engen, je genau eine CSP, die Umleitungen 308 mit enger Zeile, auf dem Server 14 Dateien als
+  `admin` mit `0644`. Dazu die Gegenrichtung, die hier nur als Kopfzeile gemessen war: Unter
+  `/geomforms1/check/index.html` **blockt der Browser beide Skripte** mit zwei CSP-Fehlern, und
+  `window.CompeteValidator` ist dort `undefined`. Die enge Zeile wirkt also, sie steht nicht nur da.
 - **Die Kontaktadresse nimmt Post an** (2026-11-17): Eine Testmail von außen an
   `mail@compete.konradvoelkel.com` ist angekommen, gemeldet von Konrad. Bei Fastmail stehen dafür
   die Routing-Option der Domain und die Sammeladresse `*@konradvoelkel.com`.
 
 ## Was nicht geprüft ist
+
+- **Niemand hat die Prüfseite je über den echten Dateidialog bedient.** Beide Messungen, hier und
+  auf der Server-Seite, haben die CSV per Skript in das Eingabefeld gelegt. Dass `<input
+  type="file">` mit einer von Hand gewählten Datei dasselbe tut, ist plausibel und ungeprüft; es
+  ist der einzige Schritt der Seite, den ein Mensch machen muss.
 
 - **Die Kennzahlen auf der Seite sind bedeutungslos.** `geomforms1/data/ground_truth.csv` ist
   Zufall aus `tools/placeholder_data.py` (200 IDs 0–199, Seed 20261117, geschrieben am 2026-11-17).
@@ -100,8 +121,11 @@ deutsch und englisch, `leaderboard.json`, die öffentliche Beispielabgabe, Impre
   (`TODO.md`, erster Punkt).
 - **Keinen Prozess auf dem Server.** Die Rolle `compete` ist seit dem 2026-11-17 ausgespielt
   (Server-Repo, `TODO.md` B34) und liefert nur Dateien: Docroot `/srv/compete/www`, kein `log`-Block,
-  `X-Robots-Tag noindex`, CSP ohne Skript, alles `no-cache`. Sie kennt keinen Dienstnutzer, keinen
-  Moderationspfad und keinen Container; `basic_auth` kommt im ganzen Server-Repo nicht vor.
+  `X-Robots-Tag noindex`, alles `no-cache`. Seit 16:59 trägt sie zwei CSP-Matcher (B35): die weite
+  Zeile mit `script-src 'self'` nur für `/<slug>/check/` und `/<slug>/<lang>/check/`, die enge ohne
+  Skript überall sonst — von der Server-Sitzung an 25 Adressen gemessen, von dieser Sitzung nicht
+  selbst nachgemessen. Die Rolle kennt keinen Dienstnutzer, keinen Moderationspfad und keinen
+  Container; `basic_auth` kommt im ganzen Server-Repo nicht vor.
 - **Kein Abgabe-Depot.** `compete-submissions` ist beschlossen (§15.5.2), aber nicht angelegt: kein
   Depot, kein Deploy-Key, kein Ruleset auf `main`, kein Geheimnis in `vault.yml`.
 - **Keine Bilder, kein echter Datensatz**, also auch keinen Weg, wie Teilnehmende an die Testbilder

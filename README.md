@@ -9,7 +9,8 @@ the site shows the ranking. There is no server-side code: the site is a tree of 
 | `geomforms1/evaluate.py` | Scores every `submissions/*.csv` (accuracy, macro F1) and renders the competition page |
 | `geomforms1/data/sample_submission.csv` | Public format example, and the id list for the validator |
 | `geomforms1/data/ground_truth.csv` | Hidden labels: **git-ignored**, never part of the site |
-| `tools/validate.js` | Dependency-free Node validator for students (shipped with the site) |
+| `tools/validate.js` | Dependency-free validator for students, shipped with the site: one core, run by Node on the command line and by the browser on the check page |
+| `web/check.js` | Browser glue of the check page: reads the chosen file, shows the core's messages, uploads nothing |
 | `tools/build.py` | Assembles the site into `dist/` and checks it |
 | `tools/placeholder_data.py` | Placeholder test set until the real one exists |
 | `web/`, `texte/` | Stylesheet and legal texts |
@@ -46,6 +47,9 @@ Check a single submission the way a student would:
 node tools/validate.js path/to/submission.csv --sample geomforms1/data/sample_submission.csv
 ```
 
+The same check runs in the browser at `/geomforms1/check/` (English: `/geomforms1/en/check/`), without
+Node. These two pages are the only ones that load script; every other page is plain HTML and CSS.
+
 ## The real test set
 
 Replace the two files in `geomforms1/data/`: `ground_truth.csv` (`id,label`; labels `triangle`/`square`
@@ -75,6 +79,11 @@ name shown on the leaderboard.
 The site runs on the owner's own server behind Caddy, not on GitHub Pages. `site/deploy.sh` delivers
 `dist/` by rsync; the server itself is managed in a separate repository. Until release the site is
 built as a preview: `noindex`, a banner on every page, `robots.txt` blocks everything.
+
+The server sends a Content-Security-Policy that allows script only under `/*/check/` and
+`/*/*/check/`. A check page is therefore always linked by its address with the trailing slash
+(`…/check/index.html` would get the script-free policy and stay silent) and never built deeper than
+that; two tests in `tests/test_build.py` hold both.
 
 ## Licence
 

@@ -1518,13 +1518,57 @@ Vorschlag der Sitzung, in der Reihenfolge der Eingriffstiefe:
 Das ist der Teil, der Geld kostet, und er ist seit heute Mittag teurer als vorher, weil die Seite
 schon läuft (§10).
 
-- **Die ausgespielte CSP erlaubt kein Skript.** In
-  `roles/compete/templates/compete.caddy.j2` steht `default-src 'none'; style-src 'self'; img-src
-  'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`. Die Prüfseite braucht
-  `script-src 'self'` und `connect-src 'self'` (für das Holen der Beispielabgabe), die Abgabeseite
-  später zusätzlich `form-action`. Also **zwei Matcher in der Rolle**: die enge Zeile für alle
-  skriptfreien Seiten, eine zweite für die Prüf- und Abgabeseite. Nicht eine aufgeweichte Zeile für
-  alles — das wäre der stille Verlust der Zusage, die heute für die ganze Seite gilt.
+- **Die ausgespielte CSP erlaubte kein Skript.** Dort stand `default-src 'none'; style-src
+  'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` — eine Zeile
+  für die ganze Seite. Die Prüfseite braucht `script-src 'self'` und `connect-src 'self'` (für das
+  Holen der Beispielabgabe), die Abgabeseite später zusätzlich `form-action`. Also **zwei Matcher
+  in der Rolle**, nicht eine aufgeweichte Zeile für alles — das wäre der stille Verlust der Zusage,
+  die für die übrige Seite gilt.
+
+  **Am 2026-11-17 im Server-Depot gebaut** (Sitzung „Cloudflare Server Updates", dort `692e13c`,
+  **lokal committet, nicht ausgespielt, nicht gepusht**, als B35 in deren `TODO.md`). Die Form ist
+  ein **Muster, keine Liste**: `@pruefseite path /*/check/ /*/*/check/` bekommt die weite Zeile,
+  `@skriptfrei not path /*/check/ /*/*/check/` die enge; die übrigen Kopfzeilen bleiben global. Ein
+  neuer Wettbewerb unter `/<slug>/check/` braucht damit kein `make site`. Der Stern reicht nicht
+  über einen Schrägstrich, und `competition_paths()` erzeugt höchstens zwei Ebenen — die zwei
+  Muster decken also genau ab, was dieses Depot bauen kann.
+
+  **Die Falle dabei, und sie ist hier zu verteidigen:** `/geomforms1/check/index.html` trifft das
+  Muster **nicht**, bekommt die enge Zeile und wäre eine tote Seite. Das ist die sichere Richtung
+  (im Zweifel kein Skript), aber es heißt: Eine Prüfseite wird **nur** unter ihrer Adresse mit
+  Schrägstrich am Ende verlinkt, nie über den Dateinamen.
+  `tests/test_build.py::test_check_pages_are_only_ever_linked_with_a_trailing_slash` hält das fest
+  — gegengeprobt, indem ein `href="check/index.html"` den Test scheitern lässt. Enforce, not
+  declare (Playbook §3.6).
+
+  **Ausgespielt und gemessen am 2026-11-17** (Konrad 16:59, Messung der Nachbarsitzung 16:59:59,
+  25 Adressen, jede Antwort mit genau einer CSP): Die weite Zeile liegt auf `/geomforms1/check/`
+  und `/geomforms1/en/check/` — damals noch 404, die Kopfzeile hängt trotzdem —, die enge
+  unverändert auf allen übrigen Adressen **einschließlich** `/geomforms1/check/index.html`. Das
+  Muster greift also wie gelesen. Caddy läuft seit 16:59:06 ohne Neustart.
+
+  Zwei gemessene Eigenschaften des Musters, beide ohne Folgen und beide festzuhalten, damit sie
+  niemand für Zufall hält:
+
+  - **Es unterscheidet keine Groß- und Kleinschreibung**: `/geomforms1/CHECK/` bekommt die weite
+    Zeile. Dort liegt keine Datei, also folgenlos.
+  - **Es ist nicht an `geomforms1` gebunden**: `/foo/check/` und `/a/b/check/` bekommen die weite
+    Zeile, `/a/b/c/check/` und `/check/` die enge. Das ist der Preis dafür, dass ein neuer
+    Wettbewerb kein `make site` braucht — und es ist eine Zusage, die **dieses** Depot einhalten
+    muss: Eine Prüfseite tiefer als zwei Ebenen bekäme kein Skript und wäre tot.
+    `tests/test_build.py::test_every_check_page_lies_where_the_role_grants_script` hält das fest,
+    gegengeprobt an einer künstlich dritten Ebene.
+
+  **Nach dem Deploy mit Inhalt gegengeprüft** (Server-Sitzung, 17:14, eigene Zahlen): Unter
+  `/geomforms1/check/index.html` blockt der Browser beide Skripte mit zwei CSP-Fehlern und
+  `window.CompeteValidator` ist `undefined`. Die enge Zeile wirkt also wirklich — das ist die
+  Gegenrichtung zu dem, was der Test aus §18.2 verhindert, und sie ist jetzt gemessen statt
+  angenommen.
+
+  **Erledigt: der Deploy von hier** (`site/deploy.sh`, auf Konrads Wort, mit Probelauf davor) ist am
+  2026-11-17 gelaufen; `CHANGELOG.md` hält die Messwerte. Die Umleitung von `/geomforms1/check`
+  auf `/geomforms1/check/` trägt die enge Zeile, weil der Matcher denselben Pfad ohne
+  Schrägstrich sieht — folgenlos, auf einer Umleitung läuft kein Skript.
 - **`tests/test_build.py` verbietet Skript in *jeder* gebauten Seite.** Die Zeile prüft auf
   `<script`, `<style`, `style=`, `<img`, `<iframe`, `<form` und `on…=` und ist genau das Gate aus
   Playbook §3.6, das die CSP durchsetzt statt sie zu behaupten. Sie wird **nicht gelockert, sondern

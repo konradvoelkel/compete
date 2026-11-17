@@ -259,3 +259,37 @@ def test_the_repo_site_env_is_a_preview():
     site = sitelib.load_site()
     assert site.staging is True
     assert site.host == "compete.konradvoelkel.com"
+
+
+def test_check_pages_are_only_ever_linked_with_a_trailing_slash(tmp_path, staging_site, sources):
+    """The Caddy matcher that grants the check page its script is a path pattern ending in
+    "check/" (role compete, 2026-11-17). /geomforms1/check/index.html does not match it, falls
+    into the script-free matcher and would load as a dead page. So no link may name index.html,
+    and every link to a check page must end in the slash.
+    """
+    out = tmp_path / "dist"
+    build_module.build(out, staging_site, **sources)
+    to_check = []
+    for rel in files(out):
+        if not rel.endswith(".html"):
+            continue
+        text = (out / rel).read_text(encoding="utf-8")
+        links = re.findall(r'(?:href|src)="([^"]*)"', text)
+        assert [url for url in links if url.endswith("index.html")] == [], rel
+        to_check += [url for url in links if re.search(r"(^|/)check/?$", url.split("#")[0].split("?")[0])]
+    assert to_check, "no page links to a check page at all"
+    assert [url for url in to_check if not url.endswith("/")] == []
+
+
+def test_every_check_page_lies_where_the_role_grants_script(tmp_path, staging_site, sources):
+    """The role's matcher is a pattern, not a list: /*/check/ and /*/*/check/ get the wide CSP,
+    and a star does not reach across a slash. Measured against the live role on 2026-11-17:
+    /a/b/c/check/ and /check/ fall to the narrow line. A check page built deeper than two levels
+    would therefore load as a dead page, so the build must never produce one.
+    """
+    out = tmp_path / "dist"
+    build_module.build(out, staging_site, **sources)
+    pages = [rel for rel in files(out) if rel.endswith("check/index.html")]
+    assert pages, "no check page was built at all"
+    for rel in pages:
+        assert re.fullmatch(r"[^/]+(/[^/]+)?/check/index\.html", rel), rel
