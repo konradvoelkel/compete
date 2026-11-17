@@ -37,7 +37,7 @@ import sitelib  # noqa: E402
 from service import worker  # noqa: E402
 from service.app import App, utc_now  # noqa: E402
 from service.store import Store  # noqa: E402
-from service.web import make_handler  # noqa: E402
+from service.web import QuietServer, make_handler  # noqa: E402
 
 DEV = ROOT / ".dev"
 BRANCH = "submissions"
@@ -118,9 +118,7 @@ class Stack:
                 super().end_headers()
 
         app = DevApp(self.store, self.site, now=self.now)
-        server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(app, base=Files))
-        server.daemon_threads = True
-        return server
+        return QuietServer(("127.0.0.1", port), make_handler(app, base=Files))
 
     def moderate(self, prune: bool = False) -> dict[str, tuple[list[dict], list[dict]]]:
         """Pull what the worker pushed, score it, write the tables, rebuild the pages."""

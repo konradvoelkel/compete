@@ -104,7 +104,7 @@ DRY_RUN=1 site/deploy-app.sh
   `tools/moderate.py` schreibt die Punktetabelle `<slug>/data/scores.json`, aus der der Bau die
   Bestenliste macht. `tools/dev.py` spielt alle Teile lokal, `tools/rules.py` hält jede Zahl der
   Regeln.
-- **Auf den Server** geht vom Dienst nur, was `tools/app_files.py` beim Namen nennt (16 Dateien),
+- **Auf den Server** geht vom Dienst nur, was `tools/app_files.py` beim Namen nennt (17 Dateien),
   geliefert von `site/deploy-app.sh` nach `/srv/compete/app`; installiert wird dort
   `service/requirements.txt`. Was die Rolle `compete` dafür bereitstellt, steht in
   `DEVELOPMENT_PLAN.md` §19.8. Die Abgaben liegen im privaten Depot
@@ -177,6 +177,19 @@ DRY_RUN=1 site/deploy-app.sh
     scikit-learn. `service/requirements.txt` ist Ausgabe: `uv lock`, dann der Befehl aus ihrem Kopf.
     Ein neues Modul unter `service/` oder ein neuer Import aus `tools/` gehört in
     `tools/app_files.py`.
+18. **Der Worker traut der Warteschlange nicht** (`DEVELOPMENT_PLAN.md` §19.10). Er hält den
+    Schlüssel, der Web-Prozess steht nach außen. Jede Angabe aus `queue/` wird gegen
+    `service/shape.py` gehalten, Links werden abgelehnt, nie wird ein Baum kopiert, und nichts in
+    der Schlange wird zweimal über einen Pfad erreicht: Verzeichnisse einmal öffnen, darunter nur
+    mit `dir_fd` lesen (`O_NOFOLLOW` schützt allein das letzte Glied eines Pfads). Wer dem
+    Web-Prozess ein neues Feld oder eine neue Datei gibt, trägt beides in `shape.py` und in
+    `read_item` ein und bekommt dafür einen Fall unter `SPOILS` in `tests/test_service.py`.
+19. **Nichts von einer Abgabe auf den Fehlerkanal.** Was die Prozesse drucken, liegt monatelang im
+    Journal. Fehler werden mit ihrer Art gemeldet, nie mit Traceback, Argumenten oder Werten; zwei
+    Tests halten den Wortlaut fest. Daran hängt der Satz im Datenschutztext, der Dienst speichere
+    keine IP-Adresse, und der Satz, in eine Sicherung komme nichts: Der eine gilt, solange kein
+    Prozess die Adresse liest und Caddy sie nicht mitschreibt, der andere, solange der Zustand in
+    `/var/lib/compete` liegt und die Rolle das Verzeichnis nicht sichert.
 16. **Die Bytes einer Abgabe werden nicht angefasst.** Vom Formular bis in den Commit bleibt jede
     Datei Byte für Byte, auch CRLF; ein Test mit `curl` hält das.
 

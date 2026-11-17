@@ -12,7 +12,7 @@ Datenschutztext. Live ist weiterhin nichts davon.
   Rulesets auf einem privaten Depot ohne GitHub Pro ab (`DEVELOPMENT_PLAN.md` §19.9).
 - **`site/deploy-app.sh`** liefert den Dienst nach `/srv/compete/app`, installiert dort
   `service/requirements.txt` mit `uv pip sync --require-hashes` in das Python des Systems und
-  startet `compete-web` neu. Geliefert wird eine Positivliste (`tools/app_files.py`, 16 Dateien),
+  startet `compete-web` neu. Geliefert wird eine Positivliste (`tools/app_files.py`, 17 Dateien),
   die verborgenen Labels können nicht darauf stehen. Das Skript lehnt jeden Wert von `DRY_RUN`
   außer `1` ab. **Gegen den Server ist es noch nie gelaufen.**
 - **Der Dienst braucht auf dem Server nur pandas.** `evaluate.py` lädt scikit-learn erst beim
@@ -28,7 +28,23 @@ Datenschutztext. Live ist weiterhin nichts davon.
   Text, und Git 2.56 auf dem Runner schreibt UTC als `Z`, Git 2.43 hier als `+00:00`. Der Test
   vergleicht jetzt Sekunden.
 - Der Dienst liest die Adresse des Absenders nicht, und ein Test hält das fest; seine Antworten
-  tragen jede Kopfzeile genau einmal. 255 Tests.
+  tragen jede Kopfzeile genau einmal.
+- **Die Rolle ist bei der Server-Sitzung gebaut** (dort `e19dbb4`), aus und nicht ausgespielt; wo
+  sie von der Vorgabe abweicht, steht in §19.11. Ihre Durchsicht fand drei Dinge an diesem Code:
+  - **Der Worker vertraute der Warteschlange.** Er hält den Schlüssel; ein übernommener
+    Web-Prozess hätte ihn über eine Pfadangabe in `meta.json` in `.git/config` des Klons schreiben
+    lassen oder über einen Link den Schlüssel ins Depot bringen können. Jetzt prüft der Worker jede
+    Angabe gegen `service/shape.py`, lehnt Links ab, liest nur gelistete Dateien und legt
+    Abgelehntes beiseite (§19.10). 28 feindliche Fälle im Test, jeder gegengeprobt.
+    Beim Gegenlesen dieser Behebung fand die Server-Sitzung noch einen Wettlauf: Geprüft wurde
+    über Pfade, und zwischen Durchsehen und Lesen ließ sich `code` gegen einen Link tauschen.
+    Der Worker öffnet jetzt jedes Verzeichnis einmal und liest alles darunter über den
+    Deskriptor; vier Tests tauschen im schlechtesten Moment, gegengeprobt mit einem Leser über
+    Pfade, der das Geheimnis dabei ins Depot bringt.
+  - **Tracebacks im Journal** hätten Team-Schlüssel und Werte aus Abgaben enthalten können. Worker
+    und Web-Prozess melden einen Fehler jetzt nur mit seiner Art.
+  - **`uv pip sync` läuft als `admin`**: mit `--no-build` kann dabei kein Quellpaket Code ausführen.
+- 294 Tests.
 
 ## 2026-11-17: Logo und Favicon
 

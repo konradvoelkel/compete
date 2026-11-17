@@ -24,7 +24,7 @@ import rules
 import sitelib
 from sitelib import Problem, Site, t
 
-from service import multipart, teams
+from service import multipart, shape, teams
 from service.store import Store
 
 
@@ -56,12 +56,7 @@ def read_code(parts: list[multipart.Part]) -> tuple[dict[str, bytes], list[Probl
     for part in parts:
         name = part.filename
         shown = name[:60]
-        if (
-            not name
-            or len(name) > rules.CODE_NAME_MAX_LEN
-            or name.startswith(".")
-            or any(ch not in rules.CODE_NAME_CHARS for ch in name)
-        ):
+        if not shape.code_name_ok(name or ""):
             problems.append(Problem("sub.code.name", {"name": shown}))
         elif name.lower().endswith(rules.REFUSED_SUFFIXES):
             problems.append(Problem("sub.code.type", {"name": shown}))

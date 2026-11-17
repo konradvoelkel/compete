@@ -17,7 +17,8 @@
 #   VPS_HOST   user@<server>, in der gitignorten site/deploy.local.env
 #   VPS_APP    /srv/compete/app
 #   VPS_VENV   /srv/compete/venv
-#   VPS_UV     uv auf dem Server, Vorgabe: uv im Pfad
+#   VPS_UV     uv auf dem Server. Die Rolle installiert es für admin per pipx; es liegt damit
+#              nicht im Pfad einer SSH-Sitzung ohne Terminal, deshalb der volle Pfad als Vorgabe.
 #   DRY_RUN=1  zeigt, was rsync täte; lädt nichts hoch, installiert nichts, startet nichts neu.
 #              Jeder andere Wert wird abgelehnt: DRY_RUN=0 wäre sonst auch ein Probelauf.
 set -euo pipefail
@@ -35,7 +36,7 @@ esac
 VPS_HOST=${VPS_HOST:?VPS_HOST=user@host in site/deploy.local.env setzen}
 VPS_APP=${VPS_APP:-/srv/compete/app}
 VPS_VENV=${VPS_VENV:-/srv/compete/venv}
-VPS_UV=${VPS_UV:-uv}
+VPS_UV=${VPS_UV:-/home/admin/.local/bin/uv}
 
 out=$(mktemp -d)
 ctl=$(mktemp -d)
@@ -73,11 +74,13 @@ fi
 schritt='Python-Umgebung'
 stand "der Code ist übertragen, die Umgebung $VPS_VENV vielleicht nicht vollständig, compete-web läuft mit dem alten Stand weiter: noch einmal starten"
 # Das Python des Systems, nie ein nachgeladenes; installiert wird nur, was mit seinem Hash in
-# service/requirements.txt steht. Danach muss sich der Dienst mit genau dieser Umgebung laden lassen.
+# service/requirements.txt steht, und nur als fertiges Rad (--no-build): Dieser Schritt läuft als
+# admin, und beim Bauen eines Quellpakets liefe fremder Code mit dessen Rechten.
+# Danach muss sich der Dienst mit genau dieser Umgebung laden lassen.
 "${SSH[@]}" "$VPS_HOST" "set -eu
   export UV_PYTHON_DOWNLOADS=never
   '$VPS_UV' venv --quiet --allow-existing --python /usr/bin/python3 '$VPS_VENV'
-  '$VPS_UV' pip sync --quiet --require-hashes --python '$VPS_VENV/bin/python' '$VPS_APP/service/requirements.txt'
+  '$VPS_UV' pip sync --quiet --require-hashes --no-build --python '$VPS_VENV/bin/python' '$VPS_APP/service/requirements.txt'
   cd '$VPS_APP' && PYTHONDONTWRITEBYTECODE=1 '$VPS_VENV/bin/python' -c 'import service.app, service.web, service.worker'"
 
 schritt='Neustart'

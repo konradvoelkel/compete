@@ -454,7 +454,7 @@ def test_a_push_that_fails_loses_nothing_and_commits_nothing_twice(app, store, g
     clone = tmp_path / "worker-clone"
     worker.prepare(clone, str(remote), "submissions")
     git(clone, "remote", "set-url", "origin", str(tmp_path / "nowhere.git"))
-    with pytest.raises(subprocess.CalledProcessError):
+    with pytest.raises(worker.GitFailed, match="git fetch failed with status"):
         worker.run(store.queue, clone, str(remote))
     assert len(queued(store)) == 1  # still waiting
 
@@ -462,6 +462,353 @@ def test_a_push_that_fails_loses_nothing_and_commits_nothing_twice(app, store, g
     assert len(worker.run(store.queue, clone, str(remote))) == 1
     assert len(git(remote, "log", "--format=%H", "submissions").splitlines()) == 2
     assert queued(store) == []
+
+
+# -------------------------------------------- the worker does not trust the queue (§19.10)
+#
+# The web process faces the outside and the worker holds the key. If the web process were taken
+# over, the queue would be its way to the key. Each case below is something a healthy web process
+# never writes; the worker must refuse it, write nothing because of it, and carry on.
+
+
+def rewrite(item, **changes) -> None:
+    path = item / "meta.json"
+    meta = json.loads(path.read_text(encoding="utf-8")) | changes
+    path.write_text(json.dumps(meta), encoding="utf-8")
+
+
+def spoil_target_into_git(item, secret):
+    """The case from the server side's review: the target resolves to the clone's .git."""
+    rewrite(item, competition=".git/a", key="..", id="..")
+    (item / "config").write_text("[core]\n\tsshCommand = touch /tmp/evil\n", encoding="utf-8")
+
+
+def spoil_link_as_file(item, secret):
+    (item / "submission.csv").unlink()
+    (item / "submission.csv").symlink_to(secret)
+
+
+def spoil_link_in_code(item, secret):
+    (item / "code" / "predict.py").unlink()
+    (item / "code" / "predict.py").symlink_to(secret)
+
+
+def spoil_code_is_a_link(item, secret):
+    import shutil
+
+    shutil.rmtree(item / "code")
+    (item / "code").symlink_to(secret.parent, target_is_directory=True)
+
+
+def spoil_meta_is_a_link(item, secret):
+    real = item.parent.parent / "elsewhere.json"
+    real.write_bytes((item / "meta.json").read_bytes())
+    (item / "meta.json").unlink()
+    (item / "meta.json").symlink_to(real)
+
+
+def spoil_listed_name(name):
+    def spoil(item, secret):
+        meta = json.loads((item / "meta.json").read_text(encoding="utf-8"))
+        rewrite(item, files=[*meta["files"], name])
+
+    return spoil
+
+
+def spoil_stray(kind):
+    def spoil(item, secret):
+        if kind == "file":
+            (item / "notes.txt").write_text("x", encoding="utf-8")
+        elif kind == "directory":
+            (item / "extra").mkdir()
+        else:
+            (item / "code" / "deep").mkdir()
+
+    return spoil
+
+
+def spoil_too_big(item, secret):
+    (item / "submission.csv").write_bytes(b"x" * (rules.CSV_MAX + 1))
+
+
+SPOILS = {
+    "target_inside_dot_git": spoil_target_into_git,
+    "key_climbs_out": lambda item, secret: rewrite(item, key="../../outside", team="../../outside"),
+    "key_with_a_slash": lambda item, secret: rewrite(item, key="a/b", team="a/b"),
+    "key_that_is_not_folded": lambda item, secret: rewrite(item, key="Team Alpha"),
+    "key_of_another_team": lambda item, secret: rewrite(item, key="team beta"),
+    "slug_with_a_dot": lambda item, secret: rewrite(item, competition="geomforms1/../x"),
+    "id_of_another_directory": lambda item, secret: rewrite(item, id="20261117T100001Z-000000"),
+    "link_as_file": spoil_link_as_file,
+    "link_in_code": spoil_link_in_code,
+    "code_is_a_link": spoil_code_is_a_link,
+    "meta_is_a_link": spoil_meta_is_a_link,
+    "listed_dot_git_config": spoil_listed_name(".git/config"),
+    "listed_parent": spoil_listed_name("../evil"),
+    "listed_hidden_code": spoil_listed_name("code/.hidden"),
+    "listed_unknown_name": spoil_listed_name("weights.pt"),
+    "listed_but_absent": spoil_listed_name("margins.csv"),
+    "stray_file": spoil_stray("file"),
+    "stray_directory": spoil_stray("directory"),
+    "directory_in_code": spoil_stray("deep"),
+    "too_big": spoil_too_big,
+    "sizes_do_not_add_up": lambda item, secret: rewrite(item, bytes=1),
+    "size_is_a_boolean": lambda item, secret: rewrite(item, bytes=True),
+    "no_time": lambda item, secret: rewrite(item, received="yesterday; rm -rf /"),
+    "time_without_zone": lambda item, secret: rewrite(item, received="2026-11-17T10:00:01"),
+    "files_is_not_a_list": lambda item, secret: rewrite(item, files="submission.csv"),
+    "no_submission_listed": lambda item, secret: rewrite(item, files=["code/predict.py"]),
+    "meta_is_a_list": lambda item, secret: (item / "meta.json").write_text("[1, 2]", encoding="utf-8"),
+    "meta_is_not_json": lambda item, secret: (item / "meta.json").write_text("{", encoding="utf-8"),
+}
+
+
+@pytest.mark.parametrize("name", sorted(SPOILS))
+def test_the_worker_refuses_what_a_healthy_web_process_never_writes(app, store, good, tmp_path, remote, name):
+    secret = tmp_path / "secrets" / "deploy_key"
+    secret.parent.mkdir()
+    secret.write_text("-----BEGIN OPENSSH PRIVATE KEY-----\nTOP-SECRET-0815\n", encoding="utf-8")
+    post(app, "Team Alpha", [("submission", "s.csv", good), ("code", "predict.py", b"print(1)\n")])
+    post(app, "Team Beta", [("submission", "s.csv", good)])
+    spoiled, healthy = sorted(store.queue.iterdir())
+    clone = tmp_path / "worker-clone"
+    worker.prepare(clone, str(remote), "submissions")
+    config_before = (clone / ".git" / "config").read_bytes()
+    outside_before = sorted(p.name for p in tmp_path.iterdir())
+
+    SPOILS[name](spoiled, secret)
+
+    # The healthy one goes through; the spoiled one is set aside and writes nothing anywhere.
+    assert worker.run(store.queue, clone, str(remote)) == [healthy.name]
+    assert worker.refused(store.queue) == [f".refused-{spoiled.name}"]
+    assert [p.name for p in store.queue.iterdir()] == [f".refused-{spoiled.name}"]
+    assert (clone / ".git" / "config").read_bytes() == config_before
+    assert sorted(p.name for p in tmp_path.iterdir() if p.name != "elsewhere.json") == outside_before
+    tree = git(remote, "ls-tree", "-r", "--name-only", "submissions").splitlines()
+    assert tree == [
+        ".gitignore",
+        f"geomforms1/submissions/team beta/{healthy.name}/meta.json",
+        f"geomforms1/submissions/team beta/{healthy.name}/submission.csv",
+    ]
+    everything = subprocess.run(
+        ["git", "-C", str(remote), "grep", "-c", "TOP-SECRET-0815", "submissions"], capture_output=True, text=True
+    )
+    assert everything.returncode == 1 and everything.stdout == ""  # nowhere in the repository
+    assert not any(p.is_symlink() for p in clone.rglob("*") if ".git" not in p.parts)
+    # A later run leaves it aside and has nothing else to do.
+    assert worker.run(store.queue, clone, str(remote)) == []
+
+
+# The race (found by the server side reading the first fix): a check on a path says nothing about
+# the next open of the same path. Each test swaps something at the worst moment, by a hook in the
+# worker, and nothing from outside the submission may reach the repository.
+
+
+@pytest.fixture
+def raced(app, store, good, tmp_path, remote):
+    """One queued submission with a code file, and a place outside that holds a secret under the
+    very names the submission lists -- and of the very size of the code file, so that the check of
+    the sizes cannot be what saves the day (a key has a handful of possible lengths)."""
+    post(app, "Team Alpha", [("submission", "s.csv", good), ("code", "predict.py", b"print(12345678)\n")])
+    assert len(b"print(12345678)\n") == len(b"TOP-SECRET-0815\n")
+    (item,) = store.queue.iterdir()
+    outside = tmp_path / "credentials"
+    (outside / "code").mkdir(parents=True)
+    for name in ("submission.csv", "meta.json", "code/predict.py", "predict.py"):
+        (outside / name).write_text("TOP-SECRET-0815\n", encoding="utf-8")
+    return item, outside
+
+
+def nothing_secret_arrived(remote, outside) -> None:
+    branch = subprocess.run(["git", "-C", str(remote), "rev-parse", "--verify", "--quiet", "refs/heads/submissions"])
+    if branch.returncode == 0:  # without a branch nothing arrived at all
+        found = subprocess.run(
+            ["git", "-C", str(remote), "grep", "-c", "TOP-SECRET-0815", "submissions"], capture_output=True, text=True
+        )
+        assert found.returncode == 1 and found.stdout == ""
+    # And what lies outside was neither removed nor changed.
+    assert sorted(p.name for p in outside.iterdir()) == ["code", "meta.json", "predict.py", "submission.csv"]
+    assert (outside / "predict.py").read_text(encoding="utf-8") == "TOP-SECRET-0815\n"
+
+
+def test_code_swapped_for_a_link_after_it_was_looked_through(store, tmp_path, remote, raced, monkeypatch):
+    item, outside = raced
+    looked = worker.lying_there
+
+    def then_swap(root):
+        result = looked(root)
+        (item / "code").rename(item / "code-was")
+        (item / "code").symlink_to(outside, target_is_directory=True)
+        return result
+
+    monkeypatch.setattr(worker, "lying_there", then_swap)
+    worker.run(store.queue, tmp_path / "worker-clone", str(remote))
+    nothing_secret_arrived(remote, outside)
+    # What was read is the file that was looked at: the directory was held open, not its name.
+    stored = git(remote, "show", f"submissions:geomforms1/submissions/team alpha/{item.name}/code/predict.py")
+    assert stored == "print(12345678)"
+
+
+def test_code_swapped_for_a_link_before_it_is_opened(store, tmp_path, remote, raced, monkeypatch):
+    item, outside = raced
+    opened = worker.open_directory
+
+    def swap_first(name, dir_fd=None):
+        if name == "code":
+            (item / "code").rename(item / "code-was")
+            (item / "code").symlink_to(outside, target_is_directory=True)
+        return opened(name, dir_fd)
+
+    monkeypatch.setattr(worker, "open_directory", swap_first)
+    assert worker.run(store.queue, tmp_path / "worker-clone", str(remote)) == []
+    assert worker.refused(store.queue) == [f".refused-{item.name}"]
+    nothing_secret_arrived(remote, outside)
+
+
+def test_the_submission_itself_swapped_for_a_link_after_it_was_opened(store, tmp_path, remote, raced, monkeypatch):
+    item, outside = raced
+    reading = worker.read_open_item
+
+    def swap_first(sid, root):
+        item.rename(item.parent.parent / "moved-away")
+        item.symlink_to(outside, target_is_directory=True)
+        return reading(sid, root)
+
+    monkeypatch.setattr(worker, "read_open_item", swap_first)
+    assert worker.run(store.queue, tmp_path / "worker-clone", str(remote)) == [item.name]
+    nothing_secret_arrived(remote, outside)
+    stored = git(remote, "show", f"submissions:geomforms1/submissions/team alpha/{item.name}/code/predict.py")
+    assert stored == "print(12345678)"
+    # The link that now stands in the queue was not followed when clearing up, but set aside.
+    assert worker.refused(store.queue) == [f".refused-{item.name}"]
+    assert (store.queue / f".refused-{item.name}").is_symlink()
+
+
+def test_a_queue_that_is_a_link_is_not_read(store, tmp_path, remote, raced):
+    item, outside = raced
+    fake = tmp_path / "fake-queue"
+    fake.mkdir()
+    (outside).rename(fake / item.name)
+    real = store.queue.rename(store.dir / "queue-was")
+    store.queue.symlink_to(fake, target_is_directory=True)
+    with pytest.raises(worker.Refused):
+        worker.run(store.queue, tmp_path / "worker-clone", str(remote))
+    assert not (tmp_path / "worker-clone").exists() and real.is_dir()
+
+
+def test_a_directory_that_is_no_submission_is_refused_too(app, store, good, tmp_path, remote):
+    post(app, "Team Alpha", [("submission", "s.csv", good)])
+    (healthy,) = store.queue.iterdir()
+    (store.queue / "not-an-id").mkdir()
+    (tmp_path / "elsewhere").mkdir()
+    (store.queue / "20261117T100009Z-abcdef").symlink_to(tmp_path / "elsewhere", target_is_directory=True)
+    assert worker.run(store.queue, tmp_path / "worker-clone", str(remote)) == [healthy.name]
+    assert worker.refused(store.queue) == [".refused-20261117T100009Z-abcdef", ".refused-not-an-id"]
+    assert list((tmp_path / "elsewhere").iterdir()) == []
+
+
+def test_a_link_checked_out_from_the_repository_does_not_lead_the_writing_away(app, store, good, tmp_path, remote):
+    """Whoever can push to the branch could plant a link where the next submission will be
+    written. The worker walks the path part by part and refuses a part that is a link."""
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    planter = tmp_path / "planter"
+    subprocess.run(["git", "clone", "--quiet", str(remote), str(planter)], check=True, capture_output=True)
+    (planter / "geomforms1").symlink_to(elsewhere, target_is_directory=True)
+    identity = ["-c", "user.name=planter", "-c", "user.email=planter@example.invalid"]
+    git(planter, "checkout", "--quiet", "-b", "submissions")
+    git(planter, "add", "geomforms1")
+    git(planter, *identity, "commit", "--quiet", "-m", "a link")
+    git(planter, "push", "--quiet", "origin", "submissions")
+
+    post(app, "Team Alpha", [("submission", "s.csv", good)])
+    assert worker.run(store.queue, tmp_path / "worker-clone", str(remote)) == []
+    assert len(worker.refused(store.queue)) == 1 and list(elsewhere.iterdir()) == []
+
+
+def test_what_the_worker_stores_is_the_checked_record_not_the_file_it_was_given(app, store, good, tmp_path, remote):
+    post(app, "Team Alpha", [("submission", "s.csv", good)])
+    (item,) = store.queue.iterdir()
+    rewrite(item, smuggled="TOP-SECRET-0815", received="2026-11-17T11:00:01+01:00")
+    assert worker.run(store.queue, tmp_path / "worker-clone", str(remote)) == [item.name]
+    stored = json.loads(git(remote, "show", f"submissions:geomforms1/submissions/team alpha/{item.name}/meta.json"))
+    assert sorted(stored) == ["bytes", "competition", "files", "id", "key", "received", "team"]
+    assert stored["received"] == "2026-11-17T11:00:01+01:00"
+    assert git(remote, "log", "-1", "--format=%ct", "submissions") == "1794909601"
+
+
+# ------------------------------------------------- nothing of a submission in the journal
+
+
+def test_a_failed_push_is_reported_without_the_teams_name(app, store, good, tmp_path, capsys):
+    post(app, "Team Geheimname", [("submission", "s.csv", good)])
+    (item,) = store.queue.iterdir()
+    status = worker.main(
+        ["--state", str(store.dir), "--clone", str(tmp_path / "clone"), "--remote", str(tmp_path / "nowhere.git")]
+    )
+    printed = capsys.readouterr()
+    assert status == 1 and printed.out == ""
+    assert printed.err == "service.worker: git fetch failed with status 128; what is queued stays queued\n"
+    assert [p.name for p in store.queue.iterdir()] == [item.name]
+
+
+def test_the_worker_says_how_many_it_set_aside_and_fails_so_that_somebody_looks(
+    app, store, good, tmp_path, remote, capsys
+):
+    post(app, "Team Alpha", [("submission", "s.csv", good)])
+    post(app, "Team Geheimname", [("submission", "s.csv", good)])
+    first, second = sorted(store.queue.iterdir())
+    rewrite(second, key="../x")
+    arguments = ["--state", str(store.dir), "--clone", str(tmp_path / "clone"), "--remote", str(remote)]
+    assert worker.main(arguments) == 1
+    printed = capsys.readouterr()
+    assert printed.out == "service.worker: 1 submission(s) pushed, 1 set aside as refused\n"
+    assert "geheimname" not in (printed.out + printed.err).casefold()
+    assert worker.main(arguments) == 1  # and it keeps failing until somebody has looked
+
+
+def test_an_error_in_the_web_process_is_named_by_its_kind_only(store, staging_site, good, capfd):
+    """pandas likes to quote the value it failed on. Whatever is printed stays in the journal for
+    months, so what is printed is the kind of the error and not a word of it."""
+    import threading
+    import urllib.error
+    import urllib.request
+
+    from service import web
+
+    class Broken(App):
+        def submit(self, slug, content_type, body):
+            raise ValueError("could not convert 'Team Geheimname' from the submitted file")
+
+    server = web.serve(Broken(store, staging_site), "127.0.0.1", 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        content_type, body = form({"team": "Team Geheimname"}, [("submission", "s.csv", good)])
+        url = f"http://127.0.0.1:{server.server_address[1]}/api/geomforms1/submit"
+        request = urllib.request.Request(url, data=body, headers={"Content-Type": content_type})
+        with pytest.raises(urllib.error.HTTPError) as answer:
+            urllib.request.urlopen(request, timeout=10)
+        assert answer.value.code == 500 and answer.value.read() == b""
+    finally:
+        server.shutdown()
+        server.server_close()
+    printed = capfd.readouterr()
+    assert printed.err == "service.web: ValueError while answering a submission\n" and printed.out == ""
+
+
+def test_the_server_reports_a_broken_handler_without_traceback_or_address(capsys):
+    from service import web
+
+    server = web.QuietServer(("127.0.0.1", 0), web.make_handler(app=None))
+    try:
+        try:
+            raise KeyError("Team Geheimname")
+        except KeyError:
+            server.handle_error(object(), ("203.0.113.7", 4711))
+    finally:
+        server.server_close()
+    printed = capsys.readouterr()
+    assert printed.err == "service.web: KeyError in a request\n" and printed.out == ""
 
 
 # ------------------------------------------------------------------- what a team keeps (§4.9)

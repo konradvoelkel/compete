@@ -8,13 +8,17 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 1. **Den Abgabeweg live schalten.** Lokal läuft er (`uv run python tools/dev.py serve`, danach
    `tools/dev.py moderate`); die Schritte bis zum Betrieb stehen in `DEVELOPMENT_PLAN.md` §19.8,
    jeder braucht dein Wort an der Stelle, die ihn ausführt:
-   1. **Rolle `compete` ausspielen** (Server-Repo). Die Server-Sitzung hat die Vorgabe am
-      2026-11-17 bekommen; was sie gebaut hat und was sie anders macht, steht dort.
-   2. **Deploy-Key eintragen.** Er entsteht mit der Rolle auf der Maschine; den öffentlichen Teil
-      trägt diese Seite bei GitHub ein (`gh repo deploy-key add … --allow-write`).
-   3. **`site/deploy-app.sh`**, zuerst mit `DRY_RUN=1`. Das Skript ist noch nie gegen den Server
+   1. **Rolle `compete` einschalten und ausspielen** (Server-Repo, dort B37). Gebaut ist sie
+      (`e19dbb4`), der Schalter `compete_submit` steht auf aus; wo sie von der Vorgabe abweicht,
+      steht in §19.11. Erprobt ist dort nur das Rendern.
+   2. **Deploy-Key eintragen.** Der Lauf der Rolle druckt den öffentlichen Teil; diese Seite
+      trägt ihn bei GitHub ein (`gh repo deploy-key add … --allow-write`).
+   3. **Das Journal von Caddy messen**, vor dem ersten `deploy-app.sh`: eine 502 auslösen und als
+      root lesen, ob eine Zeile mit `remote_ip` entstanden ist. Daran hängt der Satz zur
+      IP-Adresse im Datenschutztext.
+   4. **`site/deploy-app.sh`**, zuerst mit `DRY_RUN=1`. Das Skript ist noch nie gegen den Server
       gelaufen.
-   4. **`SUBMIT=1` in `site/site.env`**, bauen, `site/deploy.sh`, dann messen: eine echte Abgabe,
+   5. **`SUBMIT=1` in `site/site.env`**, bauen, `site/deploy.sh`, dann messen: eine echte Abgabe,
       ein Commit im Depot, CSP je Adresse.
    Vorher von dir zu lesen und zu entscheiden:
    - **Die neuen Absätze im Datenschutztext** (`texte/datenschutz-abgabe-an.html`). Sie sagen zwei
@@ -81,6 +85,9 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   müsste dann beide Sprachen fahren. Mit der Prüfung im Browser (`DEVELOPMENT_PLAN.md` §18.4) wird
   das dringender: Dort sind die Meldungen sichtbarer Text auf einer deutschen Seite.
 - `hreflang` auch in der `sitemap.xml`, wenn es sie gibt.
+- **Merken, wenn die Warteschlange liegen bleibt.** Scheitert der Push tagelang oder legt der
+  Worker etwas als abgelehnt beiseite, endet er mit einem Fehler, den nur liest, wer nachsieht.
+  Offen auf beiden Seiten (§19.11).
 - Am Abgabeweg (`DEVELOPMENT_PLAN.md` §19.4): der Rückweg vom Verwerfen zum Zähler des Dienstes
   (bis dahin läuft er zu früh in den Error-State, nie zu spät); Verwerfen nach der Zählgrenze 1000
   und der Platzgrenze; die Moderation als Oberfläche statt als Kommando; der statische Prüfer;

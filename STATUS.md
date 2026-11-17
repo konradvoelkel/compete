@@ -43,7 +43,7 @@ Abgabewegs: was gebaut ist, was die Sitzung dabei festgelegt hat, was für den B
 | Bewerten, Verwerfen, Punktetabelle | `tools/moderate.py` | bei Konrad |
 | Zahlen aller Regeln | `tools/rules.py` | Seite und Dienst lesen dort |
 | Lokaler Probierstand | `tools/dev.py` | unter `.dev/` |
-| Was vom Dienst auf den Server geht | `tools/app_files.py`, `service/requirements.txt` | 16 Dateien, vier Pakete mit Hash |
+| Was vom Dienst auf den Server geht | `tools/app_files.py`, `service/requirements.txt` | 17 Dateien, vier Pakete mit Hash |
 | Auslieferung des Dienstes | `site/deploy-app.sh` | rsync, `uv pip sync`, Neustart |
 | Datenschutz zur Abgabe | `texte/datenschutz-abgabe-an.html`, `-aus.html` | am Schalter `SUBMIT` |
 
@@ -59,7 +59,7 @@ ausgeliefert.
 
 ## Was geprüft ist
 
-- **255 Tests grün** (`uv run pytest`, 21 s, keiner übersprungen, Node, `curl` und `uv` vorhanden). Die
+- **294 Tests grün** (`uv run pytest`, 23 s, keiner übersprungen, Node, `curl` und `uv` vorhanden). Die
   zehn Testdateien prüfen: Kennzahlen gegen eine unabhängige Nachrechnung ohne gemeinsamen Code;
   Validator gegen Evaluator an 25 Fällen, mit der Zusicherung, dass der Validator nie eine Datei
   durchlässt, die der Evaluator ablehnt; gleiche Schlüssel, Platzhalter und Struktur in beiden
@@ -67,7 +67,16 @@ ausgeliefert.
   Farben des Stylesheets gegen `tools/palette.py`; den Hook gegen den CI-Workflow; die Dateien
   des Zeichens gegen ihren Generator; jede Regel des Abgabedienstes in der Richtung, in der sie
   ablehnt; und den ganzen Abgabeweg über HTTP.
-- **Lint grün** (`uv run ruff check .`, `uv run ruff format --check .`, 34 Dateien).
+- **Lint grün** (`uv run ruff check .`, `uv run ruff format --check .`, 35 Dateien).
+- **Der Worker lehnt ab, was ein gesunder Web-Prozess nie schreibt** (2026-11-17, nach der
+  Durchsicht der Server-Sitzung, §19.10): 28 Fälle, darunter das Ziel in `.git` des Klons, Links
+  als Datei, in `code/` und als Verzeichnis, fremde und ungelistete Dateien. Jeder Fall ist
+  gegengeprobt gegen einen Worker, der der Schlange traut, und scheitert dort. Dazu vier Fälle,
+  in denen mitten im Lesen `code/`, das Abgabeverzeichnis oder die Schlange gegen einen Link
+  getauscht wird; gegengeprobt mit einem Leser über Pfade, der das Geheimnis dabei ins Depot
+  bringt. Beide Lücken hat die Server-Sitzung gefunden, nicht diese.
+- **Worker und Web-Prozess drucken von einer Abgabe nichts**: Zwei Tests halten den Wortlaut der
+  Fehlermeldungen fest, ein dritter, dass kein Modul des Dienstes die Adresse des Absenders liest.
 - **Der Abgabeweg läuft lokal von der Seite bis zur Bestenliste** (2026-11-17, diese Sitzung).
   `tests/test_workflow.py` holt die Formularseite über HTTP, schickt das Formular, das darauf
   steht, lässt den Worker in ein nacktes Depot pushen, die Moderation daraus bewerten und liest
@@ -137,15 +146,19 @@ ausgeliefert.
   `/srv/compete/app` gibt es erst mit der erweiterten Rolle. Geprüft sind die Liste der Dateien,
   dass der Dienst aus genau ihnen ohne scikit-learn startet, die Syntax und die Ablehnung von
   `DRY_RUN=0`. Ungeprüft: `uv` auf dem Server, die Installation dort, der Neustart.
-- **Die Rolle mit dem Dienst gibt es noch nicht.** Die Vorgabe (§19.8) hat die Server-Sitzung am
-  2026-11-17 bekommen; ob Units, Rechte der Warteschlange und der Auslöser des Workers so
-  tragen, zeigt erst deren Bau und ein Lauf.
+- **Die Rolle mit dem Dienst ist gebaut, aber aus und nie gelaufen** (Server-Repo `e19dbb4`,
+  Schalter `compete_submit`, §19.11). Nach Angabe der Server-Sitzung ist dort nur das Rendern
+  geprüft: nicht `LoadCredential` mit einem SSH-Schlüssel, nicht `PathChanged=` auf dem
+  Verzeichnis, nicht pandas in der Sandbox, nicht `pipx` als `admin`. Von dieser Seite ist die
+  Rolle gar nicht geprüft, nur ihr Bericht gelesen.
+- **Ob Caddy bei einem Fehler die Adresse des Absenders ins Journal schreibt**, ist aus seiner
+  Quelle gelesen und nicht gemessen. Bis zur Messung steht der Satz „speichert Ihre IP-Adresse
+  nicht“ im Datenschutztext unter Vorbehalt.
 - **Der CI-Lauf zu `cabfd5c` ist rot** (ein Test, Git-Datum als Text). Berichtigt, aber die
   Berichtigung ist noch nicht auf dem Runner gelaufen.
-- **Die neuen Absätze im Datenschutztext hat niemand gelesen**, und zwei Aussagen darin hängen an
-  Antworten der Server-Sitzung (liegt der Zustand in der Sicherung, schreibt Caddy für `/api/*`
-  etwas mit). Ob GitHub hier Auftragsverarbeiter ist, ist nicht geklärt; der Text behauptet es
-  nicht.
+- **Die neuen Absätze im Datenschutztext hat niemand gelesen.** Dass der Zustand in keiner
+  Sicherung liegt, sagt die Server-Sitzung aus ihrer Konfiguration; nachgemessen hat es niemand.
+  Ob GitHub hier Auftragsverarbeiter ist, ist nicht geklärt; der Text behauptet es nicht.
 - **Der Abgabeweg lief nie außerhalb dieses Rechners.** Der Web-Prozess stand nie hinter Caddy,
   der Worker hat nie über SSH nach GitHub gepusht (in allen Tests ist das Abgabe-Depot ein nacktes
   Depot auf der Platte), `tools/moderate.py` hat nie ein echtes Depot gesehen, und sein Aufruf als

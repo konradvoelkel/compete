@@ -13,34 +13,74 @@ repeated without harm: what is already committed is not committed twice, and the
 
 This is the only process that talks to the outside, and the only one that holds the key
 (§15.5.3); how git finds it (GIT_SSH_COMMAND) is the unit's business, not this file's.
+
+**It does not trust the queue** (§19.10). The web process faces the outside; if it were taken
+over, what it writes into the queue would be the way to this process and its key. So nothing in a
+queued submission is used as it stands: every name is matched against service/shape.py, links are
+refused, only the listed files are read (never a tree copied), every directory is opened once and
+read through its descriptor (never through a path a second time), and the target is built from the
+checked parts. What does not pass is set aside in the queue as .refused-<id> and the run ends
+with a failure, so that somebody looks.
+
+Nothing of a submission reaches the journal: a failed git call is reported by its step and its
+status, never with its arguments, which carry the team's name.
 """
 
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import json
 import os
 import shutil
+import stat
 import subprocess
+import sys
 from pathlib import Path
+
+import rules
+
+from service import shape, teams
 
 IDENTITY = {
     "GIT_AUTHOR_NAME": "compete",
     "GIT_AUTHOR_EMAIL": "compete@noreply.invalid",
     "GIT_COMMITTER_NAME": "compete",
     "GIT_COMMITTER_EMAIL": "compete@noreply.invalid",
+    # Nobody's configuration but the clone's own, and never a question on a terminal.
+    "GIT_CONFIG_GLOBAL": os.devnull,
+    "GIT_CONFIG_NOSYSTEM": "1",
+    "GIT_TERMINAL_PROMPT": "0",
 }
+# No hook and no file-system monitor: both are ways to make git run a program.
+HARDENED = ("-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false")
 # The submissions repository is another repository: the one of the code does not protect it.
 GITIGNORE = (
     "# The hidden labels never belong here, not even for a moment (DEVELOPMENT_PLAN.md §15.5.2).\nground_truth.csv\n"
 )
+REFUSED = ".refused-"
+
+
+class GitFailed(Exception):
+    """A git call that did not succeed. Says which step and which status, and nothing else: the
+    arguments name a team, and this text ends up in the journal."""
+
+    def __init__(self, step: str, status: int):
+        super().__init__(f"git {step} failed with status {status}")
+
+
+class Refused(Exception):
+    """A queued submission that is not what the web process writes."""
 
 
 def git(clone: Path, *args: str, date: str = "", check: bool = True) -> subprocess.CompletedProcess:
     env = {**os.environ, **IDENTITY}
     if date:
         env |= {"GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date}
-    return subprocess.run(["git", "-C", str(clone), *args], env=env, capture_output=True, text=True, check=check)
+    done = subprocess.run(["git", *HARDENED, "-C", str(clone), *args], env=env, capture_output=True, text=True)
+    if check and done.returncode:
+        raise GitFailed(args[0], done.returncode)
+    return done
 
 
 def has(clone: Path, ref: str) -> bool:
@@ -66,27 +106,228 @@ def prepare(clone: Path, remote: str, branch: str) -> None:
         git(clone, "commit", "--quiet", "-m", "Abgabe-Depot angelegt")
 
 
+# Nothing in the queue is reached through a path twice. A directory is opened once, as a
+# descriptor that can only be a real directory (O_DIRECTORY | O_NOFOLLOW), and everything below it
+# is opened relative to that descriptor. O_NOFOLLOW guards only the last part of a path; the parts
+# before it the kernel resolves, so a check on a path says nothing about the next open of the same
+# path -- the web process could swap `code` for a link in between. With descriptors, a swap can
+# only change which plain file of the web process's own is read.
+AS_DIRECTORY = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+AS_FILE = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+
+
+def open_directory(name: str | Path, dir_fd: int | None = None) -> int:
+    try:
+        return os.open(name, AS_DIRECTORY, dir_fd=dir_fd)
+    except OSError:
+        raise Refused("not a directory of its own") from None
+
+
+def plain_file(name: str, cap: int, dir_fd: int) -> bytes:
+    """The bytes of a regular file of at most *cap* bytes, directly inside the open directory."""
+    try:
+        descriptor = os.open(name, AS_FILE, dir_fd=dir_fd)
+    except OSError:
+        raise Refused("not a plain file") from None
+    with os.fdopen(descriptor, "rb") as handle:
+        status = os.fstat(handle.fileno())
+        if not stat.S_ISREG(status.st_mode) or status.st_size > cap:
+            raise Refused(f"not a plain file of at most {cap} bytes")
+        return handle.read(cap)
+
+
+def lying_there(root: int) -> tuple[set[str], int | None]:
+    """(the names of everything in the open submission, the open code/ directory if there is one).
+
+    The listing is a check for consistency, not the guard: what guards is that every later open
+    goes through these descriptors.
+    """
+    found, has_code = set(), False
+    with os.scandir(root) as entries:
+        for entry in entries:
+            if entry.is_symlink():
+                raise Refused("a link in the submission")
+            if entry.is_dir(follow_symlinks=False):
+                if entry.name != shape.CODE_DIR:
+                    raise Refused("a directory that is not code/")
+                has_code = True
+            elif entry.is_file(follow_symlinks=False):
+                found.add(entry.name)
+            else:
+                raise Refused("something that is neither file nor directory")
+    if not has_code:
+        return found, None
+    code = open_directory(shape.CODE_DIR, root)
+    try:
+        with os.scandir(code) as entries:
+            for entry in entries:
+                if entry.is_symlink() or not entry.is_file(follow_symlinks=False):
+                    raise Refused("something in code/ that is not a plain file")
+                found.add(f"{shape.CODE_DIR}/{entry.name}")
+    except BaseException:
+        os.close(code)
+        raise
+    return found, code
+
+
+def read_item(name: str, queue: int) -> tuple[dict, dict[str, bytes]]:
+    """A queued submission, checked: (its record, its files by stored name). Or Refused.
+
+    *queue* is the open queue directory, *name* an entry of it.
+    """
+    if not shape.SID.fullmatch(name):
+        raise Refused("not a submission's directory")
+    root = open_directory(name, queue)
+    try:
+        return read_open_item(name, root)
+    finally:
+        os.close(root)
+
+
+def read_open_item(sid_of_directory: str, root: int) -> tuple[dict, dict[str, bytes]]:
+    try:
+        meta = json.loads(plain_file(shape.META, shape.META_MAX, root))
+    except ValueError:
+        raise Refused("meta.json is not JSON") from None
+    if not isinstance(meta, dict):
+        raise Refused("meta.json is not a record")
+    slug, sid, team, key = (meta.get(name) for name in ("competition", "id", "team", "key"))
+    received, size, names = meta.get("received"), meta.get("bytes"), meta.get("files")
+
+    if not isinstance(slug, str) or not shape.SLUG.fullmatch(slug):
+        raise Refused("no competition by that name")
+    if sid != sid_of_directory:
+        raise Refused("the id is not the directory's name")
+    # A key is a team name that is its own normal form; the shown name must lead to that key.
+    if not isinstance(key, str) or teams.normalise(key)[:2] != (key, key):
+        raise Refused("not a team key")
+    if not isinstance(team, str) or teams.normalise(team)[1] != key:
+        raise Refused("the team name does not belong to the key")
+    try:
+        moment = dt.datetime.fromisoformat(received)
+    except (TypeError, ValueError):
+        raise Refused("no time of receipt") from None
+    if moment.tzinfo is None:
+        raise Refused("a time of receipt without a zone")
+    listed_ok = isinstance(names, list) and all(isinstance(name, str) for name in names)
+    if not listed_ok or len(set(names)) != len(names) or "submission.csv" not in names:
+        raise Refused("no proper list of files")
+    if any(shape.cap_of(name) is None for name in names) or len(names) > len(shape.STORED) + rules.CODE_FILES_MAX:
+        raise Refused("a file name no submission has")
+
+    present, code = lying_there(root)
+    try:
+        if present != {*names, shape.META}:
+            raise Refused("what lies there is not what is listed")
+        files = {}
+        for name in names:
+            if name in shape.STORED:
+                files[name] = plain_file(name, shape.cap_of(name), root)
+            else:
+                files[name] = plain_file(name.partition("/")[2], shape.cap_of(name), code)
+    finally:
+        if code is not None:
+            os.close(code)
+
+    in_code = sum(len(data) for name, data in files.items() if name not in shape.STORED)
+    if in_code > rules.CODE_MAX or isinstance(size, bool) or size != sum(len(data) for data in files.values()):
+        raise Refused("the sizes do not add up")
+    record = {
+        "competition": slug,
+        "id": sid,
+        "team": team,
+        "key": key,
+        "received": moment.isoformat(),
+        "bytes": size,
+        "files": sorted(names),
+    }
+    return record, files
+
+
+def place(clone: Path, record: dict, files: dict[str, bytes]) -> str:
+    """Write a checked submission into the clone. Returns its path relative to the clone.
+
+    The path is built from the checked parts, one directory at a time, and no part of it may be a
+    link: a link checked out from the repository must not lead the writing somewhere else.
+    """
+    parts = (record["competition"], "submissions", record["key"], record["id"])
+    path = clone
+    for part in parts[:-1]:
+        path = path / part
+        if path.is_symlink() or (path.exists() and not path.is_dir()):
+            raise Refused("the place in the repository is not a directory")
+        path.mkdir(exist_ok=True)
+    target = path / parts[-1]
+    if target.is_symlink():
+        raise Refused("the place in the repository is a link")
+    if target.exists():
+        shutil.rmtree(target)
+    target.mkdir()
+    if any("/" in name for name in files):
+        (target / shape.CODE_DIR).mkdir()
+    for name, data in files.items():
+        (target / name).write_bytes(data)
+    (target / shape.META).write_text(
+        json.dumps(record, indent=2, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    return "/".join(parts)
+
+
+def set_aside(name: str, queue: int) -> None:
+    """Out of the way of the next run, and still there for whoever looks."""
+    target, count = REFUSED + name, 0
+    while True:
+        try:
+            os.stat(target, dir_fd=queue, follow_symlinks=False)
+        except FileNotFoundError:
+            break
+        count += 1
+        target = f"{REFUSED}{name}.{count}"
+    os.rename(name, target, src_dir_fd=queue, dst_dir_fd=queue)
+
+
+def refused(queue: Path) -> list[str]:
+    return sorted(name for name in os.listdir(queue) if name.startswith(REFUSED))
+
+
 def run(queue: Path, clone: Path, remote: str, branch: str = "submissions") -> list[str]:
-    """Commit and push everything queued. Returns the ids that are now in the repository."""
-    waiting = sorted(d for d in queue.iterdir() if (d / "meta.json").is_file())
-    if not waiting:
-        return []
-    prepare(clone, remote, branch)
-    for item in waiting:
-        meta = json.loads((item / "meta.json").read_text(encoding="utf-8"))
-        relative = Path(meta["competition"]) / "submissions" / meta["key"] / meta["id"]
-        target = clone / relative
-        if target.exists():
-            shutil.rmtree(target)
-        shutil.copytree(item, target)
-        git(clone, "add", "--", relative.as_posix())
-        if git(clone, "diff", "--cached", "--quiet", check=False).returncode:
-            message = f"{meta['competition']}: {meta['key']} {meta['id']}"
-            git(clone, "commit", "--quiet", "-m", message, date=meta["received"])
-    git(clone, "push", "--quiet", "origin", f"HEAD:refs/heads/{branch}")
-    for item in waiting:
-        shutil.rmtree(item)
-    return [item.name for item in waiting]
+    """Commit and push everything queued. Returns the ids that are now in the repository.
+
+    What is refused is set aside (see refused()) and does not hold up the rest.
+    """
+    # The queue itself must be a directory and not a link to one: it lies in a directory the web
+    # process owns.
+    handle = open_directory(queue)
+    try:
+        waiting = sorted(name for name in os.listdir(handle) if not name.startswith("."))
+        if not waiting:
+            return []
+        prepare(clone, remote, branch)
+        pushed = []
+        for name in waiting:
+            try:
+                record, files = read_item(name, handle)
+                relative = place(clone, record, files)
+            except Refused:
+                set_aside(name, handle)
+                continue
+            git(clone, "add", "--", relative)
+            if git(clone, "diff", "--cached", "--quiet", check=False).returncode:
+                message = f"{record['competition']}: {record['key']} {record['id']}"
+                git(clone, "commit", "--quiet", "-m", message, date=record["received"])
+            pushed.append(name)
+        if pushed:
+            git(clone, "push", "--quiet", "origin", f"HEAD:refs/heads/{branch}")
+        for name in pushed:
+            # Relative to the open queue, like the reading. A link that was swapped in for the
+            # directory is not followed (rmtree refuses it) but set aside for whoever looks.
+            try:
+                shutil.rmtree(name, dir_fd=handle)
+            except OSError:
+                set_aside(name, handle)
+        return pushed
+    finally:
+        os.close(handle)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -96,9 +337,18 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--remote", required=True, help="where to push")
     p.add_argument("--branch", default="submissions")
     args = p.parse_args(argv)
-    done = run(args.state / "queue", args.clone, args.remote, args.branch)
-    print(f"service.worker: {len(done)} submission(s) pushed", flush=True)
-    return 0
+    queue = args.state / "queue"
+    try:
+        done = run(queue, args.clone, args.remote, args.branch)
+    except GitFailed as failure:
+        print(f"service.worker: {failure}; what is queued stays queued", file=sys.stderr, flush=True)
+        return 1
+    except Exception as error:  # noqa: BLE001  (a traceback would quote what was submitted)
+        print(f"service.worker: {type(error).__name__}; what is queued stays queued", file=sys.stderr, flush=True)
+        return 1
+    aside = refused(queue)
+    print(f"service.worker: {len(done)} submission(s) pushed, {len(aside)} set aside as refused", flush=True)
+    return 1 if aside else 0
 
 
 if __name__ == "__main__":

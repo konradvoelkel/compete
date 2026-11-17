@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import re
+import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -80,10 +81,16 @@ def make_handler(app: App, base: type[BaseHTTPRequestHandler] = BaseHTTPRequestH
                     chunks.append(chunk)
             if found is None:
                 return self.plain(404, {"Connection": "close"})
-            if keep:
-                response = app.submit(found.group(1), self.headers.get("Content-Type", ""), b"".join(chunks))
-            else:
-                response = app.too_large(found.group(1))
+            try:
+                if keep:
+                    response = app.submit(found.group(1), self.headers.get("Content-Type", ""), b"".join(chunks))
+                else:
+                    response = app.too_large(found.group(1))
+            except Exception as error:  # noqa: BLE001
+                # The kind of error and nothing of it: a traceback quotes values, and the values
+                # here are what somebody submitted. The journal keeps what is printed for months.
+                print(f"service.web: {type(error).__name__} while answering a submission", file=sys.stderr, flush=True)
+                return self.plain(500, {"Connection": "close"})
             if response is None:
                 return self.plain(404, {"Connection": "close"})
             data = response.html.encode("utf-8")
@@ -101,10 +108,18 @@ def make_handler(app: App, base: type[BaseHTTPRequestHandler] = BaseHTTPRequestH
     return Handler
 
 
-def serve(app: App, host: str, port: int) -> ThreadingHTTPServer:
-    server = ThreadingHTTPServer((host, port), make_handler(app))
-    server.daemon_threads = True
-    return server
+class QuietServer(ThreadingHTTPServer):
+    """A server that reports an error in a handler by its kind. The library's version prints the
+    traceback and the sender's address; this one prints neither."""
+
+    daemon_threads = True
+
+    def handle_error(self, *_):
+        print(f"service.web: {type(sys.exception()).__name__} in a request", file=sys.stderr, flush=True)
+
+
+def serve(app: App, host: str, port: int) -> QuietServer:
+    return QuietServer((host, port), make_handler(app))
 
 
 def main(argv: list[str] | None = None) -> int:

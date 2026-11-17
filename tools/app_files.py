@@ -26,6 +26,7 @@ SERVICE = (
     "service/__init__.py",
     "service/app.py",
     "service/multipart.py",
+    "service/shape.py",
     "service/store.py",
     "service/teams.py",
     "service/web.py",

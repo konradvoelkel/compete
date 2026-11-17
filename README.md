@@ -87,6 +87,10 @@ Then open `http://127.0.0.1:8772/geomforms1/submit/`, submit, and in a second te
 uv run python tools/dev.py moderate
 ```
 
+The worker holds the key to the submissions repository and does not trust the queue: what a
+healthy web process would never write is set aside as `queue/.refused-<id>`, and the worker then
+ends with a failure until somebody has looked (`DEVELOPMENT_PLAN.md` §19.10 has the commands).
+
 The form is built only with `SUBMIT=1` in `site/site.env`. Without it the site says that
 submitting is not open yet, so the built tree can be deployed at any time.
 

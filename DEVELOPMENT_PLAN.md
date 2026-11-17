@@ -1788,14 +1788,14 @@ in der Server-Rolle der Web-Prozess, der Worker und ein dritter CSP-Matcher für
 ein Skript, das den Dienst ausliefert; die neuen Absätze im Datenschutztext.“
 
 Die Rolle gehört dem Server-Repo; dieser Abschnitt ist die Vorgabe von dieser Seite, an die sich
-`service/` und `site/deploy-app.sh` halten. Was die Server-Sitzung anders baut, wird hier
-nachgezogen.
+`service/` und `site/deploy-app.sh` halten. Was die Server-Sitzung anders gebaut hat, steht in
+§19.11; dort gilt die Rolle.
 
 **Benutzer und Verzeichnisse.**
 
 | Was | Wem | Wozu |
 |---|---|---|
-| `/srv/compete/app` | `admin` | Ziel von `site/deploy-app.sh`: die 16 Dateien aus `tools/app_files.py` |
+| `/srv/compete/app` | `admin` | Ziel von `site/deploy-app.sh`: die 17 Dateien aus `tools/app_files.py` |
 | `/srv/compete/venv` | `admin` | Python-Umgebung, von `deploy-app.sh` nach `service/requirements.txt` gefüllt |
 | `/var/lib/compete` | `compete`, Gruppe `compete`, `2770` | Zustand des Web-Prozesses: `state.sqlite`, `queue/`, `incoming/` |
 | `/var/lib/compete-worker` | `compete-worker`, `0700` | Klon des Abgabe-Depots |
@@ -1856,3 +1856,98 @@ also jeden Zweig überschreiben und löschen. Was es trotzdem merkt: `tools/mode
 `git pull --ff-only`, und das scheitert laut, wenn die Geschichte umgeschrieben wurde; und die
 Punktetabelle nennt je Abgabe den Commit, der dann nicht mehr existiert (§15.6). Verhindern lässt
 es sich nur mit GitHub Pro oder einem öffentlichen Depot. **Offen (Konrad).**
+
+### §19.10 Der Worker traut der Warteschlange nicht (2026-11-17)
+
+**Befund der Server-Sitzung beim Bau der Rolle, und er wog.** Der Worker hält den Schlüssel, der
+Web-Prozess steht nach außen. Was der Web-Prozess in die Warteschlange legt, ist damit der Weg zum
+Schlüssel, falls er je übernommen wird, etwa über pandas an einer CSV. Der erste Bau vertraute
+`meta.json`: Das Ziel im Klon entstand ungeprüft aus `competition`, `key` und `id`, und
+`shutil.copytree` folgte Links. Mit `competition=".git/a"`, `key=".."`, `id=".."` wäre das Ziel
+`clone/.git` gewesen, also eine überschriebene `.git/config`, die Git ein Kommando ausführen lässt,
+als `compete-worker` und mit dem Schlüssel. Ein Link in der Abgabe auf den Schlüssel wäre als
+Datei im Depot gelandet.
+
+**Jetzt** benutzt der Worker nichts aus der Schlange, wie es dasteht (`service/worker.py`,
+`read_item` und `place`):
+
+- Jede Angabe wird gegen `service/shape.py` gehalten, dieselben Regeln, nach denen der Web-Prozess
+  schreibt: Wettbewerb `[a-z0-9]+`, die Kennung im festen Format und gleich dem Verzeichnisnamen,
+  der Team-Schlüssel als seine eigene Normalform, der gezeigte Name muss zu ihm führen, die Zeit
+  mit Zone, die Größe als Summe der Dateien.
+- Gelesen werden nur die gelisteten Dateien, jede mit `O_NOFOLLOW` und ihrem Deckel; kopiert wird
+  nie ein Baum. Was in dem Verzeichnis liegt, muss genau das Gelistete sein. Links, fremde
+  Verzeichnisse und fremde Namen sind ein Grund abzulehnen, nicht zu überspringen.
+- Das Ziel entsteht Teil für Teil aus den geprüften Angaben, und kein Teil darf ein Link sein,
+  auch keiner, der aus dem Depot ausgecheckt wurde.
+- `meta.json` im Depot ist der geprüfte Datensatz, neu geschrieben, nicht die Datei aus der Schlange.
+- Git läuft ohne Hooks, ohne Dateisystem-Monitor und ohne System- und Benutzerkonfiguration.
+
+Was nicht besteht, wird in der Schlange als `.refused-<id>` beiseitegelegt, die übrigen Abgaben
+gehen durch, und der Lauf endet mit einem Fehler, bis jemand nachgesehen hat. 28 Fälle in
+`tests/test_service.py`, jeder gegengeprobt gegen einen Worker, der der Schlange traut.
+
+**Der Rest war ein Wettlauf**, gefunden beim Gegenlesen dieser Behebung durch die Server-Sitzung.
+Die erste Fassung prüfte über Pfade in einem Verzeichnis, das der Web-Prozess schreibt: erst
+durchsehen, dann dieselben Pfade öffnen. `O_NOFOLLOW` schützt nur das letzte Glied eines Pfads; die
+Glieder davor löst der Kernel auf. Zwischen Durchsehen und Lesen ließ sich `code` gegen einen Link
+auf das Verzeichnis mit dem Schlüssel tauschen, und `code/deploy_key` ist ein erlaubter Name. Die
+Größenprüfung hält das nicht auf, ein Schlüssel hat nur eine Handvoll möglicher Längen.
+
+Jetzt geht nichts in der Schlange zweimal über einen Pfad: Die Schlange, das Abgabeverzeichnis und
+`code/` werden je einmal als Deskriptor geöffnet, der nur ein echtes Verzeichnis sein kann
+(`O_DIRECTORY | O_NOFOLLOW`), und alles darunter wird relativ dazu geöffnet (`dir_fd`). Ein Tausch
+danach ändert nur noch, welche eigene Datei des Web-Prozesses gelesen wird. Vier Tests tauschen
+im schlechtesten Moment, über einen Haken im Worker; das Geheimnis liegt dabei unter dem
+gelisteten Namen und hat dessen Größe. Gegengeprobt: Ein Leser über Pfade bringt es ins Depot.
+
+**Einen beiseitegelegten Eintrag ansehen und entfernen** kann nur root (oder der Benutzer
+`compete`). Er ist der Beleg, dass der Web-Prozess etwas geschrieben hat, das er nicht schreiben
+dürfte: erst hineinsehen, dann den Web-Prozess verdächtigen, dann löschen. Ohne Schrägstrich am
+Ende, denn der Eintrag kann selbst ein Link sein:
+
+    sudo ls -la /var/lib/compete/queue/
+    sudo ls -la /var/lib/compete/queue/.refused-<id>
+    sudo cat /var/lib/compete/queue/.refused-<id>/meta.json
+    sudo rm -r /var/lib/compete/queue/.refused-<id>
+    sudo systemctl reset-failed compete-worker
+
+**Dazu das Journal.** Was ein Prozess auf den Fehlerkanal schreibt, liegt bis zu drei Monate im
+Journal. Ein gescheiterter Git-Aufruf nannte im Traceback den Team-Schlüssel, und eine unbehandelte
+Ausnahme im Web-Prozess hätte den Traceback gedruckt, in dem pandas gern den Wert zitiert, an dem
+es scheitert. Beide melden jetzt die Art des Fehlers und sonst nichts (`GitFailed`,
+`QuietServer`), und Tests halten den Wortlaut fest.
+
+### §19.11 Wie die Rolle von §19.8 abweicht
+
+Gebaut von der Server-Sitzung am 2026-11-17, dort Commit `e19dbb4`, lokal, **nicht ausgespielt und
+aus**: Ein Schalter `compete_submit` steht auf `false`. Nicht erprobt ist dort alles außer dem
+Rendern (`LoadCredential` mit einem SSH-Schlüssel, `PathChanged=` auf dem Verzeichnis, pandas in
+der Sandbox, `pipx` als `admin`). Wo sie von §19.8 abweicht, gilt die Rolle:
+
+- **Nur `POST /api/*` geht an den Dienst.** Ein `GET` dorthin beantwortet Caddy mit 404; die 405
+  des Dienstes sieht draußen niemand.
+- **Caddy setzt die Kopfzeilen der Antworten selbst** (CSP wortgleich, `Cache-Control: no-store`,
+  `X-Content-Type-Options`, `Referrer-Policy`) und streicht die vier des Dienstes. So tragen auch
+  die 413 und die 502 sie, die der Dienst nie sieht. Der Dienst sendet sie weiter, für
+  `tools/dev.py`.
+- **Caddy streicht `X-Forwarded-For`**, auch ein mitgeschicktes. Der Dienst kann die Adresse des
+  Absenders nicht lesen, statt sie nur nicht zu lesen.
+- **Eine Fehler-Route mit Textantwort.** Caddy schreibt einen Fehler ab Status 500 auch ohne
+  `log`-Block in sein Journal, samt `remote_ip`; das träfe jede Abgabe, während `compete-web` neu
+  startet. Mit der Route steht der Eintrag auf einer Stufe, die nicht geschrieben wird. **Aus der
+  Quelle gelesen, nicht gemessen**: Die Messung (eine 502 auslösen, dann das Journal von Caddy
+  lesen) gehört vor den ersten echten Lauf, und erst danach steht der Satz zur IP-Adresse im
+  Datenschutztext fest.
+- Port 4323. Der Timer läuft alle zehn Minuten. `known_hosts` kommt wie der Schlüssel per
+  `LoadCredential`. Der Worker startet bei leerer Schlange gar nicht
+  (`ConditionDirectoryNotEmpty`) und darf nur in seinen Klon und in `queue/` schreiben; `queue/`
+  legt die Rolle an.
+- **`uv` für `admin`** installiert die Rolle per `pipx`, es liegt unter
+  `/home/admin/.local/bin/uv` und damit nicht im Pfad einer SSH-Sitzung ohne Terminal;
+  `site/deploy-app.sh` nimmt diesen Pfad als Vorgabe.
+- **Sicherung:** `/var/lib/compete` liegt in keiner. Der Schlüssel auch nicht: Nach einem Neubau
+  der Maschine gibt es einen neuen, der bei GitHub neu einzutragen ist.
+
+Offen bei beiden Seiten: **Niemand merkt, wenn die Schlange liegen bleibt**, etwa bei einem Push,
+der tagelang scheitert. Der Worker endet dann mit einem Fehler, aber den liest nur, wer nachsieht.
