@@ -1,0 +1,16 @@
+# Hidden test labels: never commit them. The repository may become public one day, and the
+# build has its own gate so they cannot reach dist/ either (tools/build.py, check_tree).
+*/data/ground_truth.csv
+
+# Built or installed
+dist/
+.build-*/
+.venv/
+node_modules/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+
+# Local only
+.claude/
+site/deploy.local.env

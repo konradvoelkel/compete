@@ -1,0 +1,12 @@
+{
+  "name": "compete",
+  "private": true,
+  "description": "Static CSV leaderboard platform for compete.konradvoelkel.com",
+  "scripts": {
+    "validate": "node tools/validate.js"
+  },
+  "engines": {
+    "node": ">=16"
+  },
+  "license": "MIT"
+}

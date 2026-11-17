@@ -1,0 +1,206 @@
+"""Two languages, one site: the catalogue, the competition's own texts, and the hreflang sets."""
+
+from __future__ import annotations
+
+import re
+import string
+
+import build as build_module
+import pytest
+import sitelib
+from test_build import files
+
+
+def placeholders(text: str) -> set[str]:
+    return {name for _, name, _, _ in string.Formatter().parse(text) if name}
+
+
+def test_catalogue_has_the_same_keys_and_placeholders_in_every_language():
+    assert set(sitelib.STRINGS) == set(sitelib.LANG_NAMES)
+    reference = sitelib.STRINGS["en"]
+    for lang, strings in sitelib.STRINGS.items():
+        assert set(strings) == set(reference), lang
+        for key, text in strings.items():
+            assert text.strip(), (lang, key)
+            assert placeholders(text) == placeholders(reference[key]), (lang, key)
+
+
+def test_language_settings_are_consistent():
+    assert set(sitelib.SITE_LANGS) <= set(sitelib.LANG_NAMES)
+    assert sitelib.X_DEFAULT in sitelib.LANG_NAMES and sitelib.LEGAL_LANG in sitelib.LANG_NAMES
+    for lang in sitelib.LANG_NAMES:
+        assert f"only.{lang}" in sitelib.STRINGS["en"]
+
+
+def test_competition_texts_exist_for_every_declared_language(ev):
+    c = ev.COMPETITION
+    assert c["languages"] and set(c["languages"]) <= set(sitelib.LANG_NAMES)
+    assert len(set(c["languages"])) == len(c["languages"])
+    for lang in c["languages"]:
+        assert c["title"][lang].strip() and c["summary"][lang].strip(), lang
+        assert lang in ev.TEXT, lang
+
+
+def test_competition_texts_have_the_same_shape(ev):
+    """A translation must not lose a step, a link or a code sample."""
+
+    def shape(text: str):
+        tags = re.findall(r"<(h2|ol|li|pre|code|strong|a)\b", text)
+        hrefs = re.findall(r'href="([^"]*)"', text)
+        return tags.count("h2"), tags.count("li"), tags.count("pre"), tags.count("code"), sorted(hrefs)
+
+    reference = ev.TEXT["en"]
+    for lang, text in ev.TEXT.items():
+        assert placeholders(text) == placeholders(reference) == {"n_test", "slug"}, lang
+        assert shape(text) == shape(reference), lang
+    # What is typed, not translated: the same commands and the same file format everywhere.
+    for literal in ("id,label\n0,triangle\n1,square", "--sample sample_submission.csv", "index=False"):
+        assert all(literal in text for text in ev.TEXT.values()), literal
+
+
+def test_numbers_follow_the_language():
+    assert sitelib.fmt_number("de", 0.975) == "0,9750"
+    assert sitelib.fmt_number("en", 0.975) == "0.9750"
+
+
+# ----------------------------------------------------------- the built pages
+
+
+@pytest.fixture
+def sources(tmp_path, truth_file):
+    subs = tmp_path / "submissions"
+    subs.mkdir()
+    return {"ground_truth": {"geomforms1": truth_file}, "submissions": {"geomforms1": subs}}
+
+
+def head(tree, rel):
+    text = (tree / rel).read_text(encoding="utf-8")
+    lang = build_module.HTML_LANG.search(text).group(1)
+    links = build_module.HEAD_LINK.findall(text)
+    return lang, {code: href for kind, code, href in links if kind == "alternate"}, text
+
+
+def test_both_languages_point_at_each_other(tmp_path, public_site, sources):
+    out = tmp_path / "dist"
+    build_module.build(out, public_site, **sources)
+    origin = public_site.origin
+    expected = {
+        "index.html": ("de", {"de": f"{origin}/", "en": f"{origin}/en/", "x-default": f"{origin}/en/"}),
+        "en/index.html": ("en", {"de": f"{origin}/", "en": f"{origin}/en/", "x-default": f"{origin}/en/"}),
+        "geomforms1/index.html": (
+            "de",
+            {
+                "de": f"{origin}/geomforms1/",
+                "en": f"{origin}/geomforms1/en/",
+                "x-default": f"{origin}/geomforms1/en/",
+            },
+        ),
+        "impressum/index.html": ("de", {}),
+        "datenschutz/index.html": ("de", {}),
+    }
+    expected["geomforms1/en/index.html"] = ("en", expected["geomforms1/index.html"][1])
+    for rel, (lang, alternates) in expected.items():
+        found_lang, found_alternates, text = head(out, rel)
+        assert (found_lang, found_alternates) == (lang, alternates), rel
+        # The switcher is there exactly when there is somewhere to switch to.
+        assert ('class="lang"' in text) == bool(alternates), rel
+    german, _, text = head(out, "geomforms1/index.html")
+    assert '<a href="/geomforms1/en/" hreflang="en" lang="en">English</a>' in text
+    assert '<span aria-current="page">Deutsch</span>' in text
+    # Each page links home and to the task in its own language.
+    assert '<a href="/">compete.example</a>' in text
+    assert '<a href="/en/">compete.example</a>' in head(out, "geomforms1/en/index.html")[2]
+    assert '<a class="comp" href="/geomforms1/">' in head(out, "index.html")[2]
+    assert '<a class="comp" href="/geomforms1/en/">' in head(out, "en/index.html")[2]
+    # The legal texts are German only, and the English pages say so on the link.
+    assert '<a href="/impressum/" hreflang="de">Legal notice (in German)</a>' in head(out, "en/index.html")[2]
+    assert '<a href="/impressum/">Impressum</a>' in head(out, "index.html")[2]
+
+
+@pytest.mark.parametrize(
+    ("only", "other", "note"),
+    [("en", "de", "(nur auf Englisch)"), ("de", "en", "(in German only)")],
+)
+def test_a_competition_in_one_language(tmp_path, public_site, sources, ev, monkeypatch, only, other, note):
+    monkeypatch.setitem(ev.COMPETITION, "languages", (only,))
+    out = tmp_path / "dist"
+    build_module.build(out, public_site, **sources)
+
+    assert "geomforms1/index.html" in files(out)
+    assert not [rel for rel in files(out) if rel.startswith("geomforms1/") and rel.count("/") > 1 and "data" not in rel]
+    lang, alternates, text = head(out, "geomforms1/index.html")
+    assert (lang, alternates) == (only, {})
+    assert 'class="lang"' not in text
+
+    # The landing page still exists in both languages. The one without this competition's
+    # language lists it anyway, marked with the language the link leads to.
+    home = {"de": "index.html", "en": "en/index.html"}
+    same = head(out, home[only])[2]
+    foreign = head(out, home[other])[2]
+    assert '<a class="comp" href="/geomforms1/">' in same and "only" not in same.split("<main>")[1]
+    assert f'<a class="comp" href="/geomforms1/" hreflang="{only}" lang="{only}">' in foreign
+    assert f'<span class="only" lang="{other}">{note}</span>' in foreign
+
+
+# -------------------------------------------------------- the gate, failing
+
+
+def tampered(tmp_path, site, sources, rel, old, new):
+    tree = tmp_path / "tree"
+    tree.mkdir()
+    written, _ = build_module.assemble(tree, site, **sources)
+    assert build_module.check_languages(tree, site, sorted(written)) == []
+    page = tree / rel
+    text = page.read_text(encoding="utf-8")
+    assert old in text
+    page.write_text(text.replace(old, new), encoding="utf-8")
+    return build_module.check_languages(tree, site, sorted(written))
+
+
+def test_gate_alternate_that_was_not_built(tmp_path, public_site, sources):
+    problems = tampered(
+        tmp_path, public_site, sources, "geomforms1/index.html", 'hreflang="en" href="https://compete.example/geomforms1/en/"',
+        'hreflang="en" href="https://compete.example/geomforms1/english/"',
+    )  # fmt: skip
+    assert any("which this build did not produce" in p for p in problems)
+
+
+def test_gate_alternate_on_a_foreign_origin(tmp_path, public_site, sources):
+    problems = tampered(
+        tmp_path, public_site, sources, "en/index.html", 'hreflang="de" href="https://compete.example/"',
+        'hreflang="de" href="https://example.org/"',
+    )  # fmt: skip
+    assert any("hreflang de points to https://example.org/, which this build did not produce" in p for p in problems)
+
+
+def test_gate_set_that_is_not_returned(tmp_path, public_site, sources):
+    line = '<link rel="alternate" hreflang="de" href="https://compete.example/geomforms1/">\n'
+    problems = tampered(tmp_path, public_site, sources, "geomforms1/en/index.html", line, "")
+    assert "geomforms1/index.html: geomforms1/en/index.html does not carry the same hreflang set" in problems
+
+
+def test_gate_wrong_canonical(tmp_path, public_site, sources):
+    problems = tampered(
+        tmp_path, public_site, sources, "geomforms1/en/index.html",
+        'rel="canonical" href="https://compete.example/geomforms1/en/"',
+        'rel="canonical" href="https://compete.example/geomforms1/"',
+    )  # fmt: skip
+    assert any(p.startswith("geomforms1/en/index.html: canonical must be") for p in problems)
+
+
+def test_gate_page_in_another_language_than_announced(tmp_path, public_site, sources):
+    problems = tampered(
+        tmp_path, public_site, sources, "geomforms1/en/index.html", '<html lang="en">', '<html lang="de">'
+    )
+    assert "geomforms1/index.html: hreflang en points to a page written in 'de'" in problems
+
+
+def test_gate_missing_x_default(tmp_path, public_site, sources):
+    line = '<link rel="alternate" hreflang="x-default" href="https://compete.example/en/">\n'
+    problems = tampered(tmp_path, public_site, sources, "index.html", line, "")
+    assert "index.html: hreflang set without x-default" in problems
+
+
+def test_gate_unknown_language(tmp_path, public_site, sources):
+    problems = tampered(tmp_path, public_site, sources, "impressum/index.html", '<html lang="de">', '<html lang="xx">')
+    assert "impressum/index.html: unknown page language 'xx'" in problems

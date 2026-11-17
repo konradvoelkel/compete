@@ -1,0 +1,49 @@
+# Lint and tests on every push and pull request to main.
+#
+# Written 2026-11-17 and NOT RUN YET: the repository has no remote. The day it gets one, push a
+# trivial commit and watch this run (Playbook §2); a workflow that was never pushed never ran.
+#
+# No secret is needed: the tests build their own labels over the ids of the tracked sample
+# submission (tests/conftest.py). The hidden ground truth stays on the machine that builds the site.
+#
+# Actions are pinned by commit SHA, the comment names the tag. The two SHAs are copied from
+# bubatzblick's tests.yml as of 2026-11-17, not resolved again here.
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    # Named by version, not `ubuntu-latest`: the image is a dependency like any other, and it
+    # brings the Node the parity tests run on (Playbook §3.2).
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: true
+      - name: Dependencies exactly as locked
+        run: uv sync --frozen
+      - name: Lint
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      # tests/test_parity.py skips without Node, and a skip reads like a pass.
+      - name: Node is present
+        run: node --version
+      - name: Tests
+        run: uv run pytest

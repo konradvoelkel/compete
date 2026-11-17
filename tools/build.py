@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+"""Assemble the static site into dist/.
+
+    uv run python tools/build.py [--out DIR]
+
+The tree is built in a temporary directory, checked, and only then moved to its place. A
+build that fails a gate leaves the previous dist/ untouched, so site/deploy.sh can never
+pick up a half-built or leaking tree.
+
+Every file in the tree is written here by name (an allowlist, not a copy of a directory):
+submissions, the hidden labels and working documents cannot ship by being added later.
+"""
+
+from __future__ import annotations
+
+import argparse
+import functools
+import importlib.util
+import re
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from sitelib import (  # noqa: E402
+    BANNER_CLASS,
+    LANG_NAMES,
+    LEGAL_LANG,
+    ROBOTS_META,
+    ROOT,
+    SITE_LANGS,
+    Site,
+    competition_paths,
+    esc,
+    home_path,
+    in_language,
+    load_site,
+    page,
+    t,
+)
+
+# One directory per competition, each with its own evaluate.py.
+COMPETITIONS = ("geomforms1",)
+
+LEGAL = {
+    "impressum": ("Impressum", "Impressum und Kontakt."),
+    "datenschutz": ("Datenschutz", "Welche Daten diese Website verarbeitet."),
+}
+
+# Scanned in the *built* pages. The legal texts are HTML fragments, so a marker survives until here.
+PLACEHOLDER = re.compile(r"__[A-Z][A-Z0-9_]*__")
+HTML_LANG = re.compile(r'<html lang="([^"]*)">')
+HEAD_LINK = re.compile(r'<link rel="(canonical|alternate)"(?: hreflang="([^"]*)")? href="([^"]*)">')
+
+
+@functools.cache
+def load_competition(slug: str):
+    spec = importlib.util.spec_from_file_location(f"compete_{slug}", ROOT / slug / "evaluate.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # dataclasses look their module up while it is being executed
+    spec.loader.exec_module(module)
+    return module
+
+
+def landing(site: Site, lang: str, competitions: list[dict]) -> str:
+    cards = []
+    for c in competitions:
+        paths = competition_paths(c["slug"], c["languages"])
+        # A competition that has no page in this language is listed in its own first one, and says so.
+        shown = lang if lang in paths else c["languages"][0]
+        foreign = shown != lang
+        attrs = f' hreflang="{shown}" lang="{shown}"' if foreign else ""
+        note = f' <span class="only" lang="{lang}">({esc(t(lang, f"only.{shown}"))})</span>' if foreign else ""
+        cards.append(
+            f'<a class="comp" href="{paths[shown]}"{attrs}>'
+            f"<strong>{esc(c['slug'])} · {esc(c['title'][shown])}</strong>{note}"
+            f"<br>{esc(c['summary'][shown])}</a>"
+        )
+    first = competitions[0]
+    course = in_language(first["course"], first["course_lang"], lang)
+    return page(
+        site,
+        lang=lang,
+        path=home_path(lang),
+        alternates={code: home_path(code) for code in SITE_LANGS},
+        title=t(lang, "home.title"),
+        description=t(lang, "home.description", course=first["course"]),
+        body=f"<header>\n<h1>{esc(t(lang, 'home.title'))}</h1>\n<p>{course}</p>\n</header>\n" + "\n".join(cards),
+    )
+
+
+def legal_page(site: Site, name: str) -> str:
+    title, description = LEGAL[name]
+    text = (ROOT / "texte" / f"{name}.html").read_text(encoding="utf-8")
+    text = text.replace("__KONTAKT__", esc(site.kontakt))
+    text = text.replace("__ANSCHRIFT__", "".join(f"<br>{esc(line)}" for line in site.anschrift))
+    return page(
+        site, lang=LEGAL_LANG, path=f"/{name}/", title=f"{title} · {site.host}", description=description, body=text
+    )
+
+
+def assemble(
+    out: Path,
+    site: Site,
+    ground_truth: dict[str, Path] | None = None,
+    submissions: dict[str, Path] | None = None,
+    samples: dict[str, Path] | None = None,
+) -> tuple[list[str], dict[str, list]]:
+    """Write the whole site into the empty directory *out*.
+
+    Returns the relative paths written and the ranked results per competition.
+    """
+    written: list[str] = []
+
+    def write(rel: str, data: str | bytes) -> None:
+        target = out / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data.encode("utf-8") if isinstance(data, str) else data)
+        written.append(rel)
+
+    write("assets/style.css", (ROOT / "web" / "style.css").read_bytes())
+    write("tools/validate.js", (ROOT / "tools" / "validate.js").read_bytes())
+
+    results = {}
+    meta = []
+    for slug in COMPETITIONS:
+        module = load_competition(slug)
+        meta.append(module.COMPETITION)
+        results[slug], files = module.build(
+            out / slug,
+            site,
+            (ground_truth or {}).get(slug),
+            (submissions or {}).get(slug),
+            (samples or {}).get(slug),
+        )
+        written.extend(f.relative_to(out).as_posix() for f in files)
+
+    for lang in SITE_LANGS:
+        write(f"{home_path(lang).lstrip('/')}index.html", landing(site, lang, meta))
+    for name in LEGAL:
+        write(f"{name}/index.html", legal_page(site, name))
+    write("robots.txt", "User-agent: *\nDisallow: /\n" if site.staging else "User-agent: *\nAllow: /\n")
+    return written, results
+
+
+def check_tree(tree: Path, site: Site, written: list[str], secrets: list[Path]) -> None:
+    """The gates between a build and a deploy. Each one is proven by a failing case in tests/test_build.py."""
+    problems: list[str] = []
+    on_disk = sorted(p.relative_to(tree).as_posix() for p in tree.rglob("*") if p.is_file())
+    if on_disk != sorted(written):
+        problems.append(f"files nobody wrote by name: {sorted(set(on_disk) ^ set(written))}")
+
+    needles = [(s, s.read_bytes().strip()) for s in secrets if s.is_file()]
+    for rel in on_disk:
+        data = (tree / rel).read_bytes()
+        if "ground_truth" in rel:
+            problems.append(f"{rel}: the hidden labels must not ship")
+        for secret, needle in needles:
+            if needle and needle in data:
+                problems.append(f"{rel}: contains the content of {secret.name}")
+        if not rel.endswith(".html"):
+            continue
+        text = data.decode("utf-8")
+        found = PLACEHOLDER.search(text)
+        if found:
+            problems.append(f"{rel}: unfilled placeholder {found.group(0)}")
+        marked = (ROBOTS_META in text, BANNER_CLASS in text)
+        if site.staging and not all(marked):
+            problems.append(f"{rel}: preview page without noindex or banner")
+        if not site.staging and any(marked):
+            problems.append(f"{rel}: public page still carries a preview marker")
+
+    problems += check_languages(tree, site, on_disk)
+
+    robots = (tree / "robots.txt").read_text(encoding="utf-8") if (tree / "robots.txt").is_file() else ""
+    if ("Disallow: /\n" in robots) != site.staging:
+        problems.append("robots.txt does not match the preview switch")
+
+    if problems:
+        raise SystemExit("build.py: the built tree failed its checks:\n  " + "\n  ".join(problems))
+
+
+def check_languages(tree: Path, site: Site, on_disk: list[str]) -> list[str]:
+    """Canonical and hreflang, read back from the built pages.
+
+    A wrong alternate is seen only by crawlers, so nobody would notice: every page names itself
+    as canonical; every alternate is on the own origin, was built, and is written in the language
+    it is announced as; and the pages of one set all carry the same set (hreflang must be
+    reciprocal, or search engines ignore it).
+    """
+    problems: list[str] = []
+
+    def url_of(rel: str) -> str:
+        return f"{site.origin}/{rel.removesuffix('index.html')}"
+
+    pages = {url_of(rel): rel for rel in on_disk if rel.endswith(".html")}
+    langs: dict[str, str] = {}
+    sets: dict[str, dict[str, str]] = {}
+    for url, rel in pages.items():
+        text = (tree / rel).read_text(encoding="utf-8")
+        found = HTML_LANG.search(text)
+        langs[url] = found.group(1) if found else ""
+        if langs[url] not in LANG_NAMES:
+            problems.append(f"{rel}: unknown page language {langs[url]!r}")
+        links = HEAD_LINK.findall(text)
+        canonical = [href for kind, _, href in links if kind == "canonical"]
+        if canonical != [url]:
+            problems.append(f"{rel}: canonical must be {url}, found {canonical}")
+        sets[url] = {code: href for kind, code, href in links if kind == "alternate"}
+
+    for url, alternates in sets.items():
+        rel = pages[url]
+        if not alternates:
+            continue
+        if alternates.get(langs[url]) != url:
+            problems.append(f"{rel}: its hreflang set does not name the page itself as {langs[url]!r}")
+        if "x-default" not in alternates:
+            problems.append(f"{rel}: hreflang set without x-default")
+        for code, href in alternates.items():
+            if href not in pages:
+                problems.append(f"{rel}: hreflang {code} points to {href}, which this build did not produce")
+            elif code != "x-default" and langs[href] != code:
+                problems.append(f"{rel}: hreflang {code} points to a page written in {langs[href]!r}")
+            elif sets[href] != alternates:
+                problems.append(f"{rel}: {pages[href]} does not carry the same hreflang set")
+    return problems
+
+
+def build(dest: Path, site: Site, **sources) -> dict[str, list]:
+    dest = dest.resolve()
+    if dest.exists() and any(dest.iterdir()) and not (dest / "robots.txt").is_file():
+        raise SystemExit(f"build.py: {dest} is not empty and not a previous build; refusing to replace it")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+
+    tmp = Path(tempfile.mkdtemp(prefix=".build-", dir=dest.parent))
+    try:
+        tmp.chmod(0o755)
+        written, results = assemble(tmp, site, **sources)
+        truths = [
+            (sources.get("ground_truth") or {}).get(slug) or load_competition(slug).default_ground_truth()
+            for slug in COMPETITIONS
+        ]
+        check_tree(tmp, site, written, truths)
+        if dest.exists():
+            shutil.rmtree(dest)
+        tmp.rename(dest)
+    finally:
+        if tmp.exists():
+            shutil.rmtree(tmp)
+    return results
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    p.add_argument("--out", type=Path, default=ROOT / "dist")
+    args = p.parse_args(argv)
+
+    site = load_site()
+    results = build(args.out, site)
+    for slug in COMPETITIONS:
+        load_competition(slug).report(results[slug])
+    n_files = sum(1 for f in args.out.rglob("*") if f.is_file())
+    print(f"build.py: {args.out} ready, {n_files} files{' (preview, noindex)' if site.staging else ' (PUBLIC)'}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

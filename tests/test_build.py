@@ -1,0 +1,238 @@
+"""tools/build.py: what ships, and the gates between a build and a deploy.
+
+Every gate is exercised once in the direction in which it has to fail.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+
+import build as build_module
+import pytest
+import sitelib
+from conftest import SAMPLE, write_csv
+
+EXPECTED_FILES = [
+    "assets/style.css",
+    "datenschutz/index.html",
+    "en/index.html",
+    "geomforms1/data/sample_submission.csv",
+    "geomforms1/en/index.html",
+    "geomforms1/index.html",
+    "geomforms1/leaderboard.json",
+    "impressum/index.html",
+    "index.html",
+    "robots.txt",
+    "tools/validate.js",
+]
+
+
+def files(tree) -> list[str]:
+    return sorted(p.relative_to(tree).as_posix() for p in tree.rglob("*") if p.is_file())
+
+
+def digest(tree) -> dict[str, str]:
+    return {rel: hashlib.sha256((tree / rel).read_bytes()).hexdigest() for rel in files(tree)}
+
+
+@pytest.fixture
+def sources(tmp_path, truth_file, labels):
+    """One perfect, one constant and one broken submission, with their own ground truth."""
+    subs = tmp_path / "submissions"
+    subs.mkdir()
+    write_csv(subs / "ada.csv", labels.items())
+    write_csv(subs / "baseline.csv", ((i, "triangle") for i in labels))
+    write_csv(subs / "broken.csv", [("0", "circle")])
+    return {"ground_truth": {"geomforms1": truth_file}, "submissions": {"geomforms1": subs}}
+
+
+def test_the_tree_is_exactly_the_allowlist(tmp_path, staging_site, sources):
+    out = tmp_path / "dist"
+    results = build_module.build(out, staging_site, **sources)
+    assert files(out) == EXPECTED_FILES
+    assert [(r.participant, r.rank) for r in results["geomforms1"]] == [("ada", 1), ("baseline", 2), ("broken", None)]
+    german = (out / "geomforms1" / "index.html").read_text(encoding="utf-8")
+    english = (out / "geomforms1" / "en" / "index.html").read_text(encoding="utf-8")
+    assert "ada" in german and "Abgelehnte Abgaben" in german
+    assert "ada" in english and "Rejected submissions" in english
+
+
+def test_no_labels_and_no_submissions_in_the_tree(tmp_path, staging_site, sources, truth_file, labels):
+    out = tmp_path / "dist"
+    build_module.build(out, staging_site, **sources)
+    truth_bytes = truth_file.read_bytes().strip()
+    column = "\n".join(labels.values()).encode()
+    for rel in files(out):
+        data = (out / rel).read_bytes()
+        assert truth_bytes not in data, rel
+        assert column not in data, rel
+    assert (out / "geomforms1/data/sample_submission.csv").read_bytes() == SAMPLE.read_bytes()
+
+
+def test_a_rebuild_is_byte_identical(tmp_path, staging_site, sources):
+    build_module.build(tmp_path / "a", staging_site, **sources)
+    build_module.build(tmp_path / "b", staging_site, **sources)
+    assert digest(tmp_path / "a") == digest(tmp_path / "b")
+
+
+def test_preview_marks_every_page(tmp_path, staging_site, sources):
+    out = tmp_path / "dist"
+    build_module.build(out, staging_site, **sources)
+    pages = [rel for rel in files(out) if rel.endswith(".html")]
+    assert len(pages) == 6
+    for rel in pages:
+        text = (out / rel).read_text(encoding="utf-8")
+        assert text.count(sitelib.ROBOTS_META) == 1, rel
+        assert text.count(sitelib.BANNER_CLASS) == 1, rel
+    assert (out / "robots.txt").read_text() == "User-agent: *\nDisallow: /\n"
+
+
+def test_public_build_carries_no_preview_marker(tmp_path, public_site, sources):
+    out = tmp_path / "dist"
+    build_module.build(out, public_site, **sources)
+    for rel in files(out):
+        if rel.endswith(".html"):
+            text = (out / rel).read_text(encoding="utf-8")
+            assert "noindex" not in text and "staging" not in text, rel
+    assert "Disallow" not in (out / "robots.txt").read_text()
+
+
+def test_pages_load_nothing_but_the_own_stylesheet(tmp_path, staging_site, sources):
+    """What the Caddy block's CSP will assume: no script, no inline style, no foreign origin."""
+    out = tmp_path / "dist"
+    build_module.build(out, staging_site, **sources)
+    for rel in files(out):
+        if not rel.endswith(".html"):
+            continue
+        text = (out / rel).read_text(encoding="utf-8")
+        assert not re.search(r"<script|<style|\sstyle=|<img|<iframe|<form|\son\w+=", text), rel
+        # hreflang and canonical know no relative form. They are the one exception, cut out here
+        # and re-read by build.check_languages; the count keeps the cut from passing on nothing.
+        links = build_module.HEAD_LINK.findall(text)
+        assert [kind for kind, _, _ in links].count("canonical") == 1, rel
+        assert all(href.startswith(staging_site.origin + "/") for _, _, href in links), rel
+        rest = build_module.HEAD_LINK.sub("", text)
+        assert re.findall(r'<link[^>]*href="([^"]*)"', rest) == ["/assets/style.css"], rel
+        assert not re.search(r"https?://", rest), rel
+    assert not re.search(r"url\(|@import", (out / "assets/style.css").read_text(encoding="utf-8"))
+
+
+def test_legal_pages_carry_contact_and_address(tmp_path, staging_site, sources):
+    out = tmp_path / "dist"
+    build_module.build(out, staging_site, **sources)
+    impressum = (out / "impressum/index.html").read_text(encoding="utf-8")
+    assert "mail [at] compete [punkt] example" in impressum
+    assert "<br>Musterstr. 1<br>12345 Ort" in impressum
+    assert 'lang="de"' in impressum
+    assert "Zugriffsprotokolle werden nicht geführt" in (out / "datenschutz/index.html").read_text(encoding="utf-8")
+
+
+# ------------------------------------------------------------------ the gates
+
+
+def built(tmp_path, site, sources):
+    tree = tmp_path / "tree"
+    tree.mkdir()
+    written, _ = build_module.assemble(tree, site, **sources)
+    return tree, written
+
+
+def test_gate_passes_on_a_clean_tree(tmp_path, staging_site, sources, truth_file):
+    tree, written = built(tmp_path, staging_site, sources)
+    build_module.check_tree(tree, staging_site, written, [truth_file])
+
+
+def test_gate_unfilled_placeholder(tmp_path, staging_site, sources, truth_file):
+    tree, written = built(tmp_path, staging_site, sources)
+    page = tree / "impressum/index.html"
+    page.write_text(page.read_text(encoding="utf-8").replace("Musterstr. 1", "__ANSCHRIFT__"), encoding="utf-8")
+    with pytest.raises(SystemExit, match="unfilled placeholder __ANSCHRIFT__"):
+        build_module.check_tree(tree, staging_site, written, [truth_file])
+
+
+def test_gate_page_without_preview_marker(tmp_path, staging_site, sources, truth_file):
+    tree, written = built(tmp_path, staging_site, sources)
+    page = tree / "index.html"
+    page.write_text(page.read_text(encoding="utf-8").replace(sitelib.ROBOTS_META, ""), encoding="utf-8")
+    with pytest.raises(SystemExit, match="index.html: preview page without noindex or banner"):
+        build_module.check_tree(tree, staging_site, written, [truth_file])
+
+
+def test_gate_preview_marker_in_a_public_tree(tmp_path, staging_site, public_site, sources, truth_file):
+    tree, written = built(tmp_path, staging_site, sources)
+    with pytest.raises(SystemExit, match="public page still carries a preview marker"):
+        build_module.check_tree(tree, public_site, written, [truth_file])
+
+
+def test_gate_stray_file(tmp_path, staging_site, sources, truth_file):
+    tree, written = built(tmp_path, staging_site, sources)
+    (tree / "geomforms1" / "notes.md").write_text("working document")
+    with pytest.raises(SystemExit, match="files nobody wrote by name"):
+        build_module.check_tree(tree, staging_site, written, [truth_file])
+
+
+def test_gate_hidden_labels_by_content_and_by_name(tmp_path, staging_site, sources, truth_file):
+    tree, written = built(tmp_path, staging_site, sources)
+    (tree / "geomforms1" / "data" / "answers.csv").write_bytes(truth_file.read_bytes())
+    with pytest.raises(SystemExit, match="answers.csv: contains the content of ground_truth.csv"):
+        build_module.check_tree(tree, staging_site, [*written, "geomforms1/data/answers.csv"], [truth_file])
+    (tree / "geomforms1" / "data" / "answers.csv").rename(tree / "geomforms1" / "data" / "ground_truth.csv")
+    with pytest.raises(SystemExit, match="the hidden labels must not ship"):
+        build_module.check_tree(tree, staging_site, [*written, "geomforms1/data/ground_truth.csv"], [])
+
+
+def test_a_failed_build_leaves_the_previous_tree(tmp_path, staging_site, sources, truth_file):
+    out = tmp_path / "dist"
+    build_module.build(out, staging_site, **sources)
+    before = digest(out)
+    truth_rows = [line.split(",") for line in truth_file.read_text().split()[1:]]
+    leaking_sample = write_csv(tmp_path / "sample.csv", truth_rows)
+    with pytest.raises(SystemExit, match="one constant"):
+        build_module.build(out, staging_site, **sources, samples={"geomforms1": leaking_sample})
+    assert digest(out) == before
+    assert not list(tmp_path.glob(".build-*"))
+
+
+def test_build_refuses_a_directory_that_is_not_a_build(tmp_path, staging_site, sources):
+    precious = tmp_path / "documents"
+    precious.mkdir()
+    (precious / "thesis.txt").write_text("do not delete")
+    with pytest.raises(SystemExit, match="refusing to replace"):
+        build_module.build(precious, staging_site, **sources)
+    assert (precious / "thesis.txt").read_text() == "do not delete"
+
+
+# ------------------------------------------------------------------- site.env
+
+
+def env_file(tmp_path, **overrides):
+    values = {"SITE_ORIGIN": "https://compete.example", "SITE_KONTAKT": "a [at] b", "SITE_ANSCHRIFT": "X 1|Y"}
+    values.update(overrides)
+    path = tmp_path / "site.env"
+    path.write_text("# comment\n" + "".join(f"{k}={v}\n" for k, v in values.items() if v is not None))
+    return path
+
+
+@pytest.mark.parametrize("staging", [None, "1", "", "yes", "false"])
+def test_only_an_explicit_zero_is_public(tmp_path, staging):
+    assert sitelib.load_site(env_file(tmp_path, STAGING=staging)).staging is True
+
+
+def test_public_needs_released_legal_texts(tmp_path):
+    with pytest.raises(SystemExit, match="RECHTSTEXTE_FREIGEGEBEN"):
+        sitelib.load_site(env_file(tmp_path, STAGING="0"))
+    site = sitelib.load_site(env_file(tmp_path, STAGING="0", RECHTSTEXTE_FREIGEGEBEN="2026-12-01"))
+    assert site.staging is False and site.anschrift == ("X 1", "Y")
+
+
+@pytest.mark.parametrize("key", ["SITE_ORIGIN", "SITE_KONTAKT", "SITE_ANSCHRIFT"])
+def test_site_env_must_be_complete(tmp_path, key):
+    with pytest.raises(SystemExit, match=f"{key} is missing"):
+        sitelib.load_site(env_file(tmp_path, **{key: None}))
+
+
+def test_the_repo_site_env_is_a_preview():
+    site = sitelib.load_site()
+    assert site.staging is True
+    assert site.host == "compete.konradvoelkel.com"

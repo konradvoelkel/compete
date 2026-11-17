@@ -1,0 +1,120 @@
+/* One hue for the whole site (--h). Every tone is derived through L and C only, as in the
+   sibling sites: brand oklch(0.52 0.12 H), light ground oklch(0.95 0.03 H), dark accent
+   oklch(0.75 0.12 H). 295 is the hue of the EiDL course (Skript, hAInrich2, assess).
+   Gold and red are signals (first place, rejected), never brand. */
+:root {
+  --h: 295;
+  --bg: oklch(0.985 0.005 var(--h));
+  --fg: oklch(0.25 0.02 var(--h));
+  --muted: oklch(0.46 0.02 var(--h));
+  --line: oklch(0.9 0.01 var(--h));
+  --card: #fff;
+  --row: oklch(0.97 0.008 var(--h));
+  --tint: oklch(0.95 0.03 var(--h));
+  --accent: oklch(0.52 0.12 var(--h));
+  --gold: oklch(0.5 0.11 85);
+  --err: oklch(0.5 0.16 25);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: oklch(0.19 0.012 var(--h));
+    --fg: oklch(0.93 0.01 var(--h));
+    --muted: oklch(0.72 0.02 var(--h));
+    --line: oklch(0.32 0.015 var(--h));
+    --card: oklch(0.23 0.014 var(--h));
+    --row: oklch(0.26 0.014 var(--h));
+    --tint: oklch(0.3 0.04 var(--h));
+    --accent: oklch(0.75 0.12 var(--h));
+    --gold: oklch(0.8 0.12 85);
+    --err: oklch(0.76 0.13 25);
+  }
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+main { max-width: 920px; margin: 0 auto; padding: 32px 16px 64px; }
+header p { margin: .2rem 0; color: var(--muted); }
+h1 { margin: .2rem 0 .4rem; font-size: 1.9rem; letter-spacing: -.01em; }
+h2 { margin: 2.2rem 0 .8rem; font-size: 1.2rem; }
+a { color: var(--accent); }
+
+.staging {
+  background: var(--tint);
+  border-bottom: 1px solid var(--line);
+  padding: .5rem 1rem;
+  font-size: .9rem;
+  text-align: center;
+}
+
+/* Language switcher: a way out, not a headline. Small, at the end of the top row. */
+nav.lang { float: right; margin: .25rem 0 0 1rem; font-size: .85rem; color: var(--muted); }
+nav.lang [aria-current] { color: var(--fg); font-weight: 600; }
+
+/* Landing page: one card per competition */
+a.comp {
+  display: block;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 1rem 1.2rem;
+  margin: 1rem 0;
+  color: var(--fg);
+  text-decoration: none;
+}
+a.comp:hover, a.comp:focus-visible { border-color: var(--accent); }
+a.comp strong { color: var(--accent); }
+a.comp .only { color: var(--muted); font-size: .85rem; }
+
+/* Leaderboard */
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: .6rem .8rem; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--line); }
+th { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; }
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr:nth-child(even) { background: var(--row); }
+td.num, th.num { text-align: right; }
+td.rank { font-weight: 700; width: 3.5rem; }
+tr.top1 td.rank { color: var(--gold); }
+td.err { color: var(--err); white-space: normal; min-width: 14rem; }
+.empty { margin: 0; padding: 1.2rem; color: var(--muted); }
+
+code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em; }
+code { overflow-wrap: anywhere; }
+pre {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: .8rem 1rem;
+  overflow-x: auto;
+}
+pre code { overflow-wrap: normal; }
+ol li { margin: .3rem 0; }
+
+footer { margin-top: 3rem; color: var(--muted); font-size: .85rem; }
+footer p { margin: 0 0 .4rem; }
+
+/* Names wrap at every width, so one long file name cannot push the scores out of view. */
+td.name { white-space: normal; overflow-wrap: anywhere; min-width: 7rem; }
+
+/* Narrow screens. Kept last: a media query only overrides rules that stand above it.
+   The scores must be readable without scrolling the table sideways, so the submission
+   time gives way first (it stays in leaderboard.json). */
+@media (max-width: 40rem) {
+  th, td { padding: .5rem; }
+  .when { display: none; }
+  td.err { min-width: 0; }
+}
+@media (max-width: 26rem) {
+  h1 { font-size: 1.5rem; hyphens: auto; overflow-wrap: anywhere; }
+  main { padding-top: 20px; }
+  ol { padding-left: 1.3rem; }
+  th, td { padding: .45rem .35rem; }
+  th { font-size: .72rem; letter-spacing: 0; }
+  td.rank { width: auto; }
+  td.name { min-width: 5rem; }
+}
