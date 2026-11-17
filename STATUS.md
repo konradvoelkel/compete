@@ -66,6 +66,9 @@ deutsch und englisch, `leaderboard.json`, die öffentliche Beispielabgabe, Impre
   zeigten dieselben 11 neuen Dateien und keine Löschung. Alle 11 sind per GET bytegleich mit `dist/`;
   `/en` leitet um, Unbekanntes, `ground_truth.csv` und `submissions/` geben 404; eine 200-Antwort
   trägt `noindex`, die CSP und `no-cache`; die Konsole bleibt unter der CSP leer.
+- **Die Kontaktadresse nimmt Post an** (2026-11-17): Eine Testmail von außen an
+  `mail@compete.konradvoelkel.com` ist angekommen, gemeldet von Konrad. Bei Fastmail stehen dafür
+  die Routing-Option der Domain und die Sammeladresse `*@konradvoelkel.com`.
 
 ## Was nicht geprüft ist
 

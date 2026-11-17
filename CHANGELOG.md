@@ -65,4 +65,5 @@ Gegenüber der Cloud-Fassung:
   mit allen Tests und ohne übersprungene (Runner-Image `ubuntu-26.04`, Node 24).
 - **Live als Vorschau** unter `https://compete.konradvoelkel.com`: Rolle `compete` im Server-Repo, erster
   Deploy mit 11 Dateien. Probelauf und echter Lauf zeigten dieselben Zeilen, alle Dateien sind per GET
-  bytegleich mit dem Bau zurückgelesen, `noindex` und CSP stehen auf den Antworten.
+  bytegleich mit dem Bau zurückgelesen, `noindex` und CSP stehen auf den Antworten. Die Kontaktadresse
+  `mail@compete.konradvoelkel.com` nimmt Post an: Eine Testmail von außen kam am selben Tag an.

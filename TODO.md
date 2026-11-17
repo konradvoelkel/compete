@@ -11,7 +11,7 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
    einen Deploy-Schlüssel auf dem Server und die Labels als Secret); ein Timer auf dem Server, der das
    Repo holt und baut (Labels liegen dann nur dort). Der Datenschutztext kann den Abgabeweg erst
    beschreiben, wenn er feststeht. Einen vierten Weg, den Einreichdienst, entwirft
-   `DEVELOPMENT_PLAN.md` §2–§15; er ist nicht gebaut und wartet auf Punkt 9.
+   `DEVELOPMENT_PLAN.md` §2–§15; er ist nicht gebaut und wartet auf Punkt 8.
 2. **Label-Probing.** Accuracy ist bei 200 Bildern genau k/200, und Abgaben sind unbegrenzt. Wer ein
    Label nach dem anderen umdreht, hat nach etwa 200 Abgaben alle Labels. Dagegen: Public/Private-Split
    des Testsets, ein Limit je Person, oder gröbere Anzeige. Aus der Cloud-Sitzung als offen übernommen.
@@ -24,19 +24,15 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
    auf Prüfungen, weil das hier niemand entschieden hat. Die Anschrift in `site/site.env` folgt dem
    Muster der Geschwister und ist nicht bestätigt. Danach `RECHTSTEXTE_FREIGEGEBEN` setzen und die
    Seite in `~/files/work/RECHTSTEXTE.md` § 2 eintragen.
-5. **Testmail von außen** an `mail@compete.konradvoelkel.com` schicken. MX, die Routing-Option bei
-   Fastmail und die Sammeladresse `*@konradvoelkel.com` stehen, dieselbe Einrichtung, unter der
-   `mail@hai.konradvoelkel.com` ankommt. Eine Zustellung an diese Adresse hat aber noch niemand
-   gesehen, und eine Mail aus demselben Fastmail-Konto beweist nichts, weil sie den MX nicht berührt.
-6. **Echtes Testset** aus dem Dreiecke/Quadrate-Datensatz. Bis dahin sind die Labels Zufall
+5. **Echtes Testset** aus dem Dreiecke/Quadrate-Datensatz. Bis dahin sind die Labels Zufall
    (`tools/placeholder_data.py`), und jede Kennzahl auf der Seite ist bedeutungslos.
-7. **Farbton 295** bestätigen oder einen eigenen aus dem Ledger vergeben (`DEVELOPMENT_PLAN.md` §1.9).
-8. **Deutsche Texte gegenlesen.** Die deutsche Fassung der Oberfläche hat eine Sitzung geschrieben
+6. **Farbton 295** bestätigen oder einen eigenen aus dem Ledger vergeben (`DEVELOPMENT_PLAN.md` §1.9).
+7. **Deutsche Texte gegenlesen.** Die deutsche Fassung der Oberfläche hat eine Sitzung geschrieben
    (`STRINGS` in `tools/sitelib.py`, `TEXT` in `geomforms1/evaluate.py`). Dabei drei Vorgaben, die du
    kippen kannst (`DEVELOPMENT_PLAN.md` §1.8): Dezimalkomma auf der deutschen Seite, `x-default`
    englisch, die Adressen `/geomforms1/` und `/geomforms1/en/`.
 
-9. **Einreichdienst: den Entwurf lesen und die zehn offenen Punkte entscheiden.**
+8. **Einreichdienst: den Entwurf lesen und die zehn offenen Punkte entscheiden.**
    `DEVELOPMENT_PLAN.md` §2–§17 hält fest, was du am 2026-11-17 festgelegt hast: Teamname als
    Kennzeichen, Formular mit Upload über einen GitHub-PR, Rechnen nur in der Moderation, harte
    Platzgrenze von 500 MB als Not-Aus, Schutz nur mit Rang, Deckel von vier plus der neusten je
