@@ -8,18 +8,13 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 1. **Den Abgabeweg live schalten.** Lokal läuft er (`uv run python tools/dev.py serve`, danach
    `tools/dev.py moderate`); die Schritte bis zum Betrieb stehen in `DEVELOPMENT_PLAN.md` §19.8,
    jeder braucht dein Wort an der Stelle, die ihn ausführt:
-   1. **Rolle `compete` einschalten und ausspielen** (Server-Repo, dort B37). Gebaut ist sie
-      (`e19dbb4`), der Schalter `compete_submit` steht auf aus; wo sie von der Vorgabe abweicht,
-      steht in §19.11. Erprobt ist dort nur das Rendern.
-   2. **Deploy-Key eintragen.** Der Lauf der Rolle druckt den öffentlichen Teil; diese Seite
-      trägt ihn bei GitHub ein (`gh repo deploy-key add … --allow-write`).
-   3. **Das Journal von Caddy messen**, vor dem ersten `deploy-app.sh`: eine 502 auslösen und als
-      root lesen, ob eine Zeile mit `remote_ip` entstanden ist. Daran hängt der Satz zur
-      IP-Adresse im Datenschutztext.
-   4. **`site/deploy-app.sh`**, zuerst mit `DRY_RUN=1`. Das Skript ist noch nie gegen den Server
-      gelaufen.
-   5. **`SUBMIT=1` in `site/site.env`**, bauen, `site/deploy.sh`, dann messen: eine echte Abgabe,
-      ein Commit im Depot, CSP je Adresse.
+   1. **Das Journal von Caddy lesen** (du, als root; den Befehl hat dir die Server-Sitzung
+      gegeben): Die zwei 502 von 20:39:57 am 2026-11-17 dürfen keine Zeile mit `remote_ip`
+      hinterlassen haben. Daran hängt der Satz zur IP-Adresse im Datenschutztext.
+   2. **`site/deploy-app.sh`**, zuerst mit `DRY_RUN=1`. Das Skript ist noch nie gegen den Server
+      gelaufen. Danach sieht die Server-Sitzung nach, ob `compete-web` in der Sandbox startet.
+   3. **`SUBMIT=1` in `site/site.env`**, bauen, `site/deploy.sh`, dann messen: eine echte Abgabe,
+      ein Commit im Depot (der erste Push mit dem Schlüssel), CSP je Adresse.
    Vorher von dir zu lesen und zu entscheiden:
    - **Die neuen Absätze im Datenschutztext** (`texte/datenschutz-abgabe-an.html`). Sie sagen zwei
      Dinge zu, die du dann halten musst: Löschen auf Wunsch auch aus der Versionsgeschichte des

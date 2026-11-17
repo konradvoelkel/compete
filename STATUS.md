@@ -99,7 +99,10 @@ ausgeliefert.
   Workflow und verlangt jeden im Hook. Er hat am selben Tag den ersten Push begleitet (`cf7736a`,
   139 Tests), die CI lief danach mit derselben Zahl grün. Er prüft den Arbeitsbaum, nicht die
   Commits, die hinausgehen: Was nicht committet daneben liegt, läuft mit.
-- **CI grün** beim ersten Push (Runner-Image `ubuntu-26.04`, Node 24, Actions per SHA).
+- **CI grün** auf `c180a72` (2026-11-17, Runner-Image `ubuntu-26.04`, Node 24, Git 2.56, Actions
+  per SHA): 294 Tests, darunter der Abgabeweg über HTTP, der `curl`-Fall und die feindlichen
+  Warteschlangen. Der Lauf davor (`cabfd5c`) war rot, weil ein Test ein Git-Datum als Text
+  verglich; seitdem vergleicht er Sekunden.
 - **`EXPECTED_ROWS = 200`** in `tools/validate.js` wird von einem Test gegen die Beispielabgabe
   gehalten, ist also keine zweite, frei driftende Definition der Testsatzgröße.
 - **Jede Seite außer den zwei Prüfseiten kommt ohne Skript aus**, Inline-Style und
@@ -110,6 +113,19 @@ ausgeliefert.
   Urteil und Wortlaut wie das CLI; beide Sprachen; keine Konsolenmeldung; im Netzmitschnitt nur
   GETs auf die eigene Herkunft, also wird nichts hochgeladen; bei 375 px keine Seitenbreite über
   dem Fenster.
+- **Die Rolle sendet die dritte CSP-Zeile** (2026-11-17, 20:42, von dieser Sitzung von außen
+  gemessen, nur GET): `/geomforms1/submit/` und `/geomforms1/en/submit/` bekommen
+  `form-action 'self'` ohne Skript (heute noch 404, die Seiten baut erst `SUBMIT=1`),
+  `/geomforms1/submit/index.html` die enge Zeile, `GET /api/geomforms1/submit` eine 404 mit
+  `no-store`; jede Antwort mit genau einer CSP. Von der Server-Sitzung um 20:39:57 gemessen, nicht
+  von hier: `POST /api/…` gibt 502, solange der Dienst nicht läuft, 9 MB geben 413 von Caddy,
+  beide mit denselben Kopfzeilen und ohne `Server`-Zeile.
+- **Der Deploy-Key ist eingetragen** (2026-11-17, 19:41 UTC): der öffentliche Teil des Schlüssels,
+  den die Rolle auf der Maschine erzeugt hat, als einziger Schlüssel am Depot, mit Schreibrecht,
+  Fingerabdruck `SHA256:1iSN4ORfXlVNYiGXYUirmAAnZEKrhSQd8PBcjlcXXUA`. Er kam als Text über die
+  Server-Sitzung. Sie hat den Fingerabdruck gegen die Ausgabe ihres Laufs gehalten, der die Datei
+  auf der Maschine gelesen hat, nicht mit `ssh-keygen` auf der Maschine selbst; er stimmt. Ein Push
+  damit hat noch nicht stattgefunden, und erst der beweist es.
 - **Die Prüfseite hat Konrad geprüft** (2026-11-17, sein Wort: „Prüfseite ist geprüft“). Das war
   der eine Schritt, den vorher nur Skripte gemacht hatten; mit welchem Browser und Gerät, steht
   hier nicht.
@@ -146,16 +162,13 @@ ausgeliefert.
   `/srv/compete/app` gibt es erst mit der erweiterten Rolle. Geprüft sind die Liste der Dateien,
   dass der Dienst aus genau ihnen ohne scikit-learn startet, die Syntax und die Ablehnung von
   `DRY_RUN=0`. Ungeprüft: `uv` auf dem Server, die Installation dort, der Neustart.
-- **Die Rolle mit dem Dienst ist gebaut, aber aus und nie gelaufen** (Server-Repo `e19dbb4`,
-  Schalter `compete_submit`, §19.11). Nach Angabe der Server-Sitzung ist dort nur das Rendern
-  geprüft: nicht `LoadCredential` mit einem SSH-Schlüssel, nicht `PathChanged=` auf dem
-  Verzeichnis, nicht pandas in der Sandbox, nicht `pipx` als `admin`. Von dieser Seite ist die
-  Rolle gar nicht geprüft, nur ihr Bericht gelesen.
+- **Die Rolle ist ausgespielt, der Dienst läuft noch nicht** (2026-11-17, 20:38, Konrads Wort in
+  der Server-Sitzung). `compete-web` ist eingerichtet und inaktiv, bis `site/deploy-app.sh`
+  geliefert hat. Unerprobt nach Angabe der Server-Sitzung: ob `compete-web` mit pandas in der
+  Sandbox startet, und der erste Push mit dem Schlüssel aus `LoadCredential`.
 - **Ob Caddy bei einem Fehler die Adresse des Absenders ins Journal schreibt**, ist aus seiner
   Quelle gelesen und nicht gemessen. Bis zur Messung steht der Satz „speichert Ihre IP-Adresse
   nicht“ im Datenschutztext unter Vorbehalt.
-- **Der CI-Lauf zu `cabfd5c` ist rot** (ein Test, Git-Datum als Text). Berichtigt, aber die
-  Berichtigung ist noch nicht auf dem Runner gelaufen.
 - **Die neuen Absätze im Datenschutztext hat niemand gelesen.** Dass der Zustand in keiner
   Sicherung liegt, sagt die Server-Sitzung aus ihrer Konfiguration; nachgemessen hat es niemand.
   Ob GitHub hier Auftragsverarbeiter ist, ist nicht geklärt; der Text behauptet es nicht.
@@ -202,9 +215,9 @@ ausgeliefert.
   Skript überall sonst — von der Server-Sitzung an 25 Adressen gemessen, von dieser Sitzung nicht
   selbst nachgemessen. Die Rolle kennt keinen Dienstnutzer, keinen Moderationspfad und keinen
   Container; `basic_auth` kommt im ganzen Server-Repo nicht vor.
-- **Keinen Deploy-Key und keinen Schutz gegen Force-Push.** Das Depot
-  `konradvoelkel/compete-submissions` gibt es seit dem 2026-11-17, privat und leer. Der Schlüssel
-  entsteht mit der Rolle; Rulesets lehnt GitHub auf einem privaten Depot ohne Pro ab (§19.9).
+- **Keinen Schutz gegen Force-Push.** Das Depot `konradvoelkel/compete-submissions` gibt es seit
+  dem 2026-11-17, privat und leer; Rulesets lehnt GitHub auf einem privaten Depot ohne Pro ab
+  (§19.9).
 - **Keine Punktetabelle.** `geomforms1/data/scores.json` entsteht mit der ersten echten Auswertung.
 - **Keine Bilder, kein echter Datensatz**, also auch keinen Weg, wie Teilnehmende an die Testbilder
   kommen.

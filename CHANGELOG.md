@@ -44,7 +44,11 @@ Datenschutztext. Live ist weiterhin nichts davon.
   - **Tracebacks im Journal** hätten Team-Schlüssel und Werte aus Abgaben enthalten können. Worker
     und Web-Prozess melden einen Fehler jetzt nur mit seiner Art.
   - **`uv pip sync` läuft als `admin`**: mit `--no-build` kann dabei kein Quellpaket Code ausführen.
-- 294 Tests.
+- **Die Rolle ist ausgespielt** (20:38, dein Wort in der Server-Sitzung) und **der Deploy-Key
+  eingetragen** (19:41 UTC, mit Schreibrecht, der einzige am Depot). Die dritte CSP-Zeile ist von
+  außen gemessen. Der Dienst selbst läuft noch nicht: Davor stehen die Probe am Journal von Caddy
+  und `site/deploy-app.sh`.
+- 294 Tests, die CI ist auf `c180a72` grün.
 
 ## 2026-11-17: Logo und Favicon
 
