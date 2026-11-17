@@ -2,7 +2,7 @@
 
 Statische Bestenliste im Kaggle-Stil zur Vorlesung „Einführung in Deep Learning“: Studierende geben
 Vorhersagen als CSV ab, `evaluate.py` wertet sie gegen verborgene Labels aus, die Seite zeigt die
-Rangliste. Entsteht als `compete.konradvoelkel.com`; erster Wettbewerb ist `geomforms1` (Dreiecke
+Rangliste. Läuft unter `compete.konradvoelkel.com`; erster Wettbewerb ist `geomforms1` (Dreiecke
 gegen Quadrate).
 
 Cross-Projekt-Regeln stehen in `~/files/work/PLAYBOOK.md` (§5 Startliste, §3.10 Deploy). Den Server

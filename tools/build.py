@@ -122,6 +122,8 @@ def assemble(
 
     write("assets/style.css", (ROOT / "web" / "style.css").read_bytes())
     write("tools/validate.js", (ROOT / "tools" / "validate.js").read_bytes())
+    # The browser shell of the validator; the check page loads both (DEVELOPMENT_PLAN.md §18.1).
+    write("assets/check.js", (ROOT / "web" / "check.js").read_bytes())
 
     results = {}
     meta = []

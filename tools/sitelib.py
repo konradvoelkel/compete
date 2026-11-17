@@ -66,6 +66,21 @@ STRINGS = {
         "err.missing": "{n} Test-ID(s) fehlen",
         "err.unknown": "{n} unbekannte ID(s)",
         "err.label": "{n} ungültige oder leere Label(s)",
+        "check.title": "{title} · Abgabe prüfen",
+        "check.description": "Prüft eine Abgabedatei für „{title}“ im Browser, ohne sie hochzuladen.",
+        "check.heading": "Abgabe prüfen",
+        "check.crumb": "prüfen",
+        "check.intro": "Wähle deine CSV-Datei. Sie wird in deinem Browser geprüft und nicht hochgeladen.",
+        "check.pick": "CSV-Datei wählen",
+        "check.same": "Geprüft wird mit demselben Prüfer wie auf der Kommandozeile; seine Meldungen sind englisch.",
+        "check.noscript": "Diese Seite braucht JavaScript. Ohne nimm den Prüfer auf der Kommandozeile:",
+        "check.cli": "Oder auf der Kommandozeile (Node.js ≥ 16, ohne Installation):",
+        "check.ok": "Sieht gültig aus.",
+        "check.bad": "Nicht gültig: {n} Fehler.",
+        "check.file": "Geprüft: {name}",
+        "check.reading": "Wird gelesen …",
+        "check.nosample": "Die Liste der Test-IDs war nicht erreichbar; geprüft wurde nur die Zeilenzahl.",
+        "check.unreadable": "Die Datei konnte nicht gelesen werden.",
     },
     "en": {
         "banner": "Preview: this site is not final and may change at any time.",
@@ -97,6 +112,21 @@ STRINGS = {
         "err.missing": "{n} test id(s) missing",
         "err.unknown": "{n} unknown id(s)",
         "err.label": "{n} invalid/empty label(s)",
+        "check.title": "{title} · Check your submission",
+        "check.description": "Checks a submission file for {title} in your browser, without uploading it.",
+        "check.heading": "Check your submission",
+        "check.crumb": "check",
+        "check.intro": "Pick your CSV file. It is checked in your browser and not uploaded.",
+        "check.pick": "Choose CSV file",
+        "check.same": "This is the same checker as on the command line; its messages are English.",
+        "check.noscript": "This page needs JavaScript. Without it, use the checker on the command line:",
+        "check.cli": "Or on the command line (Node.js ≥ 16, no installation):",
+        "check.ok": "Looks valid.",
+        "check.bad": "Not valid: {n} error(s).",
+        "check.file": "Checked: {name}",
+        "check.reading": "Reading …",
+        "check.nosample": "The list of test ids could not be loaded; only the row count was checked.",
+        "check.unreadable": "The file could not be read.",
     },
 }
 
@@ -117,6 +147,11 @@ def home_path(lang: str) -> str:
 def competition_paths(slug: str, languages: tuple[str, ...]) -> dict[str, str]:
     """language -> path of the competition page; the first language owns the bare path."""
     return {lang: f"/{slug}/" if i == 0 else f"/{slug}/{lang}/" for i, lang in enumerate(languages)}
+
+
+def check_paths(slug: str, languages: tuple[str, ...]) -> dict[str, str]:
+    """language -> path of the competition's check page, one level under the competition page."""
+    return {lang: f"{path}check/" for lang, path in competition_paths(slug, languages).items()}
 
 
 def in_language(text: str, text_lang: str, page_lang: str) -> str:
@@ -215,17 +250,26 @@ def page(
     body: str,
     alternates: dict[str, str] | None = None,
     footer: str = "",
+    scripts: tuple[str, ...] = (),
 ) -> str:
     """Wrap *body* (trusted HTML) into the full page at *path*.
 
     *alternates* maps language -> path for every language this page exists in, itself included.
-    No inline style or script: the CSP forbids both.
+
+    No inline style and no inline script: the CSP forbids both, and tests/test_build.py checks
+    every built page for it. *scripts* names own files to load with defer, and only the check
+    page uses it (DEVELOPMENT_PLAN.md §18.2) -- hence the two CSP matchers in the compete role:
+    the narrow line for every script-free page, a second one for this one.
     """
+    for src in scripts:
+        if not src.startswith("/") or src.startswith("//"):
+            raise ValueError(f"page(): script must be an own absolute path, got {src!r}")
     alternates = alternates or {lang: path}
     robots = f"\n{ROBOTS_META}" if site.staging else ""
     banner = f"\n<div {BANNER_CLASS}>{esc(t(lang, 'banner'))}</div>" if site.staging else ""
     note = f"<p>{footer}</p>\n" if footer else ""
     legal = "" if lang == LEGAL_LANG else f' hreflang="{LEGAL_LANG}"'
+    script_tags = "".join(f'\n<script src="{esc(src)}" defer></script>' for src in scripts)
     nav = " · ".join(
         [
             f'<a href="{home_path(lang)}">{esc(site.host)}</a>',
@@ -241,7 +285,7 @@ def page(
 <title>{esc(title)}</title>
 <meta name="description" content="{esc(description)}">
 {head_links(site, path, alternates)}
-<link rel="stylesheet" href="/assets/style.css">
+<link rel="stylesheet" href="/assets/style.css">{script_tags}
 </head>
 <body>{banner}
 <main>
@@ -253,3 +297,70 @@ def page(
 </body>
 </html>
 """
+
+
+# The one command the pages print verbatim, in every language (tests/test_i18n.py pins it).
+CLI_EXAMPLE = "node validate.js deinname.csv --sample sample_submission.csv"
+
+
+def check_page(
+    site: Site,
+    *,
+    competition: dict,
+    lang: str,
+    n_test: int,
+    sample_url: str,
+) -> str:
+    """The check page of one competition, in one language.
+
+    It validates in the browser with the very code the command line uses (web/check.js calls
+    tools/validate.js), so there is no second definition of "valid" (DEVELOPMENT_PLAN.md §18.1).
+    Every word it shows at runtime is handed to the script as a data-* attribute from STRINGS:
+    the catalogue stays the only place with visible text, and check.js carries none.
+    """
+    slug = competition["slug"]
+    title = competition["title"][lang]
+    comp = competition_paths(slug, competition["languages"])[lang]
+    paths = check_paths(slug, competition["languages"])
+
+    data = {
+        "sample": sample_url,
+        "rows": str(n_test),
+        "ok": t(lang, "check.ok"),
+        "bad": t(lang, "check.bad", n="{n}"),
+        "file": t(lang, "check.file", name="{name}"),
+        "reading": t(lang, "check.reading"),
+        "nosample": t(lang, "check.nosample"),
+        "unreadable": t(lang, "check.unreadable"),
+    }
+    attrs = " ".join(f'data-{key}="{esc(value)}"' for key, value in data.items())
+
+    crumb = esc(t(lang, "check.crumb"))
+    body = f"""<header>
+<p><a href="{home_path(lang)}">{esc(site.host)}</a> / <a href="{comp}">{esc(slug)}</a> / {crumb}</p>
+<h1>{esc(t(lang, "check.heading"))}</h1>
+<p>{esc(t(lang, "check.intro"))}</p>
+</header>
+
+<div id="check" {attrs}>
+<p><label for="csv">{esc(t(lang, "check.pick"))}</label>
+<input id="csv" type="file" accept=".csv,text/csv"></p>
+<div id="result" role="status" aria-live="polite"></div>
+</div>
+
+<noscript><p>{esc(t(lang, "check.noscript"))}</p></noscript>
+
+<p>{esc(t(lang, "check.same"))}</p>
+<p>{esc(t(lang, "check.cli"))}</p>
+<pre>{esc(CLI_EXAMPLE)}</pre>"""
+
+    return page(
+        site,
+        lang=lang,
+        path=paths[lang],
+        alternates=paths,
+        title=t(lang, "check.title", title=title),
+        description=t(lang, "check.description", title=title),
+        body=body,
+        scripts=("/tools/validate.js", "/assets/check.js"),
+    )

@@ -2,6 +2,33 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-17: Abgaben im Browser prüfen
+
+Die Seite sagte den Studierenden, sie sollten ihre CSV mit `node validate.js` im Terminal prüfen.
+Jetzt gibt es dafür eine Seite: `/geomforms1/check/` und `/geomforms1/en/check/`. Kein Node mehr
+nötig, und die Datei wird dabei nicht hochgeladen (nachgemessen: nur GETs auf die eigene Herkunft).
+Entscheidung und Begründung in `DEVELOPMENT_PLAN.md` §18.
+
+- **Ein Kern, zwei Schalen.** `tools/validate.js` ist kein reines Kommandozeilenwerkzeug mehr: Die
+  Prüflogik nimmt Text und IDs und gibt `{errors, warnings}` zurück, darunter sitzen eine Node- und
+  eine Browser-Schale. Eine zweite Prüfung im Browser wäre eine dritte Definition von „gültig“
+  gewesen (§13.6); so ist es dieselbe. Die Meldungen sind wortgleich geblieben — die 27
+  Paritätsfälle liefen unverändert durch.
+- **Neu ausgeliefert**: `assets/check.js` (Klebeschicht, baut Knoten und setzt `textContent`, nie
+  `innerHTML`) und zwei Seiten. Beide stehen in der Positivliste und in `EXPECTED_FILES`.
+- **`page()` kennt `scripts=`** und nimmt nur eigene absolute Pfade; Inline-Skript bleibt unmöglich.
+- **Jedes Wort der Seite kommt aus `STRINGS`**, dem Skript als `data-*` übergeben. Die Meldungen des
+  Prüfers bleiben englisch (§1.8), die Seite sagt das.
+- **Der Skript-Test wurde enger, nicht lockerer**: Jede Seite außer den zwei Prüfseiten bleibt
+  skriptfrei; die zwei dürfen genau zwei eigene Dateien per `src` laden, kein Inline-Skript, kein
+  Ereignis-Attribut, kein Inline-Style. Dazu eine neue Gegenprobe: dieselben 25 Fälle einmal über
+  das CLI und einmal über den Kern als Bibliothek, mit gleichem Urteil und gleichem Wortlaut.
+  121 Tests statt 92.
+- **Bei 375 px gemessen und behoben**: Ein Dateiname aus 80 Zeichen ohne Trennstelle schob die Seite
+  auf 707 px Breite.
+- **Noch nicht live.** Die ausgespielte CSP (`default-src 'none'`) blockt jedes Skript; die Rolle
+  `compete` braucht zwei Matcher, bevor diese Seite ausgeliefert wird.
+
 ## 2026-11-17: Projektstart
 
 Übernommen aus einer Cloud-Sitzung: der Evaluator für `geomforms1`, der Validator für Studierende,
@@ -36,3 +63,6 @@ Gegenüber der Cloud-Fassung:
   Seiten zeigen, in der angekündigten Sprache stehen und gegenseitig gleich sein.
 - **Privates Repo auf GitHub** (`konradvoelkel/compete`). Der CI-Workflow lief beim ersten Push grün,
   mit allen Tests und ohne übersprungene (Runner-Image `ubuntu-26.04`, Node 24).
+- **Live als Vorschau** unter `https://compete.konradvoelkel.com`: Rolle `compete` im Server-Repo, erster
+  Deploy mit 11 Dateien. Probelauf und echter Lauf zeigten dieselben Zeilen, alle Dateien sind per GET
+  bytegleich mit dem Bau zurückgelesen, `noindex` und CSP stehen auf den Antworten.

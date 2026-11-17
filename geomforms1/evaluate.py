@@ -12,6 +12,7 @@ Outputs (in ``dist/geomforms1/`` by default)
 --------------------------------------------
 * ``index.html``                   – leaderboard page in the competition's first language
 * ``<lang>/index.html``            – the same page in every further language
+* ``check/index.html``             – the check page, once per language (DEVELOPMENT_PLAN.md §18)
 * ``leaderboard.json``             – the same results in machine-readable form
 * ``data/sample_submission.csv``   – the public format example
 
@@ -40,6 +41,8 @@ sys.path.insert(0, str(HERE.parent / "tools"))
 from sitelib import (  # noqa: E402
     ROOT,
     Site,
+    check_page,
+    check_paths,
     competition_paths,
     esc,
     fmt_number,
@@ -85,7 +88,8 @@ herunter, die Datei zeigt das Format:
 Die Labels schreibst du als <code>triangle</code>/<code>square</code> oder als <code>0</code>/<code>1</code>
 (0&nbsp;=&nbsp;triangle, 1&nbsp;=&nbsp;square). Mit pandas:
 <code>df.to_csv("deinname.csv", index=False)</code>.</li>
-<li>Prüfe deine Datei lokal (Node.js ≥ 16, ohne Installation):
+<li><a href="check/">Prüfe deine Datei hier</a> — das läuft in deinem Browser, die Datei wird dabei
+nicht hochgeladen. Oder auf der Kommandozeile (Node.js ≥ 16, ohne Installation):
 <pre>node validate.js deinname.csv --sample sample_submission.csv</pre>
 (<a href="/tools/validate.js" download><code>validate.js</code> herunterladen</a>; seine Meldungen sind englisch)</li>
 <li>Gib die Datei als <code>{slug}/submissions/&lt;deinname&gt;.csv</code> ab.
@@ -108,7 +112,8 @@ to see the format:
 Labels may be written as <code>triangle</code>/<code>square</code> or <code>0</code>/<code>1</code>
 (0&nbsp;=&nbsp;triangle, 1&nbsp;=&nbsp;square). With pandas:
 <code>df.to_csv("yourname.csv", index=False)</code>.</li>
-<li>Check your file locally (Node.js ≥ 16, no installation needed):
+<li><a href="check/">Check your file here</a> — it runs in your browser, the file is not
+uploaded. Or on the command line (Node.js ≥ 16, no installation needed):
 <pre>node validate.js yourname.csv --sample sample_submission.csv</pre>
 (<a href="/tools/validate.js" download>download <code>validate.js</code></a>)</li>
 <li>Submit the file as <code>{slug}/submissions/&lt;yourname&gt;.csv</code>.
@@ -417,6 +422,16 @@ def build(
         index.parent.mkdir(parents=True, exist_ok=True)
         index.write_text(render_page(results, len(truth), site, lang), encoding="utf-8")
         written.append(index)
+
+    sample_url = f"/{slug}/data/sample_submission.csv"
+    for lang, path in check_paths(slug, COMPETITION["languages"]).items():
+        target = out_dir / path.removeprefix(f"/{slug}/") / "index.html"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(
+            check_page(site, competition=COMPETITION, lang=lang, n_test=len(truth), sample_url=sample_url),
+            encoding="utf-8",
+        )
+        written.append(target)
 
     board = out_dir / "leaderboard.json"
     payload = {"competition": slug, "n_test": len(truth), "results": [r.as_json() for r in results]}

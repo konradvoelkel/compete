@@ -98,6 +98,32 @@ ol li { margin: .3rem 0; }
 footer { margin-top: 3rem; color: var(--muted); font-size: .85rem; }
 footer p { margin: 0 0 .4rem; }
 
+/* Check page. The input and the messages stay visible whatever happens to the script: if it
+   never runs (CSP, an old browser), the command line below is still on the page -- <noscript>
+   would not fire for a script that merely failed. */
+#check {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 1rem 1.2rem;
+  margin: 1.2rem 0;
+}
+#check p { margin: 0; }
+#check label { font-weight: 600; margin-right: .5rem; }
+#check input { max-width: 100%; }
+.verdict { font-weight: 700; margin: 1rem 0 .2rem; overflow-wrap: anywhere; }
+.verdict.ok { color: var(--accent); }
+.verdict.bad { color: var(--err); }
+/* The file name comes from the user: without this, 80 characters without a hyphen push the
+   whole page sideways (measured at 375 px, 707 px wide). Same lesson as td.name below. */
+.checked, .note { margin: .2rem 0; color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; }
+ul.msgs { margin: .7rem 0 0; padding-left: 1.2rem; }
+ul.msgs li { margin: .45rem 0; overflow-wrap: anywhere; }
+ul.msgs strong { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .85em; }
+ul.msgs.errors strong { color: var(--err); }
+ul.msgs.warnings strong { color: var(--gold); }
+.hint { color: var(--muted); font-size: .9em; }
+
 /* Names wrap at every width, so one long file name cannot push the scores out of view. */
 td.name { white-space: normal; overflow-wrap: anywhere; min-width: 7rem; }
 

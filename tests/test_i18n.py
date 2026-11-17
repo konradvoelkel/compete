@@ -127,7 +127,15 @@ def test_a_competition_in_one_language(tmp_path, public_site, sources, ev, monke
     build_module.build(out, public_site, **sources)
 
     assert "geomforms1/index.html" in files(out)
-    assert not [rel for rel in files(out) if rel.startswith("geomforms1/") and rel.count("/") > 1 and "data" not in rel]
+    # One language means one address per page: the competition page and its check page, no
+    # second language level under geomforms1/.
+    extra = [
+        rel
+        for rel in files(out)
+        if rel.startswith("geomforms1/") and rel.count("/") > 1 and "data" not in rel and "check/" not in rel
+    ]
+    assert not extra
+    assert "geomforms1/check/index.html" in files(out)
     lang, alternates, text = head(out, "geomforms1/index.html")
     assert (lang, alternates) == (only, {})
     assert 'class="lang"' not in text
@@ -204,3 +212,50 @@ def test_gate_missing_x_default(tmp_path, public_site, sources):
 def test_gate_unknown_language(tmp_path, public_site, sources):
     problems = tampered(tmp_path, public_site, sources, "impressum/index.html", '<html lang="de">', '<html lang="xx">')
     assert "impressum/index.html: unknown page language 'xx'" in problems
+
+
+# ------------------------------------------------------------ the check page
+
+
+def test_the_check_page_exists_in_both_languages_and_points_at_itself(tmp_path, public_site, sources):
+    out = tmp_path / "dist"
+    build_module.build(out, public_site, **sources)
+    origin = public_site.origin
+    both = {"de": f"{origin}/geomforms1/check/", "en": f"{origin}/geomforms1/en/check/"}
+    for rel, lang in (("geomforms1/check/index.html", "de"), ("geomforms1/en/check/index.html", "en")):
+        found_lang, alternates, text = head(out, rel)
+        assert found_lang == lang, rel
+        assert alternates == {**both, "x-default": both[sitelib.X_DEFAULT]}, rel
+        assert 'class="lang"' in text, rel
+        # Breadcrumb into the competition it belongs to, in the page's own language.
+        assert f'<a href="{sitelib.competition_paths("geomforms1", ("de", "en"))[lang]}">geomforms1</a>' in text
+
+
+def test_the_check_page_gets_every_word_from_the_catalogue(tmp_path, public_site, sources):
+    """check.js shows text it never contains: sitelib hands it the catalogue's strings as
+    data-* attributes (CLAUDE.md, "Was beisst" 7). A missing key would show up as an empty one."""
+    out = tmp_path / "dist"
+    build_module.build(out, public_site, **sources)
+    for rel, lang in (("geomforms1/check/index.html", "de"), ("geomforms1/en/check/index.html", "en")):
+        text = (out / rel).read_text(encoding="utf-8")
+        attrs = dict(re.findall(r'data-([a-z]+)="([^"]*)"', text))
+        assert attrs["sample"] == "/geomforms1/data/sample_submission.csv", rel
+        assert attrs["rows"].isdigit() and int(attrs["rows"]) > 0, rel
+        for key in ("ok", "reading", "nosample", "unreadable"):
+            assert attrs[key] == sitelib.STRINGS[lang][f"check.{key}"], (rel, key)
+        # The two that the script fills in before showing them keep their placeholder.
+        assert "{n}" in attrs["bad"] and "{name}" in attrs["file"], rel
+        for key in ("check.heading", "check.intro", "check.pick", "check.same", "check.noscript"):
+            assert sitelib.esc(sitelib.STRINGS[lang][key]) in text, (rel, key)
+        assert sitelib.CLI_EXAMPLE in text, rel
+
+
+def test_the_browser_shell_has_no_words_of_its_own():
+    """Every visible word lives in STRINGS. If a sentence appeared in web/check.js it would
+    exist only in one language, and tests/test_i18n.py could not see it."""
+    glue = (sitelib.ROOT / "web" / "check.js").read_text(encoding="utf-8")
+    code = "\n".join(line for line in glue.splitlines() if not line.lstrip().startswith(("*", "/*", "//")))
+    for lang, strings in sitelib.STRINGS.items():
+        for key, value in strings.items():
+            if len(value) > 12:
+                assert value not in code, (lang, key)

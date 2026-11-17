@@ -6,6 +6,7 @@ was told it is fine. The validator may be stricter, and the cases where it is ar
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 import subprocess
@@ -103,3 +104,54 @@ def test_the_sample_submission_validates(tmp_path, ids):
     path = write_csv(tmp_path / "copy.csv", ((i, "triangle") for i in ids))
     run = run_validator(path)
     assert run.returncode == 0, run.stdout
+
+
+# ------------------------------------------------- the core against its own shell
+
+CORE_DRIVER = """
+const core = require(process.argv[2]);
+const fs = require('fs');
+const text = fs.readFileSync(process.argv[3], 'utf8');
+const ids = core.idsFromText(fs.readFileSync(process.argv[4], 'utf8'));
+const r = core.validateText(text, {
+  fileName: process.argv[3], expectedIds: ids, sampleName: process.argv[4],
+});
+console.log(JSON.stringify({ errors: r.errors.map((e) => e.msg), ok: r.errors.length === 0 }));
+"""
+
+
+def run_core(tmp_path, path) -> dict:
+    """What tools/validate.js reports when called as a library, the way the browser calls it."""
+    driver = tmp_path / "core_driver.js"
+    driver.write_text(CORE_DRIVER, encoding="utf-8")
+    run = subprocess.run(
+        [NODE, str(driver), str(VALIDATOR), str(path), str(SAMPLE)], capture_output=True, text=True, timeout=30
+    )
+    assert run.returncode == 0, run.stdout + run.stderr
+    return json.loads(run.stdout)
+
+
+@pytest.mark.parametrize("name", CASE_NAMES)
+def test_the_core_says_the_same_as_the_command_line(tmp_path, case_table, name):
+    """One core, two shells (DEVELOPMENT_PLAN.md §18.1): the browser must not be a third
+    definition of "valid". The command line is driven as a program, the core as a library,
+    and both must agree -- verdict and wording."""
+    content, _, validator_accepts = case_table[name]
+    path = tmp_path / f"{name}.csv"
+    path.write_bytes(content if isinstance(content, bytes) else content.encode("utf-8"))
+
+    core = run_core(tmp_path, path)
+    cli = run_validator(path)
+    assert cli.returncode in (0, 1), cli.stdout + cli.stderr
+
+    assert core["ok"] == (cli.returncode == 0) == validator_accepts, (core, cli.stdout)
+    from_cli = [line.removeprefix("[ERROR] ") for line in cli.stdout.splitlines() if line.startswith("[ERROR] ")]
+    assert core["errors"] == from_cli, (core["errors"], from_cli)
+
+
+def test_the_browser_shell_carries_no_checking_of_its_own(tmp_path):
+    """web/check.js may read a file and paint messages; deciding what is valid is the core's job."""
+    glue = (ROOT / "web" / "check.js").read_text(encoding="utf-8")
+    assert "CompeteValidator.validateText" in glue
+    for own in ("triangle", "square", "id,label", "NULLISH", "parseLine"):
+        assert own not in glue, own

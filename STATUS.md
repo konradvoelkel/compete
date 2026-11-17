@@ -1,0 +1,108 @@
+# Status
+
+Stand 2026-11-17, nach dem Projektstart und vor dem Einreichdienst. Was es gibt, was davon geprüft
+ist und was nicht. Offene Aufgaben stehen in `TODO.md`, Entscheidungen samt Begründung in
+`DEVELOPMENT_PLAN.md`, größere Änderungen datiert in `CHANGELOG.md`.
+
+Der Abschnitt „Nicht geprüft“ in `TODO.md` sagt dasselbe wie „Was nicht geprüft ist“ hier. Eines
+von beiden sollte weg — nach deiner Regel (ein TODO enthält offene Aufgaben) wohl das dort. Diese
+Sitzung hat es stehen gelassen, weil parallel eine andere Sitzung in `TODO.md` arbeitet.
+
+## Abweichung von Playbook §5.1
+
+§5.1 verlangt `CLAUDE.md`, `STATUS.md` und `DEVELOPMENT_PLAN.md` §1 **vor dem Code**. Hier kam diese
+Datei nach den ersten beiden Commits: Der Projektstart übernahm einen fertigen Stand aus einer
+Cloud-Sitzung, `CLAUDE.md` und `DEVELOPMENT_PLAN.md` §1 entstanden dabei, `STATUS.md` nicht. Die
+Reihenfolge ist also einmal verletzt; die drei Dokumente sind jetzt vollständig.
+
+## Was es gibt
+
+Drei Commits auf `main`, Repo privat auf GitHub (`konradvoelkel/compete`). Entscheidungen
+§1.1–§1.13 (erster Stand) und §2–§18 (Entwurf des Einreichdienstes, nichts davon gebaut; §15.6
+teilt auf, was im Abgabe-Depot liegt und was auf dem Server).
+
+| Teil | Datei | Umfang |
+|---|---|---|
+| Evaluator und Wettbewerbsseite | `geomforms1/evaluate.py` | 17,6 kB |
+| Bau des ganzen Baums nach `dist/` | `tools/build.py` | 10,7 kB |
+| Seitenhülle, `STRINGS`, `site.env` | `tools/sitelib.py` | 9,9 kB |
+| Prüfer, Kern plus Node- und Browser-Schale | `tools/validate.js` | 13 kB |
+| Browser-Schale der Prüfseite | `web/check.js` | 3,6 kB |
+| Platzhalterdaten | `tools/placeholder_data.py` | 1,4 kB |
+| Tests | `tests/test_build.py`, `test_evaluate.py`, `test_i18n.py`, `test_parity.py`, `conftest.py` | 36 kB |
+| Stylesheet | `web/style.css` | |
+| Rechtstexte als HTML-Fragmente | `texte/impressum.html`, `texte/datenschutz.html` | Entwürfe |
+| Auslieferung per rsync | `site/deploy.sh`, `site/site.env` | |
+| CI | `.github/workflows/tests.yml` | Lint und Tests |
+
+Gebaut werden vierzehn Dateien (`EXPECTED_FILES` in `tests/test_build.py`): Stylesheet, Prüfer,
+Browser-Schale, Startseite deutsch und englisch, `geomforms1` deutsch und englisch, die Prüfseite
+deutsch und englisch, `leaderboard.json`, die öffentliche Beispielabgabe, Impressum, Datenschutz,
+`robots.txt`. Live sind davon elf: die Prüfseite ist gebaut, aber nicht ausgeliefert (`TODO.md`).
+
+## Was geprüft ist
+
+- **121 Tests grün** (`uv run pytest`, 4,6 s, keiner übersprungen, Node vorhanden). Die vier
+  Testdateien prüfen: Kennzahlen gegen eine unabhängige Nachrechnung ohne gemeinsamen Code;
+  Validator gegen Evaluator an 25 Fällen, mit der Zusicherung, dass der Validator nie eine Datei
+  durchlässt, die der Evaluator ablehnt; gleiche Schlüssel, Platzhalter und Struktur in beiden
+  Sprachkatalogen; jede Sperre des Builds einmal in der Richtung, in der sie scheitern muss.
+- **Lint grün** (`uv run ruff check .`, `uv run ruff format --check .`, 14 Dateien).
+- **CI grün** beim ersten Push (Runner-Image `ubuntu-26.04`, Node 24, Actions per SHA).
+- **`EXPECTED_ROWS = 200`** in `tools/validate.js` wird von einem Test gegen die Beispielabgabe
+  gehalten, ist also keine zweite, frei driftende Definition der Testsatzgröße.
+- **Jede Seite außer den zwei Prüfseiten kommt ohne Skript aus**, Inline-Style und
+  Ereignis-Attribute gibt es nirgends; ein Test prüft die gebauten Seiten Seite für Seite darauf.
+  Die Prüfseiten dürfen genau `tools/validate.js` und `assets/check.js` per `src` laden.
+- **Die Prüfseite ist im Browser gegen `dist/` geprüft** (2026-11-17, Chromium, lokal): gültige und
+  kaputte Datei, Semikolon-CSV, gemischte Label-Formen, falsche Endung — alle mit demselben
+  Urteil und Wortlaut wie das CLI; beide Sprachen; keine Konsolenmeldung; im Netzmitschnitt nur
+  GETs auf die eigene Herkunft, also wird nichts hochgeladen; bei 375 px keine Seitenbreite über
+  dem Fenster.
+- **Der Bau ist deterministisch**: kein „erzeugt am“, ein Neubau ohne neue Abgabe ergibt denselben
+  Baum.
+- Angesehen wurde die Seite **nur in Chromium**, lokal über `python3 -m http.server` und ausgeliefert.
+- **Ausgeliefert und zurückgelesen** (2026-11-17): Probelauf und echter Lauf von `site/deploy.sh`
+  zeigten dieselben 11 neuen Dateien und keine Löschung. Alle 11 sind per GET bytegleich mit `dist/`;
+  `/en` leitet um, Unbekanntes, `ground_truth.csv` und `submissions/` geben 404; eine 200-Antwort
+  trägt `noindex`, die CSP und `no-cache`; die Konsole bleibt unter der CSP leer.
+
+## Was nicht geprüft ist
+
+- **Die Kennzahlen auf der Seite sind bedeutungslos.** `geomforms1/data/ground_truth.csv` ist
+  Zufall aus `tools/placeholder_data.py` (200 IDs 0–199, Seed 20261117, geschrieben am 2026-11-17).
+  Es gibt keine Bilder im Repo und keinen echten Testsatz. Der Sampler für den echten Satz liegt
+  **in einem anderen Depot**: `devnotes/formen.py` im EiDL-Skript
+  (`/home/konrad/Sciebo/hhu/eidl-26/eidl-skript`), reines NumPy, 32×32, Klassen 50:50,
+  `DREIECK, QUADRAT = 0, 1`. Hier ist er nicht eingebunden und soll es nach §16.4 auch nicht
+  werden; nachgesehen am 2026-11-17, nicht ausprobiert.
+- **Die Rechtstexte hat niemand außer einer Sitzung gelesen.** `texte/impressum.html` und
+  `texte/datenschutz.html` sind Entwürfe nach dem Muster `assess`; `RECHTSTEXTE_FREIGEGEBEN` ist
+  nicht gesetzt, also baut nur die Vorschau.
+- **Die deutschen Oberflächentexte hat niemand gegengelesen** (`STRINGS` in `tools/sitelib.py`,
+  `TEXT` in `geomforms1/evaluate.py`).
+- **Firefox, Safari und ein echtes Telefon** haben die Seite nicht gesehen. Die Kontraste sind
+  einmal im Browser gemessen, aber nichts hält sie fest (kein Paletten-Generator mit `--check`,
+  kein `BRANDING.md`).
+- **Der Stand der Cloud-Sitzung ist nicht eins zu eins nachgestellt**: deren acht Testabgaben
+  liegen hier nicht vor, die Tests hier sind neu geschrieben.
+- **`hreflang` und Canonical** prüft der Bau gegen die gebauten Seiten, aber kein Crawler hat die
+  Seite je gesehen.
+
+## Was es nicht gibt
+
+- **Keinen Einreichdienst.** Der Entwurf steht in `DEVELOPMENT_PLAN.md` §2–§18 und ist nicht
+  gebaut; keine Zeile Dienst-Code existiert. Heute sagt die Seite den Studierenden, sie sollten die
+  Datei als `geomforms1/submissions/<name>.csv` abgeben, ohne zu sagen, wie sie dorthin kommt
+  (`TODO.md`, erster Punkt).
+- **Keinen Prozess auf dem Server.** Die Rolle `compete` ist seit dem 2026-11-17 ausgespielt
+  (Server-Repo, `TODO.md` B34) und liefert nur Dateien: Docroot `/srv/compete/www`, kein `log`-Block,
+  `X-Robots-Tag noindex`, CSP ohne Skript, alles `no-cache`. Sie kennt keinen Dienstnutzer, keinen
+  Moderationspfad und keinen Container; `basic_auth` kommt im ganzen Server-Repo nicht vor.
+- **Kein Abgabe-Depot.** `compete-submissions` ist beschlossen (§15.5.2), aber nicht angelegt: kein
+  Depot, kein Deploy-Key, kein Ruleset auf `main`, kein Geheimnis in `vault.yml`.
+- **Keine Bilder, kein echter Datensatz**, also auch keinen Weg, wie Teilnehmende an die Testbilder
+  kommen.
+- **Keine Open-Graph-Karte, kein Favicon, keine `security.txt`, keine `sitemap.xml`**, keinen
+  Pre-push-Hook, keine englische Fassung der Rechtstexte, keine Spalte für compete in der
+  Audit-Matrix des Playbooks (§4).

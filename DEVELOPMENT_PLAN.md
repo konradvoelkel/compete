@@ -119,3 +119,1491 @@ die Kennzahlen bei 375 px Breite zunächst außerhalb des Bildschirms. Jetzt bre
 Konrad, 2026-11-17: `mail@compete.konradvoelkel.com`. Je Projekt eine eigene Adresse, wie bei den
 Geschwistern (`~/files/work/RECHTSTEXTE.md` § 1); sie steht in `site/site.env` und von dort im
 Impressum.
+
+---
+
+# §2–§18 Einreichdienst (Entwurf, 2026-11-17)
+
+Konrad hat den Dienst am 2026-11-17 in vier Runden mit der Sitzung im Depot `futurecoder`
+festgelegt; diese Sitzung hat den Entwurf aufgeschrieben. **Nichts davon ist gebaut.** Kein
+Dienst-Code existiert, und `evaluate.py`, `validate.js` und `build.py` sind unangetastet, bis Konrad
+den Entwurf gelesen und das Bauen freigegeben hat.
+
+Zwei Konventionen dieses Dokuments gelten weiter: Bei jeder Entscheidung steht, wer sie getroffen
+hat (**Konrad** oder **Sitzung**), und die Abschnittsnummern sind stabil. Die Nummern §2 bis §18
+sind neu; §1 bleibt, was es ist, auch wenn der Auftrag an diese Sitzung die Architektur-Entscheidung
+„§1“ nannte — das war seine eigene Zählung, und eine schon zitierte Nummer wird nicht neu belegt.
+
+Eine Abweichung von der Kopfzeile dieses Dokuments („Offenes steht in `TODO.md`, nicht hier“): Die
+Zahlen und Schalter, die Konrad noch entscheiden muss, stehen hier **bei der Entscheidung, zu der
+sie gehören**, jeweils als **Offen (Konrad)**, und §14 listet sie noch einmal. Was Konrad
+entschieden hat, bleibt an seiner Nummer stehen und wird als entschieden markiert, nicht
+gelöscht. Ohne ihren Zusammenhang sind sie nicht beurteilbar. `TODO.md` trägt dafür einen
+Punkt, der hierher zeigt.
+
+## §2 Architektur: Teilnehmercode läuft beim Client, der Server sieht nur CSV
+
+**Konrad.** Das ist die tragende Entscheidung, und alles Weitere hängt daran.
+
+Ausgewertet wird nur die abgegebene CSV. Teilnehmercode wird eingereicht (§3), gespeichert und
+gelesen, aber für die Rangliste nicht ausgeführt. Trainieren und Vorhersagen passieren auf den
+Rechnern der Teilnehmenden.
+
+Daraus folgt:
+
+- **Der clientseitige Checker ist nicht vertrauenswürdig.** `tools/validate.js` läuft bei den
+  Studierenden — ab §18 auch im Browser statt nur im Terminal — und ist eine Lesehilfe, keine
+  Instanz. `score_submission()` in
+  `geomforms1/evaluate.py` prüft weiter alles selbst: doppelte IDs, fehlende IDs, unbekannte IDs,
+  ungültige Labels, fehlende Spalten, unlesbare Datei. Hier ist nichts zu ändern; es steht als
+  Entscheidung da, damit niemand später die doppelte Prüfung als Redundanz entfernt.
+- **Die Richtung bleibt die Regel, die `tests/test_parity.py` schon benennt:** Der Validator darf
+  strenger sein als der Evaluator, nie lockerer. Gefährlich ist „Validator sagt gültig, Evaluator
+  lehnt ab“, denn dann wurde der Studierenden gesagt, die Datei sei in Ordnung. Jede neue Regel
+  bekommt dort einen Fall; der Test prüft das heute an 25 Fällen und hält zusätzlich fest, dass
+  kein Fall die verbotene Richtung zeigt.
+- **Der Dienst prüft dasselbe noch einmal**, bevor er eine Abgabe speichert — nicht weil der
+  Validator schwach ist, sondern weil der Dienst die Grenze nach außen ist. Er darf dafür keinen
+  eigenen Parser bekommen: Es ist derselbe Code wie der des Evaluators, sonst entsteht eine dritte
+  Definition von „gültig“ (§13.6).
+
+## §3 Was eingereicht wird
+
+**Konrad** für Aufbau und Deckel, **Sitzung** für die drei Deckel, die er nicht genannt hat.
+
+```
+geomforms1/submissions/<team>/
+  submission.csv      das Bewertete, diskret (id,label) — wie heute
+  margins.csv         empfohlen: id,score (die Sigmoid-Ausgabe)
+  code/               Inferenzcode, läuft auf CPU ohne Netz
+  UMGEBUNG.md         Fassungen, Seed, Startbefehl, Trainingshardware
+```
+
+Harte Deckel, weil bis zu 1000 Einreichungen gespeichert werden (§4):
+
+| Teil | Deckel | Wer |
+|---|---|---|
+| `submission.csv` | 100 kB | Konrad |
+| `code/` zusammen | 256 kB | Konrad |
+| Archive (`.zip`, `.tar*`, …) | nicht annehmen | Konrad |
+| Gewichte beim Einreichen | nicht annehmen | Konrad |
+| `margins.csv` | 100 kB | Sitzung |
+| `UMGEBUNG.md` | 16 kB | Sitzung |
+| Dateien in `code/` | höchstens 20, flach | Sitzung |
+
+Begründung fürs Protokoll (Konrad): 1000 × Gewichte sind Gigabytes, und `/srv` steht in
+`restic_paths` (`ansible/group_vars/all.yml`), liegt also in der Sicherung. Gewichte verlangt Konrad
+nur vom Gewinner, separat und außerhalb des Dienstes (§9).
+
+Gerechnet: im schlimmsten Fall rund 472 kB je Einreichung, 1000 Einreichungen also knapp eine halbe
+Gigabyte in `/srv` und damit in restic (`--keep-daily 7 --keep-weekly 4 --keep-monthly 6`, restic
+dedupliziert, der Zuwachs ist also kleiner als das Produkt). `margins.csv` ist bei 200 Zeilen etwa
+4 kB, bei 1000 Zeilen etwa 20 kB; der Deckel von 100 kB ist bequem.
+
+**Lücke, die die Sitzung gefüllt hat, und zwar unbefriedigend:** „keine Archive“ und „kein Skript“
+(`CLAUDE.md`, Was beißt 5) lassen offen, wie ein Verzeichnis `code/` überhaupt hochkommt. Ohne
+Skript kann ein Formular keinen Verzeichnisbaum lesen (`webkitdirectory` ist Skript und außerdem
+kein Standard). Vorschlag: ein `<input type="file" multiple>`, damit ist `code/` **flach**, kein
+Baum, und die Teilnehmenden wählen ihre Dateien einzeln aus. Wer Unterverzeichnisse braucht, hat
+keinen Weg — das ist der Preis und muss im öffentlichen Text stehen (§12).
+
+**`margins.csv` ist empfohlen, nicht verlangt** (Konrad). Sein Zweck steht in §9: Ohne die Ränder
+ist „die Abweichung lag an der Entscheidungsschwelle“ eine Behauptung statt einer Messung. Der
+öffentliche Text sagt das, damit die Empfehlung einen Grund hat.
+
+### §3.1 Was das für `evaluate.py` bedeutet (noch nicht gemacht)
+
+`geomforms1/evaluate.py` liest heute flach `submissions/*.csv` und nimmt `path.stem` als Namen auf
+der Bestenliste. Das Verzeichnislayout aus §3 verlangt:
+
+- Gelesen wird `submissions/<team>/submission.csv`, der Name auf der Bestenliste ist `<team>`.
+- Der Abgabezeitpunkt kommt weiter aus Git (§1.4), weil Abgaben über einen Pull Request als
+  Commits landen (Konrad, 2026-11-17, §15.1). Hier ist also **nichts** zu ändern; §13.7 ist
+  hinfällig. Zu beachten bleibt, dass die Committer-Zeit auf Konrads Seite entstehen muss und nicht
+  die Autorenzeit eines fremden Commits sein darf.
+- `submission_time()` ruft `git log -1 --format=%ct -- <name>` mit `cwd=path.parent` auf. Mit
+  `submissions/<team>/submission.csv` heißt der Pfadfilter dann in jedem Team-Verzeichnis
+  `submission.csv` — das ist richtig, weil `cwd` mitwandert, aber es ist eine Stelle, die bei einer
+  Umbenennung still falsch wird. Ein Test dafür gehört dazu.
+- Der Bau bleibt deterministisch (§1.5): Der Zeitpunkt ist gespeicherte Angabe, nie „jetzt“.
+- **`evaluate.py` fällt in zwei Stücke** (Konrad, 2026-11-17, §15.6): **Bewerten** braucht die
+  Labels und läuft in der Moderation; **Rendern** braucht nur die Punktetabelle und läuft dort, wo
+  die Seite gebaut wird. Das ist kleiner, als es klingt — die Tabelle, die dabei entsteht, ist im
+  Wesentlichen das `leaderboard.json`, das `build()` heute schon schreibt. Aus „Quelle sind die
+  CSVs plus Labels“ wird „Quelle ist die Tabelle“, und `check_public_sample()` bleibt beim
+  Bewerten.
+
+Diese Änderung wird erst gemacht, wenn Konrad den Dienst freigibt.
+
+## §4 Grenzen, Kontingente und die Verwerf-Regel
+
+**Konrads Vorgaben, wörtlich:**
+
+- Pro Tag darf jeder Nutzer **10 Mal** Code und CSV einreichen. Wer einen frischen Browser
+  aufmacht, umgeht das — **ausdrücklich egal**.
+- Die Competition nimmt pro Tag höchstens **500 Einreichungen** an.
+- Ab mehr als **1000 Einreichungen** werden ältere so verworfen, dass von jedem Teamnamen
+  **mindestens die neuste und die beste** übrig bleibt, der Rest nach Alter.
+- Wer ständig Teamnamen wechselt, umgeht das — **auch egal**.
+
+Dazu, seit dem 2026-11-17: Das Kennzeichen des Nutzers **ist** der Teamname (§4.1), und ein
+Wettbewerb hat außerdem eine **harte Platzgrenze** (§4.7). Die beiden hingenommenen Umgehungen
+fallen damit in eine zusammen — ein neuer Name —, und genau das macht §4.8 zum Problem: Die
+Untergrenze „mindestens die neuste und die beste je Team“ hängt an derselben Zeichenkette wie das
+Kontingent.
+
+**Was dazu festgelegt werden muss (Sitzung, Vorschläge):**
+
+### §4.1 Wer ein „Nutzer“ ist: der Teamname
+
+**Konrad, 2026-11-17.** Das Kennzeichen ist der **Teamname**, ein Freitextfeld im Abgabeformular.
+Kein Konto, kein Fingerprinting, **kein `localStorage` und kein Cookie**. Gezählt wird serverseitig
+je Teamname.
+
+Damit ist der Konflikt aus §13.1 weg: Die Abgabeseite braucht Skript nur noch für die
+Pyodide-Variante (§15.2), nicht für das Zählen, und der Satz „keine Cookies“ in
+`texte/datenschutz.html` bleibt stehen. Das Kontingent ist über einen neuen Namen umgehbar —
+dieselbe Umgehung, die Konrad bei der Verwerf-Regel schon ausdrücklich hinnimmt. Beide Umgehungen
+fallen jetzt in eine zusammen: ein Freitextfeld.
+
+Was damit **neu zu entscheiden** ist, und zwar vor dem Bauen: Der Teamname ist ab jetzt
+**dreierlei zugleich** — Kennzeichen für das Kontingent, Verzeichnisname unter
+`submissions/<team>/` (§3) und öffentlicher Text auf der Bestenliste. Daraus folgt eine
+Normalisierungs- und Prüfregel, die es im Entwurf vorher nicht brauchte, weil das Kennzeichen ein
+opakes Zeichen war:
+
+- **Normalisieren, sonst zählt der Zähler nicht.** `Team Alpha`, `team alpha`, `Team  Alpha` und
+  `Team Alpha ` müssen ein Team sein, sonst ist das Kontingent schon durch einen Tippfehler weg und
+  die Untergrenze „zwei je Team“ (§4.4) vervielfacht sich. Vorschlag (Sitzung): Unicode-NFC,
+  trimmen, Folgen von Leerraum zu einem Leerzeichen, Vergleich ohne Groß- und Kleinschreibung
+  (`casefold`). Angezeigt wird die Schreibweise der ersten Abgabe dieses Teams.
+- **Als Verzeichnisname prüfen, nicht hoffen.** Erlaubt nur eine Positivliste (Vorschlag:
+  Buchstaben, Ziffern, Leerzeichen, `-` und `_`, höchstens 40 Zeichen, nicht leer); kein `/`, kein
+  `..`, kein NUL, keine reservierten Namen. Der Pfad entsteht aus dem normalisierten Namen, nicht
+  aus der Eingabe. Auf einem Dateisystem, das Groß- und Kleinschreibung nicht unterscheidet, sind
+  `Alpha` und `alpha` ohnehin dasselbe Verzeichnis — das ist ein Grund, `casefold` auch als
+  Schlüssel zu nehmen und nicht nur zum Vergleichen.
+- **Als öffentlicher Text escapen.** `render_page()` schickt den Namen schon durch `esc()`; das
+  bleibt so und bekommt mit dem Freitextfeld einen Testfall, der es verlangt.
+- **Fremde Namen.** Ein Freitextfeld ohne Geheimnis heißt: Jeder kann unter jedem Namen einreichen.
+  Im Kurs ist das ein Streich und kein Angriff, aber er hat zwei Wirkungen — er verbraucht das
+  Kontingent des Teams, und seine Abgabe ist als „neuste des Teams“ vor dem Verwerfen geschützt
+  (§4.4), während die echte ältere wegfällt. Die Moderation sieht alles und kann löschen (§6); mehr
+  als das ist ohne Konto nicht zu haben, und ein Konto will dieses Projekt nicht. Hinnehmen oder
+  nicht ist Konrads Entscheidung, **offen (§14 Punkt 9)**.
+- **DSGVO.** Ein Freitextfeld lädt zum Klarnamen ein. Neben dem Feld muss stehen, dass der Name
+  öffentlich auf der Bestenliste erscheint und ein Pseudonym empfohlen ist. Das ist derselbe offene
+  Punkt wie `TODO.md` Punkt 3, nur jetzt mit einem Eingabefeld daran.
+
+Die Normalisierung ist eine Regel über Gültigkeit und gehört deshalb unter die Parität aus §13.6:
+Was der Dienst als Teamnamen annimmt, muss `evaluate.py` als Verzeichnis wiederfinden, und jede
+Regel bekommt einen Fall in `tests/test_parity.py`.
+
+### §4.2 Was gegen welches Kontingent zählt
+
+Eine formal abgelehnte Einreichung (falsche Spalten, fehlende IDs, Deckel überschritten) zählt
+**gegen die 10 des Nutzers**, damit eine kaputte Schleife den Endpunkt nicht hämmert, aber **nicht
+gegen die 500**, weil sie nicht gespeichert wird. Zwei Zähler, zwei Bedeutungen.
+
+**Eine Ausnahme, die dazugehört (Sitzung, aus §4.10):** Eine Einreichung, die der Dienst wegen
+**Platzmangels** ablehnt, zählt gegen **keinen** der beiden Zähler. Sie ist nicht der Fehler der
+Einreichenden, und ihr Kontingent zu verbrauchen wäre eine zweite Strafe für ein Problem, das sie
+nicht verursacht haben. Dasselbe gilt für jede Ablehnung, die am Dienst liegt und nicht an der
+Datei.
+
+### §4.3 Tag und Zeitstempel sind zwei verschiedene Dinge
+
+Der **Tag** der Kontingente ist **Europe/Berlin** (Kurskontext: „pro Tag“ heißt für Studierende der
+Tag, den sie erleben). **Zeitstempel** bleiben **UTC** wie überall in `evaluate.py` und
+`leaderboard.json`. Der Zähler speichert deshalb das Berliner **Datum als Zeichenkette**, nicht
+einen Versatz: Bei der Zeitumstellung verschiebt sich die Tagesgrenze, und ein gespeicherter
+Versatz wäre dann falsch. **Offen (Konrad)** ist nur, ob Berlin die richtige Wahl ist; UTC für
+beides wäre einfacher und zur Umstellung weniger überraschend.
+
+### §4.4 Was „beste“ heißt
+
+Die Rangfolge, die `evaluate.py` schon hat: Accuracy, dann Macro-F1, dann die frühere Abgabe
+(§1.6). Ungültige Einreichungen haben keinen Rang (`rank is None` in `rank()`) und fallen zuerst.
+
+**Geändert am 2026-11-17 (Konrad, §4.8):** Hier stand, „mindestens die neuste“ gelte ohne
+Bedingung, eine ungültige Einreichung sei also geschützt, wenn sie die neuste ihres Teams ist. Das
+gilt nicht mehr: Geschützt ist nur ein Team **mit Rang**. Ein Team, dessen einzige Einreichung
+ungültig ist, hat keinen und wird verworfen wie jede andere ungültige.
+
+Die Nebenwirkung gehört dazu: Die Tabelle „Abgelehnte Abgaben“ auf der Wettbewerbsseite ist für
+Studierende der Weg zu erfahren, **warum** ihre Datei abgelehnt wurde. Wird die Einreichung
+verworfen, verschwindet auch diese Auskunft. Solange es nichts zu verwerfen gibt, passiert das nie;
+wenn doch, sollte der Dienst die Begründung (die `Problem`-Schlüssel, nicht die Datei) behalten,
+auch wenn die Dateien gehen — das ist ein paar Byte je Einreichung.
+
+### §4.5 Die Verwerf-Regel braucht eine Abbruchbedingung
+
+Bei mehr als 500 Teams ist die Untergrenze „zwei je Team“ größer als 1000, und es gibt nichts mehr
+zu verwerfen. Eine Regel, die dann weiter verwerfen will, terminiert nicht.
+
+**Teilweise entschieden am 2026-11-17 (Konrad):** Unantastbar sind zwei je Team **nur für Teams
+mit Rang** (§4.8). Damit terminiert die Regel in dem Fall, der hier stand — ein Schwarm von
+Namen ohne gültige Abgabe wird verworfen —, aber nicht in dem Fall, den §4.8 beschreibt. Was offen
+bleibt, ist nur noch ein Ja oder Nein: Wenn **alles** Verbliebene geschützt ist und eine Grenze
+dennoch überschritten wird, fallen die ältesten geschützten Einreichungen trotzdem (protokolliert)
+— oder die Grenze weicht? **Offen (Konrad), §14 Punkt 6.**
+
+### §4.6 Was die Kontingente nicht leisten
+
+`TODO.md` Punkt 2 nennt das Label-Probing: Accuracy ist bei 200 Bildern genau k/200, wer ein Label
+nach dem anderen umdreht, hat nach etwa 200 Abgaben alle Labels. Die Kontingente aus §4 halten das
+**nicht** auf, und zwar nicht aus Versehen: 500 Abgaben am Tag für die Competition reichen für 200
+Umdrehungen an einem Tag, und das Nutzerkontingent von 10 ist laut Konrad ausdrücklich durch ein
+frisches Browserprofil umgehbar. Wer probing verhindern will, braucht etwas anderes — einen
+Public/Private-Split des Testsatzes, eine gröbere Anzeige oder eine Begrenzung, die an einer
+Identität hängt, die der Dienst nicht hat und nach §4.1 nicht haben soll. Das ist ein Widerspruch
+zwischen zwei Zielen und wird hier nicht aufgelöst (§13.2).
+
+**Seit dem 2026-11-17 ist eine der Antworten billig geworden:** Weil die Labels aus einem Generator
+kommen (§16), kostet ein Public/Private-Split des Testsatzes nichts mehr — vorher hätte er den
+knappen Satz halbiert. Siehe §16.2.
+
+### §4.7 Harte Speichergrenze je Wettbewerb
+
+**Konrad, 2026-11-17.** Nicht erst die Anzahl löst das Verwerfen aus, sondern auch der belegte
+Platz: Ein Wettbewerb hat eine **harte Obergrenze** (genannt: 500 MB), und wer sie überschreitet,
+verwirft, auch wenn es noch keine 1000 Einreichungen sind. Zwei Auslöser, derselbe Mechanismus,
+dieselbe Untergrenze „mindestens die neuste und die beste je Team“ (§4.4).
+
+**Gerechnet:** Bei den Deckeln aus §3 ist eine Einreichung im schlimmsten Fall 472 kB
+(100 + 256 + 100 + 16). 1000 × 472 kB ≈ **472 MB**. Die Zählgrenze 1000 und eine Platzgrenze von
+500 MB sind also fast dieselbe Linie, und die Platzgrenze greift nie zuerst.
+
+**Entschieden am 2026-11-17 (Konrad): Die 500 MB bleiben bewusst so.** Sie sind nicht die laufende
+Bremse, sondern der Not-Aus (§4.10) — die laufende Bremse sind die Deckel aus §3, die Zählgrenze
+1000 und ab jetzt der Deckel je Team (§4.9). Damit ist §14 Punkt 10 beantwortet, und der Satz
+„500 MB greift praktisch nie“ ist keine Lücke mehr, sondern die Absicht.
+
+**Entschieden, Konrad, 2026-11-17: nichts wird gezippt, wir verlassen uns auf Gits
+Speicherstrategie.** Damit ist §14 Punkt 10 geschlossen, und der Widerspruch, der hier stand, ist
+in die richtige Richtung aufgelöst: Git komprimiert jeden Blob mit zlib und bildet im Packfile
+Deltas zwischen ähnlichen Textdateien — zwei Abgaben desselben Teams sind fast gleich und kosten
+zusammen kaum mehr als eine. Ein Zip ist für Git ein undurchsichtiger Binärklumpen: kein Delta, und
+die Kompression ist schon passiert. Gezippt wäre das Depot also **größer** geworden, nicht kleiner.
+
+Zwei Dinge gehören zu dieser Entscheidung dazu:
+
+- **Deltas entstehen beim Packen, nicht beim Pushen.** Lose Objekte sind nur zlib-komprimiert. Der
+  Klon in der Moderation braucht deshalb gelegentlich ein `git gc`; GitHub packt die Gegenseite von
+  sich aus. Wer die Größe des Depots für die Grenze aus §4.7 heranzieht, misst vor einem `gc`
+  deutlich mehr als danach.
+- **Gemessen wird deshalb nicht das Depot.** Der Dienst zählt mit, wie viele **Bytes** er je
+  Wettbewerb in Einreichungen geschrieben hat, und zieht ab, was verworfen wurde (§15.6). Das ist
+  eine Zahl, die er selbst kennt, ohne das Depot zu befragen — und die Zahl, an der der Error-State
+  aus §4.10 hängt.
+
+### §4.8 Wo die Untergrenze und die Deckel sich beißen
+
+**Sitzung.** Das ist die Stelle, an der Konrads drei Vorgaben zusammenstoßen, und sie ist der Grund,
+warum §4.5 eine Abbruchbedingung braucht.
+
+Jeder neue Teamname erzeugt **zwei unantastbare** Einreichungen („mindestens die neuste und die
+beste“, §4.4). Ein Name ist ein Freitextfeld (§4.1), und die Umgehung über neue Namen ist
+hingenommen. Also:
+
+- Mit **einer** Einreichung je Name ist diese Einreichung sowohl die neuste als ihre beste, also
+  geschützt.
+- Der Tagesdeckel von 500 (§4) erlaubt **500 neue Namen an einem Tag**. Nach einem Tag sind 500
+  Einreichungen unantastbar, nach zwei Tagen 1000 — die ganze Zählgrenze, und **nichts** ist mehr
+  zu verwerfen.
+- In Platz: 1000 × 472 kB ≈ 472 MB, also genau an der Platzgrenze aus §4.7, und auch dort ist
+  nichts prunebar.
+
+Das ist nicht der Fall „mehr als 500 echte Teams“ aus §4.5, der im Kurs nie eintritt, sondern
+**eine Person in zwei Tagen**. Eine harte Platzgrenze, die von einer Untergrenze ausgehebelt werden
+kann, ist keine harte Grenze. Eines von beiden muss weichen. Drei Wege lagen vor:
+
+1. **Die Untergrenze weicht der harten Grenze**, und das wird protokolliert: Ist der Platz voll und
+   alles geschützt, fallen die ältesten geschützten Einreichungen trotzdem. Dann ist die harte
+   Grenze wirklich hart, und „mindestens die neuste und die beste“ ist eine Zusage mit Sternchen.
+2. **Die Untergrenze gilt nur für Teams mit Rang.**
+3. **Eine Obergrenze für die Zahl der Teams** je Wettbewerb (etwa 200). Einfach zu bauen, aber sie
+   verschiebt das Problem: Wer 200 Namen belegt, sperrt echte Teilnehmende aus, und das ist
+   schlimmer als voller Speicher.
+
+**Entschieden am 2026-11-17 (Konrad): Weg 2, Schutz nur mit Rang.** Unantastbar sind die neuste und
+die beste Einreichung eines Teams nur, wenn das Team einen Rang hat; §4.4 ist entsprechend geändert.
+
+### §4.8.1 Was Weg 2 schließt und was nicht (nachgemessen)
+
+**Das muss dastehen, bevor jemand es baut**, denn „mit Rang“ ist eine schwächere Bedingung, als sie
+klingt. In `rank()` bekommt **jede gültige** Einreichung einen Rang; ohne Rang ist nur, was
+`score_submission()` ablehnt (doppelte, fehlende, unbekannte IDs, ungültige Labels, kaputte Datei).
+„Mit Rang“ heißt also schlicht „formal gültig“.
+
+Nachgemessen am 2026-11-17: Die **öffentliche** `geomforms1/data/sample_submission.csv` — die Datei,
+die jede und jeder von der Seite herunterlädt — ist **unverändert eine gültige Einreichung** und
+bekommt einen Rang (gegen die Platzhalter-Labels: Accuracy 0,47, Macro-F1 0,32, Rang 1, weil sie
+allein stand). Eine Datei herunterladen und unter 500 Namen wieder hochladen genügt also, um 500
+geschützte Teams zu erzeugen.
+
+Daraus folgt klar:
+
+- **Geschlossen** ist die Variante mit **ungültigen** Einreichungen: Ein Schwarm kaputter Dateien
+  unter frischen Namen ist nicht mehr geschützt und wird verworfen. Das ist der Fall, den eine
+  kaputte Schleife von selbst erzeugt, und damit der häufigere.
+- **Offen** bleibt die Variante mit **gültigen** Einreichungen, und sie kostet einen Download. Die
+  Rechnung aus §4.8 gilt unverändert: 500 Namen am Tag, nach zwei Tagen 1000 geschützte
+  Einreichungen, ≈ 472 MB, nichts zu verwerfen.
+
+Deshalb bleibt die Frage aus §4.5 offen, jetzt als Ja oder Nein: **Darf die harte Grenze die
+Untergrenze brechen, wenn alles geschützt ist?** Ohne dieses Ja ist die Platzgrenze aus §4.7 nicht
+hart, und hart zu sein ist die Eigenschaft, um die Konrad sie gebeten hat. Empfehlung der Sitzung:
+Weg 1 **unter** Weg 2 als Not-Aus, protokolliert, mit einer Zeile im öffentlichen Text (§12).
+
+Zwei kleine Zahlen hängen noch daran: **wie lange** ein Team ohne Rang seine Einreichung behält,
+bevor sie verworfen werden darf (Vorschlag: 7 Tage, damit die Begründung lesbar bleibt, §4.4), und
+ob der Schutz zusätzlich eine **Mindestgüte** verlangt — eine konstante Vorhersage liegt bei
+Accuracy ≈ 0,5, echte Abgaben darüber. Eine Schwelle macht das Karussell teurer, schließt es aber
+nicht, sobald der Angreifer **eine** gute CSV hat. Die Sitzung empfiehlt sie deshalb **nicht**: Sie
+kostet eine Regel und kauft wenig.
+
+### §4.9 Deckel je Teamname: vier plus die neuste
+
+**Konrad, 2026-11-17.** Hat ein Teamname mehr als vier Einreichungen, werden bei jeder neuen so
+lange die mit dem schlechtesten Rang verworfen, bis nur noch vier und die zuletzt eingereichte
+übrig sind.
+
+**Bestätigt am 2026-11-17 (Konrad): fünf.** Ein Team hält höchstens **fünf** Einreichungen — die
+vier bestplatzierten und die neuste. Ist die neuste selbst unter den vier besten, bleiben vier. Die
+andere Lesart („vier **einschließlich** der neusten“) ist damit verworfen.
+
+Als Regel, wie sie zu bauen ist: Behalte die **vier mit dem besten Rang** (Accuracy, Macro-F1,
+frühere Abgabe — §1.6) und zusätzlich die **zuletzt eingereichte**, verwirf den Rest. Ungültige
+haben keinen Rang und fallen deshalb zuerst, außer der neusten.
+
+**Wann die Regel greift, hat sich am 2026-11-17 verschoben** (§15.6.1): Sie braucht Ränge, Ränge
+brauchen die Labels, und die hat nur die Moderation. Angewendet wird sie deshalb **beim Bewerten**,
+nicht beim Eingang. Zwischen zwei Auswertungen hält das Tageskontingent aus §4 die Zahl in
+Schranken.
+
+Was der Deckel leistet:
+
+- **Er bindet den Platz je Team**, und zwar an eine kleine Zahl. Ein eifriges Team mit 60 Abgaben
+  im Semester lagert fünf. Das ist die Regel, die den Platz wirklich bremst, nicht die 500 MB.
+- **Er ersetzt die Untergrenze aus §4.4** („mindestens die neuste und die beste“) nicht, sondern
+  enthält sie: Wer die vier besten und die neuste behält, behält die beste und die neuste. §4.4
+  bleibt als Zusage stehen, §4.9 ist die scharfere Fassung derselben Idee.
+- **Er behebt die Nebenwirkung aus §4.4**: Die neuste bleibt immer, auch wenn sie ungültig ist.
+  Wer eine kaputte Datei abgibt, findet ihre Begründung also weiter in der Tabelle „Abgelehnte
+  Abgaben“ — die Auskunft geht nicht verloren.
+- **Ungültige Einreichungen haben keinen Rang** (`rank is None`, §4.4) und fallen deshalb zuerst,
+  außer der neusten. Das ist genau das gewünschte Verhalten und braucht keine eigene Regel.
+
+Was er **nicht** leistet, und das muss hier stehen, weil es leicht verwechselt wird: Er bindet den
+Platz **je Team**, nicht die Zahl der Teams. Das Namenskarussell aus §4.8 ist damit unberührt — 500
+Namen mit je einer gültigen Einreichung sind 500 Einreichungen, jede unter dem Deckel von vier.
+Dagegen hilft nur §4.10.
+
+### §4.10 Ist alles voll: Error-State statt stillem Bruch
+
+**Konrad, 2026-11-17**, und das ist die Antwort auf die Frage, die seit §4.5 offen war — und eine
+dritte Möglichkeit, die in den drei Wegen aus §4.8 nicht vorkam.
+
+Ist die harte Grenze überschritten und erlauben die Regeln kein weiteres Verwerfen, dann geht die
+App in einen **Error-State**: Sie nimmt keine neuen Einreichungen mehr an und sagt das —
+„nicht genug Speicherplatz für weitere Einreichungen“ / „not enough space for further submissions“.
+Sie bricht **nicht** die Untergrenze und verwirft **nichts** Geschütztes.
+
+Das ist die richtige Wahl für ein Lehrwerkzeug: Der Fehler fällt auf, statt dass im Hintergrund
+Abgaben verschwinden, und Konrad greift in der Moderation ein. Fail closed, sichtbar.
+
+Was dazugehört:
+
+- **Die Meldung ist sichtbarer Text** und steht damit in `STRINGS`, je Sprache (`CLAUDE.md`,
+  Was beißt 7). Sie muss klar sagen, dass es **nicht** an der Datei der Einreichenden liegt, sonst
+  suchen sie den Fehler bei sich.
+- **Sie zählt gegen kein Kontingent** (§4.2).
+- **Konrad muss es merken**, bevor es ihm jemand schreibt: Der Zustand gehört in die Liste der
+  Moderation (§6), sichtbar an erster Stelle.
+- **Die Zahl, an der er hängt, ist der Bytezähler des Dienstes** (§4.7, §15.6): geschriebene
+  minus verworfene Bytes je Wettbewerb. Der Dienst kennt sie selbst und muss dafür weder das Depot
+  noch das Dateisystem befragen.
+- **Eine Reserve oberhalb der Grenze** (Konrad: „vielleicht lassen wir für diesen Error-State noch
+  eine geringfügig größere Grenze zu“). Vorschlag der Sitzung: Zwei Zahlen, nicht eine — bei
+  **500 MB** nimmt der Dienst nichts Neues mehr an, und bis **550 MB** darf der Speicher noch
+  wachsen, damit eine Einreichung, die gerade läuft, zu Ende geschrieben wird und der Error-State
+  selbst nicht am Platz scheitert. Die Reserve ist also kein zweiter Deckel für Einreichungen,
+  sondern Luft für den geordneten Halt. **Offen (Konrad), §14 Punkt 15.**
+
+## §5 Die verborgenen Labels bleiben, wo sie sind (entschieden 2026-11-17)
+
+**Entschieden, Konrad, 2026-11-17: Die verborgenen Labels müssen nicht auf den Server.** Gerechnet
+wird nur im Moderations-Interface (§15), und das läuft dort, wo Konrad ist. Damit findet die
+Risikoverschiebung, die dieser Abschnitt beschrieb, **nicht statt** — die größte Vereinfachung
+dieses Entwurfs, und sie war billig zu haben.
+
+Die Begründung, die hier stand, bleibt als Begründung lesbar, weil sie die Richtung erklärt:
+„Mindestens die beste je Team“ (§4) setzt eine Bewertung voraus, bewerten kann nur, wer die Labels
+hat, also müssten sie dorthin, **wo verworfen wird**. Verworfen wird nun in der Moderation, also
+bei Konrad. Das folgte aus dem Deckel, nicht aus der Bestenliste — wer den Deckel einmal auf den
+Server zieht, zieht die Labels mit.
+
+**Dazu kommt eine zweite Entscheidung, die den Begriff „verborgene Labels“ ändert: Die Labels
+werden erzeugt, nicht gelagert; geheim ist nur der Seed (§16).**
+
+### §5.1 Falls die Moderation doch je auf den Server kommt
+
+Dann gilt das Folgende, und nur dann. Es steht hier, damit niemand es neu erfinden muss:
+
+- **Außerhalb des Webroots**, nicht unter `/srv/compete/www`. Der Docroot wird von `site/deploy.sh`
+  mit `--delete` beschrieben; was dort liegt, ist zum Ausliefern da.
+- **`0600`**, Eigentümer der Dienstnutzer, oder dem Dienst per `LoadCredential` zugänglich (Muster:
+  `hainrich2-web.service.j2` holt sich so den Kurscode-Hash).
+- **Der `.gitignore`-Eintrag und das Gate in `tools/build.py` bleiben unangetastet.** `check_tree()`
+  liest den Inhalt der Label-Datei und verweigert jeden Baum, in dem er vorkommt; dazu scheitert der
+  Bau, wenn die öffentliche Beispielabgabe mehr als ein Label trägt. Diese Sperren werden nicht
+  gelockert, weil der Server die Labels jetzt auch hat — sie schützen `dist/`, nicht den Server.
+- **Neuer Leckweg, den es heute nicht gibt:** die Antworten des Dienstes. Eine Fehlermeldung, die
+  ein erwartetes Label nennt, oder eine Rückmeldung, die mehr als die Kennzahlen verrät, ist ein Weg
+  nach draußen, den `check_tree()` nicht sieht, weil er nie durch `dist/` geht. Regel: Der Dienst
+  gibt je Abgabe nur das zurück, was auch auf der Bestenliste steht. Und selbst das ist der Kanal
+  aus §4.6.
+- **Teilnehmercode liegt in `/srv` und damit in der Sicherung.** Das **gehört in
+  `texte/datenschutz.html`** (§13.3).
+
+## §6 Moderationsoberfläche
+
+**Konrad** für „Code muss lesbar sein“ und die zwei Knöpfe, **Sitzung** für das Übrige.
+
+- **Liste der Einreichungen** mit Team, Zeit, Kennzahlen, Gültigkeit, Größe.
+- **Code lesbar**, HTML-escaped und ohne Ausführung. Kein `innerHTML`: Im Playbook steht zweimal
+  die Lehre, dass `innerHTML` in einer „statischen“ Seite XSS ist (bb `743f986`, hai `80b30ce` und
+  `08cc6bf`). Hier ist die Eingabe fremder Python-Code, also der schlechteste denkbare Fall.
+  Serverseitig escapen, als `<pre>` ausgeben, nichts hervorheben, was dafür Skript bräuchte.
+- **Zwei Knöpfe, die nur auf Abruf laufen**: „statisch prüfen“ (§7) und „auf dem Server laufen
+  lassen“ (§8). Nichts läuft von selbst, wenn eine Abgabe hereinkommt.
+- **Protokollanzeige der Läufe**: wer wann was gestartet hat, Ausgabe, Exitcode, Laufzeit,
+  Speicherspitze, ob ein Deckel gegriffen hat.
+- **Der Moderationspfad wird vom Dienst ausgeliefert, nicht aus `dist/`.** Sonst müsste
+  Teilnehmercode in den gebauten Baum, und die Positivliste in `tools/build.py` (`CLAUDE.md`, Was
+  beißt 2) wäre nicht mehr die Wahrheit über das, was hinausgeht.
+
+**Das Tor für `/mod` ist offen (Konrad), siehe §14.** Zwei Wege, beide aus dem eigenen Server-Repo:
+
+1. **`basic_auth` im Caddy-Block.** Kommt im ganzen Server-Repo **nirgends** vor — es wäre das erste
+   Mal, also eine neue Sache im Betrieb, mit einem Geheimnis in `vault.yml`.
+2. **Wie `hainrich2`**: Der Caddy-Block reicht `/eidl/mod` und `/eidl/api/*` einfach an den Dienst
+   durch (`hainrich2.caddy.j2`, die Matcher `@public`, `@mod`, `@revalidate`), und für den Fragepfad
+   hält der Dienst einen Kurscode-Hash als `LoadCredential`. Das Tor sitzt dann im Dienst, nicht in
+   Caddy.
+
+Der zweite Weg ist das Muster, das hier schon läuft und geprüft ist; der erste ist das kürzere. Die
+Entscheidung gehört Konrad, weil sie darüber entscheidet, wo ein Geheimnis liegt.
+
+## §7 Der statische Prüfer (auf Abruf)
+
+**Sitzung.** **Über den AST, nicht über Regex.** Die Begründung war heute im Depot `futurecoder`
+teuer: Eine Prüfung, die Dateinamen oder Textmuster kennt statt der Struktur, findet genau das
+nicht, was sie finden soll.
+
+Gemeldet wird:
+
+- **Importe**: `os`, `subprocess`, `socket`, `ctypes`, `shutil`, `urllib`, `requests`,
+  `multiprocessing`.
+- **`eval`, `exec`, `compile`, `__import__`.**
+- **Attributketten**: `__builtins__`, `__subclasses__`, `__globals__`.
+- **Schreibzugriffe außerhalb des Arbeitsverzeichnisses.**
+- **Verschleierungssignale**: lange base64- oder hex-Literale, `chr()`-Ketten, `getattr` mit
+  berechnetem Namen.
+
+Ausgabe: **Zeile plus Grund, zum Lesen, nie als Freigabe.** Der Prüfer sagt „sieh hier hin“, nicht
+„das ist sicher“. Zu jeder Regel gehört eine Gegenprobe-Datei, die sie auslösen **muss**; sonst
+verrottet die Regel unbemerkt, wenn sich der AST oder die Python-Fassung ändert.
+
+## §8 Der Lauf auf dem Server
+
+**Sitzung.** Hier lag die eigentliche Sprengkraft: fremder Python auf Konrads VPS.
+
+**Seit dem 2026-11-17 nicht mehr auf dem VPS** (§15.6.2): Teilnehmercode geht durch den Dienst
+hindurch in das Abgabe-Depot und bleibt auf dem Server nicht liegen; bewertet und gelesen wird in
+der Moderation, bei Konrad. Alles unten gilt deshalb für **Konrads Rechner** — die Sandbox-Frage
+ist dieselbe, der Ort ist ein anderer, und die Rolle `compete` ist nicht mehr beteiligt. Sollte die
+Moderation je auf den Server wandern (§5.1), gilt es dort wieder wörtlich.
+
+### §8.1 Das Vorbild im eigenen Depot
+
+`~/files/work/server/ansible/roles/hainrich2/templates/` zeigt die Mechanik:
+
+- Ein Web-Dienst auf `127.0.0.1` hinter Caddy, mit `IPAddressDeny=any` (der Prozess redet nur mit
+  Caddy) und harter systemd-Sandbox: `ProtectSystem=strict`, `CapabilityBoundingSet=`,
+  `SystemCallFilter=@system-service` und `SystemCallFilter=~@privileged`, `ReadWritePaths` nur aufs
+  Nötige, `MemoryMax`.
+- Ein **oneshot-Worker, den eine `.path`-Einheit startet, sobald etwas im Schlangenverzeichnis
+  liegt**: `DirectoryNotEmpty=/run/hainrich2/schlange/eingang` — Pegel statt Flanke, also geht kein
+  Auftrag verloren, der während eines Laufs hereinkommt. Dazu `TimeoutStartSec=15min` und
+  `MemoryMax`.
+
+Das ist genau die Mechanik für „auf Abruf“ und wird übernommen.
+
+### §8.2 Eine Schicht mehr für Teilnehmercode
+
+Die systemd-Sandbox aus §8.1 ist für **unseren** Code gedacht. Fremder Code bekommt zusätzlich
+**rootless podman** — die Rolle `podman` ist vorhanden (rootless, je Projekt ein Nutzer mit
+Quadlet-Einheiten, nach außen nur über Caddy):
+
+- `--network=none`
+- rootfs read-only, Ausgabe nur in ein tmpfs
+- `--memory`, `--pids-limit`, `--cpus`, Zeitdeckel
+- nicht root im Container
+- Eingabe read-only gemountet
+
+**Kein Netz heißt kein pip zur Laufzeit:** Die Abhängigkeiten liegen im Image. Welche Fassungen das
+Image mitbringt, ist dieselbe Frage wie die nach `UMGEBUNG.md` (§3) — ein Lauf, dessen Fassungen von
+denen der Teilnehmenden abweichen, prüft etwas anderes als deren Code.
+
+### §8.3 Die Haltung
+
+**Der Sandkasten ist die Grenze; Lesen und statischer Prüfer sind Lesehilfen.** Konrads „erst
+lesen“ ist richtig und reicht nicht: verschleierter Code liest sich harmlos. Umgekehrt ist ein
+Container, dem man zutraut, dass er hält, der einzige Grund, überhaupt fremden Code zu starten.
+
+### §8.4 Gegenproben in der Testsuite, nicht in der Doku
+
+Einreichungen, die
+
+- Netz öffnen,
+- `/etc/passwd` lesen,
+- forken,
+- außerhalb von tmp schreiben,
+- 4 GB fordern,
+- endlos laufen,
+
+**müssen alle scheitern**, und zwar als Test, nicht als Absatz (Playbook §3.6, „enforce, do not
+declare“). Ein Deckel, den niemand gegen einen echten Versuch gemessen hat, ist eine Behauptung.
+
+## §9 Die Gewinnerprüfung
+
+**Konrads Verfahren:** einmal, lokal, nur beim Gewinner wird geprüft, ob aus dem eingereichten Code
+die eingereichte CSV herauskommt. Daraus folgt:
+
+### §9.1 Nie Floats auf Gleichheit prüfen
+
+Zwischen tinygrad und PyTorch, CPU und GPU gibt es keine Bit-Gleichheit. Das Glück ist, dass das
+Einreichformat **diskret** ist (`triangle`/`square`): Verglichen werden **Labels**, nicht Zahlen.
+Die Rechenungenauigkeit beißt nur an der Entscheidungsschwelle (Sigmoid ≈ 0,5, Gleichstand beim
+argmax) — genau dafür ist `margins.csv` da.
+
+### §9.2 Seeds reichen nicht
+
+Seeds sind zu fixieren und in `UMGEBUNG.md` anzugeben, aber sie genügen nicht: nichtdeterministische
+cuDNN- und cuBLAS-Kernel, Reduktionen mit Atomics, Thread-Zahl, Reihenfolge der DataLoader-Worker,
+`PYTHONHASHSEED`; und bei tinygrad wählt die Kernel-Suche je Maschine andere Kernel. Deshalb:
+**Gewichte mitabgeben und die Inferenz reproduzierbar machen, nicht das Training.** Nachgelaufen
+wird die Vorhersage, nicht der Lauf, der zu den Gewichten führte.
+
+Zeitschranke für den Nachlauf: **≤ 10 min, CPU, kein Netz** (Vorschlag Sitzung). **Offen (Konrad).**
+
+### §9.3 Toleranz vorher als Zahl
+
+Sonst wird sie beim Gewinner zur Verhandlung. Vorschlag (Sitzung):
+
+- **≥ 99 %** der Labels reproduziert: in Ordnung;
+- die beim Nachlauf erreichte Genauigkeit darf die eingereichte **nicht übersteigen** (sonst kam die
+  eingereichte CSV auch nicht aus diesem Code);
+- **< 95 %**: ungültig;
+- dazwischen: nachfragen.
+
+**Der Nachlauf bestätigt die Urheberschaft und ändert die Rangfolge nicht.** Das ist die Regel, die
+den Rest zusammenhält, und sie gehört in den öffentlichen Text (§12).
+
+### §9.4 Die Zahl, die schief hängt
+
+Konrads Beobachtung: Bei 200 Testbildern ist ein Bild 0,5 Prozentpunkte, eine Toleranz von 1 % also
+zwei Bilder — breiter als der vermutliche Abstand zwischen Platz 1 und 2.
+
+Nachgerechnet, mit einem Ergebnis, das der Empfehlung einen anderen Grund gibt: Eine Toleranz, die
+als **Anteil der Labels** formuliert ist, entspricht immer **1 Prozentpunkt Genauigkeit**, egal wie
+groß der Testsatz ist (200 Bilder: 1 % = 2 Labels = bis zu 1,0 pp; 1000 Bilder: 1 % = 10 Labels =
+bis zu 1,0 pp). Ein größerer Testsatz macht die Toleranz also **nicht** schmaler. Was er macht: Die
+Bestenliste wird feiner (0,1 pp je Bild statt 0,5 pp), Gleichstände werden seltener, und
+Label-Probing teurer (§4.6). Beides sind gute Gründe, aber andere als der genannte.
+
+Wer die Toleranz schmaler als 1 pp haben will, muss sie **als absolute Zahl von Labels** angeben
+(etwa „höchstens 2 Labels dürfen abweichen“) — oder sich darauf verlassen, dass der Nachlauf die
+Rangfolge nach §9.3 ohnehin nicht ändert, und dann ist die Toleranz nur noch die Grenze, ab der
+Konrad nachfragt.
+
+**Offen (Konrad):** Größe des echten Testsatzes (Empfehlung der Sitzung: deutlich größer, ≥ 1000)
+und die Toleranzwerte. Wer die Testsatzgröße ändert, ändert `ground_truth.csv`,
+`sample_submission.csv` und `EXPECTED_ROWS` in `tools/validate.js`; ein Test hält die drei
+zusammen, scheitert also, wenn nur eines davon wandert.
+
+## §10 Der Pyodide-Container (ab 2026-11-17: für Variante B tragend)
+
+**Konrads ursprüngliche Idee** war, den Pyodide-Container von `code.konradvoelkel.com` (Depot
+`~/files/work/__drafts/futurecoder`, dort `eidl/`) mitzuliefern, damit Teilnehmende ihren Code im
+Browser laufen lassen.
+
+**Mit §2 ruhte darauf zunächst nichts mehr** — er wäre Bequemlichkeit für Leute ohne lokales
+Python geblieben. **Das hat Konrad am 2026-11-17 geändert:** In Abgabevariante B (§15.2) entsteht
+die CSV in Pyodide im Browser, aus dem eingereichten Code. Für diesen Weg ist der Container der
+Abgabeweg, und die Kopfzeilen unten sind Voraussetzung, nicht Vorsorge. Die Zahlen, am 2026-11-17
+gemessen:
+
+```
+pyodide.asm.wasm 10 088 051 | .asm.js 1 042 715 | python_stdlib.zip 2 341 872 | lock 106 335
+  => 13,6 MB Kern (sqlite3.zip 1 454 039 optional)
+numpy-1.26.4 wasm32-Rad  11 959 269  (~12 MB)
+tinygrad 0.14.0 aus dem eidl-Tar  1 734 730 | torch-Shim über tinygrad  45 057 (1 401 Zeilen)
+```
+
+Also **~25 MB Erstladung** mit numpy. Pyodide 0.26.4 kennt 310 Pakete (scikit-learn, pandas, scipy,
+pillow, opencv), **torch und tensorflow nicht** — deshalb der torch-Shim auf tinygrad in
+`futurecoder/eidl/shim/torch/`, und das ist nur eine Lehr-Teilmenge (`nn`, `functional`, `optim`,
+`autograd`, `linalg`, `utils.data`). Wer darauf ein Wettbewerbsmodell baut, stößt an Grenzen, die
+der Shim nicht ankündigt.
+
+Falls der Container kommt, aus `roles/code/templates/code.caddy.j2` zu übernehmen:
+
+- COOP `same-origin` und COEP `require-corp` für SharedArrayBuffer;
+- CSP mit `'unsafe-eval'` **und** `'wasm-unsafe-eval'`, `worker-src 'self'` **ohne** `blob:`;
+- **kein `immutable` auf `/pyodide/*`** — das war am 2026-11-16 ein live gemessener Fehler: Die
+  Dateinamen tragen keine Fassung, `immutable` ist eine Zusage über den Namen;
+- die Lizenztexte liegen fertig in `futurecoder/deploy/lizenztexte/` (MPL 2.0 für Pyodide, PSF für
+  CPython, tinygrad MIT).
+
+**Der Punkt, der billig war und es seit heute nicht mehr ist:** Hier stand, die Rolle `compete` sei
+vorbereitet und nicht ausgespielt — COOP, COEP und die Caching-Matcher seien also drei Zeilen in
+einer Datei, die noch niemand angewendet hat, und das Fenster schließe mit dem ersten `make site`.
+**Genau das ist am 2026-11-17 passiert**, während diese Sitzung schrieb: Die Seite läuft als
+Vorschau, die Rolle ist ausgespielt (`CHANGELOG.md`). Die Kopfzeilen für die Abgabeseite sind damit
+eine Änderung an einer laufenden Seite — Änderung, Deploy und Messung, wie es hier angekündigt war.
+Es ist eine Vorschau mit `noindex` und ohne Nutzer, also kostet es diesmal wenig. Die Lehre gilt
+trotzdem und gehört ins Playbook: **Wer weiß, dass eine Kopfzeile kommt, schreibt sie in die Rolle,
+bevor die Rolle zum ersten Mal läuft.** Mit Variante B ist das keine Empfehlung mehr,
+sondern Teil der Rolle. **Wichtig:** COOP und COEP gehören **nur auf die Abgabeseite**, nicht auf
+die ganze Seite — COEP `require-corp` bricht jede eingebettete fremde Ressource, und die
+Bestenliste soll skriptfrei und ohne diese Kopfzeilen bleiben (§13.1). Zwei Matcher, nicht einer.
+
+## §11 Reihenfolge und Aufwand
+
+| Stück | Aufwand |
+|---|---|
+| Dienst: Einreichung, Kontingente, Deckel, Verwerfen, Speicherlayout, Tests | 1,5–2 Tage |
+| Moderation: Liste, Code lesen, zwei Knöpfe, Protokoll | 1 Tag |
+| Lauf im Container: Image, oneshot an der Schlange, Deckel, Gegenproben | 1,5–2 Tage |
+| Statischer Prüfer samt Gegenproben | 0,5–1 Tag |
+| Rolle `compete`: Caddy, Dienstnutzer, Einheiten, Tor, Backup, Datenschutz | 1 Tag |
+| Labels auf den Server, Gate behalten | 0,5 Tag |
+
+**Reihenfolge:**
+
+1. **Einreichung samt Kontingenten und Moderation nur zum Lesen** — damit läuft die Competition.
+2. **Der statische Prüfer.**
+3. **Zuletzt der Container-Knopf.** Er verschiebt als einziger die Sicherheitsgrenze, und bis dahin
+   liest Konrad den Gewinnercode und lässt ihn bei sich laufen (§9).
+
+Vor Schritt 1 steht, was schon in `TODO.md` wartet und nichts mit dem Dienst zu tun hat: DNS, die
+Rolle `compete`, die Freigabe der Rechtstexte. Ohne eine ausgelieferte Seite hat der Dienst keinen
+Ort.
+
+## §12 Abgaberegeln, Entwurf des öffentlichen Textes
+
+**Entwurf, nicht eingebaut.** Dieser Text gehört später nach `STRINGS` oder in das `TEXT` des
+Wettbewerbs, je Sprache (`CLAUDE.md`, Was beißt 7), und ersetzt den heutigen Schritt 3 in
+`geomforms1/evaluate.py` („Gib die Datei als `geomforms1/submissions/<deinname>.csv` ab“). Bis
+Konrad den Dienst freigibt, bleibt er hier stehen.
+
+- **Teamname.** Du trägst im Formular einen Teamnamen ein. Er **steht öffentlich auf der
+  Bestenliste**, wähle also einen, den du dort lesen möchtest — ein Pseudonym genügt, dein Name
+  muss es nicht sein. Unter demselben Teamnamen zählen alle deine Abgaben zusammen. Es gibt kein
+  Passwort dazu: Wer deinen Namen kennt, kann unter ihm abgeben.
+- **Zwei Wege.** Entweder du gibst Teamname, Code und deine fertige `submission.csv` ab — oder du
+  gibst Teamname und Code ab und lässt die Vorhersagen hier im Browser laufen; die CSV und die
+  Ränder entstehen dann von selbst. Der zweite Weg braucht keine Python-Installation, lädt aber
+  etwa 25 MB, und es gibt dort **kein torch und kein tensorflow**, nur eine Lehr-Teilmenge über
+  tinygrad.
+- **Prüfen vor dem Abschicken.** Zieh deine CSV auf die Prüfseite — sie wird in deinem Browser
+  geprüft und dabei nicht hochgeladen. Wer lieber ein Terminal benutzt, nimmt denselben Prüfer als
+  Kommandozeile (`node validate.js deinname.csv --sample sample_submission.csv`, Node.js ≥ 16).
+  Eine geprüfte Datei spart dir eine abgelehnte Abgabe.
+- **Format.** `submission.csv` ist `id,label` mit Labels `triangle`/`square` oder `0`/`1`. Dazu
+  dein Inferenzcode und `UMGEBUNG.md` mit Fassungen, Seed, Startbefehl und der Hardware, auf der du
+  trainiert hast. `margins.csv` (`id,score`) ist empfohlen: Weicht ein Nachlauf an der
+  Entscheidungsschwelle ab, ist das mit den Rändern messbar und ohne sie nur behauptbar.
+- **Deckel.** `submission.csv` höchstens 100 kB, der Code zusammen höchstens 256 kB und höchstens
+  20 Dateien ohne Unterverzeichnisse, `margins.csv` höchstens 100 kB, `UMGEBUNG.md` höchstens 16 kB.
+  Keine Archive. **Keine Gewichte** — die verlangen wir nur vom Gewinner, und dann separat.
+- **Kontingente.** Zehn Abgaben pro Tag und Teamname, 500 Abgaben pro Tag für den ganzen
+  Wettbewerb. Eine abgelehnte Abgabe zählt gegen deine zehn — außer wir lehnen sie aus einem Grund
+  ab, der bei uns liegt. Der Tag ist der Berliner Tag; die Zeiten auf der Bestenliste sind UTC.
+- **Wie viele von dir wir behalten.** Höchstens **fünf** Abgaben je Teamname: die vier
+  bestplatzierten und die zuletzt eingereichte. Gibst du mehr ab, fallen die schlechteren weg.
+  Deine neuste bleibt immer — auch wenn sie abgelehnt wurde, damit du nachlesen kannst, woran es
+  lag.
+- **Grenzen des Wettbewerbs.** Insgesamt speichern wir höchstens 1000 Abgaben und höchstens <N> MB.
+  Ist eine der Grenzen erreicht, fallen die ältesten weg, soweit die Regel darüber es erlaubt.
+- **Wenn gar nichts mehr geht.** Ist der Platz voll und nach diesen Regeln nichts mehr zu
+  verwerfen, nimmt der Wettbewerb vorübergehend keine Abgaben mehr an und sagt das. Das liegt dann
+  **nicht an deiner Datei**; melde dich, dann räumen wir auf.
+- **Wann deine Abgabe erscheint.** Nicht sofort. Abgaben werden in Durchläufen ausgewertet; bis
+  dahin ist deine Datei angekommen, steht aber noch nicht auf der Bestenliste.
+- **Jahrgänge.** Am Ende eines Jahrgangs behalten wir die Spitze, markiert als „top of <Jahr>“. Die
+  Jahres-Spitzen bleiben dauerhaft stehen.
+- **Gewinnerprüfung.** Beim Gewinner prüfen wir einmal von Hand, ob aus dem eingereichten Code die
+  eingereichte CSV herauskommt: gleiche Labels, nicht gleiche Zahlen, mit einer vorher
+  festgelegten Toleranz. Dafür brauchen wir dann auch die Gewichte. **Diese Prüfung bestätigt die
+  Urheberschaft und ändert die Rangfolge nicht.**
+- **Was öffentlich wird.** Auf der Bestenliste: der Teamname, die Kennzahlen und der Zeitpunkt.
+  Nicht deine Vorhersagen und nicht dein Code.
+- **Was später öffentlich werden kann.** Abgaben liegen in einem privaten Depot. Wir behalten uns
+  vor, es später zu veröffentlichen — dann wären Code und Vorhersagen aller Abgaben lesbar, auch
+  älterer. <Falls das zu weit geht, hier stattdessen: Veröffentlicht würden dann nur die
+  Jahres-Spitzen.>
+
+## §13 Was dem heutigen Stand widerspricht
+
+Gefunden beim Lesen von `CLAUDE.md`, `tools/build.py`, `tools/validate.js`,
+`geomforms1/evaluate.py`, `tests/test_parity.py`, `texte/datenschutz.html` und `README.md`. **Nicht
+aufgelöst**, nur aufgeschrieben.
+
+### §13.1 Kein Skript, keine Cookies — und ein Kontingent je Nutzer (erledigt 2026-11-17)
+
+**Entschieden, Konrad, 2026-11-17: Das Kennzeichen ist der Teamname, ein Freitextfeld (§4.1).**
+Kein `localStorage`, kein Cookie. Der Widerspruch, der hier stand, ist damit weg, und zwar der
+schärfste des Entwurfs. Der Abschnitt bleibt als Nummer stehen, weil zwei Dinge von ihm übrig sind:
+
+- **`form-action 'none'` muss fallen.** Konrad will das Abschicken eines Formulars (Code, CSV und
+  Teamname). Die CSP steht inzwischen nicht mehr als Vorschlag in `TODO.md`, sondern in
+  `roles/compete/templates/compete.caddy.j2` im Server-Repo, als eine Zeile für die ganze Seite:
+  `default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none';
+  frame-ancestors 'none'`. Der Kommentar darüber sagt es selbst — „`form-action 'none'` gilt für den
+  heutigen Stand; ein Einreichdienst bräuchte es anders“. Mit dem Dienst wird daraus **mehr als ein
+  Matcher**: eine Zeile für die skriptfreien Seiten, eine für die Abgabeseite.
+- **Der Test, der das heute durchsetzt, muss genauer werden, nicht lockerer.**
+  `tests/test_build.py` verbietet in **jeder** gebauten Seite `<script`, `<style`, `style=`,
+  `<img`, `<iframe`, `<form` und `on…=`. Mit Prüfseite (§18) und Abgabeformular trifft das zwei
+  Seiten, die es brauchen — also eine eigene, engere Liste für diese zwei und die heutige für alle
+  anderen (§18.2).
+- **Skript bleibt nötig, aber nur auf zwei Seiten:** der Prüfseite (§18) und der Abgabeseite mit
+  der Pyodide-Variante (§15.2). Die Bestenliste, die
+  Startseite und die Rechtstexte bleiben skriptfrei, und `CLAUDE.md` Was beißt 5 gilt für sie
+  unverändert. Die Formulierung dort („Kein Skript, kein Inline-Style, nichts von fremden
+  Servern“) stimmt dann nicht mehr für das ganze Projekt und muss sagen, für welche Seiten sie
+  gilt (§13.4).
+
+### §13.2 Die Kontingente halten das Label-Probing nicht auf
+
+`TODO.md` Punkt 2 will das Probing eindämmen, §4 nimmt die Umgehung ausdrücklich hin. Beides
+zusammen geht nicht auf; siehe §4.6. Der Deckel von 500 am Tag reicht, um 200 Labels an einem Tag
+umzudrehen.
+
+### §13.3 „Zugriffsprotokolle werden nicht geführt“ und die Sicherung
+
+`texte/datenschutz.html` sagt diesen Satz, und `CLAUDE.md` (Was beißt 6) bindet ihn an den
+Caddy-Block der Rolle `compete`: kein `log`-Block, solange der Satz steht. Der Dienst führt kein
+Zugriffsprotokoll im Sinne von Caddy, **speichert aber** Abgaben mit Zeitstempel, Teamnamen,
+Zähler je Nutzerkennzeichen und ein Protokoll der Läufe (§6). Dazu liegt `/srv` in `restic_paths`,
+also liegt **Teilnehmercode in der Sicherung**, mit `--keep-monthly 6` bis zu ein halbes Jahr.
+
+**Am 2026-11-17 kleiner geworden** (§15.6.2): Teilnehmercode liegt **nicht** auf dem Server und
+damit nicht in `restic`. In `/srv` liegt künftig die Punktetabelle — Teamname, Commit-Hash, Zeit,
+zwei Kennzahlen, Gültigkeit, Bytes. Zu nennen bleibt GitHub als Ablage der Abgaben (§15.3), und zu
+nennen bleiben die Zähler je Teamname und das Protokoll der Läufe.
+
+Nichts davon ist ein Widerspruch im Wortsinn, aber ein Leser des heutigen Textes würde es nicht
+erwarten. `texte/datenschutz.html` braucht mit dem Dienst neue Absätze: was gespeichert wird, wie
+lange, dass Code und CSV in die Sicherung gehen, und wer sie liest. Am selben Tag wie der Dienst,
+nach der Regel aus `CLAUDE.md` (Was beißt 6) und `~/files/work/RECHTSTEXTE.md`.
+
+### §13.4 „There is no server-side code“ — die Reichweite ist jetzt geklärt
+
+`README.md` sagt: „There is no server-side code: the site is a tree of static files.“ `CLAUDE.md`
+nennt das Projekt eine „Statische Bestenliste“.
+
+**Konrad, 2026-11-17: Der Satz gilt weiter, aber nur für den Bestenlisten-Teil und für den
+Pyodide-Teil (Code → CSV).** Es gibt einen Upload über ein Formular, und gerechnet wird im
+Moderations-Interface (§15). Damit ist der Satz nicht falsch, sondern zu weit gefasst: Beide Texte
+müssen sagen, **wofür** er gilt. Dasselbe gilt für „Kein Skript“ in `CLAUDE.md` Was beißt 5 (§13.1)
+und für die CSP-Zeile der Rolle `compete`, die heute für die ganze Seite gilt. Geändert wird das mit
+dem ersten Dienst-Commit, nicht vorher.
+
+### §13.5 Die Positivliste und der Moderationspfad
+
+`tools/build.py` schreibt jede ausgelieferte Datei beim Namen, und `check_tree()` verweigert einen
+Baum, in dem eine Datei liegt, die niemand so geschrieben hat (`CLAUDE.md`, Was beißt 2). Solange
+`/mod` vom Dienst kommt (§6) und nicht aus `dist/`, bleibt das unberührt. Wer den Moderationspfad
+jemals statisch bauen will, müsste Teilnehmercode in `dist/` legen und damit die Positivliste
+entwerten — das ist der Grund, warum §6 die Entscheidung ausdrücklich festhält.
+
+### §13.6 Eine dritte Definition von „gültig“
+
+Heute gibt es zwei: `tools/validate.js` und `score_submission()`, und `tests/test_parity.py` hält
+sie an 25 Fällen gegeneinander. Weder der Dienst noch die Prüfung im Browser darf eine dritte
+werden — für den Browser heißt das: **ein Kern, zwei Schalen**, nicht eine zweite Fassung der
+Prüflogik (§18.1). Er ruft denselben Code wie der
+Evaluator; wenn er aus Laufzeitgründen eine eigene Vorprüfung braucht (Deckel, Dateianzahl), gehört
+jede ihrer Regeln als Fall in `tests/test_parity.py` — dieselbe Vorschrift, die dort schon für jede
+neue Regel steht.
+
+### §13.7 Abgabezeit, zum dritten Mal (hinfällig, 2026-11-17)
+
+§1.4 entschied: Abgabezeit ist der letzte Commit, der die Datei berührt, sonst die mtime. Der
+Widerspruch hier war, dass Abgaben aus einem Dienst nicht committet sind.
+
+**Mit dem Abgabeweg über einen Pull Request (§15) ist er hinfällig:** Abgaben landen als Commits,
+§1.4 greift unverändert, und `evaluate.py` braucht keine dritte Zeitquelle. Was bleibt, ist eine
+Feinheit und keine Lücke: Die **Autorenzeit** eines Commits kommt von der Uhr des Autors und
+entscheidet bei Gleichstand über den Rang (§1.6). Zu nehmen ist die Zeit, die auf Konrads Seite
+entsteht (§15.1). `submission_time()` liest heute `git log -1 --format=%ct`, also die Committer-Zeit
+— das ist schon die richtige, solange der PR auf Konrads Seite committet wird, und wäre die falsche,
+wenn fremde Commits unverändert übernommen werden.
+
+### §13.8 Was der Auftrag an diese Sitzung anders beschrieb
+
+Der Auftrag sagte, das Depot habe keinen einzigen Commit und `DEVELOPMENT_PLAN.md` müsse neu
+entstehen. Tatsächlich gab es beim Beginn dieser Sitzung zwei Commits (`46ea8f0`, `b8680fd`), ein
+`DEVELOPMENT_PLAN.md` mit §1.1–§1.12, ein `TODO.md`, ein `CHANGELOG.md` und vier statt drei
+Testdateien (`tests/test_i18n.py` kam hinzu). Deshalb ist §1 nicht die Architektur-Entscheidung,
+sondern bleibt „Erste Entscheidungen“, und der Entwurf des Dienstes beginnt bei §2. Fehlte
+tatsächlich nur `STATUS.md` (Playbook §5.1); die Datei existiert jetzt.
+
+Während diese Sitzung schrieb, kam `a5736a3` dazu (§1.13, Kontaktadresse bestätigt, und eine
+genauere CSP-Zeile in `TODO.md` Punkt 5). Der Entwurf §2–§15 ist danach angehängt, die
+Abschnittsnummern stoßen sich also nicht; wer parallel weiterarbeitet, hängt an §15 an.
+
+## §14 Offene Fragen: Konrads Entscheidungen
+
+Keine davon löst diese Sitzung. Entschiedenes bleibt an seiner Nummer stehen, damit Verweise
+gelten. Stand 2026-11-17, nach sieben Runden Entscheidungen: **acht ganz entschieden** (1, 6, 7,
+10, 12, 13, 14, 18), **einer im Grundsatz entschieden mit offener Einzelheit** (11) und **zehn
+offen** (2, 3, 4, 5, 8, 9, 15, 16, 17, 19).
+
+1. ~~**Nutzerkennzeichen**~~ — **entschieden: der Teamname, ein Freitextfeld** (§4.1, §13.1).
+   Daraus neu: Punkt 9.
+2. **Größe des echten Testsatzes** (§9.4, §16.4). Mit §16 ist das ein Schalter im
+   Moderations-Interface statt einer einmaligen Festlegung — aber der **erste Wert** ist zu wählen.
+   Empfehlung: ≥ 1000. Jede Änderung erzeugt `ground_truth.csv` und `sample_submission.csv` neu,
+   ändert `EXPECTED_ROWS` in `tools/validate.js` und macht alle bestehenden Abgaben ungültig; sie
+   gehört deshalb zwischen Semester, nie in einen laufenden Wettbewerb.
+3. **Die Toleranzwerte der Gewinnerprüfung** (§9.3, §9.4): 99 % / 95 % als Anteil, oder eine
+   absolute Zahl von Labels. Dazu die Zeitschranke des Nachlaufs (Vorschlag ≤ 10 min, CPU, kein
+   Netz).
+4. **Zeitzone der Kontingente** (§4.3): Europe/Berlin, wie vorgeschlagen, oder UTC für alles.
+5. **Das Tor für `/mod`** (§6): `basic_auth` im Caddy-Block, das im Server-Repo bisher nirgends
+   vorkommt, oder das Muster `hainrich2` mit dem Tor im Dienst und einem `LoadCredential`.
+6. ~~**Die Abbruchbedingung der Verwerf-Regel**~~ — **entschieden in zwei Schritten:** Schutz nur
+   mit Rang (§4.8), und ist danach nichts mehr zu verwerfen, geht die App in einen **Error-State**
+   (§4.10), statt Geschütztes zu brechen. Daraus neu: Punkt 15.
+7. ~~**Ob der Pyodide-Container je kommt**~~ — **entschieden mit Variante B** (§15.2): tragend,
+   COOP/COEP/`wasm-unsafe-eval` nur für die Abgabeseite (§10).
+8. **Ob das Label-Probing eingedämmt werden soll** (§4.6, §13.2) — und wenn ja, **jetzt billig**:
+   Mit dem Generator (§16) kostet ein Public/Private-Split nichts mehr (§16.2). Empfehlung: diesen
+   Weg, falls überhaupt.
+9. **Teamnamen ohne Passwort** (§4.1): Dass jeder unter jedem Namen abgeben kann, hinnehmen — oder
+   ein Geheimnis je Team, womit das Projekt bei einem Konto wäre, das es nicht will. Dazu die
+   Normalisierung (NFC, trimmen, `casefold`) und die erlaubten Zeichen bestätigen.
+10. ~~**Die Platzgrenze und wo gezippt wird**~~ — **ganz entschieden** (§4.7): Die 500 MB bleiben
+    bewusst so, als Not-Aus und nicht als laufende Bremse, und **nichts wird gezippt** — wir
+    verlassen uns auf Gits Speicherstrategie, die Textabgaben desselben Teams delta-komprimiert,
+    was ein Zip verhindert hätte. Gemessen wird der Bytezähler des Dienstes, nicht das Depot
+    (§15.6).
+11. **Grandfathering** (§17) — **entschieden: ja, und kein Depot je Semester.** Offen sind die
+    Einzelheiten: wann es läuft (zum Semesterende von Hand in der Moderation, wie der Seed?), was
+    „Spitze“ bei mehreren Wettbewerben heißt, und ob eine Jahres-Spitze ihren Code behält oder nur
+    ihre Zeile auf der Bestenliste.
+12. ~~**Wo das Moderations-Interface läuft / ob die Labels auf den Server müssen**~~ —
+    **entschieden: nein, die Labels bleiben, wo sie sind** (§5). Gerechnet wird in der Moderation,
+    bei Konrad.
+13. ~~**Wer den Pull Request anlegt**~~ — **entschieden: der Dienst, mit einem Schreibtoken auf ein
+    eigenes Einreichungs-Depot** (§15.5). Einen PR kann nur ein angemeldetes Konto anlegen, also
+    fiel der Weg „Teilnehmende legen ihn selbst an“ weg — und mit dem Token fällt der Pull Request
+    als Mechanismus gleich mit: Der Dienst committet auf einen eigenen Zweig. Empfehlung der
+    Sitzung für die Art der Zugangsdaten: ein **Deploy-Key** (eng von Bauart, kann keinen PR
+    anlegen, was hier kein Verlust ist), `main` per Ruleset geschützt, das Token beim **Worker**
+    und nicht beim Web-Prozess (§15.5.3). Das Depot heißt **`compete-submissions`**, vorerst
+    privat, später eventuell öffentlich (§15.5.2) — was heute schon im öffentlichen Text stehen
+    muss, weil eine Git-Geschichte sich nicht halb veröffentlichen lässt.
+14. ~~**Die Lesart von „vier plus die neuste“**~~ — **entschieden: fünf** (§4.9). Vier beste plus
+    die neuste; vier, wenn die neuste schon unter den besten ist.
+15. **Die Reserve für den Error-State** (§4.10): Vorschlag zwei Zahlen — bei 500 MB nichts Neues
+    mehr annehmen, bis 550 MB darf der Speicher noch wachsen, damit ein laufender Schreibvorgang
+    zu Ende kommt und der Halt selbst nicht am Platz scheitert.
+16. **Wo der Sampler lebt und was das Erzeugnis ist** (§16.3, §16.4): Empfehlung der Sitzung —
+    außerhalb erzeugen, nur das Erzeugnis hereinlegen (compete bleibt ML-frei, wie die
+    Playbook-Zeile es führt), der Seed ist die Herkunft, die erzeugte Datei die Wahrheit, und ein
+    Test hält für einen festen Seed den Hash fest.
+17. **Reicht das Tageskontingent als Schranke für Unbewertetes?** (§15.6.1) Weil rang-abhängiges
+    Verwerfen erst beim Bewerten passiert, kann ein Team zwischen zwei Auswertungen anhäufen. Zehn
+    am Tag je Teamname ist dann die einzige Schranke. Die Sitzung hält das für genug — zu
+    bestätigen, oder ein eigener Deckel für Unbewertetes je Team.
+18. ~~**Prüfseite jetzt oder mit der Abgabeseite?**~~ — **entschieden: jetzt, und am 2026-11-17
+    gebaut** (§18.5, §18.6). Offen bleibt daran nur noch der Server-Teil: die **zwei CSP-Matcher**
+    in der Rolle `compete`. Ohne sie blockt die ausgespielte CSP (`default-src 'none'`) das Skript,
+    und die Prüfseite bliebe live stumm.
+19. **Die Sprache der Prüfmeldungen** (§18.4): Im Terminal englisch (§1.8) war in Ordnung; auf einer
+    deutschen Prüfseite sind es sichtbare Texte und gehören damit nach `STRINGS`, je Sprache. Also
+    übersetzen — dann fährt `tests/test_parity.py` beide Sprachen — oder englisch lassen und es auf
+    der Seite sagen.
+
+## §15 Abgabeweg: Formular, eigenes Depot, und wo gerechnet wird
+
+**Konrad, 2026-11-17.** Drei Sätze, die den Entwurf an mehreren Stellen umstellen:
+
+1. Es gibt ein **Formular**, über das Teamname, Code und CSV hochgeladen werden.
+2. Der Upload geht **über einen GitHub-Pull-Request**.
+3. **„Richtig gerechnet“ wird nur im Moderations-Interface.**
+
+Daraus folgt Angenehmes und ein paar Fragen, die vor dem Bauen beantwortet sein müssen.
+
+**Satz 2 ist am selben Tag überholt worden, und zwar durch seine eigene Folge:** Einen Pull Request
+kann nur ein angemeldetes GitHub-Konto anlegen. Weil Konrad kein Konto von Studierenden verlangen
+will, schreibt der Dienst selbst — mit einem hinterlegten Schreibtoken, in ein eigenes
+Einreichungs-Depot, auf einen eigenen Zweig. Der Pull Request entfällt damit als Mechanismus; was
+an ihm hing (Commit-Zeit, Depot als Ablage, Moderation als Durchsicht), bleibt. Die Begründung
+steht in §15.5, und was unten „PR-Weg“ heißt, ist ab dort der Commit des Dienstes.
+
+### §15.1 Was damit einfacher wird
+
+- **Der Abgabezeitpunkt ist wieder eine Commit-Zeit** (§1.4), und §13.7 löst sich auf: Abgaben
+  landen als Commits, also greift die Regel, die schon da ist. Eine Einschränkung bleibt — die
+  Autorenzeit eines Commits kommt von der Uhr des Autors, und sie entscheidet bei Gleichstand über
+  den Rang (§1.6). Zu nehmen ist die Zeit, die **auf Konrads Seite** entsteht (Commit-Zeit auf dem
+  Zielzweig bzw. die Zeit, zu der der Dienst den PR anlegt), nicht die Autorenzeit.
+- **Die Labels müssen vielleicht nicht auf den Server.** §5 schloss „der Server muss bewerten, also
+  müssen die Labels dorthin“ — aus dem Deckel, nicht aus der Bestenliste. Wenn das Bewerten im
+  Moderations-Interface passiert und das dort läuft, wo Konrad ist, dann bleiben die Labels, wo sie
+  heute sind, und die Risikoverschiebung aus §5 findet nicht statt. **Das hängt an einer Frage, die
+  offen ist (§15.3).**
+- **Kein eigener Speicherdienst.** Der Ablageort ist das Depot, mit Geschichte, Diff und Review.
+  Die Moderation kann ein PR-Review sein, bevor sie eine eigene Oberfläche ist (§6).
+
+### §15.2 Zwei Abgabevarianten
+
+- **A: Code, CSV und Teamname.** Die CSV entsteht bei den Teilnehmenden, wie bisher gedacht.
+- **B: Code und Teamname, die CSV entsteht in Pyodide im Browser.** Damit ist §10 **nicht mehr
+  optional**: Für Variante B ist der Pyodide-Container der Abgabeweg, und seine Kopfzeilen (COOP
+  `same-origin`, COEP `require-corp`, CSP mit `'unsafe-eval'` und `'wasm-unsafe-eval'`,
+  `worker-src 'self'` ohne `blob:`) sind nicht Vorsorge, sondern Voraussetzung — auf dieser einen
+  Seite. Die Empfehlung aus §10, die Zeilen gleich in die Rolle `compete` zu schreiben, wird damit
+  zur Notwendigkeit.
+
+Was Variante B mitbringt:
+
+- `margins.csv` und ein Manifest **entstehen von selbst** (§3), die Empfehlung wird zur Vorgabe für
+  diesen Weg.
+- Die Variante braucht die **Testbilder im Browser**. Sie müssen also ausliefert werden — was
+  ohnehin nötig ist, damit überhaupt jemand vorhersagen kann —, aber zu den ~25 MB Erstladung
+  (§10) kommen die Bilder dazu. Bei einem Testsatz von 1000 Bildern ist das die Zahl, die über die
+  Brauchbarkeit dieses Wegs entscheidet, und sie hängt an §14 Punkt 2.
+- **Kein Beweis der Urheberschaft.** Eine im Browser erzeugte CSV *sieht* aus wie das Ergebnis des
+  eingereichten Codes, ist aber clientseitig und manipulierbar. Sie macht die Gewinnerprüfung (§9)
+  billiger, weil sie eine Spur mitbringt („im Browser aus diesem Code erzeugt, Fassungen X“), aber
+  sie ersetzt sie nicht. Der Satz aus §9.3 bleibt: Der Nachlauf bestätigt die Urheberschaft und
+  ändert die Rangfolge nicht.
+- Pyodide hat **kein torch und kein tensorflow** (§10). Wer in Variante B abgibt, hängt am
+  torch-Shim über tinygrad, und der ist eine Lehr-Teilmenge. Das muss im öffentlichen Text stehen,
+  sonst baut jemand ein Modell, das dort nicht läuft.
+
+### §15.3 Fragen am Abgabeweg (zwei davon am 2026-11-17 entschieden)
+
+Sie entscheiden über Aufwand und über §5.
+
+- ~~**Wer legt den PR an?**~~ — **entschieden am 2026-11-17 (Konrad): der Dienst, mit einem
+  hinterlegten Schreibtoken, beschränkt auf das Einreichungs-Depot.** Siehe §15.5; damit entfällt
+  der Pull Request als Mechanismus gleich mit.
+- **Wo läuft das Moderations-Interface?** Auf dem Server (dann müssen die Labels dorthin, §5 gilt
+  wie geschrieben) oder lokal bei Konrad (dann gilt §5 nicht, und der Containerlauf aus §8 ist
+  keine Frage des VPS, sondern von Konrads Rechner — was die Sicherheitslage ändert, nicht
+  auflöst). Die vorbereitete Rolle `compete` kennt heute **keinen Prozess**: Sie liefert elf
+  statische Dateien aus und antwortet auf alles Unbekannte mit 404. Ein Dienst, ein
+  Moderationspfad und ein Container sind dort noch nichts — das ist der Aufwand aus §11, Zeile
+  „Rolle `compete`“, und er ist mit der vorbereiteten Rolle nicht erledigt, sondern unberührt.
+- **Wer prunet?** Verwerfen heißt bei einem Depot: einen Commit schreiben, der Dateien löscht. Das
+  braucht Schreibrecht und eine Entscheidung, ob die Geschichte mitgeht (§15.4).
+- **Geht GitHub in den Datenschutztext?** Ja, aber weniger als vorher. Mit dem Token-Weg (§15.5)
+  brauchen Teilnehmende **kein Konto bei einem Dritten** und werden auch nicht dorthin geleitet —
+  ihr Browser spricht nur mit `compete.konradvoelkel.com`. Der Satz, die Seite lade nichts von
+  fremden Servern nach, bleibt damit wahr. Gespeichert werden die Abgaben aber bei GitHub, also
+  bleibt ein Auftragsverarbeiter in den USA, und das gehört in `texte/datenschutz.html`, zusammen
+  mit der Sicherung (§13.3). `TODO.md` Punkt 1 sagt genau das.
+
+### §15.4 Der Fallstrick: eine Platzgrenze auf einem Depot
+
+`git rm` schrumpft die Geschichte nicht. Wer 1000 Einreichungen aufgenommen und 500 verworfen hat,
+hat die 500 weiter im Depot — in jedem Klon, in jeder Sicherung, und die Platzgrenze aus §4.7
+gemessen am Arbeitsbaum sagt das Gegenteil. Drei Haltungen (Sitzung):
+
+1. **Die Platzgrenze gilt für den Arbeitsbaum**, und die Geschichte wächst, bis irgendwann
+   `git gc --aggressive` oder ein Neuanfang des Depots nötig ist. Ehrlich nur, wenn es dasteht.
+2. **Abgaben kommen nicht ins Depot**, sondern in ein Verzeichnis neben ihm, und der PR trägt nur
+   die Rangliste. Dann ist der Abgabeweg kein PR mehr, sondern wieder ein Speicherdienst — und
+   §15.1 gilt nicht.
+3. **Ein eigenes Depot je Semester**, das am Ende archiviert und neu angelegt wird. Die Geschichte
+   bleibt endlich, ohne dass jemand sie umschreibt.
+
+**Entschieden am 2026-11-17 (Konrad): nicht Weg 3.** Kein Depot je Semester. An seine Stelle tritt
+das **Grandfathering** aus §17: Am Ende eines Jahrgangs überlebt die Spitze, markiert als „top of
+2026“, und die Jahres-Spitzen überleben künftige Grandfatherings.
+
+Damit gilt für die Geschichte **Weg 1**: Sie wächst, auch um Verworfenes, und irgendwann ist ein
+Repack oder ein Neuanfang nötig. Das kostet heute nichts, muss aber dastehen. Und es ist der Grund,
+warum im Depot **nicht** gezippt werden sollte (§4.7): Zwei Textabgaben desselben Teams
+delta-komprimiert Git fast auf eine, zwei Zips nicht.
+
+### §15.5 Der Token-Weg, und warum damit der Pull Request wegfällt
+
+**Konrad, 2026-11-17**, auf die Frage, ob man für einen Pull Request ein GitHub-Konto braucht.
+
+**Antwort: ja.** Einen Pull Request kann nur ein angemeldetes Konto anlegen; anonyme Pull Requests
+gibt es bei GitHub nicht. Bei einem **privaten** Depot kommt dazu, dass Außenstehende es nicht
+einmal sehen, geschweige denn forken können — sie bräuchten erst eine Einladung. Für einen Kurs
+heißt das: jede und jeder ein GitHub-Konto, und Konrad verwaltet die Einladungen. Das ist der Weg,
+den Konrad verworfen hat, zu Recht.
+
+**Entschieden: Der Dienst hält ein Schreibtoken, beschränkt auf das Einreichungs-Depot.** Konrad
+ausdrücklich: „es darf auf jeden Fall ein Schreibtoken im Server rumliegen, das kann ja restricted
+auf das Einreichungs-Repo sein.“
+
+**Daraus folgt sofort: Der Pull Request fällt weg.** Ein PR ist der Weg, eine Änderung von außen
+zur Durchsicht vorzulegen. Wenn der Dienst selbst schreibt, gibt es niemanden von außen und nichts
+vorzulegen — die Durchsicht ist das Moderations-Interface (§6), nicht ein PR-Review. Der Dienst
+**committet** also, und zwar auf einen eigenen Zweig. Was §15.1 bringt (Abgabezeit ist eine
+Commit-Zeit, §13.7 hinfällig), gilt dabei unverändert und sogar sauberer: Die Committer-Zeit setzt
+der Dienst, sie kommt also von Konrads Seite und nicht von der Uhr eines Fremden.
+
+### §15.5.1 Welche Art von Zugangsdaten
+
+Drei kommen in Frage, von eng nach weit:
+
+| | Umfang | Kann committen | Kann einen PR anlegen |
+|---|---|---|---|
+| **Deploy-Key** (SSH, je Depot) | genau **ein** Depot, von Bauart | ja | **nein** (nur Git, keine API) |
+| **Fine-grained Token** | ausgewählte Depots, einzelne Rechte | ja | ja |
+| **GitHub App** | installiert auf ausgewählte Depots | ja | ja |
+
+**Empfehlung der Sitzung: ein Deploy-Key mit Schreibrecht auf ein eigenes Einreichungs-Depot.** Er
+ist das engste, was überhaupt pushen kann — die Beschränkung auf ein Depot ist seine Bauart und
+nicht eine Einstellung, die man falsch setzen kann. Dass er keinen Pull Request anlegen kann, ist
+nach dem Absatz oben kein Verlust, sondern erspart das Nachdenken darüber. Ein Fine-grained Token
+hängt an einem Benutzerkonto, handelt also als Konrad und läuft ab, muss also erneuert werden; eine
+GitHub App wäre die saubere Fassung mit kurzlebigen Token, hat aber mehr Teile, als dieses Projekt
+braucht.
+
+Zwei Dinge, die ein Deploy-Key **nicht** von selbst einschränkt und die deshalb dazugehören:
+
+- Er darf auf **jeden** Zweig pushen und auch mit Gewalt (`--force`), solange nichts es verbietet.
+  Also: ein eigener Zweig für Einreichungen, und `main` per Ruleset gegen Push und Force-Push
+  geschützt.
+- Er darf das Depot **lesen**. Darin dürfen also keine Geheimnisse liegen — was zutrifft, weil die
+  verborgenen Labels bei Konrad bleiben (§5, §16) und `*/data/ground_truth.csv` gitignored ist.
+
+### §15.5.2 Ein eigenes Einreichungs-Depot
+
+Konrads Wort „Einreichungs-Repo“ ist mehr als eine Benennung, und diese Sitzung nimmt es als
+Entscheidung: **Einreichungen gehen nicht in `konradvoelkel/compete`, sondern in ein eigenes
+Depot.** Das ist gleich dreifach gut:
+
+- Der Schreibschlüssel kommt an den **Code** nicht heran. Fällt der Server, ist der Schaden auf
+  Abgabedaten begrenzt.
+- Die Geschichte, die unbegrenzt wächst (§15.4, §17), wächst in einem Depot, das man **unabhängig**
+  repacken oder archivieren kann, ohne die Geschichte des Codes anzufassen. Damit ist ein Stück des
+  Vorteils zurück, den das verworfene „Depot je Semester“ gehabt hätte — ohne es je Semester zu tun.
+- `konradvoelkel/compete` bleibt, was die Playbook-Zeile von ihm sagt: Code, elf gebaute Dateien,
+  kein ML und keine Abgaben.
+
+**Entschieden, Konrad, 2026-11-17: Das Depot heißt `compete-submissions` und bleibt vorerst
+privat; später eventuell öffentlich.**
+
+Das „später eventuell öffentlich“ ist kein Nachsatz, sondern eine Vorgabe für heute, denn eine
+Git-Geschichte kann man nicht halb veröffentlichen. Was je in dieses Depot committet wird, wird im
+Fall der Veröffentlichung lesbar — **auch das, was längst verworfen ist** (§15.4: `git rm`
+schrumpft die Geschichte nicht). Drei Folgen, alle billig, wenn sie von Anfang an gelten:
+
+- **Der öffentliche Text muss es von Anfang an sagen** (§12). Abgaben später zu veröffentlichen,
+  die unter der Erwartung „wird nicht veröffentlicht“ eingereicht wurden, wäre ein neuer Zweck für
+  Daten, die für einen anderen erhoben wurden. Wer es vorher sagt, hat das Problem nicht. Die
+  mildere Fassung, falls das zu weit geht: nur die Jahres-Spitzen veröffentlichen (§17) — die sind
+  ohnehin die einzigen, die bleiben, und ihre Urheberschaft ist geprüft (§9).
+- **Das neue Depot braucht seine eigene `.gitignore`.** Die von `konradvoelkel/compete` gilt dort
+  nicht, und das Gate in `tools/build.py` schützt `dist/`, nicht ein fremdes Depot.
+  `ground_truth.csv` darf dort nie landen — heute kein Problem, weil die Labels bei Konrad bleiben
+  (§5, §16), aber genau deshalb muss der Eintrag da sein, bevor jemand auf die Idee kommt, zum
+  Bewerten „kurz“ eine Kopie hineinzulegen.
+- **Teamnamen sind schon öffentlich** (Bestenliste), hier ändert sich nichts. Der Unterschied
+  betrifft Code und Vorhersagen.
+
+### §15.5.3 Wo das Token liegt und wer es anfassen darf
+
+Hier gibt es ein Vorbild im eigenen Server-Repo, und es ist genau der richtige Zuschnitt
+(nachgesehen am 2026-11-17 in `roles/hainrich2/templates/`):
+
+- **`hainrich2-web.service.j2`** hat `IPAddressDeny=any` mit `IPAddressAllow=localhost`, denn „der
+  Web-Prozess redet nur mit Caddy“ — und der Kommentar sagt weiter, er habe **keinen API-Key**, „so
+  käme er auch mit einem nicht nach außen“. Zwei Riegel, nicht einer.
+- **`hainrich2-worker.service.j2`** hat **kein** `IPAddressDeny`, „er muss nach außen
+  (api.anthropic.com)“, und er ist der, der `LoadCredential=anthropic` hält.
+
+**Also für compete:** Der Web-Prozess nimmt die Formulare an, ist damit die Fläche nach außen — und
+bekommt **kein Token und kein Netz** (`IPAddressDeny=any`, `IPAddressAllow=localhost`). Das Pushen
+macht ein **oneshot-Worker** an der `.path`-Einheit (§8.1), der das Token per `LoadCredential`
+bekommt und als einziger nach `github.com` darf. Wer den Web-Prozess übernimmt, hat damit weder den
+Schlüssel noch einen Weg hinaus.
+
+Dazu die Hygiene, die aus dem Server-Repo ohnehin gilt: Das Geheimnis steht in
+`ansible/host_vars/server/vault.yml`, liegt auf der Maschine als Datei mit `0600` unter
+`/etc/compete/`, kommt über `LoadCredential` in die Einheit, steht nie im Arbeitsbaum und nie in
+einer Protokollzeile. Erneuern gehört in den Betriebsablauf, auch bei einem Deploy-Key (dann als
+Austausch des Schlüssels).
+
+**Was damit der Aufwand aus §11 wird:** Die Zeile „Rolle `compete`“ wächst um den Worker mit
+Netzausnahme und das Geheimnis — eine halbe bis ein Tag mehr, und es ist der Teil, der Konrads
+Zustimmung für jeden echten Lauf braucht.
+
+### §15.5.4 Der Weg von Hand bleibt als Rückfall
+
+Falls das Token doch nicht sein soll: Dann ist der Abgabeweg eine Datei, die bei Konrad ankommt,
+und er committet sie von Hand — das ist `TODO.md` Punkt 1, Weg eins („von Hand am Laptop, geht
+heute“). Der Dienst entfällt damit, die Kontingente und das Verwerfen aus §4 entfallen mit ihm, und
+übrig bleibt die Seite, die es heute schon gibt. Das ist kein kleinerer Dienst, sondern keiner;
+es gehört hierher, damit die Alternative benannt ist und nicht als Zwischenstufe missverstanden
+wird.
+
+### §15.6 Was im Depot liegt und was auf dem Server
+
+**Konrad, 2026-11-17:** Im Abgabe-Depot liegen Code und `submission.csv`; auf dem Server braucht es
+nur den Punktwert je Teamname und Commit-Hash. Nichts gezippt.
+
+**Im Kern richtig, mit vier Zusätzen.** Der Commit-Hash als Schlüssel ist gut gewählt: Er benennt
+genau die Bytes, die bewertet wurden. Wird je umgeschrieben oder mit Gewalt gepusht, passt der Hash
+nicht mehr, und das fällt auf statt durchzurutschen. Dazu gehört die Konvention: **ein Commit je
+Einreichung**, sonst benennt der Hash keine Einreichung.
+
+Was in der Tabelle neben Teamname und Hash stehen muss:
+
+1. **Zwei Kennzahlen, nicht eine.** Die Rangfolge ist Accuracy, dann Macro-F1, dann die frühere
+   Abgabe (§1.6). Mit nur einem Punktwert ist der zweite Schlüssel weg und Gleichstände werden
+   anders aufgelöst als angekündigt.
+2. **Der Abgabezeitpunkt.** Er ist der dritte Rangschlüssel und entscheidet, welche Einreichung die
+   „neuste“ ist (§4.9). Ableitbar wäre er aus dem Commit — aber nur mit dem Depot in der Hand, und
+   das hat der Server nach dieser Aufteilung gerade nicht. Der Dienst **setzt** die Zeit, wenn er
+   committet (§15.5), also schreibt er sie mit.
+3. **Gültig oder nicht, und bei ungültig die Begründung.** Die Seite zeigt „Abgelehnte Abgaben“ mit
+   Grund, und §4.9 behält die neuste auch dann. Gespeichert werden die `Problem`-Schlüssel samt
+   Zahlen, nicht die Datei — ein paar Byte, und `Problem(key, params)` ist genau dafür gebaut, weil
+   es in jeder Sprache ausgegeben werden kann (§6, §4.4).
+4. **Die Bytezahl der Einreichung.** Sie ist, was der Dienst für die Grenze aus §4.7 mitzählt, und
+   sie ist die einzige der vier Angaben, die mit dem Bewerten nichts zu tun hat.
+
+Damit ist die Tabelle je Einreichung etwa: Teamname, Commit-Hash, Zeit (UTC), Accuracy, Macro-F1,
+gültig, Problem-Schlüssel, Bytes. Das sind Größenordnungen von hundert Byte je Zeile, bei 1000
+Einreichungen also ein Nichts — die Tabelle ist kein Speicherthema.
+
+### §15.6.1 Die Folge, die etwas verschiebt: geprunt wird beim Bewerten
+
+**Der Server hat keine Labels** (§5, §16) und kann deshalb nichts bewerten. Also kann er auch die
+Regeln nicht anwenden, die einen Rang brauchen: den Deckel von fünf je Team (§4.9) und „die beste
+je Team“ (§4.4). Die Aufteilung trennt damit zwei Dinge, die bisher in einem Satz standen:
+
+- **Der Server** macht, was ohne Labels geht: Format prüfen (die Test-IDs sind öffentlich, dafür
+  braucht er die Labels nicht, §2), die Kontingente zählen (10 am Tag je Teamname, 500 am Tag),
+  die Zählgrenze und die Bytegrenze führen, committen, die Seite ausliefern und den Error-State
+  zeigen.
+- **Die Moderation** bewertet, schreibt die Tabelle und **verwirft**. Rang-abhängiges Verwerfen
+  passiert also bei Konrad, nicht beim Eingang.
+
+Daraus folgt eine Eigenschaft, die man sehen will, bevor sie auffällt: **Die Bestenliste hinkt dem
+Eingang nach.** Eine Einreichung liegt im Depot, unbewertet, bis Konrad auswertet; bis dahin steht
+sie nicht auf der Liste und zählt für den Deckel je Team nicht. Für einen Kurs ist das in Ordnung,
+wenn es dasteht (§12).
+
+**Und es ist zugleich die wirksamste Bremse gegen das Label-Probing** (§4.6, §13.2), ohne dass
+jemand sie dafür gebaut hat: Probing braucht Rückmeldung je Versuch. Kommt die Rückmeldung nur,
+wenn Konrad auswertet, ist das Orakel so langsam wie seine Hand. Das ersetzt den
+Public/Private-Split aus §16.2 nicht als Zusage, nimmt ihm aber die Dringlichkeit.
+
+Was der Server **zwischen** zwei Auswertungen braucht, damit die Grenzen trotzdem halten: eine Zahl
+für unbewertete Einreichungen je Team (sonst kann ein Team zwischen zwei Auswertungen beliebig viele
+anhäufen, jede unter dem Deckel von fünf, weil keine einen Rang hat). Vorschlag der Sitzung: Die
+Kontingente aus §4 tun das schon — zehn am Tag je Teamname ist genau diese Schranke. **Zu
+bestätigen (Konrad), §14 Punkt 17.**
+
+### §15.6.2 Was dadurch wegfällt
+
+Diese Aufteilung streicht Arbeit und Risiko, und das sollte dastehen, weil es den Aufwand aus §11
+ändert:
+
+- **Teilnehmercode liegt nie auf dem Server.** Er geht durch den Dienst hindurch in das Depot und
+  bleibt nicht liegen. Damit:
+  - **§13.3 wird kleiner.** `/srv` steht in `restic_paths`, aber dort liegt künftig nur die
+    Punktetabelle, nicht fremder Code. Der Datenschutztext muss GitHub als Ablage nennen (§15.3),
+    nicht mehr die eigene Sicherung als Ort fremden Codes.
+  - **§6 und §7 laufen bei Konrad.** Code lesen und der statische Prüfer brauchen den Code, und der
+    ist dort, wo bewertet wird. Die Gefahr, die `innerHTML` in einer Moderationsoberfläche wäre,
+    bleibt dieselbe — aber sie trifft Konrads Browser, nicht eine öffentliche Seite.
+  - **§8 verliert seinen schärfsten Satz.** „Fremder Python auf Konrads VPS“ steht nicht mehr zur
+    Debatte: Der VPS hat den Python nicht. Übrig bleibt „fremder Python auf Konrads Rechner“, und
+    dafür gilt §8.2 unverändert — rootless podman, `--network=none`, Deckel, Gegenproben. Nur ist
+    es keine Frage der Rolle `compete` mehr.
+- **Der Dienst braucht keinen Speicher für Abgaben**, nur eine kleine Tabelle und die Schlange für
+  den Worker (§15.5.3). `ReadWritePaths` in der systemd-Einheit wird entsprechend klein.
+
+## §16 Die verborgenen Labels werden erzeugt, nicht gelagert
+
+**Konrad, 2026-11-17.** Die Verteilung ist bekannt — es gibt einen Dreiecks- und einen
+Quadrate-Sampler —, also sind die Labels leicht zu erzeugen. **Geheim ist nur der Seed**, mit dem
+der Testsatz gezogen wurde. Den ändert Konrad von Semester zu Semester von Hand im
+Moderations-Interface, und dort ändert er bei Bedarf auch die **Größe** des Test- bzw.
+Validierungssatzes.
+
+Nachgesehen: Der Sampler ist `devnotes/formen.py` im EiDL-Skript
+(`/home/konrad/Sciebo/hhu/eidl-26/eidl-skript`). Reines NumPy, kein torch, 32×32 Graustufen; eine
+`ShapeConfig` hält alles, was die Verteilung festlegt; gerendert wird über die vorzeichenbehaftete
+Distanzfunktion des Polygons; die Klassen kommen 50:50 und in zufälliger Reihenfolge;
+`DREIECK, QUADRAT = 0, 1`. Das passt zu `ALIASES = {"0": "triangle", "1": "square"}` in
+`evaluate.py`.
+
+### §16.1 Was der Seed schützt und was nicht
+
+**Der Seed schützt den billigen Weg, nicht den offensichtlichen.** Die Testbilder müssen
+veröffentlicht werden, sonst kann niemand vorhersagen — und ein Dreieck sieht aus wie ein Dreieck.
+Wer die Labels will, schaut hin: von Hand bei 200 Bildern in einer Stunde, mit irgendeinem
+Standardmodell in einer Minute. Der geheime Seed verhindert nur, den Satz **mit Labels direkt neu
+zu ziehen**, ohne überhaupt ein Bild anzusehen.
+
+Das ist für eine Lehrveranstaltung in Ordnung, aber es muss dastehen, damit später niemand glaubt,
+die Labels seien geschützt. Was die Rangfolge wirklich verteidigt, ist nicht die Geheimhaltung,
+sondern die Gewinnerprüfung (§9): Dort muss aus dem eingereichten Code die eingereichte CSV
+herauskommen. Wer die Bilder von Hand labelt, hat keinen Code, der das erklärt.
+
+### §16.2 Die Gelegenheit, die der Generator eröffnet
+
+**Damit wird die eine echte Antwort auf das Label-Probing billig** (§4.6, §13.2, §14 Punkt 8): Ein
+Generator kann beliebig viele Bilder liefern. Also kostet es nichts,
+
+- einen **öffentlichen, gelabelten** Trainings- und Validierungssatz mitzugeben (Studierende
+  brauchen ihn ohnehin, und er muss nicht knapp sein), und
+- den **geheimen** Testsatz in einen öffentlich bewerteten und einen zurückgehaltenen Teil zu
+  schneiden (Public/Private-Split), sodass die Zahl auf der Bestenliste nicht mehr die Zahl ist,
+  die am Ende zählt.
+
+Bisher war der Split teuer, weil er den knappen Testsatz halbiert hätte. Mit dem Generator ist er
+eine Zeile. **Empfehlung der Sitzung:** diesen Weg nehmen, wenn das Probing überhaupt eingedämmt
+werden soll — er ist der einzige, der nicht an einer Identität hängt, die das Projekt nicht hat.
+
+### §16.3 Der Fallstrick: ein Seed ist ein Rezept, eine Datei ist die Wahrheit
+
+**Das ist der Punkt, an dem diese Entscheidung teuer werden kann.** Heute ist
+`ground_truth.csv` eine Datei: unveränderlich, und was einmal bewertet wurde, bleibt bewertet. Ein
+Seed ist dagegen eine **Anleitung**, und sie ist nur so stabil wie ihre Umsetzung:
+
+- Jedes Feld von `ShapeConfig` ändert den ganzen Strom. Der Sampler weiß das von sich selbst — sein
+  Docstring sagt, wer an der Verteilung etwas ändert, ändert damit auch die Abbildung im Skript und
+  eine Messung, „beide neu erzeugen“.
+- Er zieht **mit Verwerfen** („was nirgends hineinpasst, wird neu gezogen“, bei dieser
+  Konfiguration 4,4 %). Wie viele Zufallszahlen verbraucht werden, hängt also von der
+  Konfiguration ab; eine kleine Änderung verschiebt alles danach.
+- NumPy garantiert den Bitstrom eines Bitgenerators, aber nicht, dass jede Methode darauf über alle
+  Fassungen denselben Strom liefert — und der Sampler ist mehr als eine Methode.
+
+Geht eines davon unbemerkt kaputt, verschiebt sich die Bestenliste **rückwirkend**, ohne dass
+jemand etwas geändert zu haben glaubt. Deshalb:
+
+**Empfehlung der Sitzung: Der Seed ist die Herkunft, die erzeugte Datei ist die Wahrheit.** Einmal
+erzeugen, `ground_truth.csv` und die Bilder als Erzeugnis ablegen, den Seed und die
+`ShapeConfig` daneben protokollieren, und einen Test, der für einen festen Seed den Hash des
+erzeugten Satzes festhält. Genau dieses Muster hat `tools/placeholder_data.py` schon: ein fester
+Seed, und die Datei wird nie überschrieben, weil sie nicht wiederherstellbar ist. Dieselbe Lehre
+steht in der Nachbarsitzung zum Tar in `futurecoder` — fünf Läufe, ein fester Hash, und erst dann
+ist „reproduzierbar“ eine Messung.
+
+### §16.4 Was daran hängt
+
+- **Kein ML in diesem Depot.** Die Playbook-Zeile zu compete (§7 dort) nennt „**kein ML im Repo**“
+  als Eigenschaft. `formen.py` hierher zu holen würde das aufgeben, und der Sampler lebt außerdem
+  in einem anderen Depot, müsste also gepinnt werden. **Empfehlung:** außerhalb erzeugen, nur das
+  Erzeugnis hereinlegen — Bilder öffentlich, Labels gitignored wie heute. Dann bleibt compete
+  ML-frei und der Build braucht nur, was er heute braucht.
+- **Die Größe im Moderations-Interface zu ändern, berührt drei Dateien.** `ground_truth.csv`,
+  `sample_submission.csv` und `EXPECTED_ROWS` in `tools/validate.js` — ein Test hält sie
+  zusammen. Ein Schalter in der Oberfläche muss deshalb Erzeugen, Bauen und Ausliefern auslösen,
+  sonst erzählt der Validator den Studierenden eine falsche Zeilenzahl. Und weil sich mit N auch
+  die IDs ändern, sind danach **alle** bestehenden Abgaben ungültig: N ändert sich zwischen
+  Semestern, nie während eines Wettbewerbs.
+- **Die Klassenzuordnung steht an drei Stellen**: `DREIECK, QUADRAT = 0, 1` in `formen.py`,
+  `ALIASES` in `evaluate.py`, `ALIASES` in `validate.js`. Dreht der Sampler je um, kippt die
+  Bestenliste still. Ein Test, der die Zuordnung am Erzeugnis prüft, kostet wenig.
+
+## §17 Grandfathering statt Depot je Semester
+
+**Konrad, 2026-11-17.** Ein Depot je Semester (§15.4, Weg 3) will er nicht. Statt dessen, später:
+**Grandfathering** — am Ende eines Jahrgangs überlebt nur die Spitzen-Einreichung, markiert als
+„top of 2026“, und in Zukunft überleben genau diese Jahres-Spitzen das Grandfathering.
+
+Das ist ein dritter Auslöser zum Verwerfen, neben Anzahl (§4) und Platz (§4.7), und der erste, der
+an der **Zeit** hängt statt an einer Grenze. Er terminiert von selbst: Die Menge des dauerhaft
+Geschützten wächst um etwa einen Eintrag je Jahr.
+
+Was dazugehört:
+
+- **Die Bestenliste bekommt einen Jahrgang.** „top of 2026“ ist sichtbarer Text, also `STRINGS`,
+  je Sprache (`CLAUDE.md`, Was beißt 7). Ob die Jahres-Spitzen in derselben Tabelle stehen oder in
+  einer eigenen darunter („Bestenliste“ und „Ruhmeshalle“), ist eine Gestaltungsfrage und offen.
+- **Die Spitze ist genau die Einreichung, die die Gewinnerprüfung durchlaufen hat** (§9). Ihr Code
+  ist damit der einzige im Depot, von dem jemand nachgesehen hat, dass er die CSV erklärt — ein
+  guter Grund, gerade ihn zu behalten.
+- **Mit Weg 3 abgelehnt ist auch dessen Vorteil:** Die Git-Geschichte bleibt nicht endlich. Was per
+  Pull Request hereinkam, steht weiter drin, auch wenn es verworfen ist (§15.4). Das ist dann Weg 1
+  dort — die Geschichte wächst, und irgendwann ist ein Repack oder ein Neuanfang nötig. Es kostet
+  heute nichts und sollte dastehen, statt später zu überraschen. Die Entscheidung gegen das
+  Zippen im Depot (§4.7) hängt daran.
+- **Offen:** wann das Grandfathering läuft (zum Semesterende von Hand in der Moderation, wie der
+  Seed?), was „Spitze“ bei mehreren Wettbewerben heißt (je Wettbewerb eine), und ob eine
+  Jahres-Spitze auch ihren Code behält oder nur ihre Zeile. **§14 Punkt 11.**
+
+## §18 Validierung im Browser
+
+**Konrad, 2026-11-17**, nach dem Lesen der Vorschauseite: Dort steht „Prüfe deine Datei lokal
+(Node.js ≥ 16, ohne Installation): `node validate.js deinname.csv --sample sample_submission.csv`“
+— gedacht war aber eine Prüfung **im Browser**, clientseitig.
+
+**Das geht, es ist der bessere Ort, und es ist weniger Arbeit als es aussieht.** Der Grund, warum es
+heute nicht so ist, ist Reihenfolge und nicht Absicht: Die Seite hatte kein Skript, also musste die
+Prüfung in ein Terminal. Mit dem Formular und der Pyodide-Variante bekommt die Abgabeseite ohnehin
+Skript (§13.1, §15.2), und damit fällt der Grund weg.
+
+Was es bringt:
+
+- **Kein Node mehr nötig.** „Node.js ≥ 16, ohne Installation“ ist für jemanden mit Node schon
+  installiert wahr und für alle anderen eine Hürde vor der ersten Abgabe. Das ist die Reibung, die
+  Konrad gesehen hat.
+- **Es verlässt den Rechner nicht.** `<input type="file">` plus `File.text()` liest die Datei im
+  Browser; es wird nichts hochgeladen, um sie zu prüfen. Für den Datenschutztext ist das eine
+  Zeile, die man gern schreibt.
+- **Es spart Kontingent.** Wer vor dem Abschicken prüft, verbraucht keine seiner zehn Abgaben für
+  eine Datei mit falschen Spalten (§4.2).
+
+### §18.1 Ein Kern, zwei Schalen — und ausdrücklich keine zweite Fassung
+
+**Die Gefahr an dieser Stelle ist §13.6:** eine zweite Prüfung im Browser wäre eine **dritte**
+Definition von „gültig“, neben `validate.js` und `score_submission()`. Dann hätte das Projekt drei,
+und `tests/test_parity.py` hielte nur zwei davon gegeneinander.
+
+Also: **ein Kern, zwei Schalen.** Die Prüflogik (CSV zerlegen, Kopfzeile, Zeilen, IDs, Labels) wird
+einmal geschrieben und von beiden Seiten aufgerufen — vom CLI und von der Seite. Kein Bundler, kein
+Bauschritt für JavaScript; das Depot hat heute keinen und soll keinen bekommen.
+
+Vorschlag der Sitzung, in der Reihenfolge der Eingriffstiefe:
+
+- **`tools/validate.js` bleibt eine Datei und eine Adresse.** Sie wird so umgebaut, dass ihr Kern
+  auch im Browser läuft: Die Prüffunktionen bekommen Text und IDs als Argumente und geben
+  `{errors, warnings}` zurück, statt `fs` zu lesen und auf `console` zu schreiben. Am Ende der
+  Datei steht eine Weiche — unter Node läuft die Kommandozeile wie heute, im Browser wird der Kern
+  als globale Funktion bereitgestellt. Das erhält `node validate.js …` wörtlich, erhält den
+  Download-Link, den die Seite schon ausliefert, und erhält `tests/test_parity.py` unverändert,
+  weil der Test über das CLI geht.
+- **Eine kleine Klebeschicht** als eigene Datei (etwa `web/pruefen.js`): Datei aus dem Eingabefeld
+  lesen, Kern aufrufen, Meldungen in die Seite schreiben. Sie gehört in die Positivliste in
+  `tools/build.py` **und** in `EXPECTED_FILES` in `tests/test_build.py` (`CLAUDE.md`, Was beißt 2).
+- **Die Test-IDs holt die Seite** aus `/<slug>/data/sample_submission.csv`, derselben Datei, die
+  `check_public_sample()` bewacht. Sie dort zu holen statt in die Seite zu backen, vermeidet eine
+  zweite Kopie der ID-Liste — und das ist genau die Art Kopie, die später auseinanderläuft.
+
+**Zwei Fallstricke, die beim Umbau auffallen werden:**
+
+1. **`errors` und `warnings` sind heute Modulzustand.** Für einen einmaligen CLI-Lauf ist das
+   richtig; im Browser prüft dieselbe Seite mehrmals, und die Meldungen des vorigen Durchgangs
+   stünden noch da. Der Kern muss je Aufruf frische Listen zurückgeben.
+2. **Die Farben und `process.exit` gehören in die Schale**, nicht in den Kern. `useColor` liest
+   `process.stdout.isTTY`, das es im Browser nicht gibt.
+
+### §18.2 Was sich an CSP und Test ändern muss
+
+Das ist der Teil, der Geld kostet, und er ist seit heute Mittag teurer als vorher, weil die Seite
+schon läuft (§10).
+
+- **Die ausgespielte CSP erlaubt kein Skript.** In
+  `roles/compete/templates/compete.caddy.j2` steht `default-src 'none'; style-src 'self'; img-src
+  'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`. Die Prüfseite braucht
+  `script-src 'self'` und `connect-src 'self'` (für das Holen der Beispielabgabe), die Abgabeseite
+  später zusätzlich `form-action`. Also **zwei Matcher in der Rolle**: die enge Zeile für alle
+  skriptfreien Seiten, eine zweite für die Prüf- und Abgabeseite. Nicht eine aufgeweichte Zeile für
+  alles — das wäre der stille Verlust der Zusage, die heute für die ganze Seite gilt.
+- **`tests/test_build.py` verbietet Skript in *jeder* gebauten Seite.** Die Zeile prüft auf
+  `<script`, `<style`, `style=`, `<img`, `<iframe`, `<form` und `on…=` und ist genau das Gate aus
+  Playbook §3.6, das die CSP durchsetzt statt sie zu behaupten. Sie wird **nicht gelockert, sondern
+  genauer**: Für jede Seite außer der Prüf- und Abgabeseite gilt sie wie heute; für diese beiden
+  gilt eine eigene Liste (Skript nur als `src` auf eigene Dateien, kein Inline-Skript, kein
+  `on…=`-Attribut, kein Inline-Style). Ein Test, der „irgendwo darf Skript sein“ sagt, ist kein
+  Test mehr.
+- **`tests/test_evaluate.py`** prüft, dass der Teamname auf der Wettbewerbsseite escaped ist, indem
+  es feststellt, dass dort kein `<script` vorkommt („The page has no script and no image of its
+  own“). Für die Wettbewerbsseite bleibt das wahr. Käme je ein Teamname auf die Prüf- oder
+  Abgabeseite, bräuchte dieser Test dort eine andere Formulierung.
+
+### §18.3 Was es nicht ändert
+
+- **Die Prüfung im Browser ist weiter nicht vertrauenswürdig** (§2). Sie ist eine Lesehilfe. Der
+  Dienst prüft beim Annehmen, `score_submission()` prüft beim Bewerten. Dass der Browser denselben
+  Kern benutzt, macht ihn nicht zur Instanz — er läuft auf einem fremden Rechner.
+- **Der Validator darf strenger sein, nie lockerer** (§2). Mit einem Kern für beide Schalen ist das
+  leichter zu halten als heute, nicht schwerer.
+- **Das CLI bleibt.** Es ist das, was `tests/test_parity.py` fährt, und es ist der Weg für die, die
+  lieber ein Terminal benutzen. Die Seite nennt künftig die Browser-Prüfung zuerst und das CLI
+  daneben.
+
+### §18.4 Die Sprache der Meldungen wird dringender
+
+§1.8 entschied: Die Meldungen des Validators sind englisch, und die deutsche Seite sagt das. In
+einem Terminal ist das in Ordnung. **Auf einer deutschen Seite ist es etwas anderes** — dort sind
+die Meldungen sichtbarer Text, und sichtbarer Text gehört nach `STRINGS`, je Sprache (`CLAUDE.md`,
+Was beißt 7). `TODO.md` führt „Deutsche Meldungen im Validator“ schon als Möglichkeit; mit der
+Prüfung im Browser wird daraus eine Frage, die mit der Prüfseite beantwortet sein will. Der
+Paritätstest müsste dann beide Sprachen fahren. **Offen (Konrad), §14 Punkt 19.**
+
+### §18.5 Jetzt oder mit der Abgabeseite — entschieden: jetzt, und gebaut
+
+**Konrad, 2026-11-17: jetzt.** Gebaut am selben Tag; was dabei entstanden ist, steht in
+`CHANGELOG.md`. Der Umbau aus §18.1 ist gemacht, die Prüfseite gibt es in beiden Sprachen, und die
+Tests aus §18.2 sind enger statt lockerer.
+
+**Was dabei noch nicht getan ist, und ohne das die Seite live nicht funktioniert:** Die
+ausgespielte CSP der Rolle `compete` ist `default-src 'none'` ohne `script-src`. Ein Browser
+blockt dort jedes Skript, die Prüfseite bliebe also stumm. **Erst die zwei Matcher in der Rolle,
+dann ausliefern** — beides im Server-Repo, beides mit Konrads Zustimmung. Bis dahin ist die
+Prüfseite nur lokal gegen `dist/` zu sehen.
+
+Die zwei Wege, die zur Wahl standen:
+
+- **Jetzt**, als eigene kleine Prüfseite auf der laufenden Vorschau. Kostet den Umbau aus §18.1,
+  die zwei CSP-Matcher und den genaueren Test — und nimmt die Node-Hürde weg, bevor die erste
+  Abgabe kommt. Die Rollenänderung ist dann schon getan, wenn die Abgabeseite kommt.
+- **Mit der Abgabeseite**, als ein Stück. Weniger Deploys, aber die Seite sagt bis dahin
+  „Node.js ≥ 16“ — also das, was Konrad gerade als falsch gelesen hat.
+
+Gewählt wurde der erste. Die Vorschau trägt `noindex` und hat keine Nutzer, der Rollen-Eingriff
+ist derselbe, der später sowieso kommt, und die Prüfseite ist für sich nützlich, auch ohne Dienst —
+sie ist der einzige Teil des ganzen Entwurfs, der ohne Server, ohne Token und ohne Labels auskommt.
+
+### §18.6 Wie sie gebaut wurde (2026-11-17)
+
+Entscheidungen, die beim Bauen fielen; Sitzung, soweit nicht anders vermerkt.
+
+- **Die Prüfseite gehört einem Wettbewerb**, nicht der Seite als Ganzes: Sie prüft gegen *dessen*
+  Test-IDs. Adresse ist deshalb eine Ebene unter der Wettbewerbsseite — `/<slug>/check/` und
+  `/<slug>/<lang>/check/` (`check_paths()` in `tools/sitelib.py`). Ein Wettbewerb mit nur einer
+  Sprache bekommt genau eine Prüfseite; `tests/test_i18n.py` prüft das mit.
+- **Der Link aus der Aufgabenbeschreibung ist relativ** (`href="check/"`). Derselbe Literal ergibt
+  von `/geomforms1/` aus `/geomforms1/check/` und von `/geomforms1/en/` aus `/geomforms1/en/check/`.
+  Das hält `TEXT` in beiden Sprachen wortgleich, und `tests/test_i18n.py` vergleicht die `href`s
+  beider Fassungen — mit einer absoluten Adresse wären sie verschieden.
+- **`page()` kennt jetzt `scripts=`** und weigert sich, etwas anderes als einen eigenen absoluten
+  Pfad einzubauen. Inline-Skript gibt es nicht und kann es nicht geben.
+- **Jedes Wort der Prüfseite kommt aus `STRINGS`** und wird dem Skript als `data-*`-Attribut
+  übergeben; `web/check.js` enthält keinen sichtbaren Text. Ein Test hält das fest, indem er jeden
+  Katalogtext über zwölf Zeichen im Skript verbietet.
+- **Keine `innerHTML`.** Dateiname und Prüfmeldungen sind fremde Eingaben; das Skript baut Knoten
+  und setzt `textContent` (Playbook, bb `743f986`, hai `80b30ce`/`08cc6bf`).
+- **Gefunden und behoben beim Messen bei 375 px:** Ein Dateiname aus 80 Zeichen ohne Trennstelle
+  schob die Seite auf 707 px. `overflow-wrap: anywhere` auf den Meldungszeilen — derselbe Fehler,
+  den die Bestenliste schon einmal hatte (`CHANGELOG.md`, „Handybreite“).
+- **Der Kern ist eine dritte Fläche und bekommt eine Gegenprobe:** `tests/test_parity.py` fährt
+  jetzt dieselben 25 Fälle zweimal — einmal über das CLI, einmal über den Kern als Bibliothek — und
+  verlangt gleiche Urteile **und** gleichen Wortlaut.
+

@@ -14,10 +14,13 @@ import sitelib
 from conftest import SAMPLE, write_csv
 
 EXPECTED_FILES = [
+    "assets/check.js",
     "assets/style.css",
     "datenschutz/index.html",
     "en/index.html",
+    "geomforms1/check/index.html",
     "geomforms1/data/sample_submission.csv",
+    "geomforms1/en/check/index.html",
     "geomforms1/en/index.html",
     "geomforms1/index.html",
     "geomforms1/leaderboard.json",
@@ -26,6 +29,11 @@ EXPECTED_FILES = [
     "robots.txt",
     "tools/validate.js",
 ]
+
+# The only pages allowed to load script, and the only files they may load
+# (DEVELOPMENT_PLAN.md §18.2). Everything else on the site stays script-free.
+SCRIPTED_PAGES = ("geomforms1/check/index.html", "geomforms1/en/check/index.html")
+ALLOWED_SCRIPTS = {"/tools/validate.js", "/assets/check.js"}
 
 
 def files(tree) -> list[str]:
@@ -80,7 +88,7 @@ def test_preview_marks_every_page(tmp_path, staging_site, sources):
     out = tmp_path / "dist"
     build_module.build(out, staging_site, **sources)
     pages = [rel for rel in files(out) if rel.endswith(".html")]
-    assert len(pages) == 6
+    assert len(pages) == 8
     for rel in pages:
         text = (out / rel).read_text(encoding="utf-8")
         assert text.count(sitelib.ROBOTS_META) == 1, rel
@@ -99,14 +107,28 @@ def test_public_build_carries_no_preview_marker(tmp_path, public_site, sources):
 
 
 def test_pages_load_nothing_but_the_own_stylesheet(tmp_path, staging_site, sources):
-    """What the Caddy block's CSP will assume: no script, no inline style, no foreign origin."""
+    """What the Caddy block's CSP assumes, page by page (DEVELOPMENT_PLAN.md §18.2).
+
+    Two matchers, not one relaxed line: every page is script-free except the check pages, and
+    those may load own files by src -- no inline script, no event handler, no inline style
+    anywhere. A test that allowed script *somewhere* would stop being a test.
+    """
     out = tmp_path / "dist"
     build_module.build(out, staging_site, **sources)
+    seen_scripted = []
     for rel in files(out):
         if not rel.endswith(".html"):
             continue
         text = (out / rel).read_text(encoding="utf-8")
-        assert not re.search(r"<script|<style|\sstyle=|<img|<iframe|<form|\son\w+=", text), rel
+        # Forbidden on every page, check page included.
+        assert not re.search(r"<style|\sstyle=|<img|<iframe|<form|\son\w+=", text), rel
+        if rel in SCRIPTED_PAGES:
+            seen_scripted.append(rel)
+            bodies = re.findall(r"<script[^>]*>(.*?)</script>", text, re.S)
+            assert [body for body in bodies if body.strip()] == [], rel
+            assert set(re.findall(r'<script[^>]*\ssrc="([^"]*)"', text)) == ALLOWED_SCRIPTS, rel
+        else:
+            assert "<script" not in text, rel
         # hreflang and canonical know no relative form. They are the one exception, cut out here
         # and re-read by build.check_languages; the count keeps the cut from passing on nothing.
         links = build_module.HEAD_LINK.findall(text)
@@ -115,6 +137,7 @@ def test_pages_load_nothing_but_the_own_stylesheet(tmp_path, staging_site, sourc
         rest = build_module.HEAD_LINK.sub("", text)
         assert re.findall(r'<link[^>]*href="([^"]*)"', rest) == ["/assets/style.css"], rel
         assert not re.search(r"https?://", rest), rel
+    assert sorted(seen_scripted) == sorted(SCRIPTED_PAGES)
     assert not re.search(r"url\(|@import", (out / "assets/style.css").read_text(encoding="utf-8"))
 
 
