@@ -19,15 +19,16 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 4. **Rechtstexte freigeben** (`texte/impressum.html`, `texte/datenschutz.html`). Entwürfe nach `assess`.
    Übernommen ist der Satz „privat, keine Verbindung zur HHU“; die Startseite nennt zugleich die
    HHU als Ort der Vorlesung. Weggelassen ist der Satz aus `assess`, die Nutzung habe keinen Einfluss
-   auf Prüfungen, weil das hier niemand entschieden hat. Anschrift und `mail@compete.konradvoelkel.com`
-   in `site/site.env` folgen dem Muster der Geschwister. Danach `RECHTSTEXTE_FREIGEGEBEN` setzen und
-   die Seite in `~/files/work/RECHTSTEXTE.md` § 2 eintragen.
-5. **Server.** Im Server-Repo gibt es noch nichts für `compete`: DNS (A, AAAA; MX nur für die
-   Mailadresse, dazu die Routing-Option bei Fastmail), Rolle `compete` nach dem Muster `assess`, Schalter
-   im Inventory. Der Caddy-Block darf keinen `log`-Block haben, solange der Datenschutztext
+   auf Prüfungen, weil das hier niemand entschieden hat. Die Anschrift in `site/site.env` folgt dem
+   Muster der Geschwister und ist nicht bestätigt. Danach `RECHTSTEXTE_FREIGEGEBEN` setzen und die
+   Seite in `~/files/work/RECHTSTEXTE.md` § 2 eintragen.
+5. **Server.** Im Server-Repo gibt es noch nichts für `compete`: DNS (A, AAAA, und MX für
+   `mail@compete.konradvoelkel.com`, dazu die Routing-Option bei Fastmail, sonst kommt dort nichts an),
+   Rolle `compete` nach dem Muster `assess`, Schalter im Inventory. Der Caddy-Block darf keinen `log`-Block haben, solange der Datenschutztext
    „Zugriffsprotokolle werden nicht geführt“ sagt, und braucht `X-Robots-Tag noindex`, solange die
-   Seite Vorschau ist. CSP: `default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none';
-   frame-ancestors 'none'` genügt, die Seite lädt nur ihr Stylesheet. Erst DNS, dann Caddy.
+   Seite Vorschau ist. CSP: `default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none';
+   form-action 'none'; frame-ancestors 'none'` genügt: Die Seite lädt nur ihr Stylesheet, und `img-src`
+   steht nur für die Favicon-Anfrage des Browsers da. Erst DNS, dann Caddy.
 6. **Echtes Testset** aus dem Dreiecke/Quadrate-Datensatz. Bis dahin sind die Labels Zufall
    (`tools/placeholder_data.py`), und jede Kennzahl auf der Seite ist bedeutungslos.
 7. **Farbton 295** bestätigen oder einen eigenen aus dem Ledger vergeben (`DEVELOPMENT_PLAN.md` §1.9).

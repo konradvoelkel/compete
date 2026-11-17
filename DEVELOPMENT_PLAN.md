@@ -113,3 +113,9 @@ jeder Stiländerung ändern.
 Sitzung. Mit den Tabellenregeln der Cloud-Fassung (kein Umbruch, die Karte scrollt seitlich) standen
 die Kennzahlen bei 375 px Breite zunächst außerhalb des Bildschirms. Jetzt brechen Namen um, und unter
 40 rem weicht die Spalte mit der Abgabezeit; sie steht weiter in `leaderboard.json`.
+
+### §1.13 Kontaktadresse
+
+Konrad, 2026-11-17: `mail@compete.konradvoelkel.com`. Je Projekt eine eigene Adresse, wie bei den
+Geschwistern (`~/files/work/RECHTSTEXTE.md` § 1); sie steht in `site/site.env` und von dort im
+Impressum.
