@@ -166,9 +166,16 @@ ausgeliefert.
   der Server-Sitzung). `compete-web` ist eingerichtet und inaktiv, bis `site/deploy-app.sh`
   geliefert hat. Unerprobt nach Angabe der Server-Sitzung: ob `compete-web` mit pandas in der
   Sandbox startet, und der erste Push mit dem Schlüssel aus `LoadCredential`.
-- **Ob Caddy bei einem Fehler die Adresse des Absenders ins Journal schreibt**, ist aus seiner
-  Quelle gelesen und nicht gemessen. Bis zur Messung steht der Satz „speichert Ihre IP-Adresse
-  nicht“ im Datenschutztext unter Vorbehalt.
+- **Caddy schreibt bei einer abgebrochenen Antwort die Adresse des Absenders ins Journal**
+  (2026-11-17, Konrad als root mit `bin/caddy-journal-adressen`, gemeldet von der Server-Sitzung;
+  von hier nicht gemessen): 50 Zeilen seit 20:39:30, sechs mit einer Adresse, keine von compete.
+  Fünf stammen vom Proxy-Modul für `www.konradvoelkel.com` („aborting with incomplete response“),
+  eine von einem Scanner an der nackten IP. Die Fehler-Route der Rolle wirkt: Die zwei 502 und die
+  413 hinterließen nichts, die sechs GET dieser Sitzung auch nicht. Für compete heißt das: Sobald
+  der Dienst läuft, kann eine abgebrochene Antwort eine solche Zeile erzeugen. Der Entwurf des
+  Datenschutztexts sagt das jetzt; an compete selbst ist es nicht gemessen, weil der Dienst noch
+  nicht läuft. **Konrad hat entschieden, mit der Auslieferung auf den Filter im Server-Repo (B38)
+  zu warten.**
 - **Die neuen Absätze im Datenschutztext hat niemand gelesen.** Dass der Zustand in keiner
   Sicherung liegt, sagt die Server-Sitzung aus ihrer Konfiguration; nachgemessen hat es niemand.
   Ob GitHub hier Auftragsverarbeiter ist, ist nicht geklärt; der Text behauptet es nicht.

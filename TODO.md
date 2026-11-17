@@ -8,9 +8,14 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 1. **Den Abgabeweg live schalten.** Lokal läuft er (`uv run python tools/dev.py serve`, danach
    `tools/dev.py moderate`); die Schritte bis zum Betrieb stehen in `DEVELOPMENT_PLAN.md` §19.8,
    jeder braucht dein Wort an der Stelle, die ihn ausführt:
-   1. **Das Journal von Caddy lesen** (du, als root; den Befehl hat dir die Server-Sitzung
-      gegeben): Die zwei 502 von 20:39:57 am 2026-11-17 dürfen keine Zeile mit `remote_ip`
-      hinterlassen haben. Daran hängt der Satz zur IP-Adresse im Datenschutztext.
+   1. **Auf den Filter im Server-Repo warten** (deine Entscheidung vom 2026-11-17). Caddy schreibt
+      in bestimmten Fällen eine IP-Adresse in sein Journal, gemessen bei einer abgebrochenen
+      weitergereichten Antwort; das träfe compete, sobald der Dienst läuft. Der Filter am
+      Standard-Logger ist dort B38: bauen, in der VM proben, ausspielen, jeweils dein Wort dort.
+      Danach wird neu gemessen (abgebrochene Antwort, ein Abruf über `http://` vor der Umleitung,
+      ob Caddy die Adresse vor dem Dienst streicht), und der Absatz „Ihre IP-Adresse“ in
+      `texte/datenschutz-abgabe-an.html` wird auf das Ergebnis gekürzt. **Bis dahin wird der
+      Dienst nicht geliefert.**
    2. **`site/deploy-app.sh`**, zuerst mit `DRY_RUN=1`. Das Skript ist noch nie gegen den Server
       gelaufen. Danach sieht die Server-Sitzung nach, ob `compete-web` in der Sandbox startet.
    3. **`SUBMIT=1` in `site/site.env`**, bauen, `site/deploy.sh`, dann messen: eine echte Abgabe,

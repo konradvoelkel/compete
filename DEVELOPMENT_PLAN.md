@@ -1931,14 +1931,24 @@ der Sandbox, `pipx` als `admin`). Wo sie von §19.8 abweicht, gilt die Rolle:
   `X-Content-Type-Options`, `Referrer-Policy`) und streicht die vier des Dienstes. So tragen auch
   die 413 und die 502 sie, die der Dienst nie sieht. Der Dienst sendet sie weiter, für
   `tools/dev.py`.
-- **Caddy streicht `X-Forwarded-For`**, auch ein mitgeschicktes. Der Dienst kann die Adresse des
-  Absenders nicht lesen, statt sie nur nicht zu lesen.
+- **Caddy streicht `X-Forwarded-For`**, auch ein mitgeschicktes; der Dienst könnte die Adresse
+  des Absenders dann nicht lesen, statt sie nur nicht zu lesen. Das ist aus Dokumentation und
+  Quelle gelesen und **nicht gemessen** (messen lässt es sich erst, wenn hinter Caddy etwas
+  lauscht). Der Datenschutztext stützt sich deshalb nicht darauf: Er sagt, der Dienst werte die
+  Adresse nicht aus, und das hält ein Test am Code.
 - **Eine Fehler-Route mit Textantwort.** Caddy schreibt einen Fehler ab Status 500 auch ohne
   `log`-Block in sein Journal, samt `remote_ip`; das träfe jede Abgabe, während `compete-web` neu
-  startet. Mit der Route steht der Eintrag auf einer Stufe, die nicht geschrieben wird. **Aus der
-  Quelle gelesen, nicht gemessen**: Die Messung (eine 502 auslösen, dann das Journal von Caddy
-  lesen) gehört vor den ersten echten Lauf, und erst danach steht der Satz zur IP-Adresse im
-  Datenschutztext fest.
+  startet. Mit der Route steht der Eintrag auf einer Stufe, die nicht geschrieben wird.
+  **Gemessen am 2026-11-17** (Konrad als root): Die zwei 502 und die 413 hinterließen keine
+  Zeile, die Route wirkt. **Was sie nicht fängt:** Das Proxy-Modul selbst schreibt eine Warnung
+  mit `remote_ip`, wenn eine Antwort mittendrin abbricht („aborting with incomplete response“,
+  gemessen an einer anderen Site der Maschine). Das trifft compete, sobald der Dienst läuft.
+  Dagegen hilft nur ein Filter am Standard-Logger für alle Sites (Server-Repo B38, nicht gebaut).
+  Bis dahin sagt der Datenschutztext es: Der Dienst wertet die Adresse nicht aus und speichert
+  sie nicht, der Webserver vermerkt sie in bestimmten Fällen, zum Beispiel bei einem Abbruch,
+  höchstens drei Monate. „Zum Beispiel“, weil der Abbruch nicht der einzige gemessene Weg ist:
+  Eine Anfrage an die nackte IP über Port 80 hinterließ ebenfalls eine Zeile, und ob ein Abruf
+  von `http://compete.konradvoelkel.com/` vor der Umleitung das auch tut, ist nicht gemessen.
 - Port 4323. Der Timer läuft alle zehn Minuten. `known_hosts` kommt wie der Schlüssel per
   `LoadCredential`. Der Worker startet bei leerer Schlange gar nicht
   (`ConditionDirectoryNotEmpty`) und darf nur in seinen Klon und in `queue/` schreiben; `queue/`
@@ -1948,6 +1958,10 @@ der Sandbox, `pipx` als `admin`). Wo sie von §19.8 abweicht, gilt die Rolle:
   `site/deploy-app.sh` nimmt diesen Pfad als Vorgabe.
 - **Sicherung:** `/var/lib/compete` liegt in keiner. Der Schlüssel auch nicht: Nach einem Neubau
   der Maschine gibt es einen neuen, der bei GitHub neu einzutragen ist.
+
+**Entschieden, Konrad, 2026-11-17: Geliefert wird erst nach dem Filter.** Zur Wahl stand, mit
+dem ergänzten Satz im Datenschutztext sofort zu liefern (der Text wäre wahr gewesen) oder auf B38
+zu warten. Er wartet: erst der Filter und eine neue Messung, dann `site/deploy-app.sh`.
 
 Offen bei beiden Seiten: **Niemand merkt, wenn die Schlange liegen bleibt**, etwa bei einem Push,
 der tagelang scheitert. Der Worker endet dann mit einem Fehler, aber den liest nur, wer nachsieht.

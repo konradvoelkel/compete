@@ -406,6 +406,12 @@ def test_the_privacy_text_speaks_of_submitting_exactly_when_the_form_is_built(tm
     for words in ("GitHub, Inc.", "USA", "Teamnamen, den Zeitpunkt und die Größe", "Zahl der Versuche"):
         assert words in with_form and words not in without, words
     assert f"höchstens {rules.KEEP_PER_TEAM} Abgaben" in with_form and "Versionsgeschichte" in with_form
+    # The sentence about the address says what is known (2026-11-17): the service does not use
+    # or store it, the web server in front notes it in some cases, one of which was measured. No
+    # flat "stores no address", and no closed list of the cases.
+    assert "wertet Ihre IP-Adresse\nnicht aus und speichert sie nicht" in with_form
+    assert "in bestimmten Fällen" in with_form and "zum Beispiel" in with_form and "Systemprotokoll" in with_form
+    assert "speichert Ihre\nIP-Adresse nicht" not in with_form and "Systemprotokoll" not in without
     assert "Namen der\nAbgabedatei" in without and "Abgabedatei" not in with_form
     hoster = "Zugriffsprotokolle werden nicht geführt."
     for text in (with_form, without):

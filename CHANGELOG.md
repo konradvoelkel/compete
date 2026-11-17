@@ -48,6 +48,11 @@ Datenschutztext. Live ist weiterhin nichts davon.
   eingetragen** (19:41 UTC, mit Schreibrecht, der einzige am Depot). Die dritte CSP-Zeile ist von
   außen gemessen. Der Dienst selbst läuft noch nicht: Davor stehen die Probe am Journal von Caddy
   und `site/deploy-app.sh`.
+- **Die Probe am Journal von Caddy** (du als root): Die Fehler-Route wirkt, aber das Proxy-Modul
+  schreibt bei einer abgebrochenen Antwort eine Warnung mit der IP-Adresse. Der Entwurf des
+  Datenschutztexts behauptet deshalb nicht mehr „speichert Ihre IP-Adresse nicht“, sondern sagt,
+  was belegt ist: Der Dienst wertet die Adresse nicht aus und speichert sie nicht, der Webserver
+  vermerkt sie in bestimmten Fällen, zum Beispiel bei einem Abbruch. Ein Filter dagegen ist Sache des Server-Repos (B38).
 - 294 Tests, die CI ist auf `c180a72` grün.
 
 ## 2026-11-17: Logo und Favicon

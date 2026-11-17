@@ -186,10 +186,13 @@ DRY_RUN=1 site/deploy-app.sh
     `read_item` ein und bekommt dafür einen Fall unter `SPOILS` in `tests/test_service.py`.
 19. **Nichts von einer Abgabe auf den Fehlerkanal.** Was die Prozesse drucken, liegt monatelang im
     Journal. Fehler werden mit ihrer Art gemeldet, nie mit Traceback, Argumenten oder Werten; zwei
-    Tests halten den Wortlaut fest. Daran hängt der Satz im Datenschutztext, der Dienst speichere
-    keine IP-Adresse, und der Satz, in eine Sicherung komme nichts: Der eine gilt, solange kein
-    Prozess die Adresse liest und Caddy sie nicht mitschreibt, der andere, solange der Zustand in
-    `/var/lib/compete` liegt und die Rolle das Verzeichnis nicht sichert.
+    Tests halten den Wortlaut fest. Daran hängen zwei Sätze im Datenschutztext. Der zur
+    IP-Adresse: Der Dienst wertet sie nicht aus und speichert sie nicht (kein Modul liest sie; dass
+    Caddy sie davor auch streicht, ist gelesen und nicht gemessen, der Text behauptet es deshalb
+    nicht). Caddy aber schreibt sie in bestimmten Fällen ins Journal, gemessen bei einer
+    abgebrochenen Antwort; der Text nennt das als Beispiel und nicht als abschließende Liste, bis
+    das Server-Repo die Adresse aus dem Journal filtert (dort B38) und es gemessen ist. Der zur Sicherung gilt, solange der Zustand in `/var/lib/compete` liegt und die
+    Rolle das Verzeichnis nicht sichert.
 16. **Die Bytes einer Abgabe werden nicht angefasst.** Vom Formular bis in den Commit bleibt jede
     Datei Byte für Byte, auch CRLF; ein Test mit `curl` hält das.
 
