@@ -61,10 +61,28 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 
 7. **Einreichdienst: die offenen Punkte aus §14 entscheiden.** `DEVELOPMENT_PLAN.md` §2–§17 hält
    fest, was du am 2026-11-17 festgelegt hast; §19 ist der erste Bau davon. Offen sind in §14 die
-   Punkte 2 (Größe des echten Testsatzes), 3 (Toleranzen der Gewinnerprüfung), 5 (Tor für eine
-   Moderationsoberfläche, sobald es eine gibt), 8 (Label-Probing), 11 (Einzelheiten des
-   Grandfatherings), 16 (wo der Sampler lebt) und 19 (Sprache der Prüfmeldungen). Vor dem
+   Punkte 2 (Größe des echten Testsatzes), 3 (Toleranzen der Gewinnerprüfung), 8 (Label-Probing),
+   11 (Einzelheiten des Grandfatherings), 16 (wo der Sampler lebt) und 19 (Sprache der
+   Prüfmeldungen). Vor dem
    Weiterbauen lesen: **§16.3**, ein Seed ist ein Rezept, eine Datei ist die Wahrheit.
+
+8. **Die Moderationsseite ins Netz bringen** (`DEVELOPMENT_PLAN.md` §22). Gebaut und lokal
+   geprüft ist sie; unter `https://compete.konradvoelkel.com/geomforms1/mod/` gibt es sie erst
+   nach diesen Schritten, jeder mit deinem Wort:
+   - **Die Rolle `compete` im Server-Repo** (§22.3, dort nicht angefragt): Einheit `compete-mod`,
+     Lesen im Klon des Workers, `basic_auth` und Durchreichen in Caddy, Neustart-Recht für
+     `admin`. Das Passwort wählst du; sein Hash gehört in den Vault.
+   - **Den Satz im Datenschutztext lesen** (`texte/datenschutz-abgabe-an.html`, §22.6). Der alte
+     Satz, die Dateien lägen auf dem Server nur bis zur Weitergabe, stimmt seit dem Start des
+     Dienstes nicht: Der Klon des Workers behält sie. Er steht so noch im Netz.
+   - **Danach** `site/deploy-app.sh` und `site/deploy.sh`, zuerst je der Probelauf.
+   - **Kennzahlen auf der Seite im Netz?** Dafür müsste die Punktetabelle auf den Server, und
+     `/srv` liegt in der Sicherung (§22.5). Der Schalter `MOD_TABLE` in `site/site.env` ist aus.
+     Entweder nimmt die Rolle die Datei aus der Sicherung, oder der Datenschutztext sagt es
+     anders, oder die Seite im Netz bleibt ohne Kennzahlen.
+   - **Die Festlegungen der Sitzung** aus §22.2, vor allem: eine Adresse mit `?id=`, Texte nur
+     deutsch, Socket-Datei statt Port auf dem Server.
+   - **Der Zweig `claude/eloquent-perlman-d004ea`** ist nicht in `main`.
 
 ## Nicht geprüft
 
@@ -76,6 +94,11 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   liegen hier nicht vor; die Tests hier sind neu geschrieben.
 - **Die Seite ist nur in Chromium angesehen**, nicht in Firefox oder Safari und auf keinem echten Handy.
 - **Die Rechtstexte hat niemand außer der Sitzung gelesen.**
+- **Die Moderationsseite lief nie hinter Caddy** (§22.7): nicht mit `basic_auth`, nicht über die
+  Socket-Datei unter systemd, nicht mit den Leserechten im Klon des Workers. Ob eine abgewiesene
+  Anmeldung eine Zeile mit Adresse in Caddys Journal hinterlässt, ist nicht gemessen.
+  `tools/moderate.py --serve` hat das echte Depot nie gesehen, und der Schritt für `compete-mod`
+  in `site/deploy-app.sh` ist nie gelaufen. Angesehen ist die Seite nur in Chromium.
 
 ## Noch zu bauen
 
@@ -95,9 +118,16 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   nichts, weil die Vorschau nicht indexierbar ist und es keine `sitemap.xml` gibt.
 - Am Abgabeweg (`DEVELOPMENT_PLAN.md` §19.4): der Rückweg vom Verwerfen zum Zähler des Dienstes
   (bis dahin läuft er zu früh in den Error-State, nie zu spät); Verwerfen nach der Zählgrenze 1000
-  und der Platzgrenze; die Moderation als Oberfläche statt als Kommando; der statische Prüfer;
+  und der Platzgrenze; der statische Prüfer;
   Variante B mit Pyodide; eine Formatprüfung für `margins.csv`; scikit-learn aus dem Dienst
   herausnehmen.
+- An der Moderationsseite (§22.4): Der Stand im Netz hinkt nach dem Verwerfen, bis die nächste
+  Abgabe eintrifft, weil der Worker nur mit voller Schlange holt (ein Lauf, der nur holt, und in
+  der Rolle eine Uhr dafür); die zwei Knöpfe aus §6 samt Protokollanzeige.
+- `tools/moderate.py` als Kommando liest die Abgaben über Pfade und folgt dabei Links. Ein Link an
+  der Stelle von `submission.csv` würde die Labels als fehlerfreie Abgabe bewerten; dazu braucht
+  es Schreibrecht am Abgabe-Depot. Die Seite prüft den Klon vorher (`Desk.sound`), das Kommando
+  ohne `--serve` nicht.
 - Was die Audit-Matrix des Playbooks (§4) für compete als fehlend führt und hier sonst nirgends
   steht: ein Smoke-Test im Browser, der die laufende Seite wiederholt misst (fremde Anfragen,
   Konsole, Prüfseite), `SECURITY.md`, ein Versionsschema mit Tags.

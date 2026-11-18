@@ -1,0 +1,662 @@
+"""The moderation page (service/mod.py, DEVELOPMENT_PLAN.md §22): what the owner reads.
+
+Two places are played here. The page as the server runs it reads the worker's clone and has no
+button. The page as the owner runs it, through tools/dev.py's stack, has a desk with the labels
+and two buttons. Every repository is a temporary one; nothing here pushes anywhere else.
+"""
+
+from __future__ import annotations
+
+import http.client
+import inspect
+import json
+import os
+import re
+import socket
+import stat
+import subprocess
+import sys
+import threading
+import urllib.error
+import urllib.parse
+import urllib.request
+
+import app_files
+import dev
+import moderate as moderation
+import pytest
+import rules
+from conftest import ROOT, form
+from test_workflow import Clock, git, predictions
+
+from service import mod
+from service.app import App
+
+SLUG = "geomforms1"
+HERE = f"/{SLUG}/mod/"
+HOSTILE = (
+    b"import os\n"
+    b"print('<script>alert(1)</script>')\n"
+    b'x = "</pre><img src=x onerror=alert(2)>&amp;"\n'
+    b"# rechts nach links: \xe2\x80\xae versteckt \xe2\x80\x8b\n"
+)
+
+
+@pytest.fixture
+def stack(tmp_path, staging_site, truth_file, monkeypatch):
+    for who in ("AUTHOR", "COMMITTER"):
+        monkeypatch.setenv(f"GIT_{who}_NAME", "Moderation")
+        monkeypatch.setenv(f"GIT_{who}_EMAIL", "moderation@example.invalid")
+    empty = tmp_path / "no-flat-files"
+    empty.mkdir()
+    sources = {"ground_truth": {SLUG: truth_file}, "submissions": {SLUG: empty}}
+    stack = dev.Stack(tmp_path / "stack", staging_site, sources=sources, now=Clock())
+    stack.rebuild()
+    return stack
+
+
+def submit(stack, team: str, data: bytes, code: tuple[tuple[str, bytes], ...] = ()) -> None:
+    """One accepted submission, pushed by the worker."""
+    files = [("submission", "s.csv", data), *(("code", name, content) for name, content in code)]
+    content_type, body = form({"team": team, "terms": rules.TERMS_VERSION}, files)
+    response = App(stack.store, stack.site, now=stack.now).submit(SLUG, content_type, body)
+    assert response.status == 200, response.html
+    assert stack.work()
+
+
+class Served:
+    def __init__(self, server):
+        self.server = server
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.port = server.server_address[1]
+        self.url = f"http://127.0.0.1:{self.port}"
+
+    def ask(self, path: str, fields: dict | None = None, headers: dict | None = None):
+        """GET, or with *fields* the POST a form sends. (status, headers, text)."""
+        data = urllib.parse.urlencode(fields).encode("ascii") if fields is not None else None
+        request = urllib.request.Request(self.url + path, data=data, headers=headers or {})
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                return response.status, response.headers, response.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError as error:
+            return error.code, error.headers, error.read().decode("utf-8")
+
+    def token(self) -> str:
+        return re.search(r'<input type="hidden" name="token" value="([^"]*)">', self.ask(HERE)[2]).group(1)
+
+    def press(self, action: str, **more: str):
+        return self.ask(HERE, {"token": self.token(), "action": action, **more})
+
+
+@pytest.fixture
+def serving():
+    """Start servers and stop them afterwards."""
+    started = []
+
+    def start(server) -> Served:
+        started.append(server)
+        return Served(server)
+
+    yield start
+    for server in started:
+        server.shutdown()
+        server.server_close()
+
+
+@pytest.fixture
+def on_the_server(stack, serving):
+    """The page as the role runs it: over the worker's clone, without a desk."""
+
+    def start(**more) -> Served:
+        page = mod.Mod(stack.base / "worker-clone", stack.site, **more)
+        return serving(mod.serve(page, 0))
+
+    return start
+
+
+@pytest.fixture
+def at_home(stack, serving) -> Served:
+    """The page as tools/dev.py serves it: one address with the site, the form and the desk."""
+    return serving(stack.server(0))
+
+
+def main_of(page: str) -> str:
+    return page.split("<main>")[1].split("<footer>")[0]
+
+
+def rows_of(page: str) -> list[list[str]]:
+    body = page.split("<tbody>")[1].split("</tbody>")[0]
+    return [re.findall(r"<td[^>]*>(.*?)</td>", row) for row in re.findall(r"<tr>(.*?)</tr>", body)]
+
+
+# ------------------------------------------------------------------------- on the server
+
+
+def test_the_list_shows_what_arrived_before_anybody_scored_it(stack, labels, on_the_server):
+    submit(stack, "Ada Lovelace", predictions(labels, 10), (("predict.py", b"print('ada')\n"), ("net.py", b"x = 1\n")))
+    submit(stack, "Bob", predictions(labels, 40))
+    status, headers, page = on_the_server().ask(HERE)
+    assert status == 200 and 'lang="de"' in page
+    assert "2 Abgabe(n) von 2 Team(s) im Klon, 0 davon in der Punktetabelle." in page
+    newest, older = rows_of(page)
+    # Team (a link to the submission), time, code files, size, accepted terms, shape, the two scores.
+    assert re.fullmatch(rf'<a href="/{SLUG}/mod/\?id=\d{{8}}T\d{{6}}Z-[0-9a-f]{{6}}">Bob</a>', newest[0])
+    assert "Ada Lovelace</a>" in older[0]
+    assert newest[1:] == ["17.11.2026, 10:02", "–", "2,3 kB", rules.TERMS_VERSION, "gültig", "–", "–"]
+    assert older[1:3] == ["17.11.2026, 10:01", "2"] and older[4:] == [rules.TERMS_VERSION, "gültig", "–", "–"]
+    assert "<th>Eingang (UTC)</th>" in page
+    # It reads and nothing else, and says where the rest happens.
+    assert "Diese Seite liest nur." in page and "tools/moderate.py --repo DIR --serve" in page
+    assert "Gezeigt wird der Klon des Workers" in page and "bis die nächste Abgabe eintrifft" in page
+    assert "<form" not in page and "<button" not in page and "<input" not in page
+    assert "form-action 'none'" in headers["Content-Security-Policy"]
+
+
+def test_a_strangers_code_is_text_and_nothing_else(stack, labels, on_the_server):
+    submit(stack, "Mallory", predictions(labels, 5), (("evil.py", HOSTILE),))
+    served = on_the_server()
+    link = re.search(r'href="(/[^"]*\?id=[^"]*)"', served.ask(HERE)[2]).group(1)
+    status, headers, page = served.ask(link)
+    assert status == 200
+    shown = main_of(page)
+    # Every character that could end the <pre> or start a tag arrives as an entity.
+    assert "print(&#x27;&lt;script&gt;alert(1)&lt;/script&gt;&#x27;)" in shown
+    assert "x = &quot;&lt;/pre&gt;&lt;img src=x onerror=alert(2)&gt;&amp;amp;&quot;" in shown
+    assert "<script" not in page and "<img" not in page and "<style" not in page
+    assert not re.search(r"<[^>]*\son[a-z]+=", page) and not re.search(r"<[^>]*\sstyle=", page)
+    # One <pre> per file, each closed once: nothing in a file closed one early.
+    assert shown.count("<pre>") == shown.count("</pre>") == shown.count("<details") == 2
+    assert "<summary>code/evil.py · 0,1 kB · 4 Zeile(n)</summary>" in shown
+    # What cannot be seen is shown by its number, and the page says how many.
+    assert "# rechts nach links: ⟦U+202E⟧ versteckt ⟦U+200B⟧" in shown
+    assert "\u202e" not in page and "\u200b" not in page
+    assert "2 unsichtbare(s) oder steuernde(s) Zeichen sichtbar gemacht." in shown
+    # The code is open, the table of predictions is folded; nothing is loaded from elsewhere.
+    assert shown.index("<details open>") < shown.index("code/evil.py") < shown.index("<details>\n<summary>submission")
+    targets = re.findall(r'(?:href|src|action)="([^"]*)"', page)
+    assert targets and all(t.startswith(("/", stack.site.origin + "/")) and not t.startswith("//") for t in targets)
+    for name, value in mod.READING.items():
+        assert headers.get_all(name) == [value], name
+    assert headers["X-Robots-Tag"] == "noindex, nofollow" and headers["Cache-Control"] == "no-store"
+
+
+def test_bytes_that_are_no_text_do_not_break_the_page():
+    text, marked, clean = mod.shown(b"a\xff\x00b\x1b[31m\r\n\tc\xef\xbb\xbf")
+    assert (text, marked, clean) == ("a\ufffd⟦U+0000⟧b⟦U+001B⟧[31m\r\n\tc⟦U+FEFF⟧", 3, False)
+    assert mod.shown("größer <\u2028>".encode()) == ("größer &lt;⟦U+2028⟧&gt;", 1, True)
+
+
+def spoil(clone, truth_file):
+    """Put into a clone's working tree what the service never writes. Returns the places."""
+    base = clone / SLUG / "submissions"
+    team = next(p for p in sorted(base.iterdir()) if p.is_dir())
+    honest = next(iter(sorted(team.iterdir())))
+    meta = json.loads((honest / "meta.json").read_text(encoding="utf-8"))
+
+    def copy_of(sid: str, key: str = team.name, **changed) -> dict:
+        target = base / key / sid
+        target.mkdir(parents=True)
+        (target / "submission.csv").write_bytes((honest / "submission.csv").read_bytes())
+        record = {**meta, "id": sid, "key": key, "files": ["submission.csv"], **changed}
+        record["bytes"] = (target / "submission.csv").stat().st_size
+        (target / "meta.json").write_text(json.dumps(record), encoding="utf-8")
+        return record
+
+    def rewrite(sid: str, **changed) -> None:
+        path = base / team.name / sid / "meta.json"
+        path.write_text(json.dumps({**json.loads(path.read_text(encoding="utf-8")), **changed}), encoding="utf-8")
+
+    # The labels as somebody's predictions: a link where the table should be. The record is as
+    # good as it can be made, sizes and all, so that the link is the only thing wrong with it.
+    labels_size = truth_file.stat().st_size
+    copy_of("20261117T110000Z-aaaaaa")
+    (base / team.name / "20261117T110000Z-aaaaaa" / "submission.csv").unlink()
+    (base / team.name / "20261117T110000Z-aaaaaa" / "submission.csv").symlink_to(truth_file)
+    rewrite("20261117T110000Z-aaaaaa", bytes=labels_size)
+    # The labels as a code file, listed and all.
+    linked = copy_of("20261117T110001Z-bbbbbb", files=["code/labels.py", "submission.csv"])
+    (base / team.name / linked["id"] / "code").mkdir()
+    (base / team.name / linked["id"] / "code" / "labels.py").symlink_to(truth_file)
+    rewrite(linked["id"], bytes=linked["bytes"] + labels_size)
+    # A whole directory that is a link to an honest one.
+    (base / team.name / "20261117T110002Z-cccccc").symlink_to(honest, target_is_directory=True)
+    # A record that names another team than the directory it lies in, and one with markup as its name.
+    copy_of("20261117T110003Z-dddddd", key="other team", team="Somebody Else", competition=SLUG)
+    (base / "other team" / "20261117T110003Z-dddddd" / "meta.json").write_text(
+        json.dumps({**meta, "id": "20261117T110003Z-dddddd"}), encoding="utf-8"
+    )
+    copy_of("20261117T110004Z-eeeeee", team="<script>alert(3)</script>")
+    # Things that are not directories of submissions at all.
+    (base / "<b>fett<").mkdir()
+    (base / "<b>fett<" / "x").mkdir()
+    (base / team.name / "notes.txt").write_text("hello", encoding="utf-8")
+    (base / "team-as-link").symlink_to(team, target_is_directory=True)
+    return [
+        f"{team.name}/20261117T110000Z-aaaaaa",
+        f"{team.name}/20261117T110001Z-bbbbbb",
+        f"{team.name}/20261117T110002Z-cccccc",
+        "other team/20261117T110003Z-dddddd",
+        f"{team.name}/20261117T110004Z-eeeeee",
+        "&lt;b&gt;fett&lt;/x",
+        f"{team.name}/notes.txt",
+        "team-as-link",
+    ]
+
+
+def test_what_the_service_did_not_write_is_listed_and_never_shown(stack, labels, truth_file, on_the_server):
+    """The clone is another repository's content. A link in it must not put a file of this
+    machine on the page -- at the owner's, the hidden labels."""
+    submit(stack, "Ada", predictions(labels, 10), (("predict.py", b"print(1)\n"),))
+    places = spoil(stack.base / "worker-clone", truth_file)
+    served = on_the_server()
+    status, _, page = served.ask(HERE)
+    assert status == 200 and "1 Abgabe(n) von 1 Team(s) im Klon" in page and len(rows_of(page)) == 1
+    odd = page.split("<h2>Nicht lesbar</h2>")[1]
+    listed = re.findall(r"<li><code>(.*?)</code>: <code>(.*?)</code></li>", odd)
+    assert sorted(place for place, _ in listed) == sorted(places)
+    assert all(reason for _, reason in listed)
+    assert "<script" not in page and "<b>" not in page
+    # None of them has a page, and the labels are in no answer.
+    needle = truth_file.read_text(encoding="utf-8").strip()
+    answers = [page]
+    for place in places:
+        sid = place.rsplit("/", 1)[-1]
+        if mod.shape.SID.fullmatch(sid):
+            status, _, answer = served.ask(f"{HERE}?id={sid}")
+            assert status == 404 and "<pre>" not in answer, place
+            answers.append(answer)
+    honest = re.search(r'href="(/[^"]*\?id=[^"]*)"', page).group(1)
+    answers.append(served.ask(honest)[2])
+    assert answers[-1].count("<pre>") == 2
+    assert all(needle not in answer for answer in answers)
+
+
+def test_a_table_that_was_delivered_shows_its_numbers_and_still_no_button(stack, labels, on_the_server, tmp_path):
+    submit(stack, "Ada", predictions(labels, 10))
+    submit(stack, "Bob", predictions(labels, 40))
+    # Scored at the owner's, and the table brought to the server with the service's files.
+    rows, _ = stack.moderate()[SLUG]
+    submit(stack, "Carol", predictions(labels, 20))
+    page = on_the_server(scores={SLUG: stack.scores(SLUG)}).ask(HERE)[2]
+    assert "3 Abgabe(n) von 3 Team(s) im Klon, 2 davon in der Punktetabelle." in page
+    assert [(row[0].split(">")[1].split("<")[0], row[6]) for row in rows_of(page)] == [
+        ("Carol", "–"),
+        ("Bob", "0,8000"),
+        ("Ada", "0,9500"),
+    ]
+    assert rows_of(page)[0][7] == "–" and all(re.fullmatch(r"0,\d{4}", row[7]) for row in rows_of(page)[1:])
+    assert len(rows) == 2
+    assert "würde verworfen" not in page and "Regel" not in page and "<form" not in page
+    # A table that is none is no table: the page still answers.
+    broken = tmp_path / "broken.json"
+    broken.write_text("{not json", encoding="utf-8")
+    assert "0 davon in der Punktetabelle" in on_the_server(scores={SLUG: broken}).ask(HERE)[2]
+
+
+def test_without_a_desk_nothing_can_be_changed(stack, labels, on_the_server):
+    submit(stack, "Ada", predictions(labels, 10))
+    served = on_the_server()
+    before = git(stack.remote, "rev-parse", "submissions")
+    assert "token" not in served.ask(HERE)[2]  # there is no form to read one from
+    for fields in ({"action": "evaluate"}, {"action": "discard", "confirm": "1", "token": "x"}, {}):
+        status, headers, body = served.ask(HERE, fields)
+        assert (status, body, headers["Allow"]) == (405, "", "GET")
+    # The confirmation page of discarding belongs to the desk; here the address does not exist.
+    assert served.ask(f"{HERE}?step=discard")[0] == 404
+    assert git(stack.remote, "rev-parse", "submissions") == before and not stack.scores(SLUG).exists()
+
+
+def test_addresses_that_are_not_the_pages(stack, labels, on_the_server):
+    submit(stack, "Ada", predictions(labels, 10))
+    served = on_the_server()
+    for path in ("/nothere/mod/", f"{HERE}?id=../../etc", f"{HERE}?id=20261117T100100Z-abcdef&x=1", f"{HERE}?x"):
+        assert served.ask(path)[0] == 404, path
+    assert served.ask(f"{HERE}index.html")[0] == 404 and served.ask("/")[0] == 404
+    # A well-formed id nobody has: a page that says so and leads back.
+    status, _, page = served.ask(f"{HERE}?id=20200101T000000Z-000000")
+    assert status == 404 and "keine lesbare Abgabe" in page and f'href="{HERE}"' in page
+    # Without the slash the role's matcher would not fit: sent on, like a directory.
+    connection = http.client.HTTPConnection("127.0.0.1", served.port, timeout=10)
+    connection.request("GET", f"/{SLUG}/mod")
+    answer = connection.getresponse()
+    assert (answer.status, answer.getheader("Location")) == (308, HERE)
+    connection.close()
+    # The stylesheet is the site's to serve, not this process's.
+    assert served.ask("/assets/style.css")[0] == 404
+
+
+# ---------------------------------------------------------------- where it listens, and what ships
+
+
+def test_the_page_listens_on_this_machine_only(stack, tmp_path, on_the_server):
+    assert on_the_server().server.server_address[0] == "127.0.0.1"
+    assert "host" not in inspect.signature(mod.serve).parameters
+    for extra in (["--host", "0.0.0.0"], ["--bind", "0.0.0.0"], ["0.0.0.0"]):
+        with pytest.raises(SystemExit):
+            mod.main(["--clone", str(tmp_path), *extra])
+        with pytest.raises(SystemExit):
+            moderation.main(["--repo", str(tmp_path), "--serve", *extra])
+    # The owner's start: a clone it must be, and discarding is never a flag there.
+    with pytest.raises(SystemExit):
+        moderation.main(["--repo", str(tmp_path), "--serve"])
+    with pytest.raises(SystemExit):
+        moderation.main(["--repo", str(stack.remote), "--serve", "--prune"])
+
+
+def test_behind_a_socket_file_only_its_group_gets_in(stack, labels, tmp_path, serving):
+    """For the server: who may ask is then the file's mode, and the web process is not in it."""
+    submit(stack, "Ada", predictions(labels, 10))
+    path = tmp_path / "m.sock"
+    path.write_text("stale", encoding="utf-8")  # not a socket: left alone, and the start fails
+    with pytest.raises(OSError):
+        mod.serve(mod.Mod(stack.base / "worker-clone", stack.site), socket_path=path)
+    path.unlink()
+    server = mod.serve(mod.Mod(stack.base / "worker-clone", stack.site), socket_path=path)
+    serving(server)
+    assert stat.S_ISSOCK(path.stat().st_mode) and stat.S_IMODE(path.stat().st_mode) == 0o660
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+        client.settimeout(10)
+        client.connect(str(path))
+        client.sendall(f"GET {HERE} HTTP/1.1\r\nHost: compete.example\r\nConnection: close\r\n\r\n".encode())
+        answer = b""
+        while chunk := client.recv(65536):
+            answer += chunk
+    assert answer.startswith(b"HTTP/1.0 200") and b">Ada</a>" in answer
+    # A second start takes the place of a socket that was left behind.
+    server.shutdown()
+    server.server_close()
+    again = mod.serve(mod.Mod(stack.base / "worker-clone", stack.site), socket_path=path)
+    again.server_close()
+    # The buttons never go behind a socket: they are for the owner's own machine.
+    with pytest.raises(ValueError):
+        mod.serve(stack.moderation_page(), socket_path=tmp_path / "n.sock")
+
+
+ISOLATED = """
+import json, sys
+sys.modules["sklearn"] = None
+from pathlib import Path
+from service import mod  # the package puts tools/ on the path, as on the server
+import sitelib
+
+page = mod.Mod(Path(sys.argv[1]), sitelib.load_site())
+answer = page.get("geomforms1", {})
+print(json.dumps({
+    "status": answer.status,
+    "rows": answer.html.count("?id="),
+    "desk": page.desk is not None,
+    "post": page.post("geomforms1", {"action": ["evaluate"]}) is None,
+    "modules": sorted(m for m in sys.modules if m in ("moderate", "dev", "pytest") or m.startswith("scipy")),
+}))
+"""
+
+
+def test_the_server_gets_the_page_and_neither_the_desk_nor_a_label(stack, labels, tmp_path):
+    submit(stack, "Ada", predictions(labels, 10))
+    listed = app_files.files()
+    assert "service/mod.py" in listed
+    assert not any(name in rel for rel in listed for name in ("moderate", "dev.py", "ground_truth", "tests/"))
+    copy = tmp_path / "app"
+    app_files.copy(copy)
+    (tmp_path / "probe.py").write_text(ISOLATED, encoding="utf-8")
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "GROUND_TRUTH_PATH")}
+    run = subprocess.run(
+        [sys.executable, str(tmp_path / "probe.py"), str(stack.base / "worker-clone")],
+        cwd=copy,
+        env={**env, "PYTHONPATH": str(copy), "PYTHONDONTWRITEBYTECODE": "1"},
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert run.returncode == 0, run.stderr
+    assert json.loads(run.stdout) == {"status": 200, "rows": 1, "desk": False, "post": True, "modules": []}
+    # And the built site knows nothing of it: the page is the service's, never a file in dist/.
+    built = [p.relative_to(stack.dist).as_posix() for p in stack.dist.rglob("*") if p.is_file()]
+    assert built and not any("/mod" in rel for rel in built)
+    assert not any("/mod/" in (stack.dist / rel).read_text(encoding="utf-8") for rel in built if rel.endswith(".html"))
+
+
+def test_the_score_table_ships_only_behind_its_switch(tmp_path, monkeypatch):
+    """The page on the server can show the numbers of a table that was delivered. The table names
+    every scored submission with team, time and size, and /srv on the server is backed up, while
+    the privacy text says none of that reaches a backup. So it ships only when site.env says so,
+    and the repository's own site.env does not."""
+    rel = f"{SLUG}/data/scores.json"
+    assert app_files.ship_table() is False and rel not in app_files.files()
+    promise = " ".join((ROOT / "texte" / "datenschutz-abgabe-an.html").read_text(encoding="utf-8").split())
+    assert "In eine Sicherung kommt davon nichts." in promise
+
+    def env(**values: str):
+        path = tmp_path / "site.env"
+        path.write_text("".join(f"{key}={value}\n" for key, value in values.items()), encoding="utf-8")
+        return path
+
+    assert [app_files.ship_table(env(MOD_TABLE=value)) for value in ("1", "0", "yes", "true", "")] == [
+        True,
+        False,
+        False,
+        False,
+        False,
+    ]
+    assert app_files.ship_table(env()) is False
+    # Switched on, the table ships once there is one, and the list still passes its own gate.
+    table = ROOT / SLUG / "data" / "scores.json"
+    monkeypatch.setattr(app_files, "ship_table", lambda: True)
+    if table.exists():
+        assert rel in app_files.files()
+        return
+    assert rel not in app_files.files()
+    try:
+        table.write_text('{"competition": "geomforms1", "n_test": 200, "scored": []}\n', encoding="utf-8")
+        assert rel in app_files.files() and app_files.problems() == []
+    finally:
+        table.unlink()
+
+
+def test_the_privacy_text_says_where_the_files_lie():
+    """The worker's clone keeps every submission on the server, and the moderation page reads
+    there. The text said the files lie on the server only until they are passed on."""
+    text = " ".join((ROOT / "texte" / "datenschutz-abgabe-an.html").read_text(encoding="utf-8").split())
+    assert "nur, bis sie weitergegeben sind" not in text
+    assert "eine Arbeitskopie des Depots samt seiner Versionsgeschichte bleibt dabei auf diesem Server" in text
+    assert "Der Verantwortliche kann die Abgaben dort lesen." in text
+    assert "In eine Sicherung kommt davon nichts." in text
+
+
+# ----------------------------------------------------------------------------- at the owner's
+
+
+def test_the_stack_serves_the_page_where_it_will_be_and_every_header_once(stack, labels, at_home):
+    submit(stack, "Ada", predictions(labels, 10))
+    status, headers, page = at_home.ask(HERE)
+    assert status == 200 and "Holen und auswerten" in page and "Im Klon liegt keine Abgabe." in page
+    for name, value in mod.ACTING.items():
+        assert headers.get_all(name) == [value], name
+    assert "form-action 'self'" in headers["Content-Security-Policy"] and "script-src" not in str(headers)
+    assert headers["Referrer-Policy"] == "no-referrer"
+    assert headers.get_all("Server") == ["compete"]
+    # The rest of the stack is what it was: the site with the role's headers, the form's address.
+    assert "form-action 'none'" in at_home.ask(f"/{SLUG}/")[1]["Content-Security-Policy"]
+    assert at_home.ask(f"/{SLUG}/submit/")[0] == 200 and at_home.ask(f"/api/{SLUG}/submit")[0] == 405
+    assert at_home.ask("/assets/style.css")[0] == 200
+
+
+def test_scoring_is_a_button_and_only_this_pages_own(stack, labels, at_home):
+    submit(stack, "Ada", predictions(labels, 10), (("predict.py", b"print('ada')\n"),))
+    submit(stack, "Bob", predictions(labels, 40))
+    table = stack.scores(SLUG)
+    token = at_home.token()
+    press = {"token": token, "action": "evaluate"}
+    here = at_home.url
+
+    # A form on some other page, in the same browser: refused before anything is read or run.
+    refused = [
+        ({"action": "evaluate"}, {}),
+        ({**press, "token": token[:-1] + ("A" if token[-1] != "A" else "B")}, {}),
+        ({**press, "token": [token, token]}, {}),
+        (press, {"Origin": "https://evil.example"}),
+        (press, {"Origin": "null"}),
+        (press, {"Sec-Fetch-Site": "cross-site"}),
+        (press, {"Sec-Fetch-Site": "same-site", "Origin": here}),
+        (press, {"Sec-Fetch-Site": "none"}),
+        (press, {"Host": "evil.example"}),
+        (press, {"Host": f"evil.example:{at_home.port}"}),
+    ]
+    for fields, headers in refused:
+        data = urllib.parse.urlencode(fields, doseq=True)
+        request = urllib.request.Request(here + HERE, data=data.encode("ascii"), headers=headers)
+        with pytest.raises(urllib.error.HTTPError) as caught:
+            urllib.request.urlopen(request, timeout=10)
+        assert caught.value.code == 403, (fields, headers)
+        assert not table.exists()
+    # A name that merely resolves to this machine does not get to read either.
+    assert at_home.ask(HERE, headers={"Host": "evil.example"})[0] == 403
+    assert at_home.ask(HERE, headers={"Host": f"localhost:{at_home.port}"})[0] == 200
+    # Not a form of this page at all.
+    assert at_home.ask(HERE, {**press, "action": "format-disk"})[0] == 404
+    assert at_home.ask(HERE, {**press, "extra": "1"})[0] == 404
+    assert at_home.ask(f"{HERE}?x=1", press)[0] == 404
+    big = urllib.request.Request(here + HERE, data=b"token=" + b"x" * mod.FORM_MAX)
+    with pytest.raises(urllib.error.HTTPError) as caught:
+        urllib.request.urlopen(big, timeout=10)
+    assert caught.value.code == 413 and not table.exists()
+
+    # The button, as a browser sends it. The page goes out with `Referrer-Policy: no-referrer`,
+    # and under it the browser's own form carries `Origin: null` (Chromium, 2026-11-18; Playbook
+    # §3.10). A check on Origin alone refuses exactly this request.
+    status, headers, page = at_home.ask(HERE, press, {"Origin": "null", "Sec-Fetch-Site": "same-origin"})
+    assert status == 200 and "Ausgewertet: 2 Abgabe(n) von 2 Team(s) stehen in der Punktetabelle." in page
+    assert "Die Seiten dieses Probierstands sind neu gebaut." in page and "tools/build.py" not in page
+    assert "2 Abgabe(n) von 2 Team(s) im Klon, 2 davon in der Punktetabelle." in page
+    assert [(row[0].split(">")[1].split("<")[0], row[2], row[6]) for row in rows_of(page)] == [
+        ("Bob", "–", "0,8000"),
+        ("Ada", "1", "0,9500"),
+    ]
+    scored = json.loads(table.read_text(encoding="utf-8"))["scored"]
+    assert [(row["team"], row["accuracy"]) for row in scored] == [("Ada", 0.95), ("Bob", 0.8)]
+    # It went through tools/moderate.py and wrote the stack's table, not the repository's.
+    assert scored[0]["commit"] == git(stack.remote, "log", "--format=%H", "submissions").splitlines()[1]
+    assert not (ROOT / SLUG / "data" / "scores.json").exists() or table != ROOT / SLUG / "data" / "scores.json"
+    # The detail page knows the numbers and the commit now; the board was rebuilt by the desk.
+    one = at_home.ask(re.search(r'href="(/[^"]*\?id=[^"]*)">Ada', page).group(1))[2]
+    assert "0,9500 / " in one and scored[0]["commit"] in one and "print(&#x27;ada&#x27;)" in one
+    assert ">Ada</td>" in at_home.ask(f"/{SLUG}/")[2]
+    # No answer carried the labels (both files are wrong somewhere, so neither is the labels).
+    needle = stack.truth(SLUG).read_text(encoding="utf-8").strip()
+    assert needle not in page and needle not in one
+
+
+def test_discarding_needs_the_box_and_exactly_the_list_that_was_shown(stack, labels, at_home):
+    for wrong in (60, 10, 50, 20, 40, 30, 70):
+        submit(stack, "Ada", predictions(labels, wrong))
+
+    def kept() -> list[str]:
+        return git(stack.remote, "ls-tree", "-d", "--name-only", f"submissions:{SLUG}/submissions/ada").splitlines()
+
+    def head() -> str:
+        return git(stack.remote, "rev-parse", "submissions")
+
+    page = at_home.press("evaluate")[2]
+    assert "Die Regel würde 2 davon verwerfen." in page
+    going = '<br><span class="hint">würde verworfen</span>'
+    assert sorted(row[6] for row in rows_of(page) if row[0].endswith(going)) == ["0,7000", "0,7500"]
+    assert page.count("würde verworfen") == 2
+    assert f'<a href="{HERE}?step=discard">Verwerfen: 2 Abgabe(n) ansehen und bestätigen</a>' in page
+
+    # The confirmation: the list, a box that must be ticked, and the name of exactly this list.
+    status, _, confirm = at_home.ask(f"{HERE}?step=discard")
+    assert status == 200 and [row[2] for row in rows_of(confirm)] == ["0,7000", "0,7500"]
+    box = '<input id="confirm" name="confirm" type="checkbox" value="1" required>'
+    assert box in confirm and "löschen und das pushen" in confirm
+    shown = re.search(r'<input type="hidden" name="set" value="([0-9a-f]{64})">', confirm).group(1)
+    before, seven = head(), kept()
+    assert len(seven) == 7
+
+    # Without the box: nothing. With a list nobody was shown: nothing.
+    status, _, page = at_home.press("discard", set=shown)
+    assert status == 200 and "Nichts verworfen: Das Häkchen fehlte." in page
+    assert (
+        "Nichts verworfen: Holen und Bewerten ergaben eine andere Liste"
+        in at_home.press("discard", set="0" * 64, confirm="1")[2]
+    )
+    assert "Nichts verworfen" in at_home.press("discard", confirm="1")[2]
+    assert head() == before and kept() == seven
+
+    # Something arrives after the list was shown, and it changes what the rule would take: the
+    # confirmation was for another list, so nothing goes.
+    submit(stack, "Ada", predictions(labels, 0))
+    after_arrival = head()
+    page = at_home.press("discard", set=shown, confirm="1")[2]
+    assert "Nichts verworfen: Holen und Bewerten ergaben eine andere Liste" in page
+    assert head() == after_arrival and len(kept()) == 8
+    # The table was written as scored, so the next look shows the new list: four now.
+    confirm = at_home.ask(f"{HERE}?step=discard")[2]
+    assert sorted(row[2] for row in rows_of(confirm)) == ["0,6500", "0,7000", "0,7500", "0,8000"]
+    shown = re.search(r'name="set" value="([0-9a-f]{64})"', confirm).group(1)
+
+    counted = stack.store.totals(SLUG)[0]
+    status, _, page = at_home.press("discard", set=shown, confirm="1")
+    assert status == 200 and "Verworfen: 4 Abgabe(n), als ein Commit. In der Punktetabelle stehen noch 4." in page
+    assert len(kept()) == rules.KEEP_BEST and "4 verworfen" in git(
+        stack.remote, "log", "-1", "--format=%s", "submissions"
+    )
+    assert len(rows_of(page)) == 4 and "würde verworfen" not in page
+    assert stack.store.totals(SLUG)[0] == counted - 4
+    # Sending the same form again discards nothing more: its list is gone.
+    again = head()
+    assert "Nichts verworfen" in at_home.press("discard", set=shown, confirm="1")[2] and head() == again
+    assert "Nach der Regel ist nichts zu verwerfen" in at_home.ask(f"{HERE}?step=discard")[2]
+
+
+def test_a_clone_with_something_strange_in_it_is_not_scored(stack, labels, truth_file, at_home, capfd):
+    """Scoring reads by path. A link where a table should be would score the labels themselves,
+    as somebody's perfect submission."""
+    submit(stack, "Ada", predictions(labels, 10))
+    assert "Ausgewertet: 1 Abgabe(n)" in at_home.press("evaluate")[2]
+    table = stack.scores(SLUG).read_bytes()
+    places = spoil(stack.base / "moderation-clone", truth_file)
+    capfd.readouterr()
+    status, _, page = at_home.press("evaluate")
+    assert status == 200 and "Holen und Auswerten ist gescheitert (SystemExit)." in page
+    assert "Im Klon liegt etwas, das keine Abgabe ist" in page and "<h2>Nicht lesbar</h2>" in page
+    assert stack.scores(SLUG).read_bytes() == table
+    # The terminal names the places, the page's own line only the kind.
+    said = capfd.readouterr().err
+    assert (
+        f"{len(places)} place(s) under {SLUG}/submissions/" in said and "service.mod: SystemExit while evaluate" in said
+    )
+    assert truth_file.read_text(encoding="utf-8").strip() not in page + said
+
+
+def test_a_desk_that_fails_is_reported_by_its_kind(stack, staging_site, serving, capfd):
+    """What the processes print lies in a journal for months; what a message quotes may be a file."""
+
+    class Broken(moderation.Desk):
+        def evaluate(self, slug):
+            raise RuntimeError("0,dreieck 1,quadrat from the label file")
+
+    page = mod.Mod(stack.base / "nothing-here", staging_site, desk=Broken(stack.base / "nothing-here"))
+    served = serving(mod.serve(page, 0))
+    status, _, answer = served.press("evaluate")
+    assert status == 200 and "Holen und Auswerten ist gescheitert (RuntimeError)." in answer
+    assert "dreieck" not in answer and "label file" not in answer
+    assert capfd.readouterr().err.strip() == "service.mod: RuntimeError while evaluate"
+
+
+def test_the_owners_start_serves_the_stylesheet_itself(stack, labels, serving):
+    """tools/moderate.py --serve has no built site beside it."""
+    submit(stack, "Ada", predictions(labels, 10))
+    clone = stack.base / "own-clone"
+    subprocess.run(["git", "clone", "--quiet", "--branch", "submissions", str(stack.remote), str(clone)], check=True)
+    desk = moderation.Desk(clone, truths={SLUG: stack.truth(SLUG)}, tables={SLUG: stack.base / "own.json"})
+    served = serving(mod.serve(mod.Mod(clone, stack.site, scores={SLUG: desk.table(SLUG)}, desk=desk), 0, assets=ROOT))
+    status, headers, css = served.ask("/assets/style.css")
+    assert status == 200 and headers["Content-Type"] == "text/css; charset=utf-8"
+    assert css == (ROOT / "web" / "style.css").read_text(encoding="utf-8")
+    assert served.ask("/favicon.ico")[0] == 200 and served.ask("/assets/../CLAUDE.md")[0] == 404
+    assert served.ask("/tools/moderate.py")[0] == 404
+    page = served.press("evaluate")[2]
+    assert "Ausgewertet: 1 Abgabe(n) von 1 Team(s)" in page and (stack.base / "own.json").is_file()
+    # Here nothing is rebuilt, and the page says what it takes.
+    assert "erst mit dem nächsten Bau" in page and "<code>uv run python tools/build.py</code>" in page
+    assert served.server.server_address[0] == "127.0.0.1"

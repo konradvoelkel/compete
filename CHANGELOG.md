@@ -2,6 +2,33 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-18: Moderationsseite
+
+Dein Wunsch: eine Moderationsoberfläche unter `/geomforms1/mod/`. Deine zwei Entscheidungen dazu
+(`DEVELOPMENT_PLAN.md` §22): Der Server liest, gerechnet wird bei dir; das Tor ist `basic_auth`
+in Caddy. **Gebaut und lokal geprüft, nicht ausgeliefert**; im Netz gibt es die Adresse erst mit
+der Rolle `compete` (§22.3).
+
+- **`service/mod.py`:** die Liste der Abgaben (Team, Eingang, Code, Größe, akzeptierte Fassung,
+  Form, Kennzahlen) und jede Abgabe mit ihren Dateien als Text. Kein Skript; unsichtbare und
+  richtungsändernde Zeichen stehen als `⟦U+…⟧` da. Gelesen wird mit dem Leser des Workers, ein
+  Link im Klon kommt nicht auf die Seite.
+- **Auf dem Server liest die Seite nur**, ohne Knopf und ohne Label. Bei dir hat sie zwei
+  Knöpfe: „Holen und auswerten“ und, nach einer Bestätigung unter genau der gezeigten Liste,
+  „Verwerfen“. Start über einem Klon: `uv run python tools/moderate.py --repo DIR --serve`; im
+  Probierstand unter `http://127.0.0.1:8772/geomforms1/mod/`.
+- **Die Punktetabelle geht nicht von selbst auf den Server** (`MOD_TABLE` in `site/site.env`,
+  aus): `/srv` liegt in der Sicherung, und der Datenschutztext sagt, davon komme nichts hinein.
+- **Gefunden dabei:** Der Datenschutztext sagte, die Dateien lägen auf dem Server nur bis zur
+  Weitergabe. Der Klon des Workers behält sie. Der Satz ist als Entwurf berichtigt und von dir
+  zu lesen; im Netz steht noch der alte.
+- **Im Browser gefunden, nicht im Test:** Unter `Referrer-Policy: no-referrer` schickt ein
+  Formular `Origin: null`; die erste Fassung der Herkunftsprüfung lehnte den eigenen Knopf ab.
+  Die Regel dazu stand schon im Playbook (§3.10) und war nicht gelesen. Geprüft wird jetzt
+  `Sec-Fetch-Site`, `Origin` nur als Rückfall.
+- 18 Tests in `tests/test_mod.py`, 18 Gegenproben; `site/deploy-app.sh` startet `compete-mod`
+  neu, sobald es die Einheit gibt.
+
 ## 2026-11-18: Eigener Generator für geomforms1
 
 - **Gemessen:** Mit der Verteilung des Skripts trifft ein kleines CNN alle 10 000 Prüfbilder,

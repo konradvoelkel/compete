@@ -89,6 +89,19 @@ Then open `http://127.0.0.1:8772/geomforms1/submit/`, submit, and in a second te
 uv run python tools/dev.py moderate
 ```
 
+To moderate, there is a page instead of the command: the list of submissions, each one's code
+to read (escaped, no script), a button that pulls and scores, and one that discards after a
+confirmation. In the local stack it is at `http://127.0.0.1:8772/geomforms1/mod/`; over a clone
+of the real submissions repository:
+
+```bash
+uv run python tools/moderate.py --repo DIR --serve
+```
+
+The same page is meant to run on the server at `/geomforms1/mod/`, behind a password, where it
+only reads: the labels and both buttons stay on the owner's machine (`DEVELOPMENT_PLAN.md` §22).
+It is not deployed yet.
+
 The worker holds the key to the submissions repository and does not trust the queue: what a
 healthy web process would never write is set aside as `queue/.refused-<id>`, and the worker then
 ends with a failure until somebody has looked (`DEVELOPMENT_PLAN.md` §19.10 has the commands).

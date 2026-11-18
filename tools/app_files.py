@@ -20,11 +20,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from build import COMPETITIONS, load_competition  # noqa: E402
-from sitelib import ROOT  # noqa: E402
+from sitelib import ROOT, SITE_ENV, read_env  # noqa: E402
 
 SERVICE = (
     "service/__init__.py",
     "service/app.py",
+    # The moderation page, as it runs on the server: it reads and has no button. What scores
+    # (tools/moderate.py) is not on this list and must not get onto it.
+    "service/mod.py",
     "service/multipart.py",
     "service/shape.py",
     "service/store.py",
@@ -39,15 +42,29 @@ SERVICE = (
 TOOLS = ("tools/sitelib.py", "tools/rules.py", "tools/build.py", "tools/brand.py", "tools/palette.py")
 # Address and contact for the answer pages.
 SETTINGS = ("site/site.env",)
+# Written by tools/moderate.py. Shipped only if site.env says MOD_TABLE=1 (see ship_table()).
+TABLE = "data/scores.json"
+
+
+def ship_table(env: Path = SITE_ENV) -> bool:
+    """Whether the score table goes to the server, for the moderation page to show its numbers
+    (DEVELOPMENT_PLAN.md §22.5). Off unless site.env says MOD_TABLE=1, and for a reason that is
+    not in this repository: the table names every scored submission with team, time and size,
+    /srv on the server is backed up, and the privacy text says none of that reaches a backup.
+    So: first the role takes the file out of the backup (or the text says otherwise), then the
+    switch. No label is in the table either way; it was scored on the owner's machine."""
+    return read_env(env).get("MOD_TABLE", "0") == "1"
 
 
 def files() -> list[str]:
     """Paths relative to the repository, sorted. Per competition: its evaluate.py, for the check
-    of a file's shape, and the public sample, for the ids to check against."""
+    of a file's shape, the public sample, for the ids to check against, and, behind its switch
+    and once there is one, the score table."""
     per_competition = [
         f"{slug}/{name}" for slug in COMPETITIONS for name in ("evaluate.py", "data/sample_submission.csv")
     ]
-    return sorted([*SERVICE, *TOOLS, *SETTINGS, *per_competition])
+    tables = [f"{slug}/{TABLE}" for slug in COMPETITIONS if ship_table() and (ROOT / slug / TABLE).is_file()]
+    return sorted([*SERVICE, *TOOLS, *SETTINGS, *per_competition, *tables])
 
 
 def problems() -> list[str]:
