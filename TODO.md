@@ -64,14 +64,11 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
    Prüfmeldungen). Vor dem
    Weiterbauen lesen: **§16.3**, ein Seed ist ein Rezept, eine Datei ist die Wahrheit.
 
-9. **Das Löschen zu Ende bringen** (`DEVELOPMENT_PLAN.md` §23). Der erste Teil (`bfa30cb`) ist
-   seit dem 2026-11-18, 03:42 ausgeliefert: Der Worker auf dem Server folgt einer umgeschriebenen
-   Geschichte, von deinem Rechner aus darfst du also löschen. Der zweite Teil (Mülleimer im Netz
-   als Auftrag an den Worker, „alles von diesem Team“, Hauptbuch) ist gebaut und lokal geprüft,
-   **nicht committet und nicht ausgeliefert**. Von dir:
-   - **Den zweiten Teil committen und ausliefern**, Dienst und Seite. Erst danach kennen Worker
-     und Seite auf dem Server die Löschaufträge; die Rolle darf `--requests` vorher nicht
-     übergeben.
+9. **Das Löschen zu Ende bringen** (`DEVELOPMENT_PLAN.md` §23). Ausgeliefert ist seit dem
+   2026-11-18, 03:48 alles, was dieses Depot dazu liefert (`2e4ec0c`): Mülleimer bei dir, „alles
+   von diesem Team“, der Worker, der folgt, Aufträge ausführt und das Hauptbuch nachzieht. Von
+   deinem Rechner aus kannst du löschen. **Im Netz hat die Seite noch keinen Mülleimer:** Den
+   schaltet erst die Rolle ein. Von dir:
    - **Die Rolle `compete`** (§23.7), dein Wort bei der Server-Sitzung; dort steht ein Teil als
      B43. Ohne sie hat die Seite im Netz keinen Mülleimer, und der Server folgt einem Löschen von
      deinem Rechner erst mit der nächsten Abgabe. Gebraucht: ein Verzeichnis für die Aufträge,

@@ -5,9 +5,9 @@ Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 ## 2026-11-18: Abgaben löschen, auch aus der Versionsgeschichte
 
 Dein Wunsch nach dem ersten Blick auf die Moderationsseite (`DEVELOPMENT_PLAN.md` §23). Der erste
-Teil (`bfa30cb`: Mülleimer bei dir, Worker folgt, Scrollleisten) ist **seit 03:42 ausgeliefert**
-(dein Wort), der zweite (Mülleimer im Netz, ganzes Team, Hauptbuch) gebaut und lokal geprüft,
-nicht ausgeliefert.
+Teil (`bfa30cb`: Mülleimer bei dir, Worker folgt, Scrollleisten) ist **seit 03:42 ausgeliefert**,
+der zweite (`2e4ec0c`: Mülleimer im Netz, ganzes Team, Hauptbuch) **seit 03:48** (jeweils dein
+Wort). Im Netz erscheint der Mülleimer erst, wenn die Rolle ihn einschaltet.
 
 - **Mülleimer je Abgabe**, bei dir (`tools/moderate.py --serve`): eine Seite, die fragt, ein
   Häkchen, dann wird der Zweig ohne die Abgabe neu geschrieben und mit Zwang gepusht. Dein Klon
