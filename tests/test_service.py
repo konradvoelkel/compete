@@ -847,6 +847,69 @@ def test_the_server_reports_a_broken_handler_without_traceback_or_address(capsys
     assert printed.err == "service.web: KeyError in a request\n" and printed.out == ""
 
 
+def test_the_server_answers_only_so_many_requests_at_once_and_the_next_one_waits(app: App) -> None:
+    """Every handler is a thread, and the unit on the server has a limit on tasks that the
+    process must never reach (DEVELOPMENT_PLAN.md §24.10). So a full house makes the next
+    request wait; it is not turned away, and it is answered as soon as a place is free."""
+    import socket
+
+    from service import web
+
+    class Small(web.QuietServer):
+        at_once = 2
+
+    server = Small(("127.0.0.1", 0), web.make_handler(app))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    address = ("127.0.0.1", server.server_address[1])
+    held: list[socket.socket] = []
+    try:
+        # Two uploads that announce a body and do not send it: each one holds a handler.
+        for _ in range(Small.at_once):
+            upload = socket.create_connection(address, timeout=10)
+            upload.sendall(b"POST /api/nothing HTTP/1.1\r\nHost: x\r\nContent-Length: 5\r\n\r\n")
+            held.append(upload)
+        with socket.create_connection(address, timeout=10) as third:
+            third.sendall(b"GET /api/health HTTP/1.1\r\nHost: x\r\n\r\n")
+            third.settimeout(0.5)
+            with pytest.raises(TimeoutError):
+                third.recv(100)
+            # One upload ends, its handler answers and leaves, and the one that waited gets in.
+            held[0].sendall(b"12345")
+            assert held[0].recv(100).startswith(b"HTTP/1.0 404")
+            third.settimeout(10)
+            assert third.recv(100).startswith(b"HTTP/1.0 204")
+    finally:
+        for upload in held:
+            upload.close()
+        server.shutdown()
+        server.server_close()
+
+
+def test_a_thread_that_cannot_start_gives_its_place_back(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
+    """At the limit on tasks the library cannot start a handler. The place it had taken must
+    not stay taken, or after `at_once` such moments the server would answer nobody."""
+    import socket
+
+    from service import web
+
+    class Small(web.QuietServer):
+        at_once = 1
+
+    def refuse(self) -> None:
+        raise RuntimeError("can't start new thread")
+
+    server = Small(("127.0.0.1", 0), web.make_handler(app))
+    try:
+        ours, theirs = socket.socketpair()
+        with ours, theirs, monkeypatch.context() as patch:
+            patch.setattr(threading.Thread, "start", refuse)
+            with pytest.raises(RuntimeError):
+                server.process_request(theirs, ("127.0.0.1", 0))
+        assert server.places.acquire(blocking=False)
+    finally:
+        server.server_close()
+
+
 # ------------------------------------------------------------------- what a team keeps (§4.9)
 
 

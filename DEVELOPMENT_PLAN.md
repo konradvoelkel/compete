@@ -2844,23 +2844,28 @@ Wort dort.**
   nicht aus und sagt, welches. Was er darunter anlegt (`<slug>/`, `<slug>/<lang>/`), bekommt
   `0755` unabhängig von der UMask.
 - **Pakete**: `service/requirements.txt` nennt jetzt polars (mit `polars-runtime-32`) und numpy
-  statt pandas. Zu prüfen in der VM: ob polars unter `ProcSubset=pid` lädt (Nr. 25 in
-  CLAUDE.md; es befragt beim Laden die CPU).
+  statt pandas. Dass polars unter `ProcSubset=pid` lädt, hat die Server-Sitzung in ihrer VM
+  geprüft (§24.10).
+- **Tasks** (§24.10): Der Dienst deckelt seine Threads selbst und beantwortet nur so viele
+  Anfragen zugleich, wie er Plätze hat. Höchstens 48 Tasks im Web-Prozess, 24 an der
+  Moderationsseite, 16 im Auswerter, eine im Worker (dazu, was `git` startet). `TasksMax` der
+  Einheiten muss darüber liegen; heute 64 und 32.
 - **Zu messen**: dass ein Lauf des Auswerters keine Zeile mit einem Teamnamen im Journal lässt.
 
 **Antwort der Server-Sitzung, 2026-11-18** (dort als B44 geführt, nicht gebaut):
 
 - **Die CPU reicht** (ihre Messung aus `/proc/cpuinfo` des Servers, AMD EPYC-Genoa): x86-64-v3
-  samt AVX-512. Ihre VM hat x86-64-v3 ohne AVX-512 und ist damit die strengere Probe. Ob polars
-  unter `ProcSubset=pid` lädt, prüft sie dort, sobald dieser Stand committet ist.
+  samt AVX-512. Ihre VM hat x86-64-v3 ohne AVX-512 und ist damit die strengere Probe. Polars
+  lädt dort unter `ProcSubset=pid`; was sie dabei gefunden hat, steht in §24.10.
 - **Orte, ihr Vorschlag**: Labels in `/var/lib/compete-score/labels` (`0700`, nicht gesichert),
   Tabellen in `/var/lib/compete-score/tables` (Gruppe für `compete-mod`), Bestenliste in
   `/srv/compete/board`. Im Code spricht nichts dagegen: Er nimmt jeden Pfad. Unter `/srv` liegt
   die Bestenliste in der Sicherung, und dort bleibt der Teamname einer später gelöschten Abgabe,
   bis die Sicherung sie vergisst. Das gilt für die Bestenliste unter `/srv/compete/www` schon
   heute; neu ist, dass jeder Name ohne Konrads Zutun dorthin kommt. Die Bestenliste lässt sich
-  aus Klon und Labels jederzeit neu schreiben, eine Sicherung braucht sie nicht. **Offen
-  (Konrad):** aus der Sicherung nehmen oder im Datenschutztext sagen.
+  aus Klon und Labels jederzeit neu schreiben, eine Sicherung braucht sie nicht. **Entschieden**
+  (Konrad bei der Server-Sitzung, nach ihrer Nachricht vom 2026-11-18): Die Bestenliste kommt
+  nicht in die Sicherung (`restic_excludes`); gebaut wird das mit B44.
 - **Auslöser, ihr Vorschlag war `OnSuccess=` am Worker.** Dagegen spricht zweierlei. Der Worker
   endet mit Fehler, sobald er etwas beiseitegelegt hat, und zwar bei jedem Lauf, bis jemand
   nachgesehen hat (§19.10); die übrigen Abgaben hat er dann trotzdem gepusht, und die
@@ -2939,4 +2944,81 @@ Art und Zahl und keinen Teamnamen; der Lauf aus den
 ausgelieferten Dateien mit gesperrtem scikit-learn und pandas, der die Website unberührt lässt.
 
 Nicht geprüft: nichts davon auf dem Server. Die Einheit, die Rechte, Caddys Vorrang für das
-Verzeichnis der Bestenliste, polars unter `ProcSubset=pid`.
+Verzeichnis der Bestenliste.
+
+### §24.10 Was die VM der Server-Sitzung gefunden hat: Threads je CPU und das Limit an Tasks
+
+**Server-Sitzung, 2026-11-18**, beim Proben von `7fec451` in ihrer VM (8 CPUs), bevor irgendetwas
+davon ausgeliefert war. Polars lädt dort unter `ProcSubset=pid` ohne `/proc/cpuinfo`, eine
+gültige Abgabe ging bis zum Push, zwei kaputte CSV bekamen 422. Aber `compete-mod` startete in
+einer Schleife neu: Panik in `polars-async/src/executor/mod.rs:435` (`unwrap` auf `WouldBlock`),
+weil die Einheit höchstens 32 Tasks haben darf. Der Fehler lag in diesem Depot.
+
+**Hier nachgemessen**, auf 16 CPUs, weniger über die Affinität, das Limit mit
+`systemd-run --user --scope -p TasksMax=N`; polars 2.1.0 und numpy 2:
+
+- **Beide Bibliotheken legen Threads nach der Zahl der CPUs an.** Ein Prozess, der gestartet ist
+  und eine Datei geprüft hat, hatte 12 Tasks auf einer CPU, 15 auf 2, 23 auf 4, 39 auf 8 und 71
+  auf 16. numpys OpenBLAS: einer je weiterer CPU, beim Import. Polars: drei beim Import, beim
+  ersten Lesen etwa drei je CPU und vier dazu. `POLARS_MAX_THREADS` deckelt nur polars; mit `=2`
+  blieben auf 16 CPUs 29.
+- **Mit beiden Deckeln sind es 11, gleich auf welcher Maschine.** Eine Abgabe mit 4 000 Zeilen
+  prüft ein Thread so schnell wie sechzehn (1,9 ms).
+- **Reicht das Limit nicht für den Start, endet er nicht sauber.** Der Web-Prozess von `7fec451`
+  starb auf 16 CPUs unter `TasksMax=64` mit derselben Panik wie in der VM; knapp unter dem
+  Bedarf (10 von 11) blieb der Start hängen, statt zu enden.
+- **Nach dem Start übersteht polars ein volles Limit nur, solange es seine Threads noch hat.**
+  Nach etwa zehn Sekunden Ruhe gibt es zwei ab (11 → 9). Liest dann jemand bei vollem Limit,
+  wartet der Aufruf auf einen Thread, den er nicht bekommt, und er wartet weiter, wenn längst
+  wieder Platz ist: bis der nächste Aufrufer liest.
+- **Wer gleichzeitig liest, bekommt je einen Thread dazu**: 32 Aufrufer, bis zu 31 weitere
+  Threads, die nach der Ruhe wieder gehen.
+- **Der echte Web-Prozess von `7fec451`**, 4 CPUs wie der Server, `TasksMax=64`, nach 25 s Ruhe:
+  Fünf Abgaben, deren letzte Bytes ankamen, während 59 weitere Uploads offen waren (64 Tasks),
+  bekamen 75 s lang keine Antwort, auch nicht, als die Uploads längst beendet waren, und 32
+  Verbindungen wurden fallen gelassen (`RuntimeError in a request`). Beantwortet wurden die fünf,
+  als eine weitere Abgabe kam. Nicht nachgestellt, aber aus dem Gemessenen zu folgern: Hängen
+  alle offenen Anfragen so, kommt keine weitere mehr durch, und es hilft nur ein Neustart.
+
+**Geändert, damit der Prozess das Limit von selbst nie erreicht:**
+
+- **Deckel im Dienst** (`service/__init__.py`): `POLARS_MAX_THREADS=1` und
+  `OPENBLAS_NUM_THREADS=1`, gesetzt, bevor ein Modul des Dienstes die Bibliotheken lädt, und nur,
+  wo die Einheit nichts gesetzt hat. Der Worker lädt keine der beiden und hat eine Task.
+- **Ein Leser zur selben Zeit** (`READING` in `evaluate.py`, um `pl.read_csv`): unter 16
+  gleichzeitigen Aufrufern 0 bis 3 Threads mehr statt 5 bis 19.
+- **Der Server beantwortet nur so viele Anfragen zugleich, wie er Plätze hat** (`QuietServer` in
+  `service/web.py`): 32 im Web-Prozess, 8 an der Moderationsseite. Wer dann kommt, wartet in der
+  Schlange des Sockets und wird nicht abgewiesen. Die Schlange fasst 64 statt der 5 der
+  Bibliothek: An einer Socket-Datei ist eine volle Schlange sofort ein Fehler, und Caddy macht
+  daraus 502. Das war der zweite Fund der Server-Sitzung, mit zwölf gleichzeitigen Aufrufen der
+  Moderationsseite direkt nach einem Neustart.
+
+**Die Rechnung, gegen die die Rolle ihr Limit hält:** höchstens 16 eigene Tasks (gemessen 10 bis
+14; `OWN_TASKS` in `tests/test_deploy.py`) und eine je Platz. Web-Prozess 48 von 64,
+Moderationsseite 24 von 32, Auswerter 16. Setzt die Einheit `POLARS_MAX_THREADS=2`, sind es drei
+mehr. Das hat die Server-Sitzung am 2026-11-18, 08:36 in `compete-web`, `compete-mod` und
+`compete-worker` getan (ihre Nachricht); es behebt den Start, nicht das Hängen bei vollem Limit.
+
+**Derselbe Versuch mit der Korrektur**, auf 4 und auf 16 CPUs: 90 offene Uploads und fünf
+Abgaben, höchstens 43 Tasks, die fünf nach 0,1 s beantwortet, keine Verbindung fallen gelassen.
+
+**Was damit schlechter wird:** 32 Verbindungen, die langsam senden, belegen alle Plätze des
+Formulars, und auch `/api/health` wartet dann. Vorher brauchte es dafür etwa 40 (bis zum Limit),
+und danach hing der Prozess. Eine Verbindung, die 30 s nichts schickt, wird beendet; eine, die
+tröpfelt, nicht. Eine Frist für die ganze Anfrage ist nicht gebaut (`TODO.md`).
+
+**Sieben Tests dazu**, vier davon aus den ausgelieferten Dateien: Die Zahl der Tasks hängt nicht
+an den CPUs; was die Einheit setzt, gilt; eine Menge gleichzeitiger Aufrufer bringt höchstens
+vier Threads mehr; der Worker lädt keine der Bibliotheken; ein volles Haus lässt den Nächsten
+warten und beantwortet ihn dann; ein Thread, der nicht starten kann, gibt seinen Platz zurück;
+zwanzig warten an der Socket-Datei. Die drei am Server scheitern ohne den Teil, den sie halten
+(probiert), der zu den Deckeln ebenso.
+
+**Nicht geprüft:** nichts davon auf dem Server oder in der VM der Server-Sitzung, auch nicht
+`compete-mod` mit der Korrektur unter seiner Einheit. Die Zahlen gelten für polars 2.1.0 und
+numpy 2 unter Linux; eine neue Fassung kann sie ändern, und dann melden sich die Tests.
+
+**Die Lehre** steht im Playbook: Eine Bibliothek mit nativem Code bringt ihre eigenen Threads
+mit, nach der Zahl der CPUs, und ein Limit an Tasks, das auf der einen Maschine reicht, tötet
+denselben Dienst auf der nächsten. Gemessen wird es unter dem Limit, nicht im Test daneben.

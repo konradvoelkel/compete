@@ -37,6 +37,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -229,6 +230,11 @@ class Result:
 Labels = dict[str, str]
 # Where a CSV comes from: a file, or the bytes a reader has already checked.
 Source = Path | BinaryIO
+# One caller reads at a time. polars starts a further thread for every caller that reads at the
+# same moment (measured: 32 callers, up to 31 threads more), and a process on the server may
+# only have so many tasks (DEVELOPMENT_PLAN.md §24.10). Reading a submission takes two
+# milliseconds, so nobody waits long.
+READING = threading.Lock()
 
 
 def read_label_csv(source: Source) -> pl.DataFrame:
@@ -241,12 +247,13 @@ def read_label_csv(source: Source) -> pl.DataFrame:
     Raises whatever polars raises for a file that is no CSV, and ValueError for two columns of
     the same name.
     """
-    frame = pl.read_csv(source, infer_schema=False, empty_string_is_null=False, encoding="utf8")
-    names = [name.strip().lower() for name in frame.columns]
-    if len(set(names)) != len(names):
-        raise ValueError("two columns of the same name")
-    frame = frame.rename(dict(zip(frame.columns, names, strict=True))).fill_null("")
-    return frame.filter(pl.any_horizontal(pl.all().str.len_chars() > 0))
+    with READING:
+        frame = pl.read_csv(source, infer_schema=False, empty_string_is_null=False, encoding="utf8")
+        names = [name.strip().lower() for name in frame.columns]
+        if len(set(names)) != len(names):
+            raise ValueError("two columns of the same name")
+        frame = frame.rename(dict(zip(frame.columns, names, strict=True))).fill_null("")
+        return frame.filter(pl.any_horizontal(pl.all().str.len_chars() > 0))
 
 
 def normalized(frame: pl.DataFrame) -> pl.DataFrame:

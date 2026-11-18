@@ -997,6 +997,11 @@ def make_handler(mod: Mod, base: type[BaseHTTPRequestHandler] = BaseHTTPRequestH
 
 
 class Server(web.QuietServer):
+    # One reader, behind a password: fewer handlers at a time than the form's process gets, so
+    # that this one stays below its smaller limit on tasks (24 at most under the unit's 32, see
+    # web.py).
+    at_once = 8
+
     def handle_error(self, *_):
         print(f"service.mod: {type(sys.exception()).__name__} in a request", file=sys.stderr, flush=True)
 
@@ -1028,7 +1033,7 @@ def serve(mod: Mod, port: int = PORT, socket_path: Path | None = None, assets: P
     if socket_path is not None:
         if mod.desk is not None:
             raise ValueError("serve(): the buttons are for this machine's own address, not for a socket")
-        return SocketServer(str(socket_path), handler)  # type: ignore[arg-type]  # a socket file has a path, no port
+        return SocketServer(str(socket_path), handler)
     return Server(("127.0.0.1", port), handler)
 
 

@@ -20,6 +20,7 @@ import threading
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
 
 import app_files
 import dev
@@ -27,10 +28,12 @@ import moderate as moderation
 import pytest
 import rules
 from conftest import ROOT, first, form
+from sitelib import Site
 from test_workflow import Clock, git, predictions
 
 from service import erasure, mod, worker
 from service.app import App
+from service.store import Store
 
 SLUG = "geomforms1"
 HERE = f"/{SLUG}/mod/"
@@ -345,6 +348,43 @@ def test_the_page_listens_on_this_machine_only(stack, tmp_path, on_the_server):
         moderation.main(["--repo", str(tmp_path), "--serve"])
     with pytest.raises(SystemExit):
         moderation.main(["--repo", str(stack.remote), "--serve", "--prune"])
+
+
+def test_behind_a_socket_file_a_full_house_makes_the_next_ones_wait(tmp_path: Path, staging_site: Site) -> None:
+    """Caddy connects without waiting. At a socket file a full listen queue is an error at
+    once, and Caddy answers 502: seen in the server repository's VM with twelve requests at a
+    time and the library's queue of 5 (2026-11-18). With one place taken, twenty more connect,
+    wait and are answered."""
+    from service import web
+
+    class Small(mod.SocketServer):
+        at_once = 1
+
+    path = tmp_path / "m.sock"
+    server = Small(str(path), web.make_handler(App(Store(tmp_path / "state"), staging_site)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    waiting: list[socket.socket] = []
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as upload:
+        try:
+            upload.settimeout(10)
+            upload.connect(str(path))
+            upload.sendall(b"POST /api/nothing HTTP/1.1\r\nHost: x\r\nContent-Length: 5\r\n\r\n")
+            for _ in range(20):
+                client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                waiting.append(client)
+                client.setblocking(False)
+                client.connect(str(path))  # BlockingIOError where the queue is full
+                client.sendall(b"GET /api/health HTTP/1.1\r\nHost: x\r\n\r\n")
+            upload.sendall(b"12345")
+            assert upload.recv(100).startswith(b"HTTP/1.0 404")
+            for client in waiting:
+                client.settimeout(10)
+                assert client.recv(100).startswith(b"HTTP/1.0 204")
+        finally:
+            for client in waiting:
+                client.close()
+            server.shutdown()
+            server.server_close()
 
 
 def test_behind_a_socket_file_only_its_group_gets_in(stack, labels, tmp_path, serving):

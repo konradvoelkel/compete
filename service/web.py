@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -25,6 +26,11 @@ SUBMIT = re.compile(r"/api/([a-z0-9]+)/submit")
 # For the watchdog on the server: is the process there? No state is read and nothing is touched.
 # Caddy passes only POST on to this process, so from outside this address does not exist.
 HEALTH = "/api/health"
+# How many requests are answered at the same time, and how many connections may wait for a place.
+# A process has at most sixteen tasks of its own (OWN_TASKS in tests/test_deploy.py) and one per
+# handler, whatever the machine: 48 here, under the 64 the unit on the server allows.
+AT_ONCE = 32
+WAITING = 64
 # How much of a body is read at most. Up to BODY_MAX it is kept; above that it is read and thrown
 # away, so that the sender gets a page; above this the line is closed without reading.
 DRAIN_MAX = 8_000_000
@@ -114,10 +120,42 @@ def make_handler(app: App, base: type[BaseHTTPRequestHandler] = BaseHTTPRequestH
 
 
 class QuietServer(ThreadingHTTPServer):
-    """A server that reports an error in a handler by its kind. The library's version prints the
-    traceback and the sender's address; this one prints neither."""
+    """A server that reports an error in a handler by its kind, and that answers only so many
+    requests at the same time. The library's version prints the traceback and the sender's
+    address, and starts a thread for every connection without end.
+
+    The second matters because the unit on the server has a limit on tasks, and a process that
+    reaches it is not merely slow: polars, asked to read a file then, waits for a thread it
+    cannot get (DEVELOPMENT_PLAN.md §24.10). So the process stays far below the limit by itself:
+    at most `at_once` handlers, and whoever comes then waits in the listen queue, up to
+    `request_queue_size` of them. The library's queue of 5 is too short for that; at a socket
+    file a full queue is an error at once, and Caddy makes a 502 of it.
+    """
 
     daemon_threads = True
+    at_once = AT_ONCE
+    request_queue_size = WAITING
+
+    def __init__(self, *args, **kwargs) -> None:
+        self.places = threading.BoundedSemaphore(self.at_once)
+        super().__init__(*args, **kwargs)
+
+    def process_request(self, *connection) -> None:
+        """Start the handler's thread once a place is free. Waiting here means no further
+        connection is accepted meanwhile; they queue in the kernel. (What the library hands
+        over is passed on as it is: the sender's address is in it, and nothing here reads it.)"""
+        self.places.acquire()
+        try:
+            super().process_request(*connection)
+        except BaseException:
+            self.places.release()
+            raise
+
+    def process_request_thread(self, *connection) -> None:
+        try:
+            super().process_request_thread(*connection)
+        finally:
+            self.places.release()
 
     def handle_error(self, *_):
         print(f"service.web: {type(sys.exception()).__name__} in a request", file=sys.stderr, flush=True)

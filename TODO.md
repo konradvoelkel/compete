@@ -12,16 +12,15 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
    - **Die Rolle `compete`** bekommt den Auswerter (§24.5), dein Wort bei der Server-Sitzung:
      eine Einheit `compete-score` mit eigenem Benutzer und ohne Netz, zwei Verzeichnisse zum
      Schreiben, Caddy nimmt die drei Dateien der Bestenliste aus dem Verzeichnis des Auswerters.
-     Dort als B44 geführt. Die CPU des Servers reicht für polars (ihre Messung); ob es unter
-     `ProcSubset=pid` lädt, will sie in ihrer VM prüfen und hat das Ergebnis noch nicht gemeldet.
-   - **Die Bestenliste in der Sicherung?** Die Server-Sitzung schlägt `/srv/compete/board` vor;
-     `/srv` wird gesichert, und dort bliebe der Teamname einer später gelöschten Abgabe, bis die
-     Sicherung ihn vergisst (§24.5). Aus der Sicherung nehmen oder im Datenschutztext sagen.
+     Dort als B44 geführt, mit der Bestenliste außerhalb der Sicherung (deine Entscheidung
+     dort, nach ihrer Nachricht). Polars lädt in ihrer VM unter `ProcSubset=pid` (§24.10).
    - **Die Labels auf den Server bringen**, du selbst, an den Ort, den die Rolle nennt
      (`geomforms1.csv`). Kein Skript dieses Depots fasst sie an; der Seed bleibt hier.
    - **Ausliefern**, Dienst und Seite zusammen (§24.4): `site/deploy-app.sh` (22 Dateien,
      polars und numpy statt pandas), dann `BOARD=server` in `site/site.env` und `site/deploy.sh`.
      Der Dienst mit polars kann auch vor der Rolle hinaus; dann wertet dort noch niemand aus.
+     **Nicht den Stand `7fec451`:** Ihm fehlt die Korrektur zum Task-Limit (§24.10), und ohne
+     sie bleiben Abgaben bei vollem Limit ohne Antwort.
    - **Zwei Folgen, die du kennen sollst** (§24.8): Eine Kennzahl steht dann Sekunden nach der
      Abgabe im Netz (Label-Probing, Punkt 2, wird schneller), und Teamnamen erscheinen, ohne
      dass du sie vorher gesehen hast. Der Datenschutztext sagt beides, sobald der Schalter
@@ -139,9 +138,12 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   in `site/deploy-app.sh` ist nie gelaufen. Angesehen ist die Seite nur in Chromium.
 
 - **Der Auswerter lief nie auf dem Server** (§24.9): nicht die Einheit, nicht die Leserechte,
-  nicht Caddys Vorrang für das Verzeichnis der Bestenliste. **Polars ist dort nicht erprobt**
-  (unter `ProcSubset=pid`; die CPU reicht nach der Messung der Server-Sitzung); mit dem nächsten
-  `site/deploy-app.sh` ersetzt es pandas auch im Web-Prozess, der die Abgaben annimmt.
+  nicht Caddys Vorrang für das Verzeichnis der Bestenliste. **Polars lief dort nie**, nur in der
+  VM der Server-Sitzung; mit dem nächsten `site/deploy-app.sh` ersetzt es pandas auch im
+  Web-Prozess, der die Abgaben annimmt.
+- **Die Korrektur zum Task-Limit lief nur hier** (§24.10): unter `systemd-run --user` mit
+  `TasksMax`, nicht unter den Einheiten der Rolle und nicht in der VM der Server-Sitzung;
+  `compete-mod` mit seinen 32 Tasks gar nicht. Die Zahlen gelten für polars 2.1.0 und numpy 2.
 - **Polars gegen kaputte Dateien ist gemessen, nicht bewiesen** (§24.6): 40 000 verstümmelte
   CSV-Dateien, kein Absturz. Ein Abbruch im nativen Code schriebe seine eigene Meldung ins
   Journal, und in ihr könnte ein Stück der Datei stehen.
@@ -162,6 +164,10 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 - **Zum Start der öffentlichen Fassung: die Sitemap in der Search Console einreichen.** Die
   Property `sc-domain:compete.konradvoelkel.com` gibt es seit dem 2026-11-17; eingereicht ist
   nichts, weil die Vorschau nicht indexierbar ist und es keine `sitemap.xml` gibt.
+- **Eine Frist für die ganze Anfrage** (§24.10). Der Web-Prozess beantwortet höchstens 32
+  Anfragen zugleich, und eine Verbindung, die tröpfelt statt zu schweigen, hält ihren Platz, so
+  lange sie will: 32 davon, und das Formular antwortet niemandem mehr, bis sie gehen. Ob Caddy
+  davor eine Frist setzt, ist Sache der Rolle und nicht gemessen.
 - Am Abgabeweg (`DEVELOPMENT_PLAN.md` §19.4): Verwerfen nach der Zählgrenze 1000 und der
   Platzgrenze; der statische Prüfer; Variante B mit Pyodide; eine Formatprüfung für
   `margins.csv`.

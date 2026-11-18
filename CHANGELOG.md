@@ -2,6 +2,27 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-18: Threads und das Task-Limit (Fund aus der VM des Server-Repos)
+
+Die Server-Sitzung hat `7fec451` in ihrer VM geprobt, bevor etwas davon ausgeliefert war
+(`DEVELOPMENT_PLAN.md` §24.10). Polars lädt dort, aber `compete-mod` starb beim Start: polars
+und numpy legen Threads nach der Zahl der CPUs an, und die Einheit darf nur 32 Tasks haben.
+Hier nachgemessen kam ein zweiter Fehler dazu: Ist das Limit voll, bleiben Abgaben ohne Antwort,
+bis die nächste kommt. **`7fec451` gehört so nicht auf den Server. Nicht ausgeliefert.**
+
+- **Der Dienst deckelt seine Threads selbst** (`service/__init__.py`): 11 Tasks statt 23 auf
+  4 CPUs und 71 auf 16, bei gleicher Geschwindigkeit.
+- **Ein Leser zur selben Zeit** in `read_label_csv()`: Gleichzeitige Abgaben bringen höchstens
+  drei Threads mehr statt bis zu einem je Abgabe.
+- **Der Server beantwortet höchstens 32 Anfragen zugleich** (Moderationsseite 8); wer darüber
+  kommt, wartet und wird dann beantwortet. Die Warteschlange fasst 64 statt 5; an der
+  Socket-Datei der Moderationsseite gab es sonst unter zwölf gleichzeitigen Aufrufen 502.
+- Nachgestellt mit dem echten Web-Prozess unter `TasksMax=64`: vorher fünf Abgaben 75 s ohne
+  Antwort und 32 verlorene Verbindungen, jetzt alle nach 0,1 s beantwortet, höchstens 43 Tasks.
+- **Schlechter wird:** 32 langsame Verbindungen belegen das Formular ganz (vorher etwa 40, und
+  danach hing es).
+- 401 Tests, sieben davon neu.
+
 ## 2026-11-18: Auswerten auf dem Server, polars, Typprüfung
 
 Deine drei Ansagen vom selben Tag (`DEVELOPMENT_PLAN.md` §24): auch auf dem Server auswerten,

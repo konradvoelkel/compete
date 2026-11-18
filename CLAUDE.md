@@ -221,8 +221,10 @@ uv run python tools/moderate.py --repo DIR --serve
     `/proc/cpuinfo`, kein `/proc/meminfo`. Erprobt ist dort der Stand `55e3dc2` mit pandas und
     numpy: Start, eine gültige Abgabe bis zum Push, eine kaputte CSV mit 422, die
     Moderationsseite. Ein neues Paket oder eine neue Fassung, die beim Laden die Maschine
-    befragt, fällt zuerst dort auf und nicht in einem Test hier. **Polars (seit §24) ist dort
-    nicht erprobt**: Es befragt beim Laden die CPU.
+    befragt, fällt zuerst dort auf und nicht in einem Test hier. Polars (seit §24) hat die
+    Server-Sitzung in ihrer VM unter denselben Einschränkungen erprobt (`7fec451`): Laden ohne
+    `/proc/cpuinfo`, eine Abgabe bis zum Push, kaputte CSV mit 422. Auf dem Server selbst
+    läuft es noch nicht.
 17. **Der Dienst braucht auf dem Server nur polars und numpy.** `evaluate.py` zählt Accuracy
     und Macro-F1 selbst und importiert weder scikit-learn noch scipy (ein Test verbietet es;
     scikit-learn ist nur das Orakel der Tests). `tests/test_deploy.py` und `tests/test_score.py`
@@ -319,6 +321,20 @@ uv run python tools/moderate.py --repo DIR --serve
     `# noqa` ohne Grund in derselben Zeile. Ein Feld, das auch `None` sein darf, bekommt einen
     Zugriff, der den Fall prüft (`Entry.submission`, `Result.scores`), statt an jeder Stelle
     eine Annahme.
+
+29. **Der Dienst bleibt von selbst weit unter dem Task-Limit seiner Einheit**
+    (`DEVELOPMENT_PLAN.md` §24.10). polars und numpys OpenBLAS legen Threads nach der Zahl der
+    CPUs an, und am Limit wartet polars auf einen Thread, den es nicht bekommt: Der Start
+    stirbt oder hängt, und Abgaben bleiben ohne Antwort, bis die nächste kommt. Dagegen stehen
+    drei Dinge, jedes mit seinem Test: die Deckel in `service/__init__.py` (vor jedem Import
+    der Bibliotheken; was die Einheit setzt, gilt), ein Leser zur selben Zeit (`READING` in
+    `evaluate.py`; `pl.read_csv` steht nur in `read_label_csv`), und die Plätze des Servers
+    (`AT_ONCE` in `service/web.py`, 8 an der Moderationsseite; wer darüber kommt, wartet). Die
+    Rechnung ist `OWN_TASKS` plus Plätze gegen `TasksMax` der Rolle: 48 von 64, 24 von 32. Wer
+    eine Bibliothek mit nativem Code dazunimmt, polars oder numpy anhebt oder die Plätze
+    ändert, misst neu (`tests/test_deploy.py` zählt die Tasks aus den ausgelieferten Dateien)
+    und sagt der Server-Sitzung die neue Zahl. `QuietServer` reicht die Verbindung durch, ohne
+    die Adresse des Absenders zu nennen (Nr. 19).
 
 ## Nur lokal, gitignored
 
