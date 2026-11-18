@@ -6,13 +6,14 @@ Every gate is exercised once in the direction in which it has to fail.
 from __future__ import annotations
 
 import hashlib
+import html
 import re
 
 import build as build_module
 import numpy as np
 import pytest
 import sitelib
-from conftest import SAMPLE, write_csv
+from conftest import SAMPLE, fake_distribution, write_csv
 
 EXPECTED_FILES = [
     "assets/apple-touch-icon.png",
@@ -534,3 +535,74 @@ def test_gate_a_competition_that_names_pictures_and_has_none(tmp_path, staging_s
         build_module.build(
             tmp_path / "dist", staging_site, **{**sources, "training": {"geomforms1": tmp_path / "no.npz"}}
         )
+
+
+def test_with_pyodide_the_submit_pages_get_the_button_and_the_tree_the_distribution(
+    tmp_path, staging_site, sources, monkeypatch
+) -> None:
+    """PYODIDE is off unless site.env turns it on (the tree above is the proof: no file of it,
+    no third script). On, the submit pages and only they load web/run.js, the block carries
+    every address and number the script needs, and the pinned files ship by name."""
+    from dataclasses import replace
+
+    import pyodide_files
+    import rules
+
+    distribution = fake_distribution(tmp_path / "pyodide", monkeypatch)
+    out = tmp_path / "dist"
+    build_module.build(out, replace(staging_site, pyodide=True), **sources, pyodide=distribution)
+    shipped = [f"pyodide/{name}" for name in pyodide_files.files(distribution)]
+    assert files(out) == sorted([*EXPECTED_FILES, "assets/run.js", "assets/runner.js", *shipped])
+    for rel in shipped:
+        assert (out / rel).read_bytes() == (distribution / rel.removeprefix("pyodide/")).read_bytes()
+    assert (out / "assets" / "runner.js").read_bytes() == (sitelib.ROOT / "web" / "runner.js").read_bytes()
+
+    for rel in files(out):
+        if not rel.endswith(".html"):
+            continue
+        text = (out / rel).read_text(encoding="utf-8")
+        loaded = set(re.findall(r'<script src="([^"]*)" defer></script>', text))
+        if rel not in FORM_PAGES:
+            assert 'id="run"' not in text and "/assets/run.js" not in loaded, rel
+            continue
+        assert loaded == ALLOWED_SCRIPTS | {"/assets/run.js"}, rel
+        # Hidden until the script shows it: without script there is no run, and no dead button.
+        (block,) = re.findall(r'<div id="run" class="run" hidden ([^>]*)>', text)
+        given = dict(re.findall(r'data-([a-z-]+)="([^"]*)"', block))
+        assert given["worker"] == "/assets/runner.js" and given["pyodide"] == "/pyodide/"
+        assert (given["data-name"], given["data-url"]) == ("geomforms1.npz", "/geomforms1/data/geomforms1.npz")
+        assert given["packages"] == "numpy" and given["entry"] == "main.py"
+        assert given["seconds"] == str(rules.RUN_SECONDS_MAX)
+        assert (given["csv-max"], given["margins-max"]) == (str(rules.CSV_MAX), str(rules.MARGINS_MAX))
+        # Every sentence the script can say came with the page, in the page's language.
+        lang = "en" if "/en/" in rel else "de"
+        for key, names in sitelib.RUN_STATES.items():
+            assert given[key] and all("{" + name + "}" in given[key] for name in names), (rel, key)
+            said = sitelib.t(lang, f"run.{key}", **{name: "{" + name + "}" for name in names})
+            assert html.unescape(given[key]) == said, (rel, key)
+        assert '<button type="button" id="run-go">' in text and '<pre id="run-log" hidden></pre>' in text
+        # The fields the script fills are the ones the form sends.
+        for name in ("code", "environment", "margins"):
+            assert f'<input id="{name}" name="{name}"' in text, (rel, name)
+
+
+def test_gate_a_distribution_that_is_not_the_pinned_one(tmp_path, staging_site, sources, monkeypatch) -> None:
+    """Pyodide would run on our page. A directory in which one file is something else stops
+    the build, and the tree that was there stays."""
+    from dataclasses import replace
+
+    distribution = fake_distribution(tmp_path / "pyodide", monkeypatch)
+    out = tmp_path / "dist"
+    build_module.build(out, staging_site, **sources)
+    before = digest(out)
+    (distribution / "pyodide.js").write_bytes(b"alert(1)")
+    with pytest.raises(SystemExit, match="pyodide.js: not the pinned content"):
+        build_module.build(out, replace(staging_site, pyodide=True), **sources, pyodide=distribution)
+    with pytest.raises(SystemExit, match="is not the pinned distribution"):
+        build_module.build(out, replace(staging_site, pyodide=True), **sources, pyodide=tmp_path / "nowhere")
+    assert digest(out) == before
+
+
+def test_the_repo_site_env_runs_no_code() -> None:
+    """The switch goes on with the role's line for the worker's script, on the owner's word."""
+    assert sitelib.load_site().pyodide is False

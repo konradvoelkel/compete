@@ -48,7 +48,8 @@ SERVICE = (
 )
 # What the service imports from the site's own tools: the page shell and its catalogue, the
 # numbers of the rules, the contract of a submission file, and the list of competitions
-# (build.py, which draws in brand and palette).
+# (build.py, which draws in brand and palette). pyodide_files.py is on the list because the
+# page shell names the versions the submit page runs code with; the service runs nothing.
 TOOLS = (
     "tools/sitelib.py",
     "tools/rules.py",
@@ -56,6 +57,7 @@ TOOLS = (
     "tools/build.py",
     "tools/brand.py",
     "tools/palette.py",
+    "tools/pyodide_files.py",
 )
 # Address and contact for the answer pages.
 SETTINGS = ("site/site.env",)

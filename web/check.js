@@ -80,8 +80,10 @@
 
   input.addEventListener('change', function () {
     var file = input.files && input.files[0];
-    if (!file) return;
+    // No file any more (the dialog was cancelled, or web/run.js took its own file back): the
+    // verdict on the last one says nothing about what would be sent now.
     clear();
+    if (!file) return;
     line('note', text('reading'));
     file.arrayBuffer()
       .then(function (buffer) { show(file, buffer); })

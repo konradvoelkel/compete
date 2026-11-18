@@ -20,7 +20,7 @@ import urllib.request
 import dev
 import pytest
 import rules
-from conftest import csv_bytes, first, form
+from conftest import IN_PYODIDE, csv_bytes, first, form, guess_source, run_program
 
 from service import web
 
@@ -291,3 +291,37 @@ def test_the_addresses_answer_as_the_role_is_meant_to(stack, labels):
         status = 413
     assert status == 413
     assert get(stack, "/geomforms1/")[0] == 200  # and the service is still there
+
+
+@pytest.mark.parametrize("how", ["cpython", pytest.param("pyodide", marks=IN_PYODIDE)])
+def test_a_program_guesses_and_ends_up_on_the_leaderboard_at_about_a_half(how, stack, labels, small_data, tmp_path):
+    """Variant B without its browser (DEVELOPMENT_PLAN.md §26): a program draws a class for
+    every test picture, uniformly; its file and the program itself go through the form; the
+    scorer ranks it at once. A guess is right about every second time, so each of them stands
+    near 0.5, some a little above. Where the pinned Pyodide is installed, the file is made
+    there, by the runner the submit page starts.
+
+    The seeds leave out 7: the labels of these tests are that seed's draw (tests/conftest.py)."""
+    seeds = (1, 2, 3)
+    for seed in seeds:
+        source = guess_source(seed)
+        work = tmp_path / f"run-{seed}"
+        done = run_program(how, {"guess.py": source}, work, small_data)
+        assert done.returncode == 0, done.stderr
+        made = (work / "submission.csv").read_bytes()
+        files = [("submission", "submission.csv", made), ("code", "guess.py", source)]
+        status, _, answer = send(stack, "/geomforms1/submit/", f"Zufall {seed}", files)
+        assert status == 200 and "Angekommen" in answer, answer
+
+    rows = board(stack)
+    assert sorted(name for _, name, _ in rows) == [f"Zufall {seed}" for seed in seeds]
+    shares = [float(share.replace(",", ".")) for _, _, share in rows]
+    # Five standard deviations of a guess over this many test cases; and the best one leads.
+    assert all(abs(share - 0.5) < 0.04 for share in shares) and shares == sorted(shares, reverse=True)
+
+    # What made each file lies next to it in the repository: the program, with its seed.
+    tree = git(stack.remote, "ls-tree", "-r", "--name-only", "submissions").splitlines()
+    programs = [name for name in tree if name.endswith("/code/guess.py")]
+    assert len(programs) == len(seeds)
+    stored = {git(stack.remote, "show", f"submissions:{name}").encode() + b"\n" for name in programs}
+    assert stored == {guess_source(seed) for seed in seeds}

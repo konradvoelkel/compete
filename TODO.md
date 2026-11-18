@@ -5,6 +5,21 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 
 ## Wartet auf Konrad
 
+10. **Variante B: Vorhersagen im Browser, aus dem Code** (`DEVELOPMENT_PLAN.md` §26, dein
+    Auftrag vom 2026-11-18). Lokal gebaut und durchgespielt, Schalter `PYODIDE` aus, nichts
+    ausgeliefert. Zum Ansehen: `uv run python tools/dev.py serve`, dann auf der Abgabeseite
+    unter „Code“ `geomforms1/examples/guess.py` wählen und den Knopf drücken. Von dir:
+    - **Die Festlegungen der Sitzung lesen** (§26.3): Einstieg `main.py` oder die einzige
+      Python-Datei, nur numpy, 300 Sekunden, kein COOP und kein COEP, der Seed im Quelltext.
+    - **Ob und wann es ins Netz geht.** Dazu gehören (§26.5): eine CSP-Zeile der Rolle für
+      `/assets/runner.js` (Server-Sitzung), 25,7 MB mehr unter `/srv/compete/www` und in der
+      Sicherung, die Lizenztexte für Pyodide, CPython und numpy auf der Seite, und ob der
+      Datenschutztext den Lauf im Browser nennt.
+    - **polars gibt es in Pyodide 0.26.4 nicht.** Die Zeile der Wettbewerbsseite, die die Datei
+      mit polars schreibt, läuft in Variante B also nicht. Eine zweite Zeile für diesen Weg
+      oder eine neuere Fassung von Pyodide (nicht nachgesehen, ob eine polars mitbringt).
+    - **Was ein echtes Modell dort tun soll.** Ohne torch bleibt numpy mit Gewichten im
+      Quelltext, oder der Shim über tinygrad aus `futurecoder` (§10).
 0. **Der neue Vertrag der Abgabedatei** (`DEVELOPMENT_PLAN.md` §25, deine Vorgabe vom
    2026-11-18): `index,class` mit Zahlen, seit dem 2026-11-18, 10:13 im Netz. Von dir:
    - **Die Festlegungen der Sitzung lesen** (§25.2). Dein Text ließ die Ränder offen, gewählt
@@ -138,6 +153,14 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 - **Vom ersten Lauf des Auswerters auf dem Server** (§24.11) sind die Kennzahlen auf der
   Moderationsseite im Netz nicht gesehen (nur mit deiner Anmeldung). Mehr als eine Abgabe hat
   er dort noch nicht ausgewertet.
+- **Variante B ist nur in Chromium und nur lokal gelaufen** (§26.6): nicht in Firefox oder
+  Safari (ob sie den Worker an die CSP seines eigenen Skripts halten wie Chromium, ist nicht
+  gemessen), nicht über den Dateidialog, nicht über eine echte Leitung mit 25,7 MB beim ersten
+  Laden, und mit keinem Programm, das länger als eine Sekunde rechnet. `web/run.js` hat keinen
+  automatischen Test; das Depot hat keinen Browser in seinen Tests.
+- **Zwölf Tests laufen nur, wo `vendor/pyodide/` liegt**, also nicht in der CI, und ein Skip
+  liest sich wie ein Erfolg (§26.5). Der Workflow bräuchte einen Schritt, der die sechs Dateien
+  nach Hash holt, und der Hook denselben.
 - **Die Prüfseite hat noch niemand über den Dateidialog bedient** (§25.6): in Chromium, lokal
   und im Netz, mit Dateien, die ein Skript ins Feld legte; nicht in Firefox oder Safari.
 
@@ -165,8 +188,7 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   nicht mehr aus. Entweder erkennt es den Fall (was der Klon voraus hat, stand einmal auf dem
   Zweig) oder die Meldung sagt, wie man ihn behebt.
 - Am Abgabeweg (`DEVELOPMENT_PLAN.md` §19.4): Verwerfen nach der Zählgrenze 1000 und der
-  Platzgrenze; der statische Prüfer; Variante B mit Pyodide; eine Formatprüfung für
-  `margins.csv`.
+  Platzgrenze; der statische Prüfer; eine Formatprüfung für `margins.csv`.
 - Stil nach dem EiPy-Skript, was noch fehlt (`DEVELOPMENT_PLAN.md` §24.7):
   - **Zeilenlänge 80.** Das Depot ist mit 120 geschrieben; umstellen formatiert jede Datei neu
     und gehört in einen eigenen Commit ohne inhaltliche Änderung. `geomforms1/generator.py` ist

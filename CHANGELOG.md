@@ -2,6 +2,25 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-18: Variante B lokal gebaut: Vorhersagen im Browser, aus dem Code
+
+Dein Auftrag vom selben Tag (`DEVELOPMENT_PLAN.md` §26): eine Abgabe, die die Labels
+gleichverteilt rät, als Probe für den Weg, auf dem die CSV in Pyodide im Browser entsteht.
+Diesen Weg gab es nur im Plan. **Er ist lokal gebaut und nicht ausgeliefert**; der Schalter
+`PYODIDE` in `site/site.env` ist aus.
+
+- **`geomforms1/examples/guess.py`** zieht für jedes Testbild eine Klasse, mit einem Seed im
+  Quelltext. CPython und Pyodide schreiben für denselben Seed dieselbe Datei, Byte für Byte.
+- **Die Abgabeseite hat (mit Schalter) einen Knopf**, der den gewählten Code in Pyodide 0.26.4
+  ausführt, mit numpy und den Bildern daneben, und die geschriebene `submission.csv` ins
+  Formular legt. Hochgeladen wird dabei nichts, der Dienst bleibt, wie er ist.
+- **Pyodide ist festgenagelt** (`tools/pyodide_files.py`): sechs Dateien nach Hash, 25,7 MB, in
+  `vendor/pyodide/`, nicht im Depot.
+- **Die CSP ist gemessen** (Chromium): Die Seite behält ihre Zeile, nur die Antwort auf
+  `/assets/runner.js` braucht `'wasm-unsafe-eval'`. Kein `'unsafe-eval'`, kein COOP, kein COEP.
+- **Im lokalen Stand durchgespielt:** fünf Seeds über Seite, Formular, Worker und Auswerter
+  bis auf die Bestenliste, mit 0,4998 bis 0,5142.
+
 ## 2026-11-18: Der Server wertet selbst aus
 
 Seit 11:50 (`DEVELOPMENT_PLAN.md` §24.11). Jede angenommene Abgabe steht nach dem nächsten Lauf

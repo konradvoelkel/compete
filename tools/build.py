@@ -27,13 +27,16 @@ from types import ModuleType
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import brand  # noqa: E402
+import pyodide_files  # noqa: E402
 import rules  # noqa: E402
 from sitelib import (  # noqa: E402
     BANNER_CLASS,
     LANG_NAMES,
     LEGAL_LANG,
+    PYODIDE_PATH,
     ROBOTS_META,
     ROOT,
+    RUNNER_PATH,
     SITE_LANGS,
     Site,
     competition_paths,
@@ -148,10 +151,13 @@ def assemble(
     samples: dict[str, Path] | None = None,
     scores: dict[str, Path] | None = None,
     training: dict[str, Path] | None = None,
+    pyodide: Path | None = None,
 ) -> tuple[list[str], dict[str, list]]:
     """Write the whole site into the empty directory *out*.
 
-    Returns the relative paths written and the ranked results per competition.
+    Returns the relative paths written and the ranked results per competition. *pyodide* is the
+    directory the distribution is taken from where the site is built with it (vendor/pyodide/
+    unless a test says otherwise).
     """
     written: list[str] = []
 
@@ -165,6 +171,21 @@ def assemble(
     write("tools/validate.js", (ROOT / "tools" / "validate.js").read_bytes())
     # The browser shell of the validator; the check page loads both (DEVELOPMENT_PLAN.md §18.1).
     write("assets/check.js", (ROOT / "web" / "check.js").read_bytes())
+    if site.pyodide:
+        # Variant B (§26): the submit page's button, the worker behind it, and the distribution
+        # the worker loads -- file by file as pinned, or not at all.
+        source = pyodide or pyodide_files.VENDOR
+        wrong = pyodide_files.problems(source)
+        if wrong:
+            raise SystemExit(
+                f"build.py: PYODIDE=1, but {source} is not the pinned distribution:\n  "
+                + "\n  ".join(wrong)
+                + "\n  (uv run python tools/pyodide_files.py --install DIR)"
+            )
+        write("assets/run.js", (ROOT / "web" / "run.js").read_bytes())
+        write(RUNNER_PATH.lstrip("/"), (ROOT / "web" / "runner.js").read_bytes())
+        for name in pyodide_files.files(source):
+            write(f"{PYODIDE_PATH.strip('/')}/{name}", (source / name).read_bytes())
     # The mark, where sitelib.ICON_LINKS points. /favicon.ico is the one address a browser asks
     # for unprompted, so it lies at the root.
     icons = brand_files()

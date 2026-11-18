@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, TypedDict
 
 import brand
+import pyodide_files
 import rules
 
 if TYPE_CHECKING:
@@ -161,6 +162,25 @@ STRINGS = {
         "Sigmoid-Ausgabe: Spalten index und score. Daran sieht man bei der Gewinnerprüfung, wie knapp eine "
         "Entscheidung war. Höchstens {kb} kB.",
         "submit.send": "Abgeben",
+        "run.go": "Vorhersagen hier aus dem Code erzeugen",
+        "run.hint": "Führt deinen Code in diesem Browser aus, mit Pyodide {pyodide} (Python {python}, dazu "
+        "{packages}); {data} liegt daneben. Gestartet wird {entry} oder, wenn du nur eine wählst, deine eine "
+        "Python-Datei. Schreibt das Programm {csv}, wird die Datei oben eingesetzt und geprüft. Hochgeladen "
+        "wird dabei nichts. torch und tensorflow gibt es dort nicht. Beim ersten Mal lädt der Browser etwa "
+        "{mb} MB.",
+        "run.nocode": "Wähle zuerst unter „Code“ deine Python-Dateien.",
+        "run.noentry": "Welche Datei ist das Programm? Nenne sie {entry} oder wähle nur eine Python-Datei.",
+        "run.loading": "Pyodide wird geladen, beim ersten Mal etwa {mb} MB …",
+        "run.running": "{entry} läuft …",
+        "run.done": "Fertig nach {seconds} s: {name} ist oben eingesetzt.",
+        "run.failed": "Das Programm ist mit einem Fehler abgebrochen.",
+        "run.exit": "Das Programm hat sich mit dem Status {status} beendet.",
+        "run.timeout": "Nach {seconds} Sekunden abgebrochen. Länger läuft hier kein Programm.",
+        "run.toolarge": "{name} ist zu groß und wurde nicht übernommen.",
+        "run.nocsv": "Das Programm ist durchgelaufen, hat aber keine Datei {name} geschrieben.",
+        "run.broken": "Pyodide konnte nicht gestartet werden.",
+        "run.unreadable": "Die gewählten Dateien ließen sich nicht lesen.",
+        "run.env": "Die Vorhersagen sind im Browser entstanden, auf der Abgabeseite, aus dem eingereichten Code.",
         "option.data": "Daten",
         "option.data.training": "Bilder für Training und Test ({name})",
         "option.data.sample": "Beispielabgabe (sample_submission.csv)",
@@ -317,6 +337,24 @@ STRINGS = {
         "sigmoid output: columns index and score. It shows in the winner check how close a decision was. "
         "At most {kb} kB.",
         "submit.send": "Submit",
+        "run.go": "Make the predictions here, from the code",
+        "run.hint": "Runs your code in this browser, with Pyodide {pyodide} (Python {python}, plus {packages}); "
+        "{data} lies next to it. What is started is {entry} or, if you choose only one, your one Python file. "
+        "If the program writes {csv}, the file is put in above and checked. Nothing is uploaded in the "
+        "process. There is no torch and no tensorflow there. The first time, the browser loads about {mb} MB.",
+        "run.nocode": "First choose your Python files under “Code”.",
+        "run.noentry": "Which file is the program? Name it {entry} or choose only one Python file.",
+        "run.loading": "Loading Pyodide, about {mb} MB the first time …",
+        "run.running": "{entry} is running …",
+        "run.done": "Done after {seconds} s: {name} has been put in above.",
+        "run.failed": "The program stopped with an error.",
+        "run.exit": "The program ended with status {status}.",
+        "run.timeout": "Stopped after {seconds} seconds. No program runs longer here.",
+        "run.toolarge": "{name} is too large and was not taken.",
+        "run.nocsv": "The program ran to its end but wrote no file {name}.",
+        "run.broken": "Pyodide could not be started.",
+        "run.unreadable": "The chosen files could not be read.",
+        "run.env": "The predictions were made in the browser, on the submit page, from the code handed in.",
         "option.data": "Data",
         "option.data.training": "Images for training and test ({name})",
         "option.data.sample": "Sample submission (sample_submission.csv)",
@@ -447,6 +485,10 @@ class Site:
     # privacy text names the place where submissions are scored. Set on the day the role's
     # scorer runs; off, the board is what the owner built and delivered.
     board_on_server: bool = False
+    # Whether the submit page can make the predictions itself, from the code, in Pyodide
+    # (PYODIDE=1 in site.env, DEVELOPMENT_PLAN.md §26). Off unless the role sends the headers
+    # the page and its worker need; on, the build ships the pinned distribution (25 MB).
+    pyodide: bool = False
 
     @property
     def host(self) -> str:
@@ -489,6 +531,7 @@ def load_site(path: Path = SITE_ENV) -> Site:
         staging=staging,
         submit=env.get("SUBMIT", "0") == "1",
         board_on_server=env.get("BOARD", "") == "server",
+        pyodide=env.get("PYODIDE", "0") == "1",
     )
 
 
@@ -718,6 +761,81 @@ def check_attributes(lang: str, contract: Contract, bad_note: str = "") -> str:
     return " ".join(f'data-{key}="{esc(value)}"' for key, value in data.items())
 
 
+# Where the pinned distribution lies in the built tree, and the worker that runs code in it.
+PYODIDE_PATH = "/pyodide/"
+RUNNER_PATH = "/assets/runner.js"
+# The file a program is started by, unless only one Python file is chosen.
+RUN_ENTRY = "main.py"
+# web/run.js fills these in itself, per run.
+RUN_STATES = {
+    "nocode": (),
+    "noentry": ("entry",),
+    "loading": ("mb",),
+    "running": ("entry",),
+    "done": ("seconds", "name"),
+    "failed": (),
+    "exit": ("status",),
+    "timeout": ("seconds",),
+    "toolarge": ("name",),
+    "nocsv": ("name",),
+    "broken": (),
+    "unreadable": (),
+    "env": (),
+}
+
+
+def run_block(site: Site, *, competition: Competition, lang: str) -> str:
+    """The submit page's way to make the predictions in the browser, from the code (variant B,
+    DEVELOPMENT_PLAN.md §26): a button, a line that says where the run stands, and what the
+    program printed. Empty unless the site is built with Pyodide and the competition has
+    pictures to predict on. Hidden until web/run.js shows it: without script there is no run.
+
+    Like the check box, it carries every word and every number web/run.js needs as data-*:
+    the script has no text and no rule of its own.
+    """
+    pictures = competition["training"]
+    if not site.pyodide or not pictures:
+        return ""
+    slug = competition["slug"]
+    data_name = pictures.rsplit("/", 1)[-1]
+    mb = pyodide_files.DOWNLOAD_MB
+    data = {
+        "worker": RUNNER_PATH,
+        "pyodide": PYODIDE_PATH,
+        "entry": RUN_ENTRY,
+        "data-name": data_name,
+        "data-url": f"/{slug}/{pictures}",
+        "packages": " ".join(pyodide_files.PACKAGES),
+        "seconds": rules.RUN_SECONDS_MAX,
+        "csv-max": rules.CSV_MAX,
+        "margins-max": rules.MARGINS_MAX,
+        "mb": mb,
+        **{
+            key: t(lang, f"run.{key}", **{name: "{" + name + "}" for name in names})
+            for key, names in RUN_STATES.items()
+        },
+    }
+    attrs = " ".join(f'data-{key}="{esc(value)}"' for key, value in data.items())
+    hint = t(
+        lang,
+        "run.hint",
+        pyodide=pyodide_files.VERSION,
+        python=pyodide_files.PYTHON,
+        packages=", ".join(pyodide_files.PACKAGES),
+        data=data_name,
+        entry=RUN_ENTRY,
+        csv="submission.csv",
+        mb=mb,
+    )
+    return f"""<div id="run" class="run" hidden {attrs}>
+<p><button type="button" id="run-go">{esc(t(lang, "run.go"))}</button>
+<span class="hint">{esc(hint)}</span></p>
+<p id="run-state" class="note" role="status" aria-live="polite"></p>
+<pre id="run-log" hidden></pre>
+</div>
+"""
+
+
 def options(site: Site, *, competition: Competition, lang: str) -> str:
     """The two things a participant comes for, side by side: get the data, hand in a file."""
     slug = competition["slug"]
@@ -811,6 +929,7 @@ def submit_page(site: Site, *, competition: Competition, lang: str) -> str:
     attrs = check_attributes(lang, contract, bad_note=t(lang, "submit.badnote"))
     terms_lang = "" if lang == LEGAL_LANG else f' hreflang="{LEGAL_LANG}"'
 
+    run = run_block(site, competition=competition, lang=lang)
     crumb = esc(t(lang, "submit.crumb"))
     # The file input is named "submission" for the service and has the id "csv" for check.js.
     body = f"""<header>
@@ -828,7 +947,7 @@ def submit_page(site: Site, *, competition: Competition, lang: str) -> str:
 <div id="result" role="status" aria-live="polite"></div>
 <noscript><p class="hint">{esc(t(lang, "submit.noscript"))}</p></noscript>
 </div>
-{team}
+{run}{team}
 <details>
 <summary>{esc(t(lang, "submit.optional"))}</summary>
 {optional}
@@ -854,7 +973,7 @@ def submit_page(site: Site, *, competition: Competition, lang: str) -> str:
         title=t(lang, "submit.title", title=title),
         description=t(lang, "submit.description", title=title),
         body=body,
-        scripts=("/tools/validate.js", "/assets/check.js"),
+        scripts=("/tools/validate.js", "/assets/check.js", *(("/assets/run.js",) if run else ())),
     )
 
 

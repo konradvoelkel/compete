@@ -12,6 +12,8 @@ dist/
 .build-*/
 .venv/
 node_modules/
+# The Pyodide distribution (tools/pyodide_files.py --install): 25 MB of binaries, pinned by hash.
+vendor/
 __pycache__/
 .pytest_cache/
 .ruff_cache/

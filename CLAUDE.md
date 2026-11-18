@@ -48,6 +48,13 @@ uv run python tools/palette.py --check
 uv run python tools/brand.py --check
 ```
 
+Liegt die festgenagelte Pyodide-Distribution in `vendor/pyodide/`? Ohne sie überspringen zwölf
+Tests, und der Probierstand hat keinen Knopf „Vorhersagen hier aus dem Code erzeugen“:
+
+```bash
+uv run python tools/pyodide_files.py --check
+```
+
 Den ganzen Abgabeweg lokal ausprobieren (alles unter `.dev/`, nichts verlässt den Rechner):
 
 ```bash
@@ -110,6 +117,16 @@ uv run python tools/moderate.py --repo DIR --serve
   (0 bis k − 1) und die Regression (Spalte `target`, endliche Dezimalzahl als float32). Seiten,
   Dienst, Auswerter und `tools/make_data.py` lesen ihn von dort; auch die verborgenen Labels
   sind eine Datei unter demselben Vertrag.
+- **Variante B: Die Vorhersagen entstehen im Browser, aus dem Code** (`DEVELOPMENT_PLAN.md` §26;
+  lokal gebaut, Schalter `PYODIDE` in `site/site.env` aus, nichts davon ausgeliefert).
+  `web/runner.js` führt ein Programm in Pyodide aus und gibt zurück, was es geschrieben hat: ein
+  Kern mit zwei Schalen, im Browser ein Web Worker (`assets/runner.js`), unter Node die
+  Kommandozeile der Tests. `web/run.js` ist der Knopf auf der Abgabeseite; er legt
+  `submission.csv` ins Formular, wo `web/check.js` sie prüft wie jede andere. Am Dienst ändert
+  sich dafür nichts. `tools/pyodide_files.py` nennt die Distribution beim Namen und mit Hash
+  (Pyodide 0.26.4, dazu numpy); sie liegt in `vendor/pyodide/` und wird nur mit dem Schalter
+  nach `dist/pyodide/` gebaut. `geomforms1/examples/guess.py` ist das Programm, an dem der Weg
+  geprüft wird: Es rät jede Klasse, mit einem Seed im Quelltext.
 - `tools/validate.js` ist der Validator für Studierende und dieselben Regeln ein zweites Mal: ein
   Kern mit zwei Schalen, Node für die Kommandozeile und der Browser für die Prüfseite
   `/<slug>/check/`. `web/check.js` (ausgeliefert als `assets/check.js`) liest dort die Bytes der
@@ -133,10 +150,11 @@ uv run python tools/moderate.py --repo DIR --serve
   des Workers und hat keinen Knopf (`python -m service.mod`, hinter Caddys `basic_auth`); bei
   Konrad gibt ihr `Desk` in `tools/moderate.py` die zwei Knöpfe Auswerten und Verwerfen. Im Netz
   ist sie noch nicht (`TODO.md`).
-- **Auf den Server** geht vom Dienst nur, was `tools/app_files.py` beim Namen nennt (22 Dateien,
+- **Auf den Server** geht vom Dienst nur, was `tools/app_files.py` beim Namen nennt (23 Dateien,
   seit dem Löschen aus der Geschichte auch `service/erasure.py` und `service/history.py`, seit
   §24 `service/score.py` und `service/scoring.py`, seit §25 `tools/contract.py` und dafür die
-  Beispielabgabe nicht mehr; die Labels nie),
+  Beispielabgabe nicht mehr, seit §26 `tools/pyodide_files.py`, weil die Seitenhülle es
+  importiert; die Labels nie),
   geliefert von `site/deploy-app.sh` nach `/srv/compete/app`; installiert wird dort
   `service/requirements.txt`. Was die Rolle `compete` dafür bereitstellt, steht in
   `DEVELOPMENT_PLAN.md` §19.8. Die Abgaben liegen im privaten Depot
@@ -373,9 +391,24 @@ uv run python tools/moderate.py --repo DIR --serve
     ändert nur `tools/make_data.py --redraw` und dann `--install`, auf Konrads Wort (Nr. 1,
     Nr. 21). `Contract.write()` rundet nichts: 0.5 ist keine Klasse.
 
+31. **Pyodide läuft auf unserer Seite, also ist es festgenagelt wie jede andere Abhängigkeit,
+    und WebAssembly ist nur im Worker erlaubt** (`DEVELOPMENT_PLAN.md` §26). Der Bau liefert
+    genau die Dateien, die `tools/pyodide_files.py` nennt, und bricht ab, wenn eine davon etwas
+    anderes ist; wer Pyodide anhebt oder ein Paket dazunimmt, ändert dort Hashes, `PACKAGES`
+    und `DOWNLOAD_MB` und misst im Browser neu. Ein Worker wird an der CSP gemessen, mit der
+    sein eigenes Skript kam (gemessen in Chromium): Die Abgabeseite behält ihre Zeile, und
+    `'wasm-unsafe-eval'` steht nur in der Antwort auf `/assets/runner.js`. Die Rolle hat diese
+    Zeile noch nicht; `PYODIDE=1` erst am selben Tag wie sie, auf Konrads Wort. Der Läufer lädt
+    nichts von fremden Servern: im Browser hält das `connect-src 'self'`, unter Node lädt er
+    nur die Pakete aus dem Auftrag. `web/run.js` und `web/runner.js` haben wie `web/check.js`
+    kein eigenes Wort (alles aus `STRINGS` über `data-*`) und nie `innerHTML`: Was ein Programm
+    druckt, ist fremder Text. Eine Datei aus dem Browser beweist nichts (§15.2); der Dienst
+    prüft sie wie jede andere.
+
 ## Nur lokal, gitignored
 
 `site/deploy.local.env` (trägt `VPS_HOST`; fehlt sie, nachfragen statt raten),
 `geomforms1/data/ground_truth.csv`, `geomforms1/data/ground_truth.seed.json`,
 `geomforms1/data/retired/` (abgelöste Labels), `BRANDING.md` (Farbton und sein Stand), `.dev/` (der lokale
-Probierstand mit seinem Abgabe-Depot), dazu die erzeugten `dist/`, `.venv/`, `node_modules/`, `.claude/`.
+Probierstand mit seinem Abgabe-Depot), `vendor/` (die Pyodide-Distribution, 25,7 MB;
+`tools/pyodide_files.py --install DIR`), dazu die erzeugten `dist/`, `.venv/`, `node_modules/`, `.claude/`.

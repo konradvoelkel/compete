@@ -85,11 +85,25 @@ repository of its own, one commit each. Scoring happens on the owner's machine:
 `tools/moderate.py` writes the score table, and the next build shows each team once, with its best
 submission. `DEVELOPMENT_PLAN.md` §19 has the decisions.
 
-The server is meant to score by itself as well (`service/score.py`, §24): a process of its own,
-without network and without a key, reads the hidden labels, scores every submission in the
-worker's clone and writes the leaderboard anew, with the same code and to the same bytes as the
-build. It is built and tested, and the local stack below runs it after every submission; on the
-server it waits for its unit and for the labels.
+The server scores by itself as well (`service/score.py`, §24; in operation since 2026-11-18):
+a process of its own, without network and without a key, reads the hidden labels, scores every
+submission in the worker's clone and writes the leaderboard anew, with the same code and to the
+same bytes as the build. The local stack below runs it after every submission.
+
+A second way to make the predictions is built but switched off (`PYODIDE` in `site/site.env`,
+`DEVELOPMENT_PLAN.md` §26): a button on the submit page runs the chosen code in the browser, in
+Pyodide with NumPy and the pictures next to it, and puts the `submission.csv` it wrote into the
+form. `geomforms1/examples/guess.py`, a program that guesses every class, is what the path is
+tested with. The local stack has the button once the pinned distribution lies in
+`vendor/pyodide/`, which is not part of the repository:
+
+```bash
+uv run python tools/pyodide_files.py --install DIR
+```
+
+`DIR` is a directory that already holds Pyodide 0.26.4 and its NumPy wheel, for example
+`node_modules/pyodide` of an npm install; the tool copies only files whose hashes it knows and
+fetches nothing.
 
 Try the whole path locally; everything stays under `.dev/`:
 

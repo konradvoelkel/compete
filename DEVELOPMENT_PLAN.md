@@ -741,6 +741,10 @@ zusammen, scheitert also, wenn nur eines davon wandert.
 
 ## §10 Der Pyodide-Container (ab 2026-11-17: für Variante B tragend)
 
+> **Stand 2026-11-18:** Variante B ist lokal gebaut (§26), ohne den Container aus `futurecoder`:
+> Pyodide und numpy, kein tinygrad, kein Shim. Von den Kopfzeilen unten braucht dieser Bau nur
+> `'wasm-unsafe-eval'`, und nur für das Skript des Workers (§26.4, gemessen).
+
 **Konrads ursprüngliche Idee** war, den Pyodide-Container von `code.konradvoelkel.com` (Depot
 `~/files/work/__drafts/futurecoder`, dort `eidl/`) mitzuliefern, damit Teilnehmende ihren Code im
 Browser laufen lassen.
@@ -3297,3 +3301,168 @@ erreichten 40 tröpfelnde Uploads den Web-Prozess nie, und fünf echte Abgaben k
 **Der Auswerter unter einem Limit**, hier gemessen für ihre Frage nach `TasksMax` seiner
 Einheit: Ein Lauf hat 10 Tasks, auf 4 wie auf 16 CPUs, und endet unter `TasksMax` 10 bis 32 mit
 Erfolg. Unter 8 endet er nicht von selbst. Vorgesehen sind dort 32.
+
+## §26 Variante B: die Vorhersagen entstehen im Browser, aus dem Code (2026-11-18)
+
+**Konrad, 2026-11-18:** „ich möchte dann jetzt als integration test eine submission vorbereiten,
+wo programmatisch ein zufallssample (gleichverteilt) der label gezogen wird (so groß, wie genau
+für die submission) und das dann eingereicht, mit wechselndem seed. da müsste man erwarten,
+etwas besser als 50% richtig zu raten manchmal. wir testen daran den codepfad mit pyodide, wo
+das csv im browser aus dem python-quelltext entsteht.“
+
+Den Codepfad gab es nicht: Variante B stand in §10 und §15.2 und unter „nicht gebaut“ (§19.4).
+Die Sitzung hat das Programm geschrieben und den Pfad gebaut, **lokal und hinter einem
+Schalter, der aus ist**. Ausgeliefert ist nichts, und an der Seite im Netz ändert sich kein
+Byte, solange `PYODIDE` in `site/site.env` nicht `1` ist.
+
+### §26.1 Das Programm
+
+`geomforms1/examples/guess.py` liest `geomforms1.npz`, zieht für jedes Testbild eine der zwei
+Klassen und schreibt `submission.csv`. Es lernt nichts. Bei 4 000 Testbildern hat die
+Trefferquote eines Zugs die Standardabweichung 0,0079: Sie liegt in 997 von 1 000 Fällen
+zwischen 0,476 und 0,524 und in fast jedem zweiten über 0,5.
+
+- **Der Seed steht im Quelltext** (`SEED = 1`), und „wechselnd“ heißt: die eine Zeile ändern.
+  Zur Wahl stand, ihn bei jedem Lauf frisch zu ziehen. Dann könnte niemand die Datei aus dem
+  eingereichten Code noch einmal erzeugen, und genau das ist der Wert einer Abgabe mit Code
+  (Gewinnerprüfung, §9).
+- **Gezogen wird mit Pythons eigenem Generator** (`random.Random`), nicht mit dem von NumPy:
+  Sein Strom ist in jedem Python derselbe, NumPy sagt das für seinen über Fassungen hinweg nicht
+  zu. Deshalb schreiben CPython 3.13 hier und Pyodide (Python 3.12.1) im Browser für denselben
+  Seed dieselbe Datei, Byte für Byte. NumPy liest nur die Größe des Testsatzes.
+- **Eine Falle für Tests:** `tests/conftest.py` zieht seine eigenen Labels mit
+  `random.Random(7)`. Das Programm mit `SEED = 7` zieht dieselben Zahlen und träfe dort jedes
+  Label. Die Tests lassen die 7 aus, und einer hält fest, warum.
+
+### §26.2 Was gebaut ist
+
+- **`web/runner.js`** führt ein Programm in Pyodide aus und gibt zurück, was es geschrieben hat.
+  Ein Kern mit zwei Schalen, wie beim Validator: im Browser ein Web Worker, unter Node die
+  Kommandozeile der Tests. Code und Bilder kommen in ein Verzeichnis, die Einstiegsdatei läuft
+  dort als Programm (`runpy`), gelesen werden die Dateien, nach denen gefragt ist. Ein
+  Traceback nennt nur die Dateien des Programms, nicht die von `runpy` und Pyodide.
+- **`web/run.js`** ist der Knopf auf der Abgabeseite: nimmt die im Formular gewählten
+  Code-Dateien, startet den Worker und legt `submission.csv` in das Feld der Vorhersagen, als
+  wäre die Datei gewählt worden. Geprüft wird sie danach von `web/check.js` mit demselben Kern
+  wie jede andere, abgeschickt mit dem Knopf des Formulars.
+- **`tools/pyodide_files.py`** nennt die Distribution beim Namen: Pyodide 0.26.4, fünf Dateien
+  des Kerns mit ihrem SHA-256, dazu das Rad von numpy 1.26.4, dessen Hash die Lock-Datei nennt
+  (die selbst eine der fünf ist). Sechs Dateien, 25,7 MB, in `vendor/pyodide/` (gitignored).
+  Das Werkzeug holt nichts aus dem Netz; `--install DIR` kopiert aus einem Verzeichnis, in dem
+  jede Datei stimmt. Hier kamen sie aus `futurecoder/frontend/node_modules/pyodide` (npm-Paket
+  `pyodide` 0.26.4, dessen Integrität das dortige `package-lock.json` hält).
+- **Der Schalter `PYODIDE=1`** in `site/site.env` (`Site.pyodide`). An, baut `tools/build.py`
+  den Block in die Abgabeseiten, liefert `assets/run.js`, `assets/runner.js` und die sechs
+  Dateien unter `/pyodide/` beim Namen aus und bricht ab, wenn eine davon etwas anderes ist.
+- **Der Probierstand** (`tools/dev.py serve`) schaltet ihn ein, wo die Dateien liegen.
+- **`RUN_SECONDS_MAX = 300`** in `tools/rules.py`.
+- Am Dienst ändert sich nichts. Er bekommt Code, CSV und `UMGEBUNG.md` wie bisher und kann
+  eine Abgabe der Variante B von einer anderen nicht unterscheiden.
+
+### §26.3 Was die Sitzung dazu festgelegt hat (von Konrad zu lesen)
+
+1. **Der Knopf steht auf der Abgabeseite**, zwischen den Vorhersagen und dem Teamnamen, und ist
+   ohne Skript nicht da.
+2. **Gestartet wird `main.py`**, oder die einzige Python-Datei, wenn nur eine gewählt ist.
+3. **Alle Code-Dateien liegen flach in einem Verzeichnis, die Bilder daneben**, unter dem Namen
+   der Datei, die die Seite zum Herunterladen anbietet. Ein gleichnamiger Upload wird
+   überschrieben.
+4. **Importieren lässt sich neben der Standardbibliothek nur numpy.** Jedes weitere Paket sind
+   Megabytes für jeden Besucher. `torch` und `tensorflow` gibt es für Pyodide nicht (§10); der
+   Shim über tinygrad aus `futurecoder` ist nicht übernommen.
+5. **Zurück kommen `submission.csv` und, wenn geschrieben, `margins.csv`**, je bis zu ihrer
+   Grenze aus `tools/rules.py`. `UMGEBUNG.md` schreibt die Seite selbst, wenn das Feld leer
+   ist: ein Satz, die Fassungen, die Einstiegsdatei, der SHA-256 der Vorhersagen.
+6. **300 Sekunden für das Programm**, gezählt ab seiner ersten Zeile, nicht ab dem Laden.
+   Danach wird der Worker beendet.
+7. **Ein neuer Lauf nimmt zurück, was der letzte ins Formular gelegt hat.** Sonst stünden nach
+   einem gescheiterten Lauf die Vorhersagen des alten Codes neben dem neuen.
+8. **Kein COOP und kein COEP.** §10 und §15.2 nennen beide als Voraussetzung; das kam vom
+   Container aus `futurecoder`, der `SharedArrayBuffer` für Eingabe und Abbruch braucht. Hier
+   läuft ein Programm bis zum Ende und wird von außen beendet. Gemessen: Es läuft ohne beide.
+
+### §26.4 Die CSP, gemessen
+
+In Chromium (Browser der App), am lokalen Stand, in beiden Richtungen:
+
+| Seite `/geomforms1/submit/` | `/assets/runner.js` | Ergebnis |
+|---|---|---|
+| die Zeile wie bisher | `script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'` | läuft |
+| mit `'wasm-unsafe-eval'` und `worker-src 'self'` | die enge Zeile | scheitert: `importScripts` und das Holen der Bilder werden geblockt |
+
+**Ein Worker wird an der Policy gemessen, mit der sein eigenes Skript kam, nicht an der der
+Seite.** Daraus:
+
+- Die Abgabeseite behält ihre Zeile. WebAssembly ist an genau einer Stelle erlaubt, in der
+  Antwort auf `/assets/runner.js`:
+  `default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'`.
+- `'unsafe-eval'` braucht es nicht, anders als §10 annahm; `worker-src` auch nicht (es fällt
+  auf `script-src 'self'` zurück).
+- Der Seite ist damit weiterhin alles Fremde verboten, dem Worker ebenso: Pyodide kennt für
+  seine Pakete eine Adresse bei jsDelivr, und `connect-src 'self'` lässt sie nicht zu. Unter
+  Node gibt es keine CSP; dort lädt der Läufer nur die Pakete, die im Auftrag stehen und neben
+  Pyodide liegen. `import scipy` scheitert an beiden Orten mit `ModuleNotFoundError`.
+- **Nicht gemessen:** Firefox und Safari. Hält einer von ihnen den Worker an die Policy der
+  Seite, scheitert der Lauf dort sichtbar („Pyodide konnte nicht gestartet werden“).
+
+Das Programm ist der eigene Code des Besuchers und läuft in seinem Browser. Es kann von dort
+alles, was die Seite kann: die eigene Adresse ansprechen. Cookies oder eine Anmeldung, die es
+dabei mitnähme, hat die Seite nicht.
+
+### §26.5 Was bis zum Ausliefern fehlt
+
+Nichts davon hat die Sitzung angefasst; jedes braucht Konrads Wort.
+
+- **Die Rolle `compete`:** ein Matcher für `/assets/runner.js` mit der Zeile aus §26.4, und
+  für `/pyodide/*` kein `immutable` (§10: Die Namen tragen keine Fassung).
+- **25,7 MB mehr unter `/srv/compete/www`**, also auch in der Sicherung und in jedem
+  `site/deploy.sh`.
+- **Lizenztexte** für Pyodide (MPL 2.0), CPython (PSF) und numpy, auf der Seite. Für die ersten
+  zwei liegen sie in `futurecoder/deploy/lizenztexte/`.
+- **Der Datenschutztext:** ob er sagt, dass Code im Browser läuft und dabei nichts hochgeladen
+  wird. Der Lauf selbst überträgt nichts; die Dateien von Pyodide kommen von derselben Adresse.
+- **polars gibt es in Pyodide 0.26.4 nicht** (310 Pakete in der Lock-Datei, polars nicht
+  darunter). Die Zeile auf der Wettbewerbsseite, die die Datei mit polars schreibt, läuft dort
+  also nicht. Entweder sagt die Seite für diesen Weg eine andere, oder eine neuere Fassung von
+  Pyodide bringt polars mit; das ist nicht nachgesehen.
+- **Ein echtes Modell.** Ohne torch bleibt für Variante B, was sich mit numpy rechnen lässt:
+  ein Programm mit den gelernten Gewichten im Quelltext, oder der Shim über tinygrad (§10).
+  Gewichte als Datei nimmt das Formular nicht an (`REFUSED_SUFFIXES`).
+- **Die CI hat die Distribution nicht.** Zwölf Tests laufen nur, wo `vendor/pyodide/` liegt,
+  und ein Skip liest sich wie ein Erfolg. Dafür bräuchte der Workflow einen Schritt, der die
+  sechs Dateien nach Hash holt, und der Hook denselben (Was beißt 11).
+
+### §26.6 Wie es geprüft ist
+
+**Tests** (`tests/test_run.py`, dazu je ein Block in `tests/test_build.py`,
+`tests/test_workflow.py`, `tests/test_i18n.py`), 24 neue, 526 im Ganzen:
+
+- Das Programm schreibt mit CPython und in Pyodide eine gültige Datei; drei Seeds, drei
+  verschiedene Dateien, jede zwischen 0,46 und 0,54 (fünf Standardabweichungen).
+- Pyodide schreibt für zwei Seeds dieselbe Datei wie CPython, Byte für Byte.
+- Fünf Arten, wie ein Programm nicht bis zum Ende läuft; ein Traceback ohne fremde Zeilen.
+- Die Pins: eine einzige geänderte Datei, und weder wird installiert noch gebaut.
+- Der Bau mit Schalter: welche Seiten das dritte Skript laden, was der Block trägt, welche
+  Dateien ausgeliefert werden; ohne Schalter nichts davon.
+- Der ganze Weg: Programm, Datei und Code durch das Formular, Worker, Auswerter, und die
+  Bestenliste zeigt drei Teams nahe 0,5 in der Reihenfolge ihrer Trefferquote, im Depot liegt
+  der Code mit seinem Seed neben der Datei.
+
+**Von Hand, im Browser, am lokalen Stand mit den echten Labels** (2026-11-18): Die Seite hat
+das Programm für fünf Seeds ausgeführt, und jede Datei ging über das Formular bis auf die
+Bestenliste.
+
+| Seed | 7 | 8 | 9 | 10 | 11 |
+|---|---|---|---|---|---|
+| Trefferquote | 0,5138 | 0,5042 | 0,4998 | 0,5048 | 0,5142 |
+
+Die Datei des Seeds 7 aus dem Browser hat denselben SHA-256 wie die aus CPython
+(`c9cc5366…`). Der erste Lauf dauerte rund zwei Sekunden einschließlich Laden vom eigenen
+Rechner, das Programm selbst 0,8 bis 0,9. Auch gesehen: Traceback (als Text, ein
+`<img onerror>` darin bleibt Text), zwei Dateien ohne `main.py`, `main.py` mit Hilfsmodul,
+keine CSV, Status 3, Abbruch nach der Zeitgrenze (von Hand auf zwei Sekunden gestellt), eine
+zu große Datei, und dass ein gescheiterter Lauf die Datei des vorigen zurücknimmt.
+
+**Nicht geprüft:** Firefox und Safari; der Dateidialog (die Dateien legte ein Skript ins Feld);
+das erste Laden über eine echte Leitung; ein Programm, das länger rechnet als eine Sekunde;
+`web/run.js` hat keinen automatischen Test, weil das Depot keinen Browser in seinen Tests hat.

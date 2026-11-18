@@ -34,6 +34,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 import build as site_build  # noqa: E402
 import moderate as moderation  # noqa: E402
+import pyodide_files  # noqa: E402
 import sitelib  # noqa: E402
 
 from service import mod, score, worker  # noqa: E402
@@ -55,10 +56,20 @@ CHECK = NARROW.replace("default-src 'none';", "default-src 'none'; script-src 's
 # The submit page checks the chosen file with the check page's script before anything is sent.
 SUBMIT = CHECK.replace("form-action 'none'", "form-action 'self'")
 SPECIAL = re.compile(r"/[^/]+(?:/[^/]+)?/(check|submit)/")
+# With Pyodide (DEVELOPMENT_PLAN.md §26) the submit page starts a worker, and a worker is held
+# to the policy its own script came with, not to the page's (measured in Chromium on
+# 2026-11-18, both ways round). So the page keeps its line, and WebAssembly is allowed in
+# exactly one place: the worker, which also loads Pyodide's files and the pictures. Not yet in
+# the role; nothing of this is delivered.
+WORKER = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'"
 
 
 def csp_for(path: str) -> str:
-    found = SPECIAL.fullmatch(path.split("?")[0])
+    """The policy the role sends for the page or file at *path*."""
+    path = path.split("?")[0]
+    if path == sitelib.RUNNER_PATH:
+        return WORKER
+    found = SPECIAL.fullmatch(path)
     return {None: NARROW, "check": CHECK, "submit": SUBMIT}[found.group(1) if found else None]
 
 
@@ -104,10 +115,13 @@ class Stack:
     site: sitelib.Site
     sources: dict = field(default_factory=dict)  # further sources for the build, e.g. ground_truth
     now: object = utc_now
+    # Build the submit page with the button that runs code in Pyodide (§26). The tests leave it
+    # off, or every stack of theirs would copy 25 MB; `serve` turns it on where the files lie.
+    pyodide: bool = False
 
     def __post_init__(self) -> None:
         # Trying the path means having the form, whatever site.env says about the live site.
-        self.site = replace(self.site, submit=True)
+        self.site = replace(self.site, submit=True, pyodide=self.pyodide)
         self.base.mkdir(parents=True, exist_ok=True)
         self.remote = self.base / "submissions.git"
         self.dist = self.base / "dist"
@@ -210,7 +224,8 @@ class Stack:
 
 
 def serve(port: int) -> int:
-    stack = Stack(DEV, sitelib.load_site())
+    runs = pyodide_files.installed()
+    stack = Stack(DEV, sitelib.load_site(), pyodide=runs)
     stack.rebuild()
     # As on the server after a delivery: the board shows what lies in the worker's clone.
     stack.score()
@@ -219,6 +234,10 @@ def serve(port: int) -> int:
     print(
         "dev.py: a submission is scored at once and stands on the leaderboard, as the server is meant to do", flush=True
     )
+    if runs:
+        print(f"dev.py: the submit page runs code in Pyodide {pyodide_files.VERSION} (vendor/pyodide/)", flush=True)
+    else:
+        print("dev.py: no Pyodide in vendor/pyodide/, so the submit page has no button to run code", flush=True)
     print(f"dev.py: to read and discard, moderate at http://127.0.0.1:{port}/geomforms1/mod/", flush=True)
     print("dev.py: or, in a second terminal:  uv run python tools/dev.py moderate", flush=True)
     try:
@@ -229,7 +248,8 @@ def serve(port: int) -> int:
 
 
 def moderate(prune: bool) -> int:
-    stack = Stack(DEV, sitelib.load_site())
+    # The same pages as `serve` builds: this rebuilds the tree a running `serve` hands out.
+    stack = Stack(DEV, sitelib.load_site(), pyodide=pyodide_files.installed())
     arrived = subprocess.run(
         ["git", "-C", str(stack.remote), "rev-parse", "--verify", "--quiet", f"refs/heads/{BRANCH}"],
         capture_output=True,
