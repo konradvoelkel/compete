@@ -3,7 +3,7 @@
 Bestenliste im Kaggle-Stil zur Vorlesung „Einführung in Deep Learning“: Studierende geben
 Vorhersagen als CSV ab, `evaluate.py` wertet sie gegen verborgene Labels aus, die Seite zeigt die
 Rangliste. Die Seite ist statisch; dazu kommt ein kleiner Dienst, der Abgaben annimmt (`service/`,
-seit dem 2026-11-17 im Betrieb). Läuft unter `compete.konradvoelkel.com`; erster Wettbewerb ist `geomforms1` (Dreiecke
+seit dem 2026-11-17 im Betrieb) und sie seit dem 2026-11-18 auf dem Server selbst auswertet. Läuft unter `compete.konradvoelkel.com`; erster Wettbewerb ist `geomforms1` (Dreiecke
 gegen Quadrate).
 
 Cross-Projekt-Regeln stehen in `~/files/work/PLAYBOOK.md` (§5 Startliste, §3.10 Deploy). Den Server
@@ -124,9 +124,10 @@ uv run python tools/moderate.py --repo DIR --serve
   Abgabe-Depot und hält als einziger den Schlüssel. `GET /api/health` ist das Lebenszeichen für
   die Wache des Servers (204, liest nichts). Bewertet wird an zwei Orten mit denselben Zeilen
   (`service/scoring.py`): bei Konrad schreibt `tools/moderate.py` die Punktetabelle
-  `<slug>/data/scores.json`, aus der der Bau die Bestenliste macht; auf dem Server soll es
-  `service/score.py` nach jeder Abgabe von selbst tun (Nr. 27, gebaut, dort noch nicht im
-  Betrieb). `tools/dev.py` spielt alle Teile lokal, `tools/rules.py` hält jede Zahl der Regeln.
+  `<slug>/data/scores.json`, aus der der Bau die Bestenliste macht; auf dem Server tut es
+  `service/score.py` nach jedem Lauf des Workers von selbst (Nr. 27; seit dem 2026-11-18, 11:50
+  im Betrieb), und Caddy liefert seine Bestenliste vor der aus dem Bau. `tools/dev.py`
+  spielt alle Teile lokal, `tools/rules.py` hält jede Zahl der Regeln.
 - **Die Moderationsseite** (`DEVELOPMENT_PLAN.md` §22) ist `service/mod.py`, eine Adresse je
   Wettbewerb: `/<slug>/mod/`, die einzelne Abgabe mit `?id=`. Auf dem Server liest sie den Klon
   des Workers und hat keinen Knopf (`python -m service.mod`, hinter Caddys `basic_auth`); bei
@@ -312,7 +313,12 @@ uv run python tools/moderate.py --repo DIR --serve
     neuen Stand (`rebase` ohne `--onto` brächte die gelöschte Abgabe zurück und pushte sie),
     sondern nur, was er seit dem letzten Blick selbst committet hat, und wirft nach jedem Lauf
     weg, was kein Zweig mehr erreicht. Wer einen weiteren Klon des Depots einführt, gibt ihm
-    dieselbe Regel (`history.follow` für einen ohne eigene Commits). **Im Netz löscht die Seite
+    dieselbe Regel (`history.follow` für einen ohne eigene Commits). **In so einem Klon nie von
+    Hand `git fetch` oder `git pull`:** `follow()` erkennt „nichts Eigenes“ daran, dass `HEAD`
+    dort steht, wo der Zweig der Gegenseite vor seinem eigenen Holen stand; wer vorher holt,
+    macht aus einer gelöschten Abgabe einen „eigenen Commit“, und es wird nicht mehr
+    ausgewertet (so geschehen am 2026-11-18; behoben mit `git update-ref` auf den alten Stand
+    und einem neuen Lauf). Nachsehen geht ohne Holen: `git ls-remote`. **Im Netz löscht die Seite
     nicht selbst:** Sie legt einen Auftrag ab (`service/erasure.py`), der Worker führt ihn aus,
     und er glaubt ihm so wenig wie der Warteschlange (drei geprüfte Felder, der Pfad aus ihnen
     gebaut, gelesen über den Deskriptor). Wer dem Auftrag ein Feld gibt, trägt es in `valid()`

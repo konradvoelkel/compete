@@ -2,6 +2,21 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-18: Der Server wertet selbst aus
+
+Seit 11:50 (`DEVELOPMENT_PLAN.md` §24.11). Jede angenommene Abgabe steht nach dem nächsten Lauf
+des Workers auf der Bestenliste, ohne dass du auslieferst.
+
+- **Die Einheit `compete-score`** steht seit 11:15 auf dem Server (Server-Repo, dein Wort
+  dort): eigener Benutzer, kein Netz, läuft nach jedem Lauf des Workers.
+- **`BOARD=server`** ist gesetzt und die Seite um 11:27 ausgeliefert (dein Wort): Der
+  Datenschutztext nennt den Server als Ort der Auswertung. Sonst änderte sich kein Byte.
+- **Die Labels** hast du gegen 11:49 selbst hingebracht.
+- **Der erste Lauf** um 11:50 hat die eine Abgabe im Depot ausgewertet: „Beispiel“, um 10:44
+  über das Formular im Netz eingegangen und Byte für Byte die Beispielabgabe im neuen Format,
+  mit 0,5000 und 0,3333. Die drei Dateien der
+  Bestenliste im Netz sind bytegleich mit dem Bau von hier.
+
 ## 2026-11-18: Der Vertrag der Abgabedatei: `index,class`, nur Zahlen
 
 Deine Vorgabe vom selben Tag (`DEVELOPMENT_PLAN.md` §25): keine Klassenwörter mehr, UTF-8, die

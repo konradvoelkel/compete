@@ -2874,6 +2874,41 @@ Wort dort.**
   Bestenliste. Ein halber Klon schadet dem Auswerter nicht: Liegt dort etwas, das keine ganze
   Abgabe ist, schreibt er nichts und endet mit 1. Also nach jedem Lauf, gelungen oder nicht.
 
+**Gebaut am 2026-11-18, 11:15** (Nachricht der Server-Sitzung; Konrads Wort dort):
+
+- **Die Einheit** `compete-score`: Oneshot unter eigenem Benutzer, kein Netz, `TasksMax=32`,
+  `TimeoutStartSec=2min`, `MemoryMax=512M`, dieselben zwei Deckel für die Threads wie im Dienst.
+  Den Klon liest sie über die Gruppe `compete-worker`, die sie nur in ihrer Einheit hat.
+- **Die Labels** gehören nach `/var/lib/compete-score/labels/geomforms1.csv`, `0640`
+  `compete-score:compete-score`, das Verzeichnis `0700`. Nur der Auswerter liest sie (in ihrer
+  VM gemessen: weder der Web-Prozess noch der Worker noch die Moderationsseite), und sie liegen
+  in keiner Sicherung.
+- **Ohne Labels läuft der Auswerter gar nicht**: `ConditionDirectoryNotEmpty` auf dem
+  Verzeichnis der Labels. systemd überspringt den Lauf, nichts gilt als gescheitert, und
+  `site/deploy-app.sh` endet mit 0. Der Exit 1 mit „no labels“ aus `service/score.py` kommt auf
+  dem Server also nur vor, wenn dort eine andere Datei liegt.
+- **Schreiben** nur nach `/var/lib/compete-score/tables` (`0750`) und `/srv/compete/board`
+  (`0755`, aus der Sicherung genommen). `compete-mod` startet mit `--tables` auf dasselbe
+  Verzeichnis und liest es über die Gruppe.
+- **Caddy** nimmt `/geomforms1/`, `/geomforms1/en/` und `/geomforms1/leaderboard.json` aus
+  `/srv/compete/board`, wenn die Datei dort liegt, sonst aus der Website. Ein weiterer
+  Wettbewerb braucht in der Rolle einen Eintrag (`compete_score_wettbewerbe`).
+- **Auslöser:** nach jedem Lauf des Workers; der läuft spätestens alle zehn Minuten.
+- **In ihrer VM durchgespielt** mit `901c3bb` und Platzhalter-Labels: ohne Labels übersprungen;
+  mit Labels 25 Abgaben ausgewertet, vier Dateien geschrieben, 88 MB in der Spitze, keine
+  Zeile mit einem Teamnamen im Journal; die Bestenliste des Auswerters mit denselben Kopfzeilen
+  wie die der Website; die Moderationsseite mit Kennzahlen. Auf der Maschine steht der erste
+  echte Lauf aus.
+
+**Der Schalter `BOARD=server` steht seit dem 2026-11-18, 11:27** (Konrads Wort, Probelauf
+davor): bauen, `site/deploy.sh`, eine Datei geändert, die Datenschutzseite; alle 21 Dateien
+bytegleich zurückgelesen. Die Labels lagen da noch nicht dort. Die Reihenfolge ist Absicht:
+Zuerst sagt der Text, dass der Server auswertet, dann tut er es; umgekehrt hätte die Seite noch
+Konrads Rechner genannt, während der Server schon auswertet. Die Kopie von `site/site.env` beim
+Dienst auf dem Server trägt die Zeile erst nach dem nächsten `site/deploy-app.sh`; gelesen wird
+der Schalter nur beim Bau der Datenschutzseite, der Auswerter schreibt dieselben Bytes mit und
+ohne.
+
 ### §24.6 polars statt pandas
 
 `evaluate.py` liest CSV jetzt mit polars (dieselbe Hauptversion, die das EiPy-Skript lehrt) und
@@ -3022,6 +3057,48 @@ numpy 2 unter Linux; eine neue Fassung kann sie ändern, und dann melden sich di
 **Die Lehre** steht im Playbook: Eine Bibliothek mit nativem Code bringt ihre eigenen Threads
 mit, nach der Zahl der CPUs, und ein Limit an Tasks, das auf der einen Maschine reicht, tötet
 denselben Dienst auf der nächsten. Gemessen wird es unter dem Limit, nicht im Test daneben.
+
+### §24.11 Der erste echte Lauf (2026-11-18, 11:50)
+
+Die Reihenfolge des Tages: der Dienst mit dem Auswerter um 10:12 (§25.8), die Einheit
+`compete-score` um 11:15 (§24.5), der Schalter `BOARD=server` um 11:27, die Labels gegen 11:49,
+von Konrad selbst mit `scp` und `sudo install` an ihren Platz gebracht. Dazwischen ist um
+10:44 über das Formular im Netz eine Abgabe des Teams „Beispiel“ eingegangen, Byte für Byte die
+öffentliche Beispielabgabe im neuen Format, und die frühere Abgabe „Sample“ (altes Format) ist
+aus der Geschichte des Zweigs `submissions` gelöscht; dort steht nur noch die eine. Wer beides
+getan hat und wann gelöscht wurde, habe ich nicht gesehen; es kann nur Konrad gewesen sein.
+
+**Der Lauf** (Messung der Server-Sitzung, als `admin`): Der Worker lief um 11:50:21 nach der
+Uhr, `compete-score` startete danach und endete um 11:50:24 mit Erfolg, 80 MB in der Spitze.
+Geschrieben sind `geomforms1/index.html`, `geomforms1/en/index.html` und
+`geomforms1/leaderboard.json` unter `/srv/compete/board`, `0644`, und Caddy liefert sie seitdem
+von dort, mit denselben Kopfzeilen wie zuvor.
+
+**Von hier nachgeprüft:**
+
+- Die Bestenliste im Netz nennt „Beispiel“ mit 0,5000 und 0,3333. Das ist der Wert der
+  Beispielabgabe (alle Klasse 0) gegen ausgeglichene Labels, und die Datei im Depot ist Byte
+  für Byte die öffentliche Beispielabgabe.
+- **Bau und Auswerter schreiben dieselben Bytes, auch über zwei Maschinen:** Die drei Dateien im
+  Netz sind bytegleich mit dem Bau von hier aus der lokal ausgewerteten Tabelle. Damit sind
+  auch die Labels dort dieselben wie hier.
+- Der ganze Weg lief damit einmal auf dem Server: Formular, Dienst, Worker, Push, Auswerter,
+  Bestenliste.
+
+**Nicht gesehen:** die Zeile des Auswerters im Journal (nur root liest sie) und die Kennzahlen
+auf der Moderationsseite im Netz (nur mit Konrads Anmeldung).
+
+**Ein Fehler der Sitzung dabei, und was er zeigt.** Um nachzusehen, was im Depot liegt, habe
+ich in Konrads Klon `git fetch` aufgerufen. `history.follow()` hält einen Klon für „ohne
+Eigenes“, wenn `HEAD` dort steht, wo der Zweig der Gegenseite **vor seinem eigenen Holen** stand;
+nach meinem Holen stand er woanders, die gelöschte Abgabe „Sample“ galt als eigener Commit, und
+`tools/moderate.py` wertete nicht mehr aus. Behoben: den Zeiger mit `git update-ref` auf den
+Stand davor gesetzt und das Werkzeug laufen lassen; es folgte, warf den gelöschten Commit weg
+und schrieb die Tabelle neu. Die Regel steht in `CLAUDE.md` (Nr. 24), die Schwäche in `TODO.md`.
+
+**Was bleibt:** Die Bestenliste in der Website (`/srv/compete/www`) ist nur noch der Rückfall,
+trägt aber, was der letzte Bau wusste, und liegt in der Sicherung. Nach einem Löschen bleibt
+dort ein Name, bis wieder gebaut und ausgeliefert ist (`TODO.md`).
 
 ## §25 Der Vertrag einer Abgabedatei: `index,class`, nur Zahlen (2026-11-18)
 

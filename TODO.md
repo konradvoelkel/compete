@@ -11,33 +11,21 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
      ist überall das Strenge: Kopfzeile ohne Leerzeichen, keine Byte-Order-Mark, LF oder CRLF,
      Reihenfolge frei, keine führenden Nullen, keine Leerzeile am Ende, und für die Regression
      kein `NaN` und kein `inf`.
-   - **Die eine Abgabe im Depot** (dein Testteam „Sample“, 04:16) ist im alten Format und steht
-     jetzt auf der Seite im Netz unter „Abgelehnte Abgaben“, mit Namen, Zeit und Grund. Der
-     Mülleimer nimmt sie heraus (bei dir: `tools/moderate.py --serve`), danach neu bauen und
-     `site/deploy.sh`.
-   - **Der Absatz „Wo ausgewertet wird“ im Datenschutztext** steht seit 10:13 im Netz
-     (`texte/datenschutz-auswertung-rechner.html`), von dir ungelesen.
-1. **Auswerten auf dem Server einschalten** (`DEVELOPMENT_PLAN.md` §24, deine Entscheidung vom
-   2026-11-18: automatisch nach jeder Abgabe, und die Bestenliste folgt). Der Code liegt seit dem
-   2026-11-18, 10:12 auf dem Server, **ausgewertet wird dort noch nicht**: Es fehlen diese
-   Schritte, jeder mit deinem Wort:
-   - **Die Rolle `compete`** bekommt den Auswerter (§24.5), dein Wort bei der Server-Sitzung:
-     eine Einheit `compete-score` mit eigenem Benutzer und ohne Netz, zwei Verzeichnisse zum
-     Schreiben, Caddy nimmt die drei Dateien der Bestenliste aus dem Verzeichnis des Auswerters.
-     Dort als B44 geführt, mit der Bestenliste außerhalb der Sicherung (deine Entscheidung
-     dort, nach ihrer Nachricht). Polars lädt in ihrer VM unter `ProcSubset=pid` (§24.10).
-   - **Die Labels auf den Server bringen**, du selbst, an den Ort, den die Rolle nennt
-     (`geomforms1.csv`). Kein Skript dieses Depots fasst sie an; der Seed bleibt hier.
-   - **Den Schalter setzen** (§24.4), an dem Tag, an dem der Auswerter läuft: `BOARD=server` in
-     `site/site.env`, bauen, `site/deploy.sh`. Dann sagt der Datenschutztext, dass der Server
-     auswertet. Einmal `site/deploy-app.sh` dazu, damit `compete-score` mit diesem Code läuft.
-   - **Zwei Folgen, die du kennen sollst** (§24.8): Eine Kennzahl steht dann Sekunden nach der
-     Abgabe im Netz (Label-Probing, Punkt 2, wird schneller), und Teamnamen erscheinen, ohne
-     dass du sie vorher gesehen hast. Der Datenschutztext sagt beides, sobald der Schalter
-     steht (`texte/datenschutz-auswertung-server.html`, von dir ungelesen).
-   - Bis dahin gilt der alte Weg: ausgewertet wird bei dir, und die Punktetabelle
-     `geomforms1/data/scores.json` liegt lokal und ist nicht committet. Ob diese Datei ins Depot
-     gehört, wenn der Server selbst auswertet, ist offen.
+1. **Der Server wertet seit dem 2026-11-18, 11:50 selbst aus** (`DEVELOPMENT_PLAN.md` §24.11).
+   Was davon bei dir liegt:
+   - **Den Absatz „Wo ausgewertet wird“ im Datenschutztext lesen.** Er steht seit 11:27 in der
+     Server-Fassung im Netz (`texte/datenschutz-auswertung-server.html`) und sagt unter anderem,
+     dass niemand eine Abgabe vorher ansieht und der Teamname ungeprüft erscheint.
+   - **Die Bestenliste in der Website ist nur noch der Rückfall**, und sie trägt, was dein
+     letzter Bau wusste: seit 11:27 „Sample“ als abgelehnt, obwohl die Abgabe aus dem Depot
+     gelöscht ist.
+     Zu sehen ist das nicht (Caddy nimmt die Fassung des Auswerters), aber es liegt unter
+     `/srv/compete/www` und damit in der Sicherung. Ein `site/deploy.sh` mit dem Bau von jetzt
+     behebt es für heute. Für später: Mit `BOARD=server` könnte der Bau dort eine leere
+     Bestenliste schreiben, dann bleibt nach einem Löschen nie ein Name zurück. Dein Wort.
+   - **Ob bei dir noch ausgewertet wird.** `tools/moderate.py` schreibt weiter die lokale
+     Punktetabelle `geomforms1/data/scores.json` (nicht committet), aus der dein Bau den
+     Rückfall macht. Ob sie ins Depot gehört oder der Weg ganz entfällt, ist offen.
    Bei der Server-Sitzung steht außerdem aus, mit deinem Wort dort: `/api/health` in die Wache.
    Von dir zu lesen und zu entscheiden:
    - **Die Nutzungsbedingungen** (`texte/nutzungsbedingungen.html`). Ein Entwurf in einfacher
@@ -148,14 +136,10 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   `tools/moderate.py --serve` hat das echte Depot nie gesehen, und der Schritt für `compete-mod`
   in `site/deploy-app.sh` ist nie gelaufen. Angesehen ist die Seite nur in Chromium.
 
-- **Der Auswerter lief nie auf dem Server** (§24.9): nicht die Einheit, nicht die Leserechte,
-  nicht Caddys Vorrang für das Verzeichnis der Bestenliste. Polars ist dort seit dem 2026-11-18,
-  10:12 installiert und lädt; **gelesen hat es dort noch keine Datei**, das tut erst der
-  Auswerter.
-- **Auf dem Server ist seit dem Ausliefern keine gültige Abgabe eingegangen.** Gemessen ist dort
-  die Ablehnung (altes Format, 422) und dass beide Dienste nach dem Neustart stabil laufen. Die
-  gültige Abgabe bis zum Push hat die Server-Sitzung in ihrer VM gesehen (§25.8), nicht auf der
-  Maschine.
+- **Vom ersten Lauf des Auswerters auf dem Server** (§24.11) sind zwei Dinge nicht gesehen: seine
+  Zeile im Journal (nur root liest sie: `sudo journalctl -u compete-score --since 11:49 -o cat`;
+  sie darf keinen Teamnamen tragen) und die Kennzahlen auf der Moderationsseite im Netz (nur
+  mit deiner Anmeldung). Mehr als eine Abgabe hat er dort noch nicht ausgewertet.
 - **Die Prüfseite hat noch niemand über den Dateidialog bedient** (§25.6): in Chromium, lokal
   und im Netz, mit Dateien, die ein Skript ins Feld legte; nicht in Firefox oder Safari.
 
@@ -178,6 +162,10 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 - **Eine Regression oder mehr als zwei Klassen werten** (§25.2). Der Vertrag und beide Prüfer
   kennen sie; Metrik, Richtung der Rangfolge und die Spalten der Bestenliste kommen mit dem
   ersten Wettbewerb dieser Art, in dessen eigener `evaluate.py`.
+- **`history.follow()` verträgt kein `git fetch` von Hand** (§24.11). Es hält den Klon für einen
+  mit eigenen Commits, sobald jemand vor ihm geholt hat, und `tools/moderate.py` wertet dann
+  nicht mehr aus. Entweder erkennt es den Fall (was der Klon voraus hat, stand einmal auf dem
+  Zweig) oder die Meldung sagt, wie man ihn behebt.
 - Am Abgabeweg (`DEVELOPMENT_PLAN.md` §19.4): Verwerfen nach der Zählgrenze 1000 und der
   Platzgrenze; der statische Prüfer; Variante B mit Pyodide; eine Formatprüfung für
   `margins.csv`.

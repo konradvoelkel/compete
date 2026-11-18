@@ -9,8 +9,11 @@ der Vertrag der Abgabedatei (§25), `index,class` mit Zahlen statt `id,label` mi
 Evaluator, Dienst, Validator und auf den Seiten; der Dienst mit polars statt pandas und der
 Korrektur zum Task-Limit (§24.10). Die verborgenen Labels sind seit 10:01 in der neuen Form
 eingesetzt, die alten liegen unter `data/retired/`.
-**Auf dem Server, aber nicht im Betrieb:** der Auswerter (`service/score.py`, §24). Dafür
-fehlen die Einheit der Rolle und die Labels dort; ausgewertet wird nur bei Konrad.
+**Der Server wertet seit dem 2026-11-18, 11:50 selbst aus** (`service/score.py`, §24.11): die
+Einheit `compete-score` seit 11:15 (Server-Sitzung), der Datenschutztext mit dem Server als Ort
+seit 11:27 (`BOARD=server`), die Labels dort seit etwa 11:49 (Konrad). Der erste Lauf hat die
+eine Abgabe im Depot ausgewertet, „Beispiel“ mit 0,5000 und 0,3333, und die Bestenliste im Netz
+ist seine.
 Was es gibt, was davon geprüft ist und was nicht. Offene Aufgaben stehen in `TODO.md`, Entscheidungen samt Begründung in
 `DEVELOPMENT_PLAN.md`, größere Änderungen datiert in `CHANGELOG.md`.
 
