@@ -632,9 +632,9 @@ class Mod:
 
     @staticmethod
     def reading_order(files: dict[str, bytes]) -> list[str]:
-        """What one comes to read first: the code, then the note on the environment, then the tables."""
+        """What one comes to read first: the code, then the note on the environment, then the table."""
         code = sorted(name for name in files if name.startswith(f"{shape.CODE_DIR}/"))
-        rest = [name for name in ("UMGEBUNG.md", "submission.csv", "margins.csv") if name in files]
+        rest = [name for name in ("UMGEBUNG.md", "submission.csv") if name in files]
         return code + rest
 
     def file_block(self, name: str, data: bytes) -> str:

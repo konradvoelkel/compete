@@ -76,7 +76,7 @@ Node. These two pages are the only ones that load script; every other page is pl
 ## Submitting
 
 A submission is a form: `submission.csv` first, checked in the browser the moment it is picked,
-then a team name (a pseudonym), optionally code, `UMGEBUNG.md` and `margins.csv`, and a required
+then a team name (a pseudonym), optionally code and `UMGEBUNG.md`, and a required
 checkbox for the terms of use (`texte/nutzungsbedingungen.html`: no personal data, uploaded code
 goes into the public domain, no warranty, no prizes). The service checks the caps and the file's form (with the evaluator's own check,
 against the competition's contract; it never holds a label), counts ten submissions a day per team name and 500

@@ -2,6 +2,26 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-18: `margins.csv` entfällt, der Satz zu den Prüfungen steht
+
+Deine Antworten vom späten Abend (`DEVELOPMENT_PLAN.md` §29). **Nicht ausgeliefert.**
+
+- **`margins.csv` ist heraus** aus Formular, Dienst, Moderationsseite, Regeln und
+  Datenschutztext. Eine Anfrage mit dem Feld wird abgelehnt.
+- **Freiwillig und ohne Einfluss auf Prüfungen:** im Impressum (der Satz von `assess`), in den
+  Nutzungsbedingungen und als erste Regel der Abgabeseite. Die Nutzungsbedingungen tragen
+  damit die Fassung 2026-11-18.
+- **Entschieden, noch nicht gebaut:** die Bestenliste gegen Label-Probing (Trefferquote auf
+  der Hälfte gezeigt, Rang nach allen), der Wegfall des lokalen Auswertens. Der Generator wird
+  nicht veröffentlicht; die Version ist 0.1.0, 1.0.0 kommt voraussichtlich nach 0.9.0.
+
+## 2026-11-18: „Entwickeln“ im Netz, in der Vorschau
+
+Auf dein „Ausliefern“: Dienst um 23:20, Website um 23:21 (`DEVELOPMENT_PLAN.md` §29.1). Die
+Wettbewerbsseite hat drei Panels, `/geomforms1/develop/` den Editor, und der Worker lädt das
+Rechenwerk. Die CSP-Zeile der Rolle für `/*/develop/` kam kurz darauf. Im Netz gemessen, in
+Chromium: das Beispiel in 3,1 s, ein Netz 1024-64-2 über drei Durchgänge in 38,4 s.
+
 ## 2026-11-18: „Entwickeln“ lokal gebaut: Editor, `train` und `predict`, torch-Shim
 
 Deine Vorstellung vom Abend (`DEVELOPMENT_PLAN.md` §27): ein drittes Panel zwischen „Daten“ und

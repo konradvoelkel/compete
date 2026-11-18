@@ -8,7 +8,6 @@ from __future__ import annotations
 
 # Caps per submission (§3).
 CSV_MAX = 100_000  # submission.csv
-MARGINS_MAX = 100_000  # margins.csv, recommended
 ENVIRONMENT_MAX = 16_000  # UMGEBUNG.md
 CODE_MAX = 256_000  # all code files together
 CODE_FILES_MAX = 20  # flat, no directories
@@ -18,7 +17,7 @@ CODE_FILES_MAX = 20  # flat, no directories
 RUN_SECONDS_MAX = 300
 
 # What a request may weigh before anybody reads it: the caps plus room for the form's own framing.
-BODY_MAX = CSV_MAX + MARGINS_MAX + ENVIRONMENT_MAX + CODE_MAX + 64_000
+BODY_MAX = CSV_MAX + ENVIRONMENT_MAX + CODE_MAX + 64_000
 
 # Quotas (§4). The day is the Berlin day; timestamps stay UTC (§4.3).
 TEAM_PER_DAY = 10
@@ -39,7 +38,7 @@ BYTES_RESERVE = 550_000_000
 # The form's checkbox carries it, the service refuses anything else, and it is stored with the
 # submission: which wording somebody agreed to must be answerable later. Change the text, change
 # this date.
-TERMS_VERSION = "2026-11-17"
+TERMS_VERSION = "2026-11-18"
 
 # Team names (§4.1).
 TEAM_MAX_LEN = 40

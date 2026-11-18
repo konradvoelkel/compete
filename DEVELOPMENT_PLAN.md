@@ -3841,3 +3841,52 @@ Pyodide 0.26.4, der echte Datensatz, alle 16 384 Trainingsbilder:
   wäre ein Fall, den die Gegenprobe noch nicht hat.
 - **Der Shim liest den Verlust doppelt** (§27.8): `loss.item()` rechnet den Vorwärtslauf noch
   einmal. Das ist Sache des Shims in `futurecoder`, hier kostet es nur noch Millisekunden.
+
+## §29 Konrads Antworten vom späten 2026-11-18
+
+Konrad ist die Liste des Offenen durchgegangen, während die Sitzung „Entwickeln“ auslieferte.
+Jede Antwort steht hier in seinen Worten, mit dem, was daraus folgt.
+
+### §29.1 Ausgeliefert: „Entwickeln“ und das Rechenwerk
+
+Auf sein „Ausliefern“: `site/deploy-app.sh` um 23:20, `site/deploy.sh` um 23:21, nach beiden
+Probeläufen. Danach war im Netz jede Datei des Baus Byte für Byte da, `/assets/run.js` weg, und
+die Wettbewerbsseite (vom Auswerter auf dem Server neu geschrieben) zeigte die drei Panels. Die
+CSP-Zeile der Prüfseiten für `/*/develop/` kam kurz darauf von der Server-Sitzung (Konrads Wort
+dort); in den Minuten davor zeigte die Seite „Entwickeln“ nur ihren Erklärtext.
+
+**Der Lauf im Netz, in Chromium, von Konrads Rechner:** Das Beispiel aus `#example` läuft in
+3,1 s einschließlich Laden und ergibt eine gültige Datei. Das Netz 1024-64-2 mit Adam lernt
+drei Durchgänge über alle Bilder in 38,4 s (13,0, 11,7 und 11,8 s), mit denselben Verlusten
+wie am lokalen Stand, die Datei ist gültig, „Weiter zur Abgabe“ erscheint, die Konsole bleibt
+leer. Eingereicht hat die Sitzung im Netz nichts.
+
+### §29.2 Die Antworten
+
+| Frage | Konrads Antwort | Folge |
+|---|---|---|
+| Ob bei dir noch ausgewertet wird | „Nein.“ | Der lokale Auswerteweg entfällt (`tools/moderate.py` schreibt `geomforms1/data/scores.json`, der Bau macht daraus den Rückfall der Bestenliste). **Noch zu bauen** (`TODO.md`). |
+| Ob der Generator veröffentlicht wird | „Nein“ | Bleibt, wie es ist: `geomforms1/generator.py` wird nirgendwohin ausgeliefert, die Seite beschreibt die Bilder in Worten (§21.5). |
+| Ob `margins.csv` bleibt | „Nein“ | Das Feld ist aus Formular, Dienst, Moderationsseite, Regeln und Datenschutztext heraus (§29.3). |
+| Der Satz aus `assess`, die Nutzung habe keinen Einfluss auf Prüfungen | „Doch, ich entscheide das so. Natürlich hat das keinen Einfluss auf Prüfungen und wird auch nicht erwartet, es ist ein Zusatzangebot um die Programmierung noch mehr zu üben.“ | Steht im Impressum, in den Nutzungsbedingungen und als erste Regel auf der Abgabeseite (§29.3). |
+| Das Abgabeformular hat noch niemand über den Dateidialog bedient | „doch, ich“ | Aus der Liste des Ungeprüften genommen; offen bleibt dort nur, was kein Mensch gemessen hat. |
+| Die Moderationsseite lief nie hinter Caddy | „doch“ | Ebenso. |
+| Die Prüfseite hat noch niemand über den Dateidialog bedient | „doch“ | Ebenso. |
+| Versionsschema | „wir sind bei 0.1.0 und werden wahrscheinlich bei 0.9.0 irgendwann den cut zur veröffentlichten 1.0.0 machen.“ | `pyproject.toml` trägt 0.1.0. Bis 1.0.0 ist die Seite Vorschau. Tags gibt es noch keine. |
+| Stil nach dem EiPy-Skript, was noch fehlt (§24.7) | „mach das mal schnell“ | Zeilenlänge 80, Annotationen an allen Funktionen, `COMPETITION` als Dataclass. **In Arbeit** (`TODO.md`). |
+| Label-Probing | „was wir dagegen machen ist, die angezeigte Accuracy auf ein Testset zu beziehen, das Ranking aber auf die Accuracy auf Testset vereinigt Holdout Testset (einfach Halbe-Halbe). […] So kann man höchstens die Hälfte der Labels leicht erraten.“ | Die Bestenliste zeigt die Trefferquote auf der einen Hälfte der Testbilder und ordnet nach der auf allen (§16.2). **Noch zu bauen** (`TODO.md`). |
+
+### §29.3 Was davon gebaut ist
+
+- **`margins.csv` ist heraus.** Kein Feld im Formular, kein Name in `service/shape.py`, keine
+  Grenze in `tools/rules.py` (`BODY_MAX` sinkt von 536 000 auf 436 000 Bytes), kein Wort im
+  Datenschutztext. Eine Anfrage, die das Feld noch bringt, ist eine mit einem unbekannten Feld
+  und wird abgelehnt; im Depot der Abgaben lag nie eine solche Datei (nachgesehen).
+- **Der Satz zu den Prüfungen:** im Impressum wörtlich wie bei `assess` („Die Nutzung ist
+  freiwillig und hat keinen Einfluss auf Prüfungen oder Bewertungen.“), in den
+  Nutzungsbedingungen mit Konrads Begründung (ein freiwilliges Zusatzangebot zum Üben, nicht
+  erwartet), und als erste Regel der Abgabeseite (`rule.voluntary`).
+- **Die Nutzungsbedingungen tragen damit die Fassung 2026-11-18** (`TERMS_VERSION`, Was beißt
+  20). Formular und Dienst müssen zusammen hinaus.
+
+**Nicht ausgeliefert.** Im Netz steht der Stand aus §29.1, mit dem Feld und der Fassung vom 17.

@@ -137,8 +137,7 @@ uv run python tools/moderate.py --repo DIR --serve
   `futurecoder`, ein Archiv mit einem Pin. Alles liegt in `vendor/pyodide/` und wird nur mit
   dem Schalter nach `dist/pyodide/` gebaut. `geomforms1/examples/guess.py` ist das Modell, an
   dem der Weg geprüft wird: Es rät jede Klasse, mit einem Seed im Quelltext.
-  **Im Netz steht noch der Stand vom 2026-11-18, 16:20** (ein Knopf auf der Abgabeseite, der ein
-  Programm ausführt, §26.7); „Entwickeln“ ist lokal gebaut und nicht ausgeliefert.
+  Seit dem 2026-11-18, 23:21 im Netz, in der Vorschau (§29.1).
 - `tools/validate.js` ist der Validator für Studierende und dieselben Regeln ein zweites Mal: ein
   Kern mit zwei Schalen, Node für die Kommandozeile und der Browser für die Prüfseite
   `/<slug>/check/`. `web/check.js` (ausgeliefert als `assets/check.js`) liest dort die Bytes der

@@ -142,8 +142,8 @@ class App:
         if asked and asked[-1].data.decode("ascii", "replace") in competition["languages"]:
             lang = asked[-1].data.decode("ascii")
 
-        known = {"lang", "team", "terms", "submission", "code", "environment", "margins"}
-        single = {name: fields.get(name, []) for name in ("team", "terms", "submission", "environment", "margins")}
+        known = {"lang", "team", "terms", "submission", "code", "environment"}
+        single = {name: fields.get(name, []) for name in ("team", "terms", "submission", "environment")}
         if set(fields) - known or any(len(found) > 1 for found in single.values()):
             return refuse(400, [Problem("sub.request")])
         team_field = single["team"][0] if single["team"] else None
@@ -180,7 +180,6 @@ class App:
         files: dict[str, bytes] = {}
         named = (
             ("submission", "submission.csv", rules.CSV_MAX),
-            ("margins", "margins.csv", rules.MARGINS_MAX),
             ("environment", "UMGEBUNG.md", rules.ENVIRONMENT_MAX),
         )
         for name, stored_as, cap in named:

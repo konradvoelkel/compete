@@ -154,17 +154,13 @@ STRINGS = {
         "submit.noscript": "Ohne JavaScript wird die Datei erst nach dem Abschicken geprüft.",
         "submit.badnote": "Du kannst trotzdem abgeben. Eine abgelehnte Datei zählt aber gegen deine Abgaben pro Tag.",
         "submit.checkonly": "Nur prüfen, ohne abzugeben",
-        "submit.optional": "Optional: Code, Umgebung, Modell-Ausgaben",
+        "submit.optional": "Optional: Code und Umgebung",
         "submit.code": "Code",
         "submit.code.hint": "Dein Inferenzcode: höchstens {files} Textdateien, zusammen {kb} kB. Keine Unterordner, "
         "keine Archive, keine Gewichte.",
         "submit.env": "UMGEBUNG.md",
         "submit.env.hint": "Fassungen, Seed, Startbefehl und die Hardware, auf der du trainiert hast. "
         "Höchstens {kb} kB.",
-        "submit.margins": "Modell-Ausgaben (margins.csv)",
-        "submit.margins.hint": "Je Testbild die Zahl, die dein Modell vor der Entscheidung ausgibt, zum Beispiel die "
-        "Sigmoid-Ausgabe: Spalten index und score. Daran sieht man bei der Gewinnerprüfung, wie knapp eine "
-        "Entscheidung war. Höchstens {kb} kB.",
         "submit.send": "Abgeben",
         "run.empty": "Der Editor ist leer.",
         "run.loading": "Pyodide und torch werden geladen, beim ersten Mal etwa {mb} MB …",
@@ -260,6 +256,8 @@ STRINGS = {
         "rule.code": "Hochgeladenen Code gibst du gemeinfrei. Den Code der Gewinnerlösung können wir "
         "veröffentlichen, etwa am Ende eines Semesters; einen Anspruch darauf gibt es nicht.",
         "rule.nopersonal": "Lade keine personenbezogenen Daten hoch, auch nicht in Kommentaren oder Dateinamen.",
+        "rule.voluntary": "Mitmachen ist freiwillig und wird nicht erwartet. Der Wettbewerb ist ein "
+        "Zusatzangebot, um das Programmieren zu üben, und hat keinen Einfluss auf Prüfungen oder Bewertungen.",
         "rule.nowarranty": "Der Wettbewerb ist ohne Gewähr und ohne Preise. Wir können Teamnamen ändern und "
         "Abgaben löschen, etwa bei Anhaltspunkten für Missbrauch.",
         "rule.winner": "Beim Gewinner prüfen wir von Hand, ob aus dem eingereichten Code die eingereichte Datei "
@@ -380,16 +378,12 @@ STRINGS = {
         "submit.noscript": "Without JavaScript the file is checked only after you have sent it.",
         "submit.badnote": "You can submit anyway. A rejected file counts towards your submissions per day, though.",
         "submit.checkonly": "Check only, without submitting",
-        "submit.optional": "Optional: code, environment, model outputs",
+        "submit.optional": "Optional: code and environment",
         "submit.code": "Code",
         "submit.code.hint": "Your inference code: at most {files} text files, {kb} kB together. No subfolders, "
         "no archives, no weights.",
         "submit.env": "UMGEBUNG.md",
         "submit.env.hint": "Versions, seed, start command and the hardware you trained on. At most {kb} kB.",
-        "submit.margins": "Model outputs (margins.csv)",
-        "submit.margins.hint": "Per test image the number your model puts out before deciding, for example the "
-        "sigmoid output: columns index and score. It shows in the winner check how close a decision was. "
-        "At most {kb} kB.",
         "submit.send": "Submit",
         "run.empty": "The editor is empty.",
         "run.loading": "Loading Pyodide and torch, about {mb} MB the first time …",
@@ -484,6 +478,8 @@ STRINGS = {
         "rule.code": "Code you upload is released into the public domain. We may publish the code of the "
         "winning solution, for example at the end of a term; there is no claim to that.",
         "rule.nopersonal": "Upload no personal data, not in comments or file names either.",
+        "rule.voluntary": "Taking part is voluntary and not expected. The competition is an extra offer for "
+        "practising programming and has no influence on exams or grades.",
         "rule.nowarranty": "The competition comes without warranty and without prizes. We may change team names "
         "and delete submissions, for example on signs of misuse.",
         "rule.winner": "For the winner we check by hand that the submitted code produces the submitted file. "
@@ -1156,10 +1152,10 @@ def submit_page(site: Site, *, competition: Competition, lang: str) -> str:
                 'type="file" accept=".md,text/markdown,text/plain"',
                 kb=rules.kb(rules.ENVIRONMENT_MAX),
             ),
-            field_row("margins", "submit.margins", csv_attrs, kb=rules.kb(rules.MARGINS_MAX)),
         ]
     )
     rule_params = {
+        "rule.voluntary": {},
         "rule.name": {},
         "rule.quota": {"team": rules.TEAM_PER_DAY, "all": rules.ALL_PER_DAY},
         "rule.keep": {"n": rules.KEEP_PER_TEAM, "best": rules.KEEP_BEST},

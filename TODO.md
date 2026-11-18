@@ -5,10 +5,8 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 
 ## Wartet auf Konrad
 
-10. **„Entwickeln“: Editor, `train` und `predict` im Browser** (`DEVELOPMENT_PLAN.md` §27,
-    deine Vorstellung vom 2026-11-18). Lokal gebaut; im Netz steht noch der Knopf auf der
-    Abgabeseite vom Nachmittag (§26.7), dessen Konvention es hier nicht mehr gibt. Zum Ansehen:
-    `uv run python tools/dev.py serve`, dann `http://127.0.0.1:8772/geomforms1/`. Von dir:
+10. **„Entwickeln“: Editor, `train` und `predict` im Browser** (`DEVELOPMENT_PLAN.md` §27, §28,
+    deine Vorstellung vom 2026-11-18; in der Vorschau im Netz). Von dir:
     - **Das Rechenwerk lesen** (§28, dein „Hier“): `web/npkernels.py` führt tinygrads Kernels
       mit numpy aus. Ein Netz 1024-64-2 lernt in Pyodide auf allen Bildern in 13 s je
       Durchgang (vorher über eine Stunde). **Ein Faltungsnetz bleibt langsam:** 1,8 s je
@@ -18,10 +16,6 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
       `<textarea>` statt Ace (kein Highlighting), eine Datei `model.py`, `x` als float32 in
       (n, Höhe, Breite) zwischen 0 und 1, `predict` gibt Klassen als ganze Zahlen zurück, der
       Code bleibt im `sessionStorage` des Tabs. Dazu §26.7: Der Schalter hängt an `STAGING`.
-    - **Ausliefern** braucht dein Wort und drei Dinge am selben Tag: in der Server-Sitzung die
-      CSP-Zeile der Prüfseiten für `/*/develop/` und `/*/*/develop/`, dann `site/deploy-app.sh`
-      und `site/deploy.sh` zusammen (die Wettbewerbsseite hat ein Panel mehr). Der Worker lädt
-      zusätzlich `/assets/harness.py` und `/assets/npkernels.py`; dafür braucht es keine Zeile.
     - **Vor der öffentlichen Fassung:** die Lizenztexte für Pyodide, CPython, numpy, tinygrad
       und den Shim auf der Seite, und der Datenschutztext, der den Lauf im Browser und den
       `sessionStorage` nennt. Unter `/srv/compete/www` liegen dann 29 MB mehr, auch in der
@@ -43,9 +37,6 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
      dort ein Name, bis wieder gebaut und ausgeliefert ist (§24.11). Vorschlag: Mit
      `BOARD=server` schreibt der Bau dort eine leere Bestenliste, dann bleibt nie ein Name
      zurück. Dein Wort.
-   - **Ob bei dir noch ausgewertet wird.** `tools/moderate.py` schreibt weiter die lokale
-     Punktetabelle `geomforms1/data/scores.json` (nicht committet), aus der dein Bau den
-     Rückfall macht. Ob sie ins Depot gehört oder der Weg ganz entfällt, ist offen.
    Bei der Server-Sitzung steht außerdem aus, mit deinem Wort dort: `/api/health` in die Wache.
    Von dir zu lesen und zu entscheiden:
    - **Die Nutzungsbedingungen** (`texte/nutzungsbedingungen.html`). Ein Entwurf in einfacher
@@ -58,8 +49,6 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
      gezogene Satz; `tools/dev.py reset` löscht ihn), die Labels in der alten Schreibweise unter
      `geomforms1/data/retired/`. Beides ist dieselbe Platte und keine Sicherung. Mit §24 liegen die Labels auch auf dem Server, der Seed nicht; ob das
      Verzeichnis dort in die Sicherung kommt, ist deine Entscheidung bei der Rolle.
-   - **Ob der Generator veröffentlicht wird.** Vorgabe der Sitzung: nein, die Seite beschreibt
-     die Bilder in Worten und ohne Zahlen (§21.5). Du hast dazu nichts gesagt.
    - **Die Absätze im Datenschutztext zur Abgabe** (`texte/datenschutz-abgabe-an.html`), als
      Vorschau im Netz und von dir nicht gelesen. Sie sagen zwei Dinge zu, die du dann halten
      musst: Löschen auf Wunsch auch aus der Versionsgeschichte des Depots, und dass der Zustand
@@ -70,8 +59,6 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
      nicht als Auftragsverarbeiter. Das ist eine Rechtsfrage, keine technische.
    - **Kein Schutz gegen Force-Push** (§19.9): Rulesets verlangt GitHub auf einem privaten Depot
      erst mit GitHub Pro. Hinnehmen oder Pro; öffentlich wird das Depot nach §20.1 nicht.
-   - **Ob `margins.csv` bleibt.** Das Feld heißt jetzt „Modell-Ausgaben“ und erklärt sich; wenn
-     es dir zu viel ist, fliegt es heraus.
    - **Die sieben Festlegungen der Sitzung** aus §19.3, vor allem: eine Abgabe ist ein eigenes
      Verzeichnis im Depot (teuer zu ändern, sobald es Abgaben hat).
 2. **Label-Probing.** Mit dem Auswerten auf dem Server (§24) kommt die Antwort in Sekunden statt
@@ -83,8 +70,7 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
    gebaut ist das nicht. Die Kontingente halten es nicht auf, und zwar absichtlich (§4.6).
 3. **Rechtstexte freigeben** (`texte/impressum.html`, `texte/datenschutz.html`). Entwürfe nach `assess`, seit dem
    2026-11-17 als Vorschau im Netz. Übernommen ist der Satz „privat, keine Verbindung zur HHU“; die Startseite nennt zugleich die
-   HHU als Ort der Vorlesung. Weggelassen ist der Satz aus `assess`, die Nutzung habe keinen Einfluss
-   auf Prüfungen, weil das hier niemand entschieden hat. Die Anschrift in `site/site.env` folgt dem
+   HHU als Ort der Vorlesung. Die Anschrift in `site/site.env` folgt dem
    Muster der Geschwister und ist nicht bestätigt. Danach `RECHTSTEXTE_FREIGEGEBEN` setzen und die
    Seite in `~/files/work/RECHTSTEXTE.md` § 2 eintragen.
 5. **Farbton 295** bestätigen oder einen eigenen aus dem Ledger vergeben (`DEVELOPMENT_PLAN.md` §1.9).
@@ -142,19 +128,17 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 
 ## Nicht geprüft
 
-- **Das Abgabeformular hat noch niemand über den Dateidialog bedient.** Gemessen ist es mit
-  Chromium, das die Dateien per Skript ins Feld bekam, und mit `curl`; beide Male nur lokal.
-  Firefox und Safari schreiben ihr Formular selbst, und der Leser dafür ist eigener Code
-  (`service/multipart.py`).
+- **Das Abgabeformular ist nicht in jedem Browser geprüft.** Über den Dateidialog hast du es
+  bedient (deine Angabe vom 2026-11-18); die Sitzung hat es in Chromium mit Dateien per Skript
+  und mit `curl` gemessen. Firefox und Safari schreiben ihr Formular selbst, und der Leser
+  dafür ist eigener Code (`service/multipart.py`).
 - **Der Stand der Cloud-Sitzung ist nicht eins zu eins nachgestellt.** Die acht Testabgaben von dort
   liegen hier nicht vor; die Tests hier sind neu geschrieben.
 - **Die Seite ist nur in Chromium angesehen**, nicht in Firefox oder Safari und auf keinem echten Handy.
 - **Die Rechtstexte hat niemand außer der Sitzung gelesen.**
-- **Die Moderationsseite lief nie hinter Caddy** (§22.7): nicht mit `basic_auth`, nicht über die
-  Socket-Datei unter systemd, nicht mit den Leserechten im Klon des Workers. Ob eine abgewiesene
-  Anmeldung eine Zeile mit Adresse in Caddys Journal hinterlässt, ist nicht gemessen.
-  `tools/moderate.py --serve` hat das echte Depot nie gesehen, und der Schritt für `compete-mod`
-  in `site/deploy-app.sh` ist nie gelaufen. Angesehen ist die Seite nur in Chromium.
+- **Ob eine abgewiesene Anmeldung an der Moderationsseite eine Zeile mit Adresse in Caddys
+  Journal hinterlässt, ist nicht gemessen** (§22.7). Die Seite selbst lief hinter Caddy (deine
+  Angabe vom 2026-11-18); die Sitzung hat sie nur in Chromium und nur lokal angesehen.
 
 - **Vom ersten Lauf des Auswerters auf dem Server** (§24.11) sind die Kennzahlen auf der
   Moderationsseite im Netz nicht gesehen (nur mit deiner Anmeldung). Mehr als eine Abgabe hat
@@ -164,7 +148,8 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   so langsam wie vorher; ein stiller Fehler wäre ein Fall, den die Gegenprobe noch nicht hat.
   Nicht gemessen: der Speicherbedarf im Browser bei sehr großen Batches, und ein Modell, das
   die Zeitgrenze ausreizt.
-- **„Entwickeln“ ist nur in Chromium und nur lokal gelaufen** (§27.7). Nicht in Firefox oder
+- **„Entwickeln“ ist nur in Chromium gelaufen** (§27.7, §29.1), lokal und im Netz; eine dort
+  erzeugte Datei ist im Netz noch nicht eingereicht. Nicht in Firefox oder
   Safari (ob sie den Worker an die CSP seines eigenen Skripts halten wie Chromium, ist nicht
   gemessen), nicht über den Dateidialog, „Code als Datei speichern“ ist nicht geklickt, und im
   Browser lief kein Modell bis an die Zeitgrenze. Das erste Laden ist für den Stand vom
@@ -177,8 +162,6 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   laufen lässt, und die ganze Gegenprobe des Rechenwerks gegen den Emulator. Der Workflow
   bräuchte einen Schritt, der Pyodides Dateien nach Hash holt, und den torch-Shim dazu; der
   kommt aus `futurecoder` und ist von der CI aus nicht zu erreichen.
-- **Die Prüfseite hat noch niemand über den Dateidialog bedient** (§25.6): in Chromium, lokal
-  und im Netz, mit Dateien, die ein Skript ins Feld legte; nicht in Firefox oder Safari.
 
 ## Noch zu bauen
 
@@ -203,9 +186,19 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   mit eigenen Commits, sobald jemand vor ihm geholt hat, und `tools/moderate.py` wertet dann
   nicht mehr aus. Entweder erkennt es den Fall (was der Klon voraus hat, stand einmal auf dem
   Zweig) oder die Meldung sagt, wie man ihn behebt.
+- **Deine Antworten vom 2026-11-18, die noch nicht gebaut sind** (`DEVELOPMENT_PLAN.md` §29):
+  - **Label-Probing:** Die Bestenliste zeigt die Trefferquote auf der einen Hälfte der
+    Testbilder und ordnet nach der auf allen. Zu bauen in `evaluate.py`, im Auswerter und auf
+    der Seite; welche Hälfte die gezeigte ist, darf niemand außer dem Auswerter wissen.
+  - **Der lokale Auswerteweg entfällt:** `tools/moderate.py` schreibt noch
+    `geomforms1/data/scores.json`, und der Bau macht daraus den Rückfall der Bestenliste.
+  - **Ausliefern:** `margins.csv` ist aus dem Formular, und die Nutzungsbedingungen tragen die
+    Fassung 2026-11-18 (§29.3). Im Netz ist beides noch nicht; Dienst und Website müssen
+    zusammen hinaus, auf dein Wort.
 - Am Abgabeweg (`DEVELOPMENT_PLAN.md` §19.4): Verwerfen nach der Zählgrenze 1000 und der
-  Platzgrenze; der statische Prüfer; eine Formatprüfung für `margins.csv`.
-- Stil nach dem EiPy-Skript, was noch fehlt (`DEVELOPMENT_PLAN.md` §24.7):
+  Platzgrenze; der statische Prüfer.
+- Stil nach dem EiPy-Skript, was noch fehlt (`DEVELOPMENT_PLAN.md` §24.7; dein „mach das mal
+  schnell“ vom 2026-11-18):
   - **Zeilenlänge 80.** Das Depot ist mit 120 geschrieben; umstellen formatiert jede Datei neu
     und gehört in einen eigenen Commit ohne inhaltliche Änderung. `geomforms1/generator.py` ist
     eingefroren (Nr. 21) und muss davon ausgenommen werden, mit Begründung in `pyproject.toml`.
@@ -222,4 +215,5 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   ohne `--serve` nicht.
 - Was die Audit-Matrix des Playbooks (§4) für compete als fehlend führt und hier sonst nirgends
   steht: ein Smoke-Test im Browser, der die laufende Seite wiederholt misst (fremde Anfragen,
-  Konsole, Prüfseite), `SECURITY.md`, ein Versionsschema mit Tags.
+  Konsole, Prüfseite), `SECURITY.md`, Tags zum Versionsschema (wir stehen bei 0.1.0; der
+  Schnitt zur veröffentlichten 1.0.0 kommt nach deinem Wort voraussichtlich bei 0.9.0).

@@ -317,9 +317,10 @@ def test_the_submit_page_exists_in_both_languages_and_says_its_rules_in_numbers(
         assert found_lang == lang, rel
         assert alternates == {**both, "x-default": both[sitelib.X_DEFAULT]}, rel
         assert f'<input type="hidden" name="lang" value="{lang}">' in text, rel
-        for name in ("team", "submission", "code", "environment", "margins"):
+        for name in ("team", "submission", "code", "environment"):
             assert f'name="{name}"' in text, (rel, name)
         keys = ("submit.heading", "submit.intro", "submit.team", "submit.send", "rule.name", "rule.private")
+        keys = (*keys, "rule.voluntary")
         for key in (*keys, "rule.code", "rule.nopersonal", "rule.nowarranty"):
             assert sitelib.esc(sitelib.STRINGS[lang][key]) in text, (rel, key)
         # The predictions come first, and everything that is not required sits under "Optional".
@@ -327,7 +328,9 @@ def test_the_submit_page_exists_in_both_languages_and_says_its_rules_in_numbers(
         assert form.index('name="submission"') < form.index('name="team"') < form.index("<details>")
         optional = form.split("<details>")[1].split("</details>")[0]
         assert sitelib.esc(sitelib.STRINGS[lang]["submit.optional"]) in optional
-        assert all(f'name="{name}"' in optional for name in ("code", "environment", "margins"))
+        assert all(f'name="{name}"' in optional for name in ("code", "environment"))
+        # Dropped on the owner's word of 2026-11-18: no model outputs next to the predictions.
+        assert "margins" not in text, rel
         assert 'name="submission"' not in optional and 'name="team"' not in optional
         assert form.count("required") == 3  # the predictions, the team name, the consent
         assert sitelib.esc(sitelib.STRINGS[lang]["submit.terms"]) in form

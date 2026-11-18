@@ -214,6 +214,8 @@ def test_legal_pages_carry_contact_and_address(tmp_path, staging_site, sources):
     assert "mail [at] compete [punkt] example" in impressum
     assert "<br>Musterstr. 1<br>12345 Ort" in impressum
     assert 'lang="de"' in impressum
+    # The sentence of the sibling sites, on the owner's word of 2026-11-18.
+    assert "Die Nutzung ist freiwillig und hat keinen Einfluss auf\nPrüfungen oder Bewertungen." in impressum
     assert "Zugriffsprotokolle werden nicht geführt" in (out / "datenschutz/index.html").read_text(encoding="utf-8")
 
 
@@ -483,6 +485,9 @@ def test_the_terms_say_what_the_owner_decided_and_every_page_leads_to_them(tmp_p
     day = dt.date.fromisoformat(rules.TERMS_VERSION)
     assert f"Fassung vom {day.day}.{day.month}.{day.year}" in terms and "__" not in terms
     for words in (
+        # The owner, 2026-11-18: an extra offer for practice, not expected, no influence on exams.
+        "Er ist ein freiwilliges Zusatzangebot, um das\nProgrammieren zu üben",
+        "Die Teilnahme wird nicht erwartet und hat keinen Einfluss auf Prüfungen oder\nBewertungen",
         "Es gibt keine Preise",
         "ohne Gewähr",
         "Laden Sie nichts hoch, was zu einer Person führt",

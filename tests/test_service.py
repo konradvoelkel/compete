@@ -121,8 +121,8 @@ def test_parts_come_back_byte_for_byte():
 
 
 def test_an_empty_file_input_is_a_part_with_an_empty_name():
-    parts = multipart.parse(*form({}, [("margins", "", b"")]))
-    assert [(p.name, p.filename, p.data) for p in parts] == [("margins", "", b"")]
+    parts = multipart.parse(*form({}, [("environment", "", b"")]))
+    assert [(p.name, p.filename, p.data) for p in parts] == [("environment", "", b"")]
 
 
 @pytest.mark.parametrize(
@@ -155,6 +155,14 @@ def test_more_parts_than_any_form_has_are_refused():
 # ------------------------------------------------------------------ accepting and refusing
 
 
+def test_a_file_of_model_outputs_is_a_field_the_form_does_not_have(app: App, store: Store, good: bytes) -> None:
+    """margins.csv was dropped on the owner's word of 2026-11-18. A request that still brings the
+    field is one this service does not know, like any other made-up field: refused, nothing kept."""
+    response = post(app, "Team Alpha", [("submission", "s.csv", good), ("margins", "m.csv", b"index,score\n")])
+    assert response.status == 400
+    assert queued(store) == [] and store.totals("geomforms1") == (0, 0)
+
+
 def test_a_good_submission_is_queued_whole_and_answered_in_the_page_language(app, store, good):
     code = b"print('hello')\n"
     response = post(
@@ -164,19 +172,18 @@ def test_a_good_submission_is_queued_whole_and_answered_in_the_page_language(app
             ("submission", "whatever.csv", good),
             ("code", "predict.py", code),
             ("environment", "x.md", b"# env\n"),
-            ("margins", "m.csv", b"id,score\n"),
         ],
     )
     assert response.status == 200
     assert "Angekommen" in response.html and "Team Alpha" in response.html and 'lang="de"' in response.html
     (meta,) = queued(store)
     assert (meta["team"], meta["key"], meta["competition"]) == ("Team Alpha", "team alpha", "geomforms1")
-    assert meta["files"] == ["UMGEBUNG.md", "code/predict.py", "margins.csv", "submission.csv"]
+    assert meta["files"] == ["UMGEBUNG.md", "code/predict.py", "submission.csv"]
     assert meta["received"] == "2026-11-17T10:00:01+00:00"
     directory = store.queue / meta["id"]
     assert (directory / "submission.csv").read_bytes() == good
     assert (directory / "code" / "predict.py").read_bytes() == code
-    assert meta["bytes"] == len(good) + len(code) + len(b"# env\n") + len(b"id,score\n")
+    assert meta["bytes"] == len(good) + len(code) + len(b"# env\n")
     assert store.totals("geomforms1") == (1, meta["bytes"])
     assert list(store.incoming.iterdir()) == []
 
@@ -207,7 +214,6 @@ def test_a_file_the_evaluator_would_reject_is_refused_at_the_door_with_its_reaso
     [
         ([], "Die Datei submission.csv fehlt."),
         ([("submission", "s.csv", b"x" * (rules.CSV_MAX + 1))], "submission.csv ist größer als 100 kB."),
-        ([("margins", "m.csv", b"x" * (rules.MARGINS_MAX + 1))], "margins.csv ist größer als 100 kB."),
         ([("environment", "e.md", b"x" * (rules.ENVIRONMENT_MAX + 1))], "UMGEBUNG.md ist größer als 16 kB."),
         ([("environment", "e.md", b"\x00\x01")], "UMGEBUNG.md ist keine Textdatei."),
         ([("code", f"f{n}.py", b"x") for n in range(rules.CODE_FILES_MAX + 1)], "Mehr als 20 Code-Dateien."),
@@ -583,7 +589,9 @@ SPOILS = {
     "listed_parent": spoil_listed_name("../evil"),
     "listed_hidden_code": spoil_listed_name("code/.hidden"),
     "listed_unknown_name": spoil_listed_name("weights.pt"),
-    "listed_but_absent": spoil_listed_name("margins.csv"),
+    "listed_but_absent": spoil_listed_name("UMGEBUNG.md"),
+    # Dropped on the owner's word of 2026-11-18: a file of that name is like any other stray one.
+    "listed_margins": spoil_listed_name("margins.csv"),
     "stray_file": spoil_stray("file"),
     "stray_directory": spoil_stray("directory"),
     "directory_in_code": spoil_stray("deep"),
