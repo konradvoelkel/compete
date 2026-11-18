@@ -19,11 +19,14 @@ from conftest import SAMPLE, fake_distribution, write_csv
 from sitelib import Site
 
 EXPECTED_FILES = [
+    "404.html",
     "assets/apple-touch-icon.png",
     "assets/check.js",
     "assets/favicon.svg",
+    "assets/remember.js",
     "assets/style.css",
     "datenschutz/index.html",
+    "en/404.html",
     "en/index.html",
     "favicon.ico",
     "geomforms1/check/index.html",
@@ -53,13 +56,20 @@ SCRIPTED_PAGES = (
     "geomforms1/submit/index.html",
 )
 ALLOWED_SCRIPTS = {"/tools/validate.js", "/assets/check.js"}
+# The submit pages load one more: it puts the last team name back into the form.
+REMEMBER = "/assets/remember.js"
 
 # The only pages that carry a form, and the one place it may post to (DEVELOPMENT_PLAN.md §19):
 # the role's CSP allows form-action only there.
 FORM_PAGES = ("geomforms1/en/submit/index.html", "geomforms1/submit/index.html")
 FORM_ACTION = "/api/geomforms1/submit"
-# What exists only together with the form: its two pages and the terms of use.
-WITH_THE_FORM = (*FORM_PAGES, "nutzungsbedingungen/index.html")
+# What exists only together with the form: its two pages, the terms of use, and the script
+# that remembers the team name.
+WITH_THE_FORM = (
+    *FORM_PAGES,
+    "nutzungsbedingungen/index.html",
+    "assets/remember.js",
+)
 
 
 def files(tree: Any) -> list[str]:
@@ -187,7 +197,7 @@ def test_preview_marks_every_page(
     out = tmp_path / "dist"
     build_module.build(out, staging_site, **sources)
     pages = [rel for rel in files(out) if rel.endswith(".html")]
-    assert len(pages) == 11
+    assert len(pages) == 13
     for rel in pages:
         text = (out / rel).read_text(encoding="utf-8")
         assert text.count(sitelib.ROBOTS_META) == 1, rel
@@ -244,9 +254,11 @@ def test_pages_load_nothing_but_the_own_stylesheet(
             seen_scripted.append(rel)
             bodies = re.findall(r"<script[^>]*>(.*?)</script>", text, re.S)
             assert [body for body in bodies if body.strip()] == [], rel
+            wanted = ALLOWED_SCRIPTS | (
+                {REMEMBER} if rel in FORM_PAGES else set()
+            )
             assert (
-                set(re.findall(r'<script[^>]*\ssrc="([^"]*)"', text))
-                == ALLOWED_SCRIPTS
+                set(re.findall(r'<script[^>]*\ssrc="([^"]*)"', text)) == wanted
             ), rel
         else:
             assert "<script" not in text, rel
@@ -272,6 +284,32 @@ def test_pages_load_nothing_but_the_own_stylesheet(
     assert not re.search(
         r"url\(|@import", (out / "assets/style.css").read_text(encoding="utf-8")
     )
+
+
+def test_an_address_that_leads_nowhere_has_a_page_in_each_language(
+    tmp_path: Path, staging_site: Site, sources: dict[str, dict[str, Path]]
+) -> None:
+    """The server answers a wrong address with this page, under the address that was asked
+    for (the owner, 2026-11-19; the role picks the language). So it says what happened in the
+    page's language, leads home, and names every file by an absolute path."""
+    out = tmp_path / "dist"
+    build_module.build(out, staging_site, **sources)
+    for rel, lang, home in (
+        ("404.html", "de", "/"),
+        ("en/404.html", "en", "/en/"),
+    ):
+        text = (out / rel).read_text(encoding="utf-8")
+        assert f'<html lang="{lang}">' in text, rel
+        for key in ("missing.title", "missing.text", "missing.home"):
+            assert sitelib.esc(sitelib.STRINGS[lang][key]) in text, (rel, key)
+        assert f'<a class="button" href="{home}">' in text, rel
+        links = re.findall(
+            r'(?:href|src)="([^"]*)"', build_module.HEAD_LINK.sub("", text)
+        )
+        assert links and all(
+            url.startswith("/") and not url.startswith("//") for url in links
+        ), rel
+        assert "<script" not in text and "<form" not in text, rel
 
 
 def test_legal_pages_carry_contact_and_address(
@@ -965,6 +1003,7 @@ def test_with_pyodide_every_page_loads_exactly_its_scripts(
             rel: [
                 "/tools/validate.js",
                 "/assets/check.js",
+                REMEMBER,
                 "/assets/handover.js",
             ]
             for rel in FORM_PAGES

@@ -3974,3 +3974,76 @@ aus §24.11, dort eine leere Liste zu schreiben, ist erledigt. `tools/moderate.p
   `leaderboard.json` sind Byte für Byte dieselben.
 - Auf dem Server wie im Bau: öffentlich stehen die gezeigten Zahlen, die auf allen Fällen
   bleiben in der Tabelle des Auswerters.
+
+## §31 Konrads Wünsche vom 2026-11-19: Editor, Teamname, 404, Tests, Pyodide
+
+**Gebaut, nicht ausgeliefert**, bis auf die Fragen, die nur eine Antwort wollten.
+
+### §31.1 Die Seite „Entwickeln“
+
+Konrad: „‚Das kleinste gültige Modell‘ auf der Entwickeln-Seite hat einen Scrollbalken, weil die
+docstrings zu lang sind […] besser innerhalb des Beispielcodes einen Button zum kopieren, der
+dann direkt das Beispiel einsetzt, wenn das Textfeld noch leer ist (und ansonsten ins clipboard
+legt). […] Auch möchte ich ‚pass‘ benutzen wenn ich def train als stub anlege.“ Und: „Im
+Entwickeln-Modus muss es sich etwas mehr nach REPL IDE anfühlen. Ctrl+Enter muss ‚Trainieren und
+vorhersagen‘ auslösen, und der Button gehört auch direkt dadrunter.“
+
+- **Das Beispiel** hat kurze Docstrings (keine Zeile über 60 Zeichen, kein Scrollbalken bei
+  üblicher Breite) und `pass` im Rumpf von `train`.
+- **„Kopieren“ sitzt im Beispiel**, oben rechts: Ist der Editor leer, steht das Beispiel danach
+  darin; steht dort schon Code, geht es in die Zwischenablage. Die Seite sagt, was geschah.
+  Der alte Knopf „Beispiel einsetzen“ ist weg.
+- **Strg+Enter** (auf dem Mac Cmd+Enter) im Editor startet den Lauf. Der Knopf steht direkt
+  unter dem Editor, darunter Stand, Ausgabe und Urteil; „Datei laden“ und „speichern“ folgen.
+
+### §31.2 Der Teamname
+
+Konrad: „My Teamname should be remembered somehow, I don't want to type it again and again“.
+`web/remember.js` auf den Abgabeseiten: Der zuletzt abgeschickte Name liegt im `localStorage`
+des Browsers und steht beim nächsten Mal im leeren Feld. Der Hinweis unter dem Feld sagt es.
+Ein Datenschutztext sagt es noch nicht (`TODO.md`).
+
+### §31.3 Die Tests zu Konrads Liste
+
+| | Fall | Wo es geprüft ist |
+|---|---|---|
+| A | kaputte CSV zur Prüfung | `tests/test_parity.py`: jeder Fehler einzeln und tausend zufällig verdorbene Dateien, Validator gegen Auswerter; dazu die Kommandozeile |
+| B | kaputte CSV zur Bewertung | `tests/test_service.py` (abgelehnt mit 422, nichts bleibt), `tests/test_workflow.py` und `tests/test_score.py` (bis auf die Seite) |
+| C | gültige CSV zur Prüfung | `tests/test_parity.py`, die Beispielabgabe und jede erzeugte Datei |
+| D | gültige CSV zur Bewertung | `tests/test_workflow.py` (Formular, Worker, Auswerter, Bestenliste, auch mit `curl`), `tests/test_deploy.py` aus den ausgelieferten Dateien |
+| E | kaputter Code | `tests/test_run.py`: Syntaxfehler, fehlende Funktion, falscher Typ, falsche Form, Ausnahme mit Zeile |
+| F | gültiger Code | `tests/test_run.py` (Beispiel, Ratemodell), `tests/test_npkernels.py` (ein Modell lernt in Pyodide) |
+| G | Endlosschleife | **nur von Hand**: Zeitgrenze auf 4 s gestellt, „Nach 4 Sekunden abgebrochen“, die Seite blieb bedienbar |
+| H | Zugriff aufs Internet | `tests/test_run.py` für Pythons eigenen Weg (kein Socket in Pyodide); **von Hand** für `fetch`: die CSP des Workers sperrt, keine Anfrage verlässt den Rechner |
+| I | Notebook-Zeilen wie `!pip` | `tests/test_run.py`: Die Datei lädt nicht, `SyntaxError` |
+
+**Was fehlt:** ein Test mit einem echten Browser. A, C und F sind an Kern und Läufer geprüft,
+nicht an den Skripten der Seiten; G und H hängen ganz am Browser. Das Depot hat keinen Browser
+in seinen Tests (`TODO.md`).
+
+### §31.4 Ein neueres Pyodide?
+
+Konrads Frage, ob eine aktuelle Fassung „große Speedups“ brächte. Nachgesehen am 2026-11-19:
+Aktuell ist Pyodide 314.0.8 (Python 3.14.2, Emscripten 5.0.3, numpy 2.4.6; sqlite3 steckt dort
+in der Standardbibliothek). Wir haben 0.26.4 (Python 3.12.1, numpy 1.26.4).
+
+- **Gemessen, als Näherung auf diesem Rechner ohne WebAssembly:** dasselbe Netz, derselbe Code,
+  0,103 s je Schritt mit Python 3.12 und numpy 1.26, 0,093 s mit Python 3.13 und numpy 2.5.
+  Das ist ein Zehntel.
+- **Warum nicht mehr:** Beim kleinen Netz kostet tinygrads Planung in reinem Python drei
+  Viertel der Zeit, und ein neuerer Interpreter ist darin ein wenig schneller, nicht vielfach.
+  Beim Faltungsnetz kostet numpys Indizieren, das sich zwischen den Fassungen kaum bewegt.
+- **Wo es mehr sein könnte:** bei großen Matrixprodukten, falls numpy dort gegen ein BLAS mit
+  SIMD gebaut ist. Ob das in 314 so ist, hat die Suche nicht geklärt.
+- **Was es kostet:** tinygrad 0.14.0 und der Shim sind unter Python 3.14 nicht erprobt, die
+  Gegenprobe (§28.3) müsste neu bestehen, und `code.konradvoelkel.com` bliebe bei 0.26.4.
+
+Messen im Browser heißt die Distribution herunterladen; das wartet auf Konrads Wort.
+
+### §31.5 Die 404-Seite
+
+Konrad: „Mach: Eigene 404-Seite in beiden Sprachen.“ Der Bau schreibt `/404.html` und
+`/en/404.html`: was geschehen ist, in der Sprache der Seite, und ein Weg zur Startseite; alles
+mit absoluten Pfaden, weil der Server sie unter der gefragten Adresse ausgibt. Die Rolle
+braucht dafür `handle_errors` (bei der Server-Sitzung angefragt: nach der Adresse die
+englische oder die deutsche Seite, andere Fehler wie bisher).

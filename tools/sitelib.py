@@ -79,6 +79,10 @@ STRINGS = {
         "only.de": "nur auf Deutsch",
         "only.en": "nur auf Englisch",
         "home.title": "Wettbewerbe",
+        "missing.title": "Nicht gefunden",
+        "missing.text": "Diese Seite gibt es nicht. Vielleicht ist die Adresse vertippt, oder die Seite ist "
+        "umgezogen.",
+        "missing.home": "Zu den Wettbewerben",
         "home.description": "Machine-Learning-Wettbewerbe zur Vorlesung {course}.",
         "board.title": "{title} · Bestenliste",
         "board.description": "Bestenliste zur Klassifikationsaufgabe „{title}“ ({course}).",
@@ -148,7 +152,8 @@ STRINGS = {
         "die Abgabe, sobald sie ausgewertet ist.",
         "submit.team": "Teamname",
         "submit.team.hint": "Steht öffentlich auf der Bestenliste. Nimm ein Pseudonym, nicht deinen Namen. "
-        "Buchstaben, Ziffern, Leerzeichen, - und _, höchstens {n} Zeichen.",
+        "Buchstaben, Ziffern, Leerzeichen, - und _, höchstens {n} Zeichen. Dein Browser merkt sich den Namen "
+        "für die nächste Abgabe.",
         "submit.terms": "Ich akzeptiere die Nutzungsbedingungen: Ich lade keine personenbezogenen Daten hoch, "
         "und hochgeladenen Code gebe ich gemeinfrei.",
         "submit.terms.read": "Nutzungsbedingungen lesen",
@@ -216,7 +221,10 @@ STRINGS = {
         "develop.editor": "Dein Code ({name})",
         "develop.keys": "Die Tabulatortaste rückt ein; Esc und dann Tab verlässt den Editor. Dein Code bleibt in "
         "diesem Tab erhalten, auch wenn du die Seite neu lädst; gespeichert wird er nur in deinem Browser.",
-        "develop.example": "Beispiel einsetzen",
+        "develop.copy": "Kopieren",
+        "develop.taken": "Das Beispiel steht jetzt im Editor.",
+        "develop.copied": "Im Editor steht schon Code: Das Beispiel liegt in der Zwischenablage.",
+        "develop.nocopy": "Die Zwischenablage ist nicht erreichbar. Markiere das Beispiel und kopiere es von Hand.",
         "develop.save": "Code als Datei speichern",
         "develop.file": "Eigene Datei laden",
         "develop.file.hint": "Eine Python-Datei von deinem Rechner, höchstens {kb} kB. Sie wird in den Editor "
@@ -225,7 +233,7 @@ STRINGS = {
         "develop.toolarge": "Die Datei ist zu groß.",
         "develop.unreadable": "Die Datei ließ sich nicht lesen.",
         "develop.go": "Trainieren und vorhersagen",
-        "develop.go.hint": "Beim ersten Mal lädt der Browser etwa {mb} MB.",
+        "develop.go.hint": "Strg+Enter im Editor startet ebenfalls. Beim ersten Mal lädt der Browser etwa {mb} MB.",
         "develop.next": "Weiter zur Abgabe",
         "develop.next.hint": "Dein Code, {csv} und eine Notiz zur Umgebung gehen mit ins Formular. Abgeschickt "
         "wird erst dort.",
@@ -308,6 +316,9 @@ STRINGS = {
         "only.de": "in German only",
         "only.en": "in English only",
         "home.title": "Competitions",
+        "missing.title": "Not found",
+        "missing.text": "This page does not exist. Perhaps the address is mistyped, or the page has moved.",
+        "missing.home": "Go to the competitions",
         "home.description": "Machine-learning competitions for the course {course}.",
         "board.title": "{title} · Leaderboard",
         "board.description": "Leaderboard for the {title} classification challenge ({course}).",
@@ -374,7 +385,8 @@ STRINGS = {
         "leaderboard once it has been evaluated.",
         "submit.team": "Team name",
         "submit.team.hint": "Shown publicly on the leaderboard. Take a pseudonym, not your name. "
-        "Letters, digits, spaces, - and _, at most {n} characters.",
+        "Letters, digits, spaces, - and _, at most {n} characters. Your browser remembers the name for "
+        "your next submission.",
         "submit.terms": "I accept the terms of use: I upload no personal data, "
         "and I release the code I upload into the public domain.",
         "submit.terms.read": "Read the terms of use (in German)",
@@ -439,7 +451,10 @@ STRINGS = {
         "develop.editor": "Your code ({name})",
         "develop.keys": "The tab key indents; Esc and then Tab leaves the editor. Your code stays in this tab "
         "even if you reload the page; it is stored only in your browser.",
-        "develop.example": "Put in the example",
+        "develop.copy": "Copy",
+        "develop.taken": "The example is in the editor now.",
+        "develop.copied": "There is code in the editor already: the example is on the clipboard.",
+        "develop.nocopy": "The clipboard cannot be reached. Select the example and copy it by hand.",
         "develop.save": "Save the code as a file",
         "develop.file": "Load your own file",
         "develop.file.hint": "A Python file from your computer, at most {kb} kB. It is read into the editor, "
@@ -448,7 +463,7 @@ STRINGS = {
         "develop.toolarge": "The file is too large.",
         "develop.unreadable": "The file could not be read.",
         "develop.go": "Train and predict",
-        "develop.go.hint": "The first time, the browser loads about {mb} MB.",
+        "develop.go.hint": "Ctrl+Enter in the editor starts it as well. The first time, the browser loads about {mb} MB.",
         "develop.next": "Go on to submit",
         "develop.next.hint": "Your code, {csv} and a note on the environment go into the form with you. "
         "Nothing is sent before you send it there.",
@@ -581,6 +596,12 @@ def develop_paths(slug: str, languages: tuple[str, ...]) -> dict[str, str]:
         lang: f"{path}develop/"
         for lang, path in competition_paths(slug, languages).items()
     }
+
+
+def missing_path(lang: str) -> str:
+    """Where the page lies that the server answers with when an address leads nowhere. The role
+    picks the language by the address that was asked for (DEVELOPMENT_PLAN.md §31)."""
+    return f"{home_path(lang)}404.html"
 
 
 def api_path(slug: str) -> str:
@@ -966,7 +987,7 @@ RUN_STATES = {
     "env": (),
 }
 # What it says about the editor: a file that is not taken, code that is not overwritten.
-EDITOR_STATES = ("dirty", "toolarge", "unreadable")
+EDITOR_STATES = ("dirty", "toolarge", "unreadable", "taken", "copied", "nocopy")
 
 
 def develops(site: Site, competition: Competition) -> bool:
@@ -1092,19 +1113,16 @@ def develop_page(
 <details class="how">
 <summary>{esc(t(lang, "develop.how"))}</summary>
 {explained}
+<div class="example">
+<button type="button" id="example-copy" hidden>{esc(t(lang, "develop.copy"))}</button>
 <pre id="example">{esc(example)}</pre>
+<p id="example-state" class="note" role="status" aria-live="polite"></p>
+</div>
 </details>
 
 <div id="develop" class="develop" hidden {attrs}>
 <p><label for="editor">{esc(t(lang, "develop.editor", name=MODEL_NAME))}</label>
-<textarea id="editor" rows="24" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
-<span class="hint">{esc(t(lang, "develop.keys"))}</span></p>
-<p class="tools"><button type="button" id="example-put">{esc(t(lang, "develop.example"))}</button>
-<button type="button" id="save">{esc(t(lang, "develop.save"))}</button></p>
-<p id="file"><label for="load">{esc(t(lang, "develop.file"))}</label>
-<input id="load" type="file" accept=".py,text/x-python,text/plain">
-<span class="hint">{esc(t(lang, "develop.file.hint", kb=kb))}</span></p>
-<p id="editor-state" class="note" role="status" aria-live="polite"></p>
+<textarea id="editor" rows="24" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></p>
 <p><button type="button" id="run-go">{esc(t(lang, "develop.go"))}</button>
 <span class="hint">{esc(t(lang, "develop.go.hint", mb=mb))}</span></p>
 <p id="run-state" class="note" role="status" aria-live="polite"></p>
@@ -1113,7 +1131,13 @@ def develop_page(
 <input id="csv" type="file" hidden>
 <div id="result" role="status" aria-live="polite"></div>
 </div>
-{going_on}</div>"""
+{going_on}<p id="file"><label for="load">{esc(t(lang, "develop.file"))}</label>
+<input id="load" type="file" accept=".py,text/x-python,text/plain">
+<span class="hint">{esc(t(lang, "develop.file.hint", kb=kb))}</span></p>
+<p id="editor-state" class="note" role="status" aria-live="polite"></p>
+<p class="tools"><button type="button" id="save">{esc(t(lang, "develop.save"))}</button></p>
+<p class="hint">{esc(t(lang, "develop.keys"))}</p>
+</div>"""
 
     return page(
         site,
@@ -1317,6 +1341,7 @@ def submit_page(site: Site, *, competition: Competition, lang: str) -> str:
         scripts=(
             "/tools/validate.js",
             "/assets/check.js",
+            "/assets/remember.js",
             *(("/assets/handover.js",) if taken else ()),
         ),
     )

@@ -480,7 +480,13 @@ def test_the_check_page_gets_every_word_from_the_catalogue(
 def test_the_browser_shell_has_no_words_of_its_own() -> None:
     """Every visible word lives in STRINGS. If a sentence appeared in web/check.js it would
     exist only in one language, and tests/test_i18n.py could not see it."""
-    for name in ("check.js", "develop.js", "handover.js", "runner.js"):
+    for name in (
+        "check.js",
+        "develop.js",
+        "handover.js",
+        "remember.js",
+        "runner.js",
+    ):
         glue = (sitelib.ROOT / "web" / name).read_text(encoding="utf-8")
         code = "\n".join(
             line
@@ -591,7 +597,13 @@ def test_the_submit_page_exists_in_both_languages_and_says_its_rules_in_numbers(
         assert re.findall(r'<script src="([^"]*)" defer></script>', text) == [
             "/tools/validate.js",
             "/assets/check.js",
+            "/assets/remember.js",
         ]
+        # The hint under the team name says that the browser keeps it, which that script does.
+        hint = sitelib.t(lang, "submit.team.hint", n=rules.TEAM_MAX_LEN)
+        assert (
+            sitelib.esc(hint) in form and '<input id="team" name="team"' in form
+        ), rel
         quota = sitelib.t(
             lang, "rule.quota", team=rules.TEAM_PER_DAY, all=rules.ALL_PER_DAY
         )

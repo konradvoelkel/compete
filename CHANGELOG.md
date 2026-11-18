@@ -2,6 +2,18 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-19: „Entwickeln“ bequemer, Teamname gemerkt, 404-Seite
+
+Deine Wünsche vom frühen Morgen (`DEVELOPMENT_PLAN.md` §31). **Nicht ausgeliefert.**
+
+- **„Entwickeln“:** Das Beispiel hat kurze Docstrings und `pass`; „Kopieren“ sitzt im Beispiel
+  und setzt es in den leeren Editor, sonst in die Zwischenablage; Strg+Enter startet den Lauf,
+  und der Knopf steht direkt unter dem Editor.
+- **Der Teamname** steht beim nächsten Mal wieder im Feld (`web/remember.js`, `localStorage`).
+- **`/404.html` und `/en/404.html`**; die Rolle braucht dafür noch `handle_errors`.
+- **Tests zu deiner Liste A bis I** (§31.3): neu sind Notebook-Zeilen wie `!pip` und ein
+  Modell, das ans Netz will. Endlosschleife und `fetch` sind von Hand im Browser gesehen.
+
 ## 2026-11-19: Die Bestenliste zeigt die Hälfte und reiht nach allem
 
 Deine Vorgabe gegen Label-Probing (`DEVELOPMENT_PLAN.md` §30). **Nicht ausgeliefert.**

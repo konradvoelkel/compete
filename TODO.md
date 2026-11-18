@@ -17,9 +17,15 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
       (n, Höhe, Breite) zwischen 0 und 1, `predict` gibt Klassen als ganze Zahlen zurück, der
       Code bleibt im `sessionStorage` des Tabs. Dazu §26.7: Der Schalter hängt an `STAGING`.
     - **Vor der öffentlichen Fassung:** die Lizenztexte für Pyodide, CPython, numpy, tinygrad
-      und den Shim auf der Seite, und der Datenschutztext, der den Lauf im Browser und den
-      `sessionStorage` nennt. Unter `/srv/compete/www` liegen dann 29 MB mehr, auch in der
+      und den Shim auf der Seite, und der Datenschutztext, der den Lauf im Browser nennt und
+      was der Browser sich merkt: den Code und die Übergabe im `sessionStorage`, den Teamnamen
+      im `localStorage` (seit dem 2026-11-19, dein Wunsch). Unter `/srv/compete/www` liegen dann 29 MB mehr, auch in der
       Sicherung.
+    - **Ein neueres Pyodide messen?** (§31.4) Aktuell ist 314.0.8 mit Python 3.14.2 und numpy
+      2.4.6; wir haben 0.26.4 mit Python 3.12.1 und numpy 1.26.4. Erwartung: ein Zehntel bis
+      ein Fünftel schneller, nicht mehr, solange numpy dort kein schnelleres BLAS hat (nicht
+      geklärt). Messen heißt rund 30 MB herunterladen und tinygrad 0.14.0 unter Python 3.14
+      erproben; dafür brauche ich dein Wort.
 0. **Der neue Vertrag der Abgabedatei** (`DEVELOPMENT_PLAN.md` §25, deine Vorgabe vom
    2026-11-18): `index,class` mit Zahlen, seit dem 2026-11-18, 10:13 im Netz. Von dir:
    - **Die Festlegungen der Sitzung lesen** (§25.2). Dein Text ließ die Ränder offen, gewählt
@@ -145,8 +151,14 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   so langsam wie vorher; ein stiller Fehler wäre ein Fall, den die Gegenprobe noch nicht hat.
   Nicht gemessen: der Speicherbedarf im Browser bei sehr großen Batches, und ein Modell, das
   die Zeitgrenze ausreizt.
+- **Zeitgrenze und Netzsperre des Läufers hält kein automatischer Test** (§31.3): Beides
+  geschieht im Browser (`worker.terminate()` in `web/develop.js`, `connect-src 'self'` am
+  Skript des Workers) und ist am 2026-11-19 von Hand am lokalen Stand gesehen, in Chromium.
+  Ebenso die Prüfseite und das Formular im Browser: Getestet sind Validator, Dienst und
+  Läufer darunter, nicht die Skripte der Seiten.
 - **„Entwickeln“ ist nur in Chromium gelaufen** (§27.7, §29.1), lokal und im Netz; eine dort
-  erzeugte Datei ist im Netz noch nicht eingereicht. Nicht in Firefox oder
+  erzeugte Datei ist im Netz noch nicht eingereicht. Der Knopf „Kopieren“ ist nur mit leerem
+  Editor geklickt (in die Zwischenablage hat die Sitzung nichts gelegt). Nicht in Firefox oder
   Safari (ob sie den Worker an die CSP seines eigenen Skripts halten wie Chromium, ist nicht
   gemessen), nicht über den Dateidialog, „Code als Datei speichern“ ist nicht geklickt, und im
   Browser lief kein Modell bis an die Zeitgrenze. Das erste Laden ist für den Stand vom
@@ -166,8 +178,10 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   geteilter Link eine nackte Adresse.
 - `/.well-known/security.txt` samt Ausnahme im Caddy-Block, `sitemap.xml` für die öffentliche
   Fassung.
-- Eigene 404-Seite in beiden Sprachen. Bisher antwortet der Server mit leerem Körper; die Rolle
-  `compete` braucht dann ein `handle_errors` wie bei hainrich2.
+- **Die 404-Seite ausliefern und in der Rolle einschalten** (dein „Mach“ vom 2026-11-19, §31):
+  Der Bau schreibt `/404.html` und `/en/404.html`. Im Netz sind sie erst mit dem nächsten
+  Ausliefern; `handle_errors` der Rolle ist bei der Server-Sitzung angefragt und braucht dein
+  Wort dort.
 - Englische Fassung von Impressum und Datenschutz, sobald die deutsche freigegeben ist.
 - Deutsche Meldungen im Validator (`tools/validate.js --lang de`), falls gewünscht. Der Paritätstest
   müsste dann beide Sprachen fahren. Mit der Prüfung im Browser (`DEVELOPMENT_PLAN.md` §18.4) wird

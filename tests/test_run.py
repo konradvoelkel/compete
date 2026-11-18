@@ -340,6 +340,9 @@ def test_a_model_that_fails_says_where_in_its_own_file_and_hands_back_nothing(
             "ModuleNotFoundError: No module named 'tensorflow'",
         ),
         (b"def train(:\n", "SyntaxError"),
+        # What a notebook cell may hold is no Python: a file with such a line does not load.
+        (b"!pip install torch\nimport torch\n", "SyntaxError"),
+        (b"%matplotlib inline\nimport torch\n", "SyntaxError"),
     ],
 )
 def test_a_model_that_cannot_be_loaded_has_not_run(
@@ -350,6 +353,31 @@ def test_a_model_that_cannot_be_loaded_has_not_run(
     done = run_model(source, tmp_path, small_data)
     assert done.returncode == 1 and said in done.stderr
     assert ended(done) == {"ok": False, "kind": "error"}
+
+
+@IN_PYODIDE
+def test_a_model_that_reaches_for_the_network_gets_no_connection(
+    small_data: Path, tmp_path: Path
+) -> None:
+    """Python's own way out, a socket, does not exist in Pyodide: the model gets an error and
+    the run ends there, with the line in its own file. (The address could not be reached from
+    anywhere: .invalid is no domain. What the browser's own fetch may load is the worker's
+    policy, connect-src 'self', which a test without a browser cannot show; tried by hand.)"""
+    body = (
+        "import urllib.request\n\n\n"
+        "def train(x, y):\n"
+        "    urllib.request.urlopen('http://compete.invalid/labels', timeout=5)\n\n\n"
+        "def predict(x):\n"
+        "    return torch.zeros(len(x), dtype=torch.long)\n"
+    )
+    done = run_model(model(body), tmp_path, small_data)
+    assert done.returncode == 1 and ended(done) == {
+        "ok": False,
+        "kind": "error",
+    }
+    assert 'File "/work/model.py", line 7, in train' in done.stderr
+    assert "URLError" in done.stderr
+    assert not (tmp_path / "submission.csv").exists()
 
 
 def test_only_the_pinned_distribution_is_installed(

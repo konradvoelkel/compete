@@ -212,11 +212,13 @@ uv run python tools/moderate.py --repo DIR --serve
    oder etwas von fremden Servern.** Die Abgabeseite prüft die gewählte Datei mit denselben zwei
    Skripten wie die Prüfseite. Die Rolle `compete` gibt die weite CSP mit `script-src 'self'` nur
    auf `/*/check/`, `/*/*/check/` und (mit `form-action 'self'`) auf den Abgabeseiten, überall
-   sonst die enge ohne Skript. **Für `/*/develop/` und `/*/*/develop/` hat sie noch keine Zeile**
-   (`TODO.md`): Die Seite braucht die der Prüfseiten, ohne Formular, und wäre ohne sie stumm.
-   `/geomforms1/check/index.html` trifft das
-   Muster nicht und wäre eine stumme Seite: Prüfseiten nur mit Schrägstrich am Ende verlinken und
-   nie tiefer als zwei Ebenen bauen, zwei Tests halten das fest. Der Skript-Test gilt je Seite: Wer
+   sonst die enge ohne Skript. `/*/develop/` und `/*/*/develop/` tragen seit dem 2026-11-18,
+   23:25 die Zeile der Prüfseiten, ohne Formular. Die Abgabeseiten laden ein Skript mehr
+   (`web/remember.js`, es merkt sich den Teamnamen), mit „Entwickeln“ ein weiteres
+   (`web/handover.js`). `/geomforms1/check/index.html` trifft das Muster nicht; seit dem
+   2026-11-18, 23:51 leitet der Server jede `…/index.html` auf ihr Verzeichnis um, davor war
+   das eine stumme Seite: Prüfseiten nur mit Schrägstrich am Ende verlinken und nie tiefer als
+   zwei Ebenen bauen, zwei Tests halten das fest. Der Skript-Test gilt je Seite: Wer
    eine Seite mit Skript baut, trägt sie in `SCRIPTED_PAGES` in `tests/test_build.py` ein und
    lockert nicht die Regel für alle.
 6. **„Zugriffsprotokolle werden nicht geführt“** in `texte/datenschutz.html` ist nur wahr, solange der

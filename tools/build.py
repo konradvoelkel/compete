@@ -51,6 +51,7 @@ from sitelib import (  # noqa: E402
     in_language,
     load_site,
     mark,
+    missing_path,
     page,
     submit_paths,
     t,
@@ -139,6 +140,23 @@ def landing(site: Site, lang: str, competitions: list[Competition]) -> str:
     )
 
 
+def missing(site: Site, lang: str) -> str:
+    """The page for an address that leads nowhere, in one language. The server answers with it
+    under whatever address was asked for, so everything in it is an absolute path."""
+    home = home_path(lang)
+    return page(
+        site,
+        lang=lang,
+        path=missing_path(lang),
+        alternates={code: missing_path(code) for code in SITE_LANGS},
+        title=t(lang, "missing.title"),
+        description=t(lang, "missing.text"),
+        body=f"<header>\n<h1>{mark()}{esc(t(lang, 'missing.title'))}</h1>\n</header>\n"
+        f"<p>{esc(t(lang, 'missing.text'))}</p>\n"
+        f'<p><a class="button" href="{home}">{esc(t(lang, "missing.home"))}</a></p>',
+    )
+
+
 @functools.cache
 def brand_files() -> dict[str, bytes]:
     """The files of web/brand/, after checking that they are what tools/brand.py writes. Once per
@@ -222,6 +240,9 @@ def assemble(
     write("tools/validate.js", (ROOT / "tools" / "validate.js").read_bytes())
     # The browser shell of the validator; the check page loads both (DEVELOPMENT_PLAN.md §18.1).
     write("assets/check.js", (ROOT / "web" / "check.js").read_bytes())
+    if site.submit:
+        # The submit page's own: it puts the team name of the last submission back into the form.
+        write("assets/remember.js", (ROOT / "web" / "remember.js").read_bytes())
     if site.pyodide:
         # Variant B (§26, §27): the page "Develop" with its editor, the worker behind its button,
         # the harness that calls a model, the submit page's taking over, and the distribution
@@ -279,6 +300,7 @@ def assemble(
             f"{home_path(lang).lstrip('/')}index.html",
             landing(site, lang, meta),
         )
+        write(missing_path(lang).lstrip("/"), missing(site, lang))
     for name in LEGAL | (TERMS if site.submit else {}):
         write(f"{name}/index.html", legal_page(site, name))
     write(

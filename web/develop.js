@@ -89,6 +89,12 @@
   // Tab indents. Escape lets the next Tab through, so the keyboard gets out of the editor.
   var released = false;
   editor.addEventListener('keydown', function (event) {
+    // Ctrl+Enter (Cmd+Enter on a Mac) runs what is in the editor, as the button below it does.
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      if (!go.disabled) go.click();
+      return;
+    }
     if (event.key === 'Escape') { released = true; return; }
     if (event.key !== 'Tab' || event.ctrlKey || event.altKey || event.metaKey) { released = false; return; }
     if (released || event.shiftKey) { released = false; return; }
@@ -99,13 +105,24 @@
   });
   editor.addEventListener('blur', function () { released = false; });
 
-  var putExample = document.getElementById('example-put');
-  if (putExample) {
-    putExample.addEventListener('click', function () {
-      if (unsaved()) return remark('dirty');
-      remark('');
-      put(example.textContent);
-      editor.focus();
+  // The button in the example: into the editor while that is empty, else onto the clipboard,
+  // so that code somebody wrote is never replaced by it.
+  var copy = document.getElementById('example-copy');
+  var copyState = document.getElementById('example-state');
+  if (copy && copyState) {
+    copy.hidden = false;
+    copy.addEventListener('click', function () {
+      var told = function (key) { copyState.textContent = text('editor-' + key); };
+      if (!editor.value.trim()) {
+        put(example.textContent);
+        editor.focus();
+        return told('taken');
+      }
+      if (!navigator.clipboard || !navigator.clipboard.writeText) return told('nocopy');
+      navigator.clipboard.writeText(example.textContent).then(
+        function () { told('copied'); },
+        function () { told('nocopy'); }
+      );
     });
   }
 
