@@ -25,8 +25,12 @@ from sitelib import ROOT, SITE_ENV, read_env  # noqa: E402
 SERVICE = (
     "service/__init__.py",
     "service/app.py",
-    # The moderation page, as it runs on the server: it reads and has no button. What scores
-    # (tools/moderate.py) is not on this list and must not get onto it.
+    # Requests to erase: the moderation page writes them, the worker carries them out with
+    # service/history.py, which writes the branch anew without a submission (§23).
+    "service/erasure.py",
+    "service/history.py",
+    # The moderation page, as it runs on the server: it reads, and it can ask for a submission
+    # to be erased. What scores (tools/moderate.py) is not on this list and must not get onto it.
     "service/mod.py",
     "service/multipart.py",
     "service/shape.py",

@@ -30,6 +30,16 @@ history of the branch and push that with force. This clone then must neither bri
 keep it: only what was committed here and not yet pushed is put on top of the new history
 (prepare), and after every run whatever no branch reaches any more is thrown away at once
 (forget). A run with an empty queue does just that.
+
+**It erases what the moderation page on the server was asked to** (§23.6). That page has no key;
+it leaves a request (service/erasure.py), and this process, which has the key, writes the branch
+anew without the submission and pushes that with force (service/history.py). A request is
+trusted as little as the queue: three checked fields, and the path is built from them.
+
+**It tells the ledger what is gone.** Whatever submission was in this clone's tree before the
+run and is not after it -- erased here, erased by the owner, or discarded by the moderation --
+is taken off the web process's ledger, so its row no longer names a team that asked to be
+forgotten and no longer counts against the limits (§4.7).
 """
 
 from __future__ import annotations
@@ -46,7 +56,7 @@ from pathlib import Path
 
 import rules
 
-from service import shape, teams
+from service import erasure, history, shape, teams
 
 IDENTITY = {
     "GIT_AUTHOR_NAME": "compete",
@@ -89,6 +99,24 @@ def git(clone: Path, *args: str, date: str = "", check: bool = True) -> subproce
     return done
 
 
+def plumbing(clone: Path):
+    """How service/history.py calls git in this clone: hardened like git() above, output as
+    bytes, and a failure named by its step only."""
+
+    def run(*args: str, env: dict | None = None, data: bytes | None = None) -> bytes:
+        done = subprocess.run(
+            ["git", *HARDENED, "-C", str(clone), *args],
+            env={**os.environ, **IDENTITY, **(env or {})},
+            input=data,
+            capture_output=True,
+        )
+        if done.returncode:
+            raise GitFailed(args[0], done.returncode)
+        return done.stdout
+
+    return run
+
+
 def has(clone: Path, ref: str) -> bool:
     return git(clone, "rev-parse", "--verify", "--quiet", ref, check=False).returncode == 0
 
@@ -124,10 +152,31 @@ def forget(clone: Path) -> None:
     """Throw away what no branch reaches any more, now. git keeps old commits in the reflog and
     as loose objects for weeks; a submission that was erased from the history would lie here
     until then, readable for whoever reads this directory."""
-    for leftover in ("ORIG_HEAD", "FETCH_HEAD"):
-        (clone / ".git" / leftover).unlink(missing_ok=True)
-    git(clone, "reflog", "expire", "--expire=now", "--expire-unreachable=now", "--all")
-    git(clone, "gc", "--quiet", "--prune=now")
+    history.purge(plumbing(clone), clone / ".git")
+
+
+def carry_out(clone: Path, branch: str, requests: int) -> int:
+    """Erase what was asked for (service/erasure.py) and remove each request once it is done.
+    Returns how many requests were carried out. What is not a request is set aside.
+
+    *requests* is the open directory; like the queue it is read through its descriptor only.
+    A request for something that is not in the history (any more) is done by being removed.
+    """
+    done = 0
+    for name in sorted(entry for entry in os.listdir(requests) if not entry.startswith(".")):
+        try:
+            if not erasure.NAME.fullmatch(name):
+                raise Refused("not a request's name")
+            record = erasure.parse(plain_file(name, erasure.MAX, requests))
+            if record is None:
+                raise Refused("not a request")
+        except Refused:
+            set_aside(name, requests)
+            continue
+        history.erase_path(plumbing(clone), clone / ".git", branch, erasure.path_of(record))
+        os.unlink(name, dir_fd=requests)
+        done += 1
+    return done
 
 
 # Nothing in the queue is reached through a path twice. A directory is opened once, as a
@@ -153,11 +202,19 @@ def plain_file(name: str, cap: int, dir_fd: int) -> bytes:
         descriptor = os.open(name, AS_FILE, dir_fd=dir_fd)
     except OSError:
         raise Refused("not a plain file") from None
-    with os.fdopen(descriptor, "rb") as handle:
-        status = os.fstat(handle.fileno())
+    try:
+        # Asked of the descriptor before anything is read from it: a directory opens just as
+        # well, and wrapping one in a file object fails with an error that is not a refusal.
+        status = os.fstat(descriptor)
         if not stat.S_ISREG(status.st_mode) or status.st_size > cap:
             raise Refused(f"not a plain file of at most {cap} bytes")
-        return handle.read(cap)
+        chunks, left = [], cap
+        while left and (chunk := os.read(descriptor, left)):
+            chunks.append(chunk)
+            left -= len(chunk)
+        return b"".join(chunks)
+    finally:
+        os.close(descriptor)
 
 
 def lying_there(root: int) -> tuple[set[str], int | None]:
@@ -319,23 +376,39 @@ def refused(queue: Path) -> list[str]:
     return sorted(name for name in os.listdir(queue) if name.startswith(REFUSED))
 
 
-def run(queue: Path, clone: Path, remote: str, branch: str = "submissions") -> list[str]:
-    """Commit and push everything queued. Returns the ids that are now in the repository.
+def in_tree(clone: Path) -> set[str]:
+    """The id of every submission in the clone's tree, empty for a clone that has none yet."""
+    if not (clone / ".git").is_dir() or not has(clone, "HEAD"):
+        return set()
+    return {sid for _, _, sid in history.ids_in_tree(plumbing(clone))}
 
-    What is refused is set aside (see refused()) and does not hold up the rest.
+
+def run(
+    queue: Path,
+    clone: Path,
+    remote: str,
+    branch: str = "submissions",
+    requests: Path | None = None,
+    ledger=None,
+) -> list[str]:
+    """Commit and push everything queued, then erase what was asked for. Returns the ids that
+    were pushed.
+
+    What is refused is set aside (see refused()) and does not hold up the rest. *requests* is
+    the directory of service/erasure.py, *ledger* takes the ids that are gone (Store.forget).
     """
     # The queue itself must be a directory and not a link to one: it lies in a directory the web
-    # process owns.
+    # process owns. The same goes for the requests, which the moderation page owns.
     handle = open_directory(queue)
+    asking = open_directory(requests) if requests is not None and requests.exists() else None
     try:
         waiting = sorted(name for name in os.listdir(handle) if not name.startswith("."))
-        if not waiting:
-            # Nothing to commit, but the clone still follows the repository: what was erased
-            # or discarded there must not stay here until somebody happens to submit.
-            if (clone / ".git").is_dir():
-                prepare(clone, remote, branch)
-                forget(clone)
+        asked = asking is not None and any(not name.startswith(".") for name in os.listdir(asking))
+        if not waiting and not asked and not (clone / ".git").is_dir():
             return []
+        # Also with nothing to commit the clone follows the repository: what was erased or
+        # discarded there must not stay here until somebody happens to submit.
+        before = in_tree(clone)
         prepare(clone, remote, branch)
         pushed = []
         for name in waiting:
@@ -352,7 +425,6 @@ def run(queue: Path, clone: Path, remote: str, branch: str = "submissions") -> l
             pushed.append(name)
         if pushed:
             git(clone, "push", "--quiet", "origin", f"HEAD:refs/heads/{branch}")
-        forget(clone)
         for name in pushed:
             # Relative to the open queue, like the reading. A link that was swapped in for the
             # directory is not followed (rmtree refuses it) but set aside for whoever looks.
@@ -360,9 +432,17 @@ def run(queue: Path, clone: Path, remote: str, branch: str = "submissions") -> l
                 shutil.rmtree(name, dir_fd=handle)
             except OSError:
                 set_aside(name, handle)
+        if asked and has(clone, "HEAD"):
+            carry_out(clone, branch, asking)
+        forget(clone)
+        gone = before - in_tree(clone)
+        if gone and ledger is not None:
+            ledger(sorted(gone))
         return pushed
     finally:
         os.close(handle)
+        if asking is not None:
+            os.close(asking)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -371,17 +451,25 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--clone", type=Path, required=True, help="working clone of the submissions repository")
     p.add_argument("--remote", required=True, help="where to push")
     p.add_argument("--branch", default="submissions")
+    p.add_argument("--requests", type=Path, help="the moderation page's requests to erase (service/erasure.py)")
     args = p.parse_args(argv)
     queue = args.state / "queue"
+
+    def ledger(sids: list[str]) -> None:
+        # Opened only when something is gone: most runs never touch the web process's database.
+        from service.store import Store
+
+        Store(args.state).forget(sids)
+
     try:
-        done = run(queue, args.clone, args.remote, args.branch)
+        done = run(queue, args.clone, args.remote, args.branch, requests=args.requests, ledger=ledger)
     except GitFailed as failure:
         print(f"service.worker: {failure}; what is queued stays queued", file=sys.stderr, flush=True)
         return 1
     except Exception as error:  # noqa: BLE001  (a traceback would quote what was submitted)
         print(f"service.worker: {type(error).__name__}; what is queued stays queued", file=sys.stderr, flush=True)
         return 1
-    aside = refused(queue)
+    aside = refused(queue) + (refused(args.requests) if args.requests and args.requests.is_dir() else [])
     print(f"service.worker: {len(done)} submission(s) pushed, {len(aside)} set aside as refused", flush=True)
     return 1 if aside else 0
 

@@ -59,8 +59,9 @@ Gebaut werden einundzwanzig Dateien, ohne `SUBMIT=1` achtzehn (`EXPECTED_FILES` 
 Beispielabgabe, die Bilder (`geomforms1.npz`, 9,3 MB), Impressum, Datenschutz, `robots.txt`; mit dem Schalter dazu die Abgabeseite
 deutsch und englisch und die Nutzungsbedingungen.
 
-**Ausgeliefert sind alle einundzwanzig**, zuletzt am 2026-11-18 um 02:53, und bytegleich mit dem
-Bau zurückgelesen (Stand `964c033`). Vom Dienst liegen 18 Dateien auf dem Server.
+**Ausgeliefert sind alle einundzwanzig**, zuletzt am 2026-11-18 um 03:42, und bytegleich mit dem
+Bau zurückgelesen (Stand `bfa30cb`). Vom Dienst liegen 18 Dateien auf dem Server; der
+Arbeitsbaum ist weiter (20 Dateien, der zweite Teil des Löschens, nicht committet).
 
 ## Was geprüft ist
 
@@ -161,6 +162,15 @@ Bau zurückgelesen (Stand `964c033`). Vom Dienst liegen 18 Dateien auf dem Serve
   Browser dort: Eine Probedatei, per Skript ins Feld gesetzt und nicht abgeschickt, wurde sofort
   geprüft (zwei Fehler wie erwartet), und die Seite holte dafür `sample_submission.csv` per
   `fetch`; `connect-src` trägt also. Das Journal von `compete-web` hat niemand gelesen.
+- **Der erste Teil des Löschens ist ausgeliefert** (2026-11-18, 03:42, genau der Stand `bfa30cb`,
+  auf Konrads Wort „bfa30cb pushen und Dienst und Seite ausliefern“, nach grüner CI). Weil im
+  Arbeitsbaum schon der uncommittete zweite Teil lag, ging der Dienst aus einem eigenen
+  Arbeitsbaum auf `bfa30cb` hinaus (18 Dateien, geändert `service/mod.py` und
+  `service/worker.py`, keine Löschung); der Bau der Seite war in beiden Bäumen derselbe (`diff`).
+  `compete-web` und `compete-mod` neu gestartet, beide nach fünf Sekunden aktiv und ohne
+  automatischen Neustart. Seite: das Stylesheet, alle 21 Dateien per GET bytegleich; es trägt
+  `color-scheme: light dark` und die schmalen Leisten. `/geomforms1/mod/` gibt ohne Anmeldung
+  weiter 401, auch per `POST`; eine Abgabe ohne Häkchen 422.
 - **Die Moderationsseite ist ausgeliefert** (2026-11-18, 02:53, Stand `964c033`, auf Konrads
   Wort „push und deploy“, nach grüner CI): `site/deploy-app.sh` brachte `service/mod.py` und die
   neue `site.env` (18 Dateien, keine Löschung), startete `compete-web` und zum ersten Mal
@@ -315,12 +325,16 @@ Bau zurückgelesen (Stand `964c033`). Vom Dienst liegen 18 Dateien auf dem Serve
 
 - **Vom Abgabeweg nicht gebaut** (§19.4): der Rückweg vom Verwerfen zum Zähler des Dienstes,
   der statische Prüfer, Variante B und das Grandfathering.
-- **Das Löschen einer Abgabe ist nur an temporären Depots gelaufen** (§23): sieben Tests, eine
-  Gegenprobe mit dem alten Worker, und einmal im eingebauten Browser am Probierstand (Liste mit
-  Mülleimern, Bestätigungsseite, Löschen einer Test-Abgabe, hell und dunkel). Den Push mit Zwang
-  gegen GitHub hat niemand ausgeführt, der Worker auf dem Server ist noch der alte, und was der
-  Knopf nicht erreicht, steht in `TODO.md`. **Solange der alte Worker dort liegt, darf niemand
-  löschen:** Er brächte die Abgabe zurück.
+- **Das Löschen ist nur an temporären Depots gelaufen** (§23): fünfzehn Tests, eine Gegenprobe
+  mit dem alten Worker, und im eingebauten Browser am Probierstand Konrads Seite (Liste mit
+  Mülleimern, Bestätigung, Löschen einer Test-Abgabe, die Seite „alles von diesem Team“, hell und
+  dunkel). **Den Mülleimer im Netz hat kein Browser gesehen**; der Probierstand spielt Konrads
+  Seite, die im Netz kennen nur die Tests. Den Push mit Zwang gegen GitHub hat niemand
+  ausgeführt. Ob `compete-worker` auf dem Server ins Hauptbuch schreiben darf, ob Caddy `Host`
+  und `Sec-Fetch-Site` unverändert durchreicht und ob der Auslöser auf einen Auftrag greift,
+  hängt an der Rolle, die es dafür noch nicht gibt (§23.7). Auf dem Server liegt seit 03:42 der
+  Worker aus `bfa30cb`, der einer umgeschriebenen Geschichte folgt; gelaufen ist er dort seitdem
+  nicht, weil nichts in der Schlange lag.
 - **Die Moderationsseite hat hinter der Anmeldung noch niemand gesehen.** Seit dem 2026-11-18,
   02:53 ist sie ausgeliefert (siehe „Was geprüft ist“), und `compete-mod` läuft. Von außen ist
   nur das Tor gemessen: 401 mit Aufforderung zur Anmeldung. Was Caddy einem Angemeldeten

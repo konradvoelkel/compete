@@ -112,6 +112,9 @@ class Stack:
         self.remote = self.base / "submissions.git"
         self.dist = self.base / "dist"
         self.store = Store(self.base / "state")
+        # Where the moderation page on the server leaves its requests to erase (service/erasure.py).
+        self.requests = self.base / "erase-requests"
+        self.requests.mkdir(exist_ok=True)
         if not self.remote.is_dir():
             subprocess.run(["git", "init", "--quiet", "--bare", str(self.remote)], check=True)
 
@@ -128,7 +131,14 @@ class Stack:
 
     def work(self) -> list[str]:
         """The worker's turn: queue -> commits -> push."""
-        return worker.run(self.store.queue, self.base / "worker-clone", str(self.remote), BRANCH)
+        return worker.run(
+            self.store.queue,
+            self.base / "worker-clone",
+            str(self.remote),
+            BRANCH,
+            requests=self.requests,
+            ledger=self.store.forget,
+        )
 
     def moderation_page(self) -> mod.Mod:
         """The moderation page over this stack, with the desk: here the labels are at hand."""

@@ -2534,6 +2534,9 @@ Klon des Workers (§23.1) und jeder andere Klon, den es gibt.
 
 ### §23.3 Was der Knopf nicht erreicht
 
+*Stand des ersten Baus. Hauptbuch, verworfene Abgaben und der Mülleimer im Netz sind seit §23.6
+gebaut; was bleibt, steht in §23.8.*
+
 Die Seite, die fragt, sagt es, und nach dem Löschen sagt sie es noch einmal.
 
 - **Die Arbeitskopie auf dem Server**, bis der Worker wieder läuft. In der Rolle startet er nur
@@ -2559,7 +2562,7 @@ Die Seite, die fragt, sagt es, und nach dem Löschen sagt sie es noch einmal.
 
 Von Konrad zu kippen:
 
-- **Gelöscht wird bei Konrad, nicht auf dem Server.** Er sah die Seite im Netz an, als er den
+- *Aufgehoben von Konrad am selben Tag, §23.6.* **Gelöscht wird bei Konrad, nicht auf dem Server.** Er sah die Seite im Netz an, als er den
   Mülleimer vermisste; dort gibt es ihn nicht. Seine Entscheidung aus §22 gilt weiter (der Server
   liest), und ein Knopf im Netz hieße: ein `POST` durch Caddy, ein Dienst mit Schreibrecht und
   Schlüssel, eine Sperre gegen fremde Formulare hinter `basic_auth`. Die Seite im Netz sagt, wo
@@ -2580,4 +2583,107 @@ Löschen einer Test-Abgabe, hell und dunkel.
 
 **Nicht geprüft:** das echte Depot bei GitHub (Push mit Zwang über SSH, ob GitHub ihn annimmt,
 was dort danach noch abrufbar ist), der Worker auf dem Server, mehr als acht Abgaben.
+
+### §23.6 Der Mülleimer auch im Netz, und „alles von diesem Team“
+
+**Konrad, 2026-11-18**, auf die zwei offenen Punkte aus §23.3 und §23.4: ob der Mülleimer auch im
+Netz stehen soll („das hieße Schreibrecht und ein POST auf dem Server“): **JA**. Ob es einen Knopf
+„alles von diesem Team“ braucht, der auch Verworfenes aus der Geschichte nimmt: **JA**. Das hebt
+die Festlegung der Sitzung „gelöscht wird bei Konrad, nicht auf dem Server“ auf und ändert seine
+eigene aus §22 an einer Stelle: Der Server liest weiter nur, bis auf dieses eine.
+
+**Auf dem Server kann die Seite nichts löschen, sie kann nur darum bitten.** `compete-mod` hat
+keinen Schlüssel und keinen Weg hinaus, und das bleibt so. Die Seite legt einen **Löschauftrag**
+ab (`service/erasure.py`): eine kleine Datei mit drei Feldern (Wettbewerb, Teamschlüssel, Kennung
+oder `null` für das ganze Team) in einem Verzeichnis, in das sie schreiben darf. Der Worker, der
+den Schlüssel hält, führt ihn aus (`carry_out` in `service/worker.py`, mit demselben
+`erase_path` aus `service/history.py` wie Konrads Schreibtisch): Zweig neu schreiben, mit
+`--force-with-lease` pushen, die alten Commits wegwerfen, den Auftrag entfernen. Bis dahin steht
+unter der Abgabe „Löschung angefordert“.
+
+**Der Worker glaubt dem Auftrag so wenig wie der Warteschlange** (§19.10). Die Seite zeigt
+fremde Dateien; wer sie je übernähme, könnte in das Verzeichnis schreiben. Ein Auftrag ist
+deshalb drei geprüfte Felder und sonst nichts, und der Pfad wird aus ihnen gebaut
+(`<slug>/submissions/<key>[/<id>]`, der Schlüssel muss seine eigene Normalform sein). Gelesen
+wird über den Deskriptor des Verzeichnisses, Links werden nicht verfolgt, alles andere wird als
+`.refused-…` beiseitegelegt und lässt den Lauf scheitern. Was ein übernommener `compete-mod`
+damit anrichten kann, ist: Abgaben löschen. Das kann der Worker mit seinem Schlüssel ohnehin.
+
+**Die drei Sperren gelten auf dem Server mit anderem Inhalt.** Hinter `basic_auth` meldet der
+Browser ein Formular von fremder Seite gleich mit an, deshalb: Der `Host` eines `POST` muss der
+der Website sein, `Sec-Fetch-Site` muss `same-origin` sagen (als Rückfall `Origin`), und das
+Formular trägt das Token dieses Prozesses. Dazu das Häkchen und der Fingerabdruck dessen, was
+gezeigt wurde. Bewerten und Verwerfen beantwortet die Seite dort weiter nicht.
+
+**„Alles von diesem Team“** ist derselbe Weg mit dem Verzeichnis des Teams als Pfad: Es gehen
+alle Abgaben, die noch im Depot liegen, alle verworfenen, die nur noch die Geschichte kennt, und
+der Commit, der sie verwarf, wenn er sonst nichts tat. Zur Seite dafür führt ein Link auf der
+Löschseite jeder Abgabe des Teams. Bei Konrad zählt sie, was verworfen in der Geschichte liegt,
+und die Bestätigung gilt genau diesem Stand; auf dem Server liest die Seite einen Arbeitsbaum
+und kann es nicht zählen, sie sagt das.
+
+**Das Hauptbuch folgt jetzt** (damit ist auch der Rückweg aus §19.4 gebaut): Der Worker
+vergleicht, welche Abgaben vor und nach einem Lauf in seinem Baum liegen, und nimmt, was fehlt,
+aus `accepted`. Das gilt für Gelöschtes von hier, für Gelöschtes von Konrad und für
+Verworfenes; die Zeile nennt dann keinen Teamnamen mehr und zählt nicht mehr gegen die Grenzen
+(§4.7).
+
+**Konrads Klon folgt ebenfalls.** `tools/moderate.py` zog bisher mit `--ff-only` und wäre nach
+einem Löschen vom Server aus gescheitert. Ein Klon ohne eigene Commits wird jetzt dorthin
+gesetzt, wo das Depot steht, und wirft die alten Commits weg (`history.follow`).
+
+**Beim Prüfen gefunden, zwei Fehler, die es vorher schon gab oder gegeben hätte:** Ein
+Verzeichnis an der Stelle einer Datei ließ `plain_file` des Workers mit einem Fehler scheitern,
+der keine Ablehnung war; der ganze Lauf starb daran, statt den Eintrag beiseitezulegen. Das
+galt auch für `meta.json` in der Warteschlange (jetzt ein Fall unter `SPOILS`). Und die Liste
+der Aufträge auf der Seite wäre an demselben Verzeichnis abgestürzt.
+
+### §23.7 Was die Rolle `compete` dafür braucht
+
+Vorgabe von dieser Seite, wie §19.8 und §22.3; die Rolle gehört dem Server-Repo, und wo sie
+abweicht, gilt sie. **Der Sitzung dort mitgeteilt, gebaut ist nichts; es braucht Konrads Wort
+dort.** Ohne diese Punkte bleibt die Seite im Netz, wie sie ist: ohne Mülleimer.
+
+- **Ein Verzeichnis für die Aufträge**, das `compete-mod` beschreiben und `compete-worker` lesen
+  und leeren darf (er benennt um und löscht darin, braucht also Schreibrecht am Verzeichnis).
+  Die Seite legt Dateien mit `0660` an. Nicht in der Sicherung: Ein Auftrag nennt einen
+  Teamschlüssel.
+- **`compete-mod`** startet mit `--requests <Verzeichnis>` und darf dorthin schreiben
+  (`ReadWritePaths`), sonst weiter nirgends.
+- **`compete-worker`** startet mit `--requests <Verzeichnis>`, und er startet, wenn dort etwas
+  liegt (ein Pfad-Auslöser wie für die Schlange) und nach der Uhr auch dann, wenn beides leer
+  ist (B43: sonst folgt der Klon einem Löschen von Konrads Rechner erst mit der nächsten
+  Abgabe). Die Bedingung der vollen Schlange muss dafür fallen.
+- **Der Worker schreibt ins Hauptbuch**: `state.sqlite` unter `/var/lib/compete` samt den
+  Dateien, die SQLite daneben anlegt. Bisher las er dort nur die Schlange und leerte sie.
+- **Caddy:** `POST` auf `/*/mod/` an `compete-mod`, hinter demselben `basic_auth`, mit kleinem
+  Körper (die Seite nimmt höchstens 4 000 Bytes). Die CSP dieser Adresse braucht
+  `form-action 'self'` statt `'none'`. `Host` und `Sec-Fetch-Site` müssen unverändert ankommen;
+  an beiden hängt, ob die Seite ein Formular annimmt.
+- **Das Passwort für `basic_auth` ist damit der Schlüssel zum Löschen**, nicht mehr nur zum
+  Lesen.
+- **Zu messen:** ob ein abgewiesener `POST` (403) eine Zeile mit Adresse im Journal lässt.
+
+### §23.8 Was der Knopf jetzt noch nicht erreicht
+
+- **GitHub** (§23.3, unverändert), **die Bestenliste im Netz** bis zum nächsten Bau, **andere
+  Klone und Sicherungen**.
+- **Vom Server aus:** Konrads Klon und seine Punktetabelle, bis er dort wieder „Holen und
+  auswerten“ drückt. **Von Konrad aus:** der Server, bis der Worker läuft.
+- **Ein Team, das nur noch in der Geschichte liegt**, hat keine Abgabe, an der ein Mülleimer
+  hinge. Das kommt nicht vor, solange die Regel die neuste Abgabe behält.
+
+### §23.9 Wie der zweite Teil geprüft ist
+
+Acht weitere Tests in `tests/test_mod.py`, ein Fall mehr unter `SPOILS`, 375 Tests insgesamt:
+der Mülleimer im Netz von der Bitte bis zum Lauf des Workers mit den Sperren (fremder `Host`,
+`Sec-Fetch-Site` von woanders, fremder `Origin`, fremdes Token, Bewerten und Verwerfen dort
+nicht), das Hauptbuch danach, ein Auftrag für schon Gelöschtes; Konrads Klon folgt; ein ganzes
+Team samt Verworfenem, bei Konrad und als Auftrag; vierzehn Dinge im Verzeichnis, die keine
+Aufträge sind, löschen nichts; das Hauptbuch nach einem Verwerfen. Im Browser am Probierstand
+nur die Seite „alles von diesem Team“ bei Konrad.
+
+**Nicht geprüft:** die Seite im Netz mit Mülleimer in einem Browser (der Probierstand spielt
+Konrads Seite); alles hinter Caddy; ob `compete-worker` auf dem Server ins Hauptbuch schreiben
+darf; der Pfad-Auslöser; der Push mit Zwang gegen GitHub, von beiden Seiten.
 

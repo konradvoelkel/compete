@@ -4,8 +4,10 @@ Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
 ## 2026-11-18: Abgaben löschen, auch aus der Versionsgeschichte
 
-Dein Wunsch nach dem ersten Blick auf die Moderationsseite (`DEVELOPMENT_PLAN.md` §23). Gebaut und
-lokal geprüft, **nicht ausgeliefert**.
+Dein Wunsch nach dem ersten Blick auf die Moderationsseite (`DEVELOPMENT_PLAN.md` §23). Der erste
+Teil (`bfa30cb`: Mülleimer bei dir, Worker folgt, Scrollleisten) ist **seit 03:42 ausgeliefert**
+(dein Wort), der zweite (Mülleimer im Netz, ganzes Team, Hauptbuch) gebaut und lokal geprüft,
+nicht ausgeliefert.
 
 - **Mülleimer je Abgabe**, bei dir (`tools/moderate.py --serve`): eine Seite, die fragt, ein
   Häkchen, dann wird der Zweig ohne die Abgabe neu geschrieben und mit Zwang gepusht. Dein Klon
@@ -14,10 +16,20 @@ lokal geprüft, **nicht ausgeliefert**.
   Abgabe mit der nächsten Abgabe zurück ins Depot gebracht.
 - **Scrollleisten** folgen dem hellen oder dunklen Modus und sind schmal; die Liste der Moderation
   passt ohne Leiste.
-- Nicht erreicht der Knopf: den Server bis zum nächsten Lauf des Workers (in der Rolle läuft er
-  nur bei voller Schlange), das Hauptbuch des Dienstes, GitHubs eigene Aufbewahrung, verworfene
-  Abgaben in der Geschichte. Die Seite sagt es.
-- 367 Tests, dazu eine Gegenprobe mit dem alten Worker.
+- Nicht erreicht der Knopf: GitHubs eigene Aufbewahrung, andere Klone, die Bestenliste bis zum
+  nächsten Bau. Die Seite sagt es.
+- **Deine zwei Ja vom selben Tag** (§23.6): Der Mülleimer steht auch auf der Seite im Netz, und
+  es gibt „alles von diesem Team“, das auch Verworfenes aus der Geschichte nimmt.
+  - Im Netz löscht die Seite nicht selbst. Sie legt einen Löschauftrag ab, der Worker (er hält
+    den Schlüssel) führt ihn aus und glaubt ihm so wenig wie der Warteschlange.
+  - Der Worker nimmt, was nach einem Lauf nicht mehr im Depot liegt, aus dem Hauptbuch des
+    Dienstes. Damit ist auch der Rückweg vom Verwerfen zum Zähler gebaut, der seit §19.4 fehlte.
+  - Dein Klon folgt einem Löschen vom Server aus, statt am Pull zu scheitern.
+  - Dabei gefunden und behoben: Ein Verzeichnis an der Stelle einer Datei ließ den Lauf des
+    Workers abstürzen, statt den Eintrag beiseitezulegen, auch in der Warteschlange.
+- **Auf der Seite im Netz erscheint der Mülleimer erst mit der Rolle** (§23.7: Verzeichnis für
+  die Aufträge, `POST` durch Caddy, Worker startet auf einen Auftrag und nach der Uhr).
+- 375 Tests, dazu eine Gegenprobe mit dem alten Worker. Auf den Server gehen 20 statt 18 Dateien.
 
 ## 2026-11-18: Moderationsseite
 

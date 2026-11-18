@@ -29,7 +29,7 @@ import rules
 from conftest import ROOT, form
 from test_workflow import Clock, git, predictions
 
-from service import mod
+from service import erasure, mod, worker
 from service.app import App
 
 SLUG = "geomforms1"
@@ -723,7 +723,7 @@ def test_the_bin_takes_one_submission_out_of_the_history_and_nothing_else(stack,
     page, fields = erase_form(at_home, ids["bob"])
     assert "<h1>Löschen · Bob</h1>" in page and "auch aus seiner Versionsgeschichte" in page
     assert "<code>code/geheim.py</code>" in page and "<code>meta.json</code>" in page
-    for beyond in ("Arbeitskopie auf dem Server", "Hauptbuch des Dienstes", "GitHub", "Bestenliste im Netz"):
+    for beyond in ("Die Arbeitskopie und das Hauptbuch auf dem Server", "GitHub", "Bestenliste im Netz"):
         assert beyond in page, beyond
     assert set(fields) == {"token", "id", "key", "set"} and fields["key"] == "bob"
     assert 'name="confirm" type="checkbox" value="1" required>' in page
@@ -731,7 +731,8 @@ def test_the_bin_takes_one_submission_out_of_the_history_and_nothing_else(stack,
     status, _, page = at_home.ask(HERE, {**fields, "action": "erase", "confirm": "1"})
     assert status == 200, page
     assert f"Gelöscht: die Abgabe {ids['bob']} des Teams Bob. 1 Commit(s) entfernt, 1 danach neu geschrieben" in page
-    assert "Nicht erreicht hat das die Arbeitskopie und das Hauptbuch auf dem Server" in page
+    assert "Die Arbeitskopie und das Hauptbuch auf dem Server folgen beim nächsten Lauf des Workers." in page
+    assert "Nicht erreicht hat das GitHubs eigene Aufbewahrung und andere Klone." in page
 
     # In the repository: Bob's commit is gone, the others are the same commits in every word and
     # second, and their files are the same bytes.
@@ -888,3 +889,231 @@ def test_a_discarding_commit_survives_the_erasing_of_another_team(stack, labels,
     assert len(kept) == 5
     asking = at_home.ask(f"{HERE}?step=erase&id={kept[0]}")[2]
     assert "liegen 4 weitere Abgabe(n) im Depot und 2 verworfene nur noch in der Versionsgeschichte" in asking
+
+
+# -------------------------------- erasing from the page on the server: a request to the worker
+
+# What a browser sends with the page's own form, behind Caddy: the site's host, and its own word
+# for where the request comes from.
+OWN = {"Host": "compete.example", "Sec-Fetch-Site": "same-origin"}
+
+
+def waiting(stack) -> list[dict]:
+    return [json.loads(p.read_text(encoding="utf-8")) for p in sorted(stack.requests.glob("*.json"))]
+
+
+def test_on_the_server_the_bin_asks_and_the_worker_erases(stack, labels, on_the_server):
+    ids = three_teams(stack, labels)
+    served = on_the_server(requests=stack.requests)
+    secret = git(stack.remote, "rev-parse", f"submissions:{SLUG}/submissions/bob/{ids['bob']}/code/geheim.py")
+    before = history(stack.remote)
+
+    listing = served.ask(HERE)[2]
+    assert listing.count('<a class="bin" href=') == 3
+    assert "Diese Seite liest, und sie kann eine Löschung anfordern" in listing
+    # It can ask to erase and nothing else: no button that scores or discards.
+    assert "Holen und auswerten" not in main_of(listing).split("<table")[0] and "<button" not in listing
+    page, fields = erase_form(served, ids["bob"])
+    assert "Die Bitte geht an den Worker auf diesem Server" in page and "nimmt die Zeilen aus dem Hauptbuch" in page
+    assert "Deinen eigenen Klon und die Punktetabelle bei dir" in page and "GitHub" in page
+    assert "Alles von diesem Team löschen, auch Verworfenes" in page
+    send = {**fields, "action": "erase", "confirm": "1"}
+
+    # The three locks, on the server: the site's own host, this page as the origin, the token.
+    assert served.ask(HERE, send)[0] == 403  # the Host of a process on 127.0.0.1, not the site's
+    assert served.ask(HERE, send, {"Host": "evil.example", "Sec-Fetch-Site": "same-origin"})[0] == 403
+    for elsewhere in ("cross-site", "same-site", "none"):
+        assert served.ask(HERE, send, {**OWN, "Sec-Fetch-Site": elsewhere})[0] == 403, elsewhere
+    assert served.ask(HERE, send, {"Host": OWN["Host"], "Origin": "https://evil.example"})[0] == 403
+    assert served.ask(HERE, {**send, "token": "x" * 32}, OWN)[0] == 403
+    # Scoring and discarding are not this page's to do, whoever asks.
+    for action in ("evaluate", "discard"):
+        assert served.ask(HERE, {"token": fields["token"], "action": action}, OWN)[0] == 404
+    assert "Nichts gelöscht: Das Häkchen fehlte." in served.ask(HERE, {**fields, "action": "erase"}, OWN)[2]
+    assert "Nichts gelöscht" in served.ask(HERE, {**send, "set": "0" * 64}, OWN)[2]
+    assert "Nichts gelöscht" in served.ask(HERE, {**send, "key": "../../.git"}, OWN)[2]
+    assert waiting(stack) == [] and history(stack.remote) == before
+
+    status, _, page = served.ask(HERE, send, OWN)
+    assert status == 200 and f"Löschung angefordert: die Abgabe {ids['bob']} des Teams Bob." in page
+    assert waiting(stack) == [{"competition": SLUG, "key": "bob", "id": ids["bob"]}]
+    assert all(erasure.NAME.fullmatch(p.name) for p in stack.requests.iterdir())
+    # Until the worker has run the submission is still there, and the list says what is asked.
+    assert [row[0].endswith('<br><span class="hint">Löschung angefordert</span>') for row in rows_of(page)] == [
+        False,
+        True,
+        False,
+    ]
+    assert "Diese Löschung ist schon angefordert." in served.ask(HERE, send, OWN)[2] and len(waiting(stack)) == 1
+    assert history(stack.remote) == before and stack.store.totals(SLUG)[0] == 3
+
+    # The worker's turn: it has the key. Nothing is queued; the request is enough.
+    assert stack.work() == []
+    assert history(stack.remote) == [entry for entry in before if " bob " not in entry[0]]
+    assert git(stack.remote, "rev-list", "submissions", "--", f"{SLUG}/submissions/bob") == ""
+    worker_clone = stack.base / "worker-clone"
+    assert not knows(worker_clone, secret) and git(worker_clone, "reflog", "show", "--all") == ""
+    assert list(stack.requests.iterdir()) == [] and worker.refused(stack.requests) == []
+    # The ledger no longer names the team, and the page no longer shows it.
+    assert stack.store.totals(SLUG)[0] == 2
+    listing = served.ask(HERE)[2]
+    assert len(rows_of(listing)) == 2 and "Bob" not in main_of(listing)
+    # A request for what is already gone is done by being removed.
+    erasure.ask(stack.requests, SLUG, "bob", ids["bob"])
+    assert stack.work() == [] and list(stack.requests.iterdir()) == []
+
+
+def test_the_owners_clone_follows_what_the_server_erased(stack, labels, at_home, on_the_server):
+    """The owner's clone has the old history. Pulling must not fail on that, and must not keep it."""
+    ids = three_teams(stack, labels)
+    assert "Ausgewertet: 3 Abgabe(n)" in at_home.press("evaluate")[2]
+    clone = stack.base / "moderation-clone"
+    secret = git(stack.remote, "rev-parse", f"submissions:{SLUG}/submissions/bob/{ids['bob']}/code/geheim.py")
+    served = on_the_server(requests=stack.requests)
+    _, fields = erase_form(served, ids["bob"])
+    assert "Löschung angefordert" in served.ask(HERE, {**fields, "action": "erase", "confirm": "1"}, OWN)[2]
+    stack.work()
+    assert knows(clone, secret)
+
+    page = at_home.press("evaluate")[2]
+    assert "Ausgewertet: 2 Abgabe(n) von 2 Team(s)" in page
+    assert git(clone, "rev-parse", "HEAD") == git(stack.remote, "rev-parse", "submissions")
+    assert not knows(clone, secret) and not (clone / SLUG / "submissions" / "bob").exists()
+    table = json.loads(stack.scores(SLUG).read_text(encoding="utf-8"))["scored"]
+    assert [row["key"] for row in table] == ["ada", "cyd"]
+
+
+def seven_and_one(stack, labels, at_home) -> None:
+    """Ada seven times, two of them discarded and in the history only; Bob once."""
+    for wrong in (60, 10, 50, 20, 40, 30, 70):
+        submit(stack, "Ada", predictions(labels, wrong), (("geheim.py", SECRET),))
+    submit(stack, "Bob", predictions(labels, 40))
+    at_home.press("evaluate")
+    confirm = at_home.ask(f"{HERE}?step=discard")[2]
+    shown = re.search(r'name="set" value="([0-9a-f]{64})"', confirm).group(1)
+    assert "Verworfen: 2 Abgabe(n)" in at_home.press("discard", set=shown, confirm="1")[2]
+
+
+def test_everything_of_a_team_goes_also_what_was_discarded(stack, labels, at_home):
+    seven_and_one(stack, labels, at_home)
+    kept = git(stack.remote, "ls-tree", "-d", "--name-only", f"submissions:{SLUG}/submissions/ada").splitlines()
+    assert (
+        len(kept) == 5
+        and len(git(stack.remote, "rev-list", "submissions", "--", f"{SLUG}/submissions/ada").split()) == 8
+    )
+    assert stack.store.totals(SLUG)[0] == 6
+
+    # From the page of one submission the way leads to the page for the whole team.
+    one = at_home.ask(f"{HERE}?step=erase&id={kept[0]}")[2]
+    assert f'<a href="{HERE}?step=erase&amp;id={kept[0]}&amp;all=1">Alles von diesem Team löschen' in one
+    status, _, page = at_home.ask(f"{HERE}?step=erase&id={kept[0]}&all=1")
+    assert status == 200 and "<h1>Alles löschen · Ada</h1>" in page
+    assert "5 Abgabe(n) im Depot:" in page and all(f"<code>{sid}</code>" in page for sid in kept)
+    assert "Dazu 2 verworfene, die nur noch in der Versionsgeschichte liegen." in page
+    assert '<input type="hidden" name="all" value="1">' in page and "alles, was das Team Ada je abgegeben hat" in page
+    fields = dict(re.findall(r'<input type="hidden" name="(id|key|set|token|all)" value="([^"]*)">', page))
+    send = {**fields, "action": "erase", "confirm": "1"}
+    # The confirmation of one submission is not one for the team, and the other way round.
+    single = dict(re.findall(r'<input type="hidden" name="(id|key|set|token)" value="([^"]*)">', one))
+    assert "Nichts gelöscht" in at_home.ask(HERE, {**send, "set": single["set"]})[2]
+    assert (
+        "Nichts gelöscht" in at_home.ask(HERE, {**single, "action": "erase", "confirm": "1", "set": fields["set"]})[2]
+    )
+    assert at_home.ask(HERE, {**send, "all": "0"})[0] == 404
+
+    status, _, page = at_home.ask(HERE, send)
+    assert status == 200 and "Gelöscht: alles vom Team Ada, 7 Abgabe(n)." in page
+    # Nothing of the team is in any commit: neither the five that were kept nor the two that were
+    # discarded, nor the commit that discarded them. What is left is the first commit and Bob's.
+    assert git(stack.remote, "rev-list", "submissions", "--", f"{SLUG}/submissions/ada") == ""
+    assert [subject.split()[1] for subject, _, _ in history(stack.remote)[1:]] == ["bob"]
+    assert not any(" ada " in subject or "verworfen" in subject for subject, _, _ in history(stack.remote))
+    clone = stack.base / "moderation-clone"
+    assert git(clone, "log", "--all", "--format=%H", "-S", "MATRIKEL-4711") == ""
+    table = json.loads(stack.scores(SLUG).read_text(encoding="utf-8"))["scored"]
+    assert [row["key"] for row in table] == ["bob"] and stack.store.totals(SLUG)[0] == 1
+
+
+def test_on_the_server_everything_of_a_team_is_one_request(stack, labels, at_home, on_the_server):
+    seven_and_one(stack, labels, at_home)
+    assert stack.work() == []  # the worker's clone learns of the discarding
+    served = on_the_server(requests=stack.requests)
+    kept = git(stack.remote, "ls-tree", "-d", "--name-only", f"submissions:{SLUG}/submissions/ada").splitlines()
+    status, _, page = served.ask(f"{HERE}?step=erase&id={kept[0]}&all=1")
+    assert status == 200 and "5 Abgabe(n) im Depot:" in page
+    # This page reads a working tree; what the history holds beyond it, it cannot count.
+    assert (
+        "Dazu alles, was von diesem Team verworfen wurde" in page
+        and "wie viel das ist, sieht diese Seite nicht" in page
+    )
+    fields = dict(re.findall(r'<input type="hidden" name="(id|key|set|token|all)" value="([^"]*)">', page))
+    answer = served.ask(HERE, {**fields, "action": "erase", "confirm": "1"}, OWN)[2]
+    assert "Löschung angefordert: alles vom Team Ada." in answer
+    assert waiting(stack) == [{"competition": SLUG, "key": "ada", "id": None}]
+    assert answer.count("Löschung angefordert</span>") == 5  # every submission of the team is marked
+
+    assert stack.work() == []
+    assert git(stack.remote, "rev-list", "submissions", "--", f"{SLUG}/submissions/ada") == ""
+    assert [subject.split()[1] for subject, _, _ in history(stack.remote)[1:]] == ["bob"]
+    assert git(stack.base / "worker-clone", "log", "--all", "--format=%H", "-S", "MATRIKEL-4711") == ""
+    assert stack.store.totals(SLUG)[0] == 1 and list(stack.requests.iterdir()) == []
+
+
+def test_the_worker_does_not_take_the_pages_word_for_a_request(stack, labels, tmp_path):
+    """Whoever took the page over could write into the directory. A request is three checked
+    fields; everything else is set aside, erases nothing, and makes the run fail."""
+    ids = three_teams(stack, labels)
+    before = history(stack.remote)
+    good = {"competition": SLUG, "key": "bob", "id": ids["bob"]}
+    name = "0123456789abcdef0123456789abcdef.json"
+    spoils = {
+        "not-a-name.json": good,
+        "1" * 32 + ".json": {**good, "key": "../.."},
+        "2" * 32 + ".json": {**good, "key": "Bob"},  # a name, not the key it normalises to
+        "3" * 32 + ".json": {**good, "competition": "../x"},
+        "4" * 32 + ".json": {**good, "id": "20260101"},
+        "5" * 32 + ".json": {**good, "path": "geomforms1"},
+        "6" * 32 + ".json": [good],
+        "7" * 32 + ".json": {"competition": SLUG, "key": "bob"},
+    }
+    for bad, record in spoils.items():
+        (stack.requests / bad).write_text(json.dumps(record), encoding="utf-8")
+    (stack.requests / ("8" * 32 + ".json")).write_bytes(b"\xff not json")
+    (stack.requests / ("9" * 32 + ".json")).write_bytes(json.dumps(good).encode() + b" " * erasure.MAX)
+    elsewhere = tmp_path / "a-request-somewhere-else.json"
+    elsewhere.write_text(json.dumps(good), encoding="utf-8")
+    (stack.requests / ("a" * 32 + ".json")).symlink_to(elsewhere)
+    (stack.requests / ("b" * 32 + ".json")).mkdir()
+    assert erasure.asked(stack.requests) == []  # the page lists none of them either
+
+    assert stack.work() == []
+    assert history(stack.remote) == before
+    aside = worker.refused(stack.requests)
+    assert len(aside) == len(spoils) + 4 and all(entry.startswith(".refused-") for entry in aside)
+    assert elsewhere.read_text(encoding="utf-8") == json.dumps(good)  # the link was moved, not followed
+
+    # A real request next to all that is carried out; what was set aside stays for whoever looks.
+    (stack.requests / name).write_text(json.dumps(good), encoding="utf-8")
+    assert stack.work() == []
+    assert history(stack.remote) == [entry for entry in before if " bob " not in entry[0]]
+    assert worker.refused(stack.requests) == aside and not (stack.requests / name).exists()
+    with pytest.raises(ValueError, match="not a request"):
+        erasure.ask(stack.requests, SLUG, "../..", None)
+
+
+def test_what_the_moderation_discards_leaves_the_ledger_through_the_worker(stack, labels, tmp_path, truth_file):
+    """In production nobody told the ledger what was discarded (§19.4). The worker now does: what
+    was in its tree before a run and is not after it no longer counts."""
+    for wrong in (60, 10, 50, 20, 40, 30, 70):
+        submit(stack, "Ada", predictions(labels, wrong))
+    clone = tmp_path / "owner"
+    subprocess.run(["git", "clone", "--quiet", "--branch", "submissions", str(stack.remote), str(clone)], check=True)
+    _, dropped = moderation.moderate(clone, SLUG, truth_file, tmp_path / "scores.json", prune=True)
+    assert len(dropped) == 2 and stack.store.totals(SLUG)[0] == 7
+    assert stack.work() == []
+    assert stack.store.totals(SLUG)[0] == 5
+
+
+def test_a_page_cannot_have_a_desk_and_requests(stack):
+    with pytest.raises(ValueError, match="a desk erases itself"):
+        mod.Mod(stack.base / "worker-clone", stack.site, desk=object(), requests=stack.requests)

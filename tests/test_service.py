@@ -529,6 +529,14 @@ def spoil_meta_is_a_link(item, secret):
     (item / "meta.json").symlink_to(real)
 
 
+def spoil_meta_is_a_directory(item, secret):
+    """A directory opens as readily as a file; only asking the descriptor tells them apart. Read
+    as a file it failed with an error that was no refusal, and the whole run died on it: found
+    on 2026-11-18, by a directory among the requests to erase."""
+    (item / "meta.json").unlink()
+    (item / "meta.json").mkdir()
+
+
 def spoil_listed_name(name):
     def spoil(item, secret):
         meta = json.loads((item / "meta.json").read_text(encoding="utf-8"))
@@ -565,6 +573,7 @@ SPOILS = {
     "link_in_code": spoil_link_in_code,
     "code_is_a_link": spoil_code_is_a_link,
     "meta_is_a_link": spoil_meta_is_a_link,
+    "meta_is_a_directory": spoil_meta_is_a_directory,
     "listed_dot_git_config": spoil_listed_name(".git/config"),
     "listed_parent": spoil_listed_name("../evil"),
     "listed_hidden_code": spoil_listed_name("code/.hidden"),

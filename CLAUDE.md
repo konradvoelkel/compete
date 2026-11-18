@@ -119,7 +119,8 @@ uv run python tools/moderate.py --repo DIR --serve
   des Workers und hat keinen Knopf (`python -m service.mod`, hinter Caddys `basic_auth`); bei
   Konrad gibt ihr `Desk` in `tools/moderate.py` die zwei Knöpfe Auswerten und Verwerfen. Im Netz
   ist sie noch nicht (`TODO.md`).
-- **Auf den Server** geht vom Dienst nur, was `tools/app_files.py` beim Namen nennt (18 Dateien),
+- **Auf den Server** geht vom Dienst nur, was `tools/app_files.py` beim Namen nennt (20 Dateien,
+  seit dem Löschen aus der Geschichte auch `service/erasure.py` und `service/history.py`),
   geliefert von `site/deploy-app.sh` nach `/srv/compete/app`; installiert wird dort
   `service/requirements.txt`. Was die Rolle `compete` dafür bereitstellt, steht in
   `DEVELOPMENT_PLAN.md` §19.8. Die Abgaben liegen im privaten Depot
@@ -255,7 +256,8 @@ uv run python tools/moderate.py --repo DIR --serve
     Dienst und Seite zusammen aus: Der Dienst prüft IDs gegen die Beispielabgabe, die er
     mitbringt. Test-Bauten nehmen eine kleine Ersatzdatei (`small_data` in `tests/conftest.py`),
     sonst kopierte jeder von ihnen neun Megabyte.
-23. **Die Moderationsseite zeigt fremden Code, und auf dem Server ändert sie nichts.** Gelesen
+23. **Die Moderationsseite zeigt fremden Code, und auf dem Server kann sie nur um eine Löschung
+    bitten** (Nr. 24). Gelesen
     wird nur mit `worker.read_item` (ein Link im Klon brächte sonst eine Datei dieser Maschine
     auf die Seite, bei Konrad die Labels), jedes Byte geht durch `esc()`, kein Skript. Knöpfe
     gibt es nur mit `Desk`, also nur dort, wo die Labels liegen; `tools/moderate.py` kommt nie
@@ -271,9 +273,15 @@ uv run python tools/moderate.py --repo DIR --serve
     neuen Stand (`rebase` ohne `--onto` brächte die gelöschte Abgabe zurück und pushte sie),
     sondern nur, was er seit dem letzten Blick selbst committet hat, und wirft nach jedem Lauf
     weg, was kein Zweig mehr erreicht. Wer einen weiteren Klon des Depots einführt, gibt ihm
-    dieselbe Regel. Gelöscht wird nur bei Konrad; was der Knopf nicht erreicht (Server bis zum
-    nächsten Lauf des Workers, Hauptbuch, GitHub, verworfene Abgaben in der Geschichte), sagt
-    die Seite selbst, und wer eines davon schließt, streicht dort den Satz.
+    dieselbe Regel (`history.follow` für einen ohne eigene Commits). **Im Netz löscht die Seite
+    nicht selbst:** Sie legt einen Auftrag ab (`service/erasure.py`), der Worker führt ihn aus,
+    und er glaubt ihm so wenig wie der Warteschlange (drei geprüfte Felder, der Pfad aus ihnen
+    gebaut, gelesen über den Deskriptor). Wer dem Auftrag ein Feld gibt, trägt es in `valid()`
+    ein und bekommt dafür einen Fall im Test mit den feindlichen Aufträgen. Hinter `basic_auth`
+    meldet der Browser ein fremdes Formular gleich mit an; die Sperren auf dem Server sind der
+    `Host` der Website, `Sec-Fetch-Site: same-origin` und das Token. Was nach einem Lauf nicht
+    mehr im Baum des Workers liegt, nimmt er aus dem Hauptbuch. Was der Knopf nicht erreicht,
+    sagt die Seite selbst; wer eines davon schließt, streicht dort den Satz.
 
 ## Nur lokal, gitignored
 
