@@ -4,8 +4,8 @@ Stand 2026-11-18, nachts: Die Seite ist als Vorschau live, und man kann über da
 abgeben, seit 01:08 mit dem neuen Ablauf und den Nutzungsbedingungen (§20). Eine Abgabe gab es
 noch nicht. Seit 02:44 ist der echte Datensatz aus dem eigenen Generator (§21) live: 16 384
 Trainings- und 4 000 Testbilder in einer Datei, und der Dienst prüft gegen die 4 000 IDs.
-**Im Arbeitsbaum, nicht committet und nicht ausgeliefert** (2026-11-18): der Auswerter für den
-Server (`service/score.py`, §24), der Evaluator auf polars, mypy in CI und Hook. Im Netz läuft
+**Im Depot, nicht ausgeliefert** (2026-11-18): der Auswerter für den Server
+(`service/score.py`, §24), der Evaluator auf polars, mypy in CI und Hook. Im Netz läuft
 weiter der Stand `bc46e39` mit pandas, und ausgewertet wird nur bei Konrad.
 Was es gibt, was davon geprüft ist und was nicht. Offene Aufgaben stehen in `TODO.md`, Entscheidungen samt Begründung in
 `DEVELOPMENT_PLAN.md`, größere Änderungen datiert in `CHANGELOG.md`.

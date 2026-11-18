@@ -7,14 +7,13 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 
 1. **Auswerten auf dem Server einschalten** (`DEVELOPMENT_PLAN.md` §24, deine Entscheidung vom
    2026-11-18: automatisch nach jeder Abgabe, und die Bestenliste folgt). Gebaut und getestet,
-   **nicht committet, nicht ausgeliefert**; im Netz ändert sich nichts, bis diese Schritte
-   getan sind, jeder mit deinem Wort:
-   - **Committen und pushen**, was im Arbeitsbaum liegt (Auswerter, polars statt pandas, mypy).
+   **nicht ausgeliefert**; im Netz ändert sich nichts, bis diese Schritte getan sind, jeder mit
+   deinem Wort:
    - **Die Rolle `compete`** bekommt den Auswerter (§24.5), dein Wort bei der Server-Sitzung:
      eine Einheit `compete-score` mit eigenem Benutzer und ohne Netz, zwei Verzeichnisse zum
      Schreiben, Caddy nimmt die drei Dateien der Bestenliste aus dem Verzeichnis des Auswerters.
      Dort als B44 geführt. Die CPU des Servers reicht für polars (ihre Messung); ob es unter
-     `ProcSubset=pid` lädt, prüft sie in der VM, sobald dieser Stand committet ist.
+     `ProcSubset=pid` lädt, will sie in ihrer VM prüfen und hat das Ergebnis noch nicht gemeldet.
    - **Die Bestenliste in der Sicherung?** Die Server-Sitzung schlägt `/srv/compete/board` vor;
      `/srv` wird gesichert, und dort bliebe der Teamname einer später gelöschten Abgabe, bis die
      Sicherung ihn vergisst (§24.5). Aus der Sicherung nehmen oder im Datenschutztext sagen.
