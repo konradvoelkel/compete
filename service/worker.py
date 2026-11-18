@@ -39,7 +39,9 @@ trusted as little as the queue: three checked fields, and the path is built from
 **It tells the ledger what is gone.** Whatever submission was in this clone's tree before the
 run and is not after it -- erased here, erased by the owner, or discarded by the moderation --
 is taken off the web process's ledger, so its row no longer names a team that asked to be
-forgotten and no longer counts against the limits (§4.7).
+forgotten and no longer counts against the limits (§4.7). What it could not tell the ledger it
+writes down in its own clone (OWED) and tells it in the next run: after a run that failed at
+this last step the tree no longer shows that anything is gone.
 """
 
 from __future__ import annotations
@@ -75,6 +77,9 @@ GITIGNORE = (
     "# The hidden labels never belong here, not even for a moment (DEVELOPMENT_PLAN.md §15.5.2).\nground_truth.csv\n"
 )
 REFUSED = ".refused-"
+# Inside the clone's .git, where git keeps nothing of its own under this name: the ids the ledger
+# has not been told about yet.
+OWED = "compete-ledger-owed"
 
 
 class GitFailed(Exception):
@@ -376,6 +381,26 @@ def refused(queue: Path) -> list[str]:
     return sorted(name for name in os.listdir(queue) if name.startswith(REFUSED))
 
 
+def owed(clone: Path) -> set[str]:
+    """The ids an earlier run could not take off the ledger."""
+    try:
+        lines = (clone / ".git" / OWED).read_text(encoding="ascii").split()
+    except (OSError, ValueError):
+        return set()
+    return {line for line in lines if shape.SID.fullmatch(line)}
+
+
+def owe(clone: Path, sids: set[str]) -> None:
+    """Write down what the ledger still has to be told, or that there is nothing left."""
+    note = clone / ".git" / OWED
+    if not sids:
+        note.unlink(missing_ok=True)
+        return
+    fresh = note.with_name(f".{OWED}.new")
+    fresh.write_text("".join(f"{sid}\n" for sid in sorted(sids)), encoding="ascii")
+    os.replace(fresh, note)
+
+
 def in_tree(clone: Path) -> set[str]:
     """The id of every submission in the clone's tree, empty for a clone that has none yet."""
     if not (clone / ".git").is_dir() or not has(clone, "HEAD"):
@@ -435,9 +460,13 @@ def run(
         if asked and has(clone, "HEAD"):
             carry_out(clone, branch, asking)
         forget(clone)
-        gone = before - in_tree(clone)
-        if gone and ledger is not None:
-            ledger(sorted(gone))
+        if ledger is not None:
+            gone = (before - in_tree(clone)) | owed(clone)
+            if gone:
+                # Written down first: if the ledger cannot be told now, the next run still knows.
+                owe(clone, gone)
+                ledger(sorted(gone))
+                owe(clone, set())
         return pushed
     finally:
         os.close(handle)
@@ -456,10 +485,11 @@ def main(argv: list[str] | None = None) -> int:
     queue = args.state / "queue"
 
     def ledger(sids: list[str]) -> None:
-        # Opened only when something is gone: most runs never touch the web process's database.
-        from service.store import Store
+        # Opened only when something is gone, and only if this process may write it: most runs
+        # never touch the web process's database (service/store.py says why that matters).
+        from service import store
 
-        Store(args.state).forget(sids)
+        store.forget(args.state, sids)
 
     try:
         done = run(queue, args.clone, args.remote, args.branch, requests=args.requests, ledger=ledger)

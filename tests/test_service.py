@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import os
+import stat
 import subprocess
 import threading
 import unicodedata
@@ -17,7 +19,8 @@ import pytest
 import rules
 from conftest import csv_bytes, form
 
-from service import multipart, teams, worker
+from service import erasure, multipart, teams, worker
+from service import store as ledger_store
 from service.app import App
 from service.store import Store
 
@@ -894,3 +897,70 @@ def test_the_rule_is_per_team_and_a_small_team_loses_nothing():
     rows = [row("A", n, 0.5) for n in range(7)] + [row("B", n, 0.1) for n in range(rules.KEEP_PER_TEAM)]
     assert {r["key"] for r in moderation.to_drop(rows)} == {"a"}
     assert moderation.to_drop([row("B", n, 0.1) for n in range(rules.KEEP_BEST)]) == []
+
+
+# ------------------------------------------- two users write the ledger: the mode of its file
+
+
+def mode_of(path) -> int:
+    return stat.S_IMODE(path.stat().st_mode)
+
+
+def test_the_ledger_is_writable_for_the_group_whatever_the_umask(tmp_path):
+    """The worker takes rows off the ledger and is another user of the same group. SQLite creates
+    the file under the umask; under the service's 0007 that was 0640, and the worker could read
+    it and not write it (found in the server repository's VM, 2026-11-18)."""
+    for umask in (0o007, 0o077, 0o022):
+        old = os.umask(umask)
+        try:
+            made = Store(tmp_path / f"state-{umask:o}")
+        finally:
+            os.umask(old)
+        assert mode_of(made.db) == 0o660, oct(umask)
+    # An older database that was created too tight is opened up the next time the service starts.
+    os.chmod(made.db, 0o640)
+    assert mode_of(Store(made.dir).db) == 0o660
+
+
+def test_another_process_does_not_open_a_ledger_it_cannot_write(tmp_path):
+    """Opening a WAL database creates files next to it. Done without the right to write the
+    database, that left -wal and -shm behind as the worker's own, and the web process was locked
+    out of its own database: every submission failed after that."""
+    made = Store(tmp_path / "state")
+    for sid in ("20261117T100000Z-aaaaaa", "20261117T100001Z-bbbbbb"):
+        row = {"sid": sid, "slug": "geomforms1", "team": "ada", "shown": "Ada", "day": "2026-11-17", "size": 10}
+        assert made.accept(received="2026-11-17T10:00:00+00:00", **row) is None
+    lying = sorted(p.name for p in made.dir.iterdir())
+
+    os.chmod(made.db, 0o440)
+    with pytest.raises(ledger_store.LedgerClosed):
+        ledger_store.forget(made.dir, ["20261117T100000Z-aaaaaa"])
+    assert sorted(p.name for p in made.dir.iterdir()) == lying  # nothing was created next to it
+    os.chmod(made.db, 0o660)
+    os.chmod(made.dir, 0o550)
+    try:
+        with pytest.raises(ledger_store.LedgerClosed):
+            ledger_store.forget(made.dir, ["20261117T100000Z-aaaaaa"])
+    finally:
+        os.chmod(made.dir, 0o770)
+    with pytest.raises(ledger_store.LedgerClosed):
+        ledger_store.forget(tmp_path / "nowhere", ["20261117T100000Z-aaaaaa"])
+    assert made.totals("geomforms1")[0] == 2
+
+    assert ledger_store.forget(made.dir, ["20261117T100000Z-aaaaaa", "20260101T000000Z-cccccc"]) == 1
+    assert made.totals("geomforms1")[0] == 1
+    # What SQLite puts next to the database carries the database's mode, so the other user of the
+    # group can write it too.
+    assert all(mode_of(p) == 0o660 for p in made.dir.iterdir() if p.name.startswith("state.sqlite"))
+
+
+def test_a_request_to_erase_is_readable_for_the_group_whatever_the_umask(tmp_path):
+    old = os.umask(0o077)
+    try:
+        assert erasure.ask(tmp_path, "geomforms1", "ada", None)
+    finally:
+        os.umask(old)
+    (written,) = list(tmp_path.iterdir())
+    assert mode_of(written) == 0o660 and erasure.asked(tmp_path) == [
+        {"competition": "geomforms1", "key": "ada", "id": None}
+    ]

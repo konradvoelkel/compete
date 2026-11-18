@@ -2687,3 +2687,38 @@ nur die Seite „alles von diesem Team“ bei Konrad.
 Konrads Seite); alles hinter Caddy; ob `compete-worker` auf dem Server ins Hauptbuch schreiben
 darf; der Pfad-Auslöser; der Push mit Zwang gegen GitHub, von beiden Seiten.
 
+### §23.10 Was die VM der Server-Sitzung gefunden hat: zwei Benutzer, eine Datenbank
+
+**Server-Sitzung, 2026-11-18**, beim Proben der Rolle mit `2e4ec0c` in ihrer VM, bevor irgendetwas
+davon ausgespielt war. Der Fehler lag in diesem Depot.
+
+`state.sqlite` war dort `0640`: SQLite legt eine neue Datei unter der UMask an, und `compete-web`
+läuft mit `0007`. Der Worker (anderer Benutzer, selbe Gruppe) konnte das Hauptbuch lesen und
+nicht schreiben. Ein Löschen über die Seite lief bis zum Push, dann endete der Lauf mit
+`OperationalError`. Schlimmer war, was der Versuch hinterließ: Beim Öffnen legte der Worker
+`state.sqlite-wal` und `-shm` an, als seine eigenen Dateien und mit den Rechten der Datenbank,
+und danach bekam **jede Abgabe** an `compete-web` 500. Auf dem echten Server konnte das nicht
+geschehen, solange der Worker `/var/lib/compete` nur lesen durfte; es wäre mit der Rolle gekommen.
+
+Die Rolle setzt die Rechte seitdem selbst. Im Code ist dreierlei geändert, damit er nicht daran
+hängt:
+
+- **`Store` setzt `state.sqlite` auf `0660`**, beim Anlegen und bei jedem Start, was auch immer
+  die UMask war. SQLite gibt `-wal` und `-shm` die Rechte der Datenbank.
+- **Der Worker öffnet das Hauptbuch nur, wenn er Datei und Verzeichnis beschreiben darf**
+  (`store.forget()`, `LedgerClosed` sonst). Er legt nichts daneben an, was `compete-web`
+  aussperren könnte, und er ruft `Store()` nicht mehr auf (das hätte Verzeichnisse angelegt und
+  das Schema geschrieben).
+- **Er merkt sich, was er dem Hauptbuch schuldet.** In der VM war nach dem gescheiterten Lauf der
+  Auftrag weg und die Geschichte gepusht; der nächste Lauf sah im Baum keinen Unterschied mehr,
+  und die Zeile blieb. Jetzt schreibt der Worker die Kennungen vor dem Versuch in seinen Klon
+  (`.git/compete-ledger-owed`) und holt es beim nächsten Lauf nach. Der Vorschlag der
+  Server-Sitzung war, stattdessen gegen das Hauptbuch selbst zu rechnen; das hieße, es bei jedem
+  Lauf zu öffnen, und solange die Rolle dem Worker dort kein Schreibrecht gibt, scheiterte dann
+  jeder Lauf statt nur der nach einem Löschen oder Verwerfen.
+- Dazu: Ein Löschauftrag bekommt seine `0660` unabhängig von der UMask (`fchmod`).
+
+**Die Lehre** steht im Playbook: Wenn zwei Benutzer eine SQLite-Datei schreiben, entscheidet der
+Modus der Datenbank über den aller Nebendateien, und ein Leser ohne Schreibrecht kann einen
+Schreiber aussperren.
+

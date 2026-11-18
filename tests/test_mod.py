@@ -1117,3 +1117,33 @@ def test_what_the_moderation_discards_leaves_the_ledger_through_the_worker(stack
 def test_a_page_cannot_have_a_desk_and_requests(stack):
     with pytest.raises(ValueError, match="a desk erases itself"):
         mod.Mod(stack.base / "worker-clone", stack.site, desk=object(), requests=stack.requests)
+
+
+def test_the_worker_owes_the_ledger_what_it_could_not_tell_it(stack, labels, on_the_server):
+    """Telling the ledger is the last step of a run. If it fails there, the branch is already
+    written anew and the request is gone: the next run sees nothing missing in the tree. So the
+    worker writes down what it owes, and pays the next time."""
+    ids = three_teams(stack, labels)
+    served = on_the_server(requests=stack.requests)
+    _, fields = erase_form(served, ids["bob"])
+    assert "Löschung angefordert" in served.ask(HERE, {**fields, "action": "erase", "confirm": "1"}, OWN)[2]
+    clone = stack.base / "worker-clone"
+    note = clone / ".git" / worker.OWED
+
+    def closed(sids):
+        raise RuntimeError("the ledger cannot be written")
+
+    with pytest.raises(RuntimeError):
+        worker.run(stack.store.queue, clone, str(stack.remote), "submissions", requests=stack.requests, ledger=closed)
+    # Everything but the ledger is done, and the debt is written down.
+    assert git(stack.remote, "rev-list", "submissions", "--", f"{SLUG}/submissions/bob") == ""
+    assert list(stack.requests.iterdir()) == [] and stack.store.totals(SLUG)[0] == 3
+    assert note.read_text(encoding="ascii").split() == [ids["bob"]]
+    assert git(clone, "status", "--porcelain") == ""  # the note is no file of the repository
+
+    # The next run has nothing to do in the repository, and still pays.
+    assert stack.work() == []
+    assert stack.store.totals(SLUG)[0] == 2 and not note.exists()
+    # A note that is no list of ids is no debt.
+    note.write_text("../../etc/passwd\nnot-an-id\n", encoding="ascii")
+    assert worker.owed(clone) == set()

@@ -27,6 +27,12 @@ Wort). Im Netz erscheint der Mülleimer erst, wenn die Rolle ihn einschaltet.
   - Dein Klon folgt einem Löschen vom Server aus, statt am Pull zu scheitern.
   - Dabei gefunden und behoben: Ein Verzeichnis an der Stelle einer Datei ließ den Lauf des
     Workers abstürzen, statt den Eintrag beiseitezulegen, auch in der Warteschlange.
+- **Nach dem Deploy von 03:48 gefunden, von der Server-Sitzung in ihrer VM** (§23.10): Der
+  Worker konnte das Hauptbuch nicht schreiben (die Datei war `0640`), und sein Versuch ließ
+  Nebendateien zurück, nach denen jede Abgabe mit 500 scheiterte. Auf dem echten Server ist das
+  nicht passiert; es wäre mit der Rolle gekommen. Behoben in der Rolle und hier: Das Hauptbuch
+  wird `0660` angelegt, der Worker öffnet es nur, wenn er es schreiben darf, und holt einen
+  gescheiterten Eintrag beim nächsten Lauf nach. **Nicht ausgeliefert.**
 - **Auf der Seite im Netz erscheint der Mülleimer erst mit der Rolle** (§23.7: Verzeichnis für
   die Aufträge, `POST` durch Caddy, Worker startet auf einen Auftrag und nach der Uhr).
 - 375 Tests, dazu eine Gegenprobe mit dem alten Worker. Auf den Server gehen 20 statt 18 Dateien.

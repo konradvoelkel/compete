@@ -199,6 +199,15 @@ uv run python tools/moderate.py --repo DIR --serve
     oder wohin er es gibt, ändert am selben Tag diese Datei. Für die
     Formularseiten gilt dasselbe wie für die Prüfseiten: nur mit Schrägstrich verlinken, nie
     tiefer als zwei Ebenen, eingetragen in `FORM_PAGES` in `tests/test_build.py`.
+26. **Zwei Benutzer schreiben `state.sqlite`: der Web-Prozess und der Worker**
+    (`DEVELOPMENT_PLAN.md` §23.10). Die Datei gehört auf `0660` (`MODE` in `service/store.py`,
+    gesetzt bei jedem Start), weil SQLite `-wal` und `-shm` mit den Rechten der Datenbank anlegt.
+    Der Worker öffnet sie nur über `store.forget()`, das vorher fragt, ob er Datei und
+    Verzeichnis beschreiben darf: Ein Öffnen ohne Schreibrecht hinterließ in der VM der
+    Server-Sitzung Nebendateien, die `compete-web` aussperrten, und jede Abgabe scheiterte. Wer
+    dem Worker einen weiteren Zugriff auf das Hauptbuch gibt, nimmt denselben Weg und ruft nie
+    `Store()` auf. Was er dem Hauptbuch nicht sagen konnte, steht in `.git/compete-ledger-owed`
+    seines Klons und wird beim nächsten Lauf nachgeholt.
 25. **Auf dem Server sehen `compete-web` und `compete-mod` von `/proc` nur Prozesse**
     (`ProcSubset=pid` in der Rolle, seit dem 2026-11-18, 03:14; Server-Sitzung). Kein
     `/proc/cpuinfo`, kein `/proc/meminfo`. Erprobt ist dort der Stand `55e3dc2` mit pandas und

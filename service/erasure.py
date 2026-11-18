@@ -79,6 +79,9 @@ def ask(directory: Path, slug: str, key: str, sid: str | None) -> bool:
     hidden = directory / f".{name}"
     handle = os.open(hidden, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o660)
     with os.fdopen(handle, "wb") as out:
+        # The worker is another user of the same group and has to read this. The mode asked for
+        # above is cut by the umask; this one is not.
+        os.fchmod(out.fileno(), 0o660)
         out.write(json.dumps(record, sort_keys=True).encode("utf-8"))
     os.rename(hidden, directory / name)
     return True

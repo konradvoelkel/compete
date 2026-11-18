@@ -7,6 +7,15 @@ ledger keeps only its id, team, time and size -- the numbers the limits hang on.
 Every limit is checked and counted in one transaction (BEGIN IMMEDIATE): a limit that is checked,
 then awaited, then counted is not a limit (Playbook §3.6), and tests/test_service.py fires the
 requests at once to hold that.
+
+**Two users write this database.** The web process, and the worker, which takes off the ledger
+what is no longer in the repository (forget() below, DEVELOPMENT_PLAN.md §23.6). They share a
+group, so the file has to be writable for it. SQLite creates the file under the process's umask
+and gives the files it puts next to it (-wal, -shm) the mode of the database: a database that the
+group may only read is one the worker cannot write, and worse, the -wal and -shm files it leaves
+behind while trying are then its own and closed to the web process, and every submission after
+that fails (found in the server repository's VM on 2026-11-18). Hence MODE, and hence forget()
+does not open a database it could not write.
 """
 
 from __future__ import annotations
@@ -15,6 +24,7 @@ import json
 import os
 import shutil
 import sqlite3
+import stat
 from contextlib import closing
 from pathlib import Path
 
@@ -33,6 +43,33 @@ CREATE INDEX IF NOT EXISTS accepted_by_day ON accepted (slug, day);
 """
 
 
+# Owner and group read and write, nobody else: see the head of this file.
+MODE = 0o660
+DATABASE = "state.sqlite"
+
+
+class LedgerClosed(Exception):
+    """The ledger is not there or not writable for this process. Nothing was opened."""
+
+
+def forget(state_dir: Path, sids: list[str]) -> int:
+    """Take submissions off the ledger, from a process that is not the web process: the worker.
+    Returns how many were known.
+
+    It opens the database only if it could also write it and the directory around it. Opening a
+    WAL database creates files next to it; done without the right to write the database itself,
+    that leaves files behind that lock the web process out.
+    """
+    db = Path(state_dir) / DATABASE
+    if not db.is_file() or not os.access(db, os.W_OK) or not os.access(db.parent, os.W_OK):
+        raise LedgerClosed("the ledger is not writable for this process")
+    with closing(sqlite3.connect(db, timeout=30, isolation_level=None)) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        n = sum(conn.execute("DELETE FROM accepted WHERE id=?", (sid,)).rowcount for sid in sids)
+        conn.execute("COMMIT")
+        return n
+
+
 class Store:
     def __init__(self, state_dir: Path):
         self.dir = Path(state_dir)
@@ -40,10 +77,21 @@ class Store:
         self.incoming = self.dir / "incoming"
         for d in (self.dir, self.queue, self.incoming):
             d.mkdir(parents=True, exist_ok=True)
-        self.db = self.dir / "state.sqlite"
+        self.db = self.dir / DATABASE
         with closing(self._connect()) as conn:
             conn.execute("PRAGMA journal_mode=WAL")
             conn.executescript(SCHEMA)
+        self.share()
+
+    def share(self) -> None:
+        """Make the database writable for the group, whatever the umask it was created under."""
+        for path in (self.db, Path(f"{self.db}-wal"), Path(f"{self.db}-shm")):
+            try:
+                if stat.S_IMODE(path.stat().st_mode) != MODE:
+                    os.chmod(path, MODE)
+            except OSError:
+                # Not there, or not this process's file: whoever owns it sets its mode.
+                pass
 
     def _connect(self) -> sqlite3.Connection:
         # Autocommit, so that the transactions below are exactly the ones written out.

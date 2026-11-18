@@ -343,6 +343,12 @@ Bau zurückgelesen (Stand `2e4ec0c`). Vom Dienst liegen 20 Dateien auf dem Serve
   hängt an der Rolle, die es dafür noch nicht gibt (§23.7). Auf dem Server liegt seit 03:48 der
   ganze Stand (`2e4ec0c`); der Worker ist dort seitdem nicht gelaufen, weil nichts in der
   Schlange lag, und `compete-mod` läuft ohne `--requests`, also ohne Mülleimer.
+- **Auf dem Server liegt ein Stand, der das Hauptbuch falsch anfasst** (`2e4ec0c`, §23.10): Der
+  Worker ruft dort `Store()` auf, sobald nach einem Lauf eine Abgabe fehlt. Heute darf er
+  `/var/lib/compete` nur lesen, also scheitert das ohne Schaden (der Lauf endet mit 1). Mit
+  Schreibrecht am Verzeichnis und einer Datenbank mit `0640` sperrte er `compete-web` aus; so
+  hat es die VM der Server-Sitzung gezeigt. Die Korrektur ist gebaut und getestet (379 Tests),
+  nicht ausgeliefert.
 - **Die Moderationsseite hat hinter der Anmeldung noch niemand gesehen.** Seit dem 2026-11-18,
   02:53 ist sie ausgeliefert (siehe „Was geprüft ist“), und `compete-mod` läuft. Von außen ist
   nur das Tor gemessen: 401 mit Aufforderung zur Anmeldung. Was Caddy einem Angemeldeten
