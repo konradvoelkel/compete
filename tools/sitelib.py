@@ -16,7 +16,7 @@ import html
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, NotRequired, TypedDict
+from typing import TYPE_CHECKING
 
 import brand
 import pyodide_files
@@ -27,9 +27,11 @@ if TYPE_CHECKING:
     from contract import Contract
 
 
-class Competition(TypedDict):
-    """What a competition says about itself: COMPETITION in its evaluate.py. The keys are
-    declared here, so that the type checker knows them wherever a page is rendered from one."""
+@dataclass(frozen=True)
+class Competition:
+    """What a competition says about itself: COMPETITION in its evaluate.py. A dataclass and
+    not a dictionary with agreed keys: a misspelt field fails where it is written, and the
+    type checker knows every one of them wherever a page is rendered."""
 
     slug: str
     # The first language sits at /<slug>/, every further one at /<slug>/<lang>/.
@@ -45,7 +47,7 @@ class Competition(TypedDict):
     # The smallest valid model, per language as a path below the competition's directory: what
     # the page "Develop" shows and puts into its editor. The same code in every language, with
     # its sentences in that language. Without one, the competition has no such page.
-    example: NotRequired[dict[str, str] | None]
+    example: dict[str, str] | None = None
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -808,12 +810,12 @@ def check_page(site: Site, *, competition: Competition, lang: str) -> str:
     Every word it shows at runtime is handed to the script as a data-* attribute from STRINGS:
     the catalogue stays the only place with visible text, and check.js carries none.
     """
-    slug = competition["slug"]
-    title = competition["title"][lang]
-    comp = competition_paths(slug, competition["languages"])[lang]
-    paths = check_paths(slug, competition["languages"])
+    slug = competition.slug
+    title = competition.title[lang]
+    comp = competition_paths(slug, competition.languages)[lang]
+    paths = check_paths(slug, competition.languages)
 
-    contract = competition["contract"]
+    contract = competition.contract
     attrs = check_attributes(lang, contract)
 
     crumb = esc(t(lang, "check.crumb"))
@@ -904,7 +906,7 @@ EDITOR_STATES = ("dirty", "toolarge", "unreadable")
 def develops(site: Site, competition: Competition) -> bool:
     """Whether the competition has a page to develop on: the site runs code (PYODIDE in
     site.env), and the competition has pictures to train on and an example to start from."""
-    return bool(site.pyodide and competition["training"] and competition.get("example"))
+    return bool(site.pyodide and competition.training and competition.example)
 
 
 def coded(lang: str, key: str, **shown: object) -> str:
@@ -924,14 +926,14 @@ def develop_page(site: Site, *, competition: Competition, lang: str, example: st
     web/develop.js has no text and no rule of its own. The written file is checked on the spot
     by web/check.js with tools/validate.js, as on the check page.
     """
-    pictures = competition["training"]
+    pictures = competition.training
     if not pictures:
         raise ValueError("develop_page(): the competition has no pictures to train on")
-    slug = competition["slug"]
-    title = competition["title"][lang]
-    comp = competition_paths(slug, competition["languages"])[lang]
-    paths = develop_paths(slug, competition["languages"])
-    contract = competition["contract"]
+    slug = competition.slug
+    title = competition.title[lang]
+    comp = competition_paths(slug, competition.languages)[lang]
+    paths = develop_paths(slug, competition.languages)
+    contract = competition.contract
     data_name = pictures.rsplit("/", 1)[-1]
     mb = pyodide_files.DOWNLOAD_MB
 
@@ -995,7 +997,7 @@ def develop_page(site: Site, *, competition: Competition, lang: str, example: st
 
     going_on = ""
     if site.submit:
-        go = submit_paths(slug, competition["languages"])[lang]
+        go = submit_paths(slug, competition.languages)[lang]
         going_on = (
             f'<p id="next" hidden><a class="button" id="next-go" href="{go}">{esc(t(lang, "develop.next"))}</a>\n'
             f'<span class="hint">{esc(t(lang, "develop.next.hint", csv=PREDICTIONS_NAME))}</span></p>\n'
@@ -1056,7 +1058,7 @@ def handover_block(site: Site, *, competition: Competition, lang: str) -> str:
     if not develops(site, competition):
         return ""
     data = {
-        "slug": competition["slug"],
+        "slug": competition.slug,
         "model": MODEL_NAME,
         "csv": PREDICTIONS_NAME,
         "note": t(lang, "handover.note", files="{files}"),
@@ -1069,9 +1071,9 @@ def handover_block(site: Site, *, competition: Competition, lang: str) -> str:
 def options(site: Site, *, competition: Competition, lang: str) -> str:
     """What a participant comes for, side by side: get the data, develop a model in the browser
     (where the site runs code), hand in a file."""
-    slug = competition["slug"]
+    slug = competition.slug
     links = []
-    pictures = competition["training"]
+    pictures = competition.training
     if pictures:
         name = pictures.rsplit("/", 1)[-1]
         label = esc(t(lang, "option.data.training", name=name))
@@ -1080,7 +1082,7 @@ def options(site: Site, *, competition: Competition, lang: str) -> str:
     items = "\n".join(f"<li>{link}</li>" for link in links)
     pending = "" if pictures else f'\n<p class="hint">{esc(t(lang, "option.data.pending"))}</p>'
     if site.submit:
-        go = submit_paths(slug, competition["languages"])[lang]
+        go = submit_paths(slug, competition.languages)[lang]
         handing_in = (
             f"<p>{esc(t(lang, 'option.submit.text'))}</p>\n"
             f'<p><a class="button" href="{go}">{esc(t(lang, "option.submit.go"))}</a></p>'
@@ -1089,7 +1091,7 @@ def options(site: Site, *, competition: Competition, lang: str) -> str:
         handing_in = f"<p>{esc(t(lang, 'option.submit.closed'))}</p>"
     developing = ""
     if develops(site, competition):
-        editor = develop_paths(slug, competition["languages"])[lang]
+        editor = develop_paths(slug, competition.languages)[lang]
         developing = f"""<section id="develop">
 <h2>{esc(t(lang, "option.develop"))}</h2>
 <p>{esc(t(lang, "option.develop.text"))}</p>
@@ -1125,11 +1127,11 @@ def submit_page(site: Site, *, competition: Competition, lang: str) -> str:
     The numbers in the hints and rules are those the service enforces (tools/rules.py), and the
     field names are the ones service/app.py reads.
     """
-    slug = competition["slug"]
-    title = competition["title"][lang]
-    comp = competition_paths(slug, competition["languages"])[lang]
-    paths = submit_paths(slug, competition["languages"])
-    check_only = check_paths(slug, competition["languages"])[lang]
+    slug = competition.slug
+    title = competition.title[lang]
+    comp = competition_paths(slug, competition.languages)[lang]
+    paths = submit_paths(slug, competition.languages)
+    check_only = check_paths(slug, competition.languages)[lang]
 
     def field_row(name: str, key: str, attrs: str, **params: object) -> str:
         return (
@@ -1169,7 +1171,7 @@ def submit_page(site: Site, *, competition: Competition, lang: str) -> str:
         "rule.nowarranty": {},
     }
     rule_items = "\n".join(f"<li>{esc(t(lang, key, **params))}</li>" for key, params in rule_params.items())
-    contract = competition["contract"]
+    contract = competition.contract
     attrs = check_attributes(lang, contract, bad_note=t(lang, "submit.badnote"))
     terms_lang = "" if lang == LEGAL_LANG else f' hreflang="{LEGAL_LANG}"'
 
@@ -1235,10 +1237,10 @@ def result_page(
     The page is not part of dist/ and has no address of its own; it names the submit page as
     canonical, so a copy of the answer in somebody's history leads back to the form.
     """
-    slug = competition["slug"]
-    title = competition["title"][lang]
-    comp = competition_paths(slug, competition["languages"])[lang]
-    back = submit_paths(slug, competition["languages"])[lang]
+    slug = competition.slug
+    title = competition.title[lang]
+    comp = competition_paths(slug, competition.languages)[lang]
+    back = submit_paths(slug, competition.languages)[lang]
     heading = t(lang, "result.accepted.heading" if accepted else "result.rejected.heading")
     listed = ""
     if problems:

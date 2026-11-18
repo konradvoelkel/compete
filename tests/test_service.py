@@ -13,11 +13,15 @@ import stat
 import subprocess
 import threading
 import unicodedata
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any, cast
 
 import moderate as moderation
 import pytest
 import rules
 from conftest import csv_bytes, form
+from sitelib import Site
 
 from service import erasure, multipart, teams, worker
 from service import store as ledger_store
@@ -26,7 +30,7 @@ from service.store import Store
 
 
 class Clock:
-    def __init__(self, start: str = "2026-11-17T10:00:00+00:00"):
+    def __init__(self, start: str = "2026-11-17T10:00:00+00:00") -> None:
         self.moment = dt.datetime.fromisoformat(start)
 
     def __call__(self) -> dt.datetime:
@@ -40,21 +44,23 @@ def clock() -> Clock:
 
 
 @pytest.fixture
-def store(tmp_path) -> Store:
+def store(tmp_path: Path) -> Store:
     return Store(tmp_path / "state")
 
 
 @pytest.fixture
-def app(store, staging_site, clock) -> App:
+def app(store: Store, staging_site: Site, clock: Any) -> App:
     return App(store, staging_site, now=clock)
 
 
 @pytest.fixture
-def good(ids) -> bytes:
+def good(ids: list[int]) -> bytes:
     return csv_bytes((i, 0) for i in ids)
 
 
-def post(app: App, team: str, files: list[tuple[str, str, bytes]], lang: str | None = None, slug: str = "geomforms1"):
+def post(
+    app: App, team: str, files: list[tuple[str, str, bytes]], lang: str | None = None, slug: str = "geomforms1"
+) -> Any:
     fields = {"team": team, "terms": rules.TERMS_VERSION} | ({"lang": lang} if lang else {})
     return app.submit(slug, *form(fields, files))
 
@@ -67,13 +73,13 @@ def queued(store: Store) -> list[dict]:
 
 
 @pytest.mark.parametrize("raw", ["Team Alpha", "  team   alpha ", "TEAM ALPHA", "Team\tAlpha", "team alpha"])
-def test_spellings_of_one_team_are_one_team(raw):
+def test_spellings_of_one_team_are_one_team(raw: Any) -> None:
     shown, key, problems = teams.normalise(raw)
     assert (key, problems) == ("team alpha", [])
     assert shown == " ".join(raw.split())
 
 
-def test_composed_and_decomposed_letters_are_one_team():
+def test_composed_and_decomposed_letters_are_one_team() -> None:
     composed, decomposed = "Café Müller", unicodedata.normalize("NFD", "Café Müller")
     assert composed != decomposed
     assert teams.normalise(composed)[:2] == teams.normalise(decomposed)[:2] == ("Café Müller", "café müller")
@@ -94,13 +100,13 @@ def test_composed_and_decomposed_letters_are_one_team():
         ("team 🙂", "sub.team.chars"),
     ],
 )
-def test_a_name_that_could_be_a_path_or_markup_is_refused(raw, why):
+def test_a_name_that_could_be_a_path_or_markup_is_refused(raw: Any, why: Any) -> None:
     shown, key, problems = teams.normalise(raw)
     assert (shown, key) == ("", "")
     assert [p.key for p in problems] == [why]
 
 
-def test_the_longest_allowed_name_is_allowed():
+def test_the_longest_allowed_name_is_allowed() -> None:
     assert teams.normalise("x" * rules.TEAM_MAX_LEN)[2] == []
     assert teams.normalise("Müller-Team_2")[:2] == ("Müller-Team_2", "müller-team_2")
 
@@ -108,7 +114,7 @@ def test_the_longest_allowed_name_is_allowed():
 # -------------------------------------------------------------------------- the form reader
 
 
-def test_parts_come_back_byte_for_byte():
+def test_parts_come_back_byte_for_byte() -> None:
     binary = bytes(range(256)) + b"\r\n--not-the-boundary\r\n"
     crlf = b"index,class\r\n0,1\r\n"
     content_type, body = form(
@@ -120,7 +126,7 @@ def test_parts_come_back_byte_for_byte():
     assert parts["code"].data == binary
 
 
-def test_an_empty_file_input_is_a_part_with_an_empty_name():
+def test_an_empty_file_input_is_a_part_with_an_empty_name() -> None:
     parts = multipart.parse(*form({}, [("environment", "", b"")]))
     assert [(p.name, p.filename, p.data) for p in parts] == [("environment", "", b"")]
 
@@ -139,14 +145,14 @@ def test_an_empty_file_input_is_a_part_with_an_empty_name():
         lambda ct, body: (ct, body.replace(b"form-data; name", b"form-data; \xff name")),
     ],
 )
-def test_a_body_that_is_not_a_form_is_refused(damage):
+def test_a_body_that_is_not_a_form_is_refused(damage: Any) -> None:
     content_type, body = form({"team": "x"}, [])
     assert multipart.parse(content_type, body)
     with pytest.raises(multipart.BadRequest):
         multipart.parse(*damage(content_type, body))
 
 
-def test_more_parts_than_any_form_has_are_refused():
+def test_more_parts_than_any_form_has_are_refused() -> None:
     content_type, body = form({}, [("code", f"f{n}.py", b"x") for n in range(multipart.MAX_PARTS + 1)])
     with pytest.raises(multipart.BadRequest):
         multipart.parse(content_type, body)
@@ -163,7 +169,9 @@ def test_a_file_of_model_outputs_is_a_field_the_form_does_not_have(app: App, sto
     assert queued(store) == [] and store.totals("geomforms1") == (0, 0)
 
 
-def test_a_good_submission_is_queued_whole_and_answered_in_the_page_language(app, store, good):
+def test_a_good_submission_is_queued_whole_and_answered_in_the_page_language(
+    app: App, store: Store, good: bytes
+) -> None:
     code = b"print('hello')\n"
     response = post(
         app,
@@ -193,13 +201,15 @@ def test_a_good_submission_is_queued_whole_and_answered_in_the_page_language(app
     assert [m["key"] for m in queued(store)] == ["team alpha", "team alpha"]
 
 
-def test_the_answer_escapes_what_it_repeats(app, good):
+def test_the_answer_escapes_what_it_repeats(app: App, good: bytes) -> None:
     response = post(app, "Team Alpha", [("submission", "s.csv", good), ("code", "<img src=x>.py", b"x")])
     assert response.status == 422
     assert "<img" not in response.html and "&lt;img src=x&gt;.py" in response.html
 
 
-def test_a_file_the_evaluator_would_reject_is_refused_at_the_door_with_its_reason(app, store, ids):
+def test_a_file_the_evaluator_would_reject_is_refused_at_the_door_with_its_reason(
+    app: App, store: Store, ids: list[int]
+) -> None:
     short = csv_bytes((i, 0) for i in ids[:-3])
     response = post(app, "Team Beta", [("submission", "s.csv", short)], lang="en")
     assert response.status == 422
@@ -227,7 +237,7 @@ def test_a_file_the_evaluator_would_reject_is_refused_at_the_door_with_its_reaso
         ([("code", "a.py", b"x"), ("code", "A.py", b"y")], "A.py kommt zweimal vor."),
     ],
 )
-def test_caps_and_what_is_not_accepted(app, store, good, files, why):
+def test_caps_and_what_is_not_accepted(app: App, store: Store, good: bytes, files: Any, why: Any) -> None:
     given = (
         files
         if any(name == "submission" for name, _, _ in files) or not files
@@ -250,14 +260,17 @@ def test_caps_and_what_is_not_accepted(app, store, good, files, why):
         lambda good: ("multipart/form-data; boundary=x", b"not a form"),
     ],
 )
-def test_a_request_that_is_not_the_form_counts_against_nobody(app, store, good, request_of):
+def test_a_request_that_is_not_the_form_counts_against_nobody(
+    app: App, store: Store, good: bytes, request_of: Any
+) -> None:
     response = app.submit("geomforms1", *request_of(good))
+    assert response is not None
     assert response.status == 400 and "kein ausgefülltes Abgabeformular" in response.html
     assert queued(store) == []
     assert store.reserve("geomforms1", "a", "2026-11-17") == rules.TEAM_PER_DAY - 1
 
 
-def test_everything_that_is_wrong_is_said_at_once(app, store, ids):
+def test_everything_that_is_wrong_is_said_at_once(app: App, store: Store, ids: list[int]) -> None:
     """A file of weights among the code must not hide what is wrong with the CSV."""
     short = csv_bytes([(ids[0], "square"), *((i, 1) for i in ids[1:-3])])
     response = post(app, "Team Delta", [("submission", "s.csv", short), ("code", "weights.pt", b"x")], lang="en")
@@ -271,11 +284,14 @@ def test_everything_that_is_wrong_is_said_at_once(app, store, ids):
 
 
 @pytest.mark.parametrize("terms", [None, "", "on", "1", "2020-01-01", rules.TERMS_VERSION + " "])
-def test_without_the_consent_to_the_terms_nothing_is_read_and_nothing_counts(app, store, good, terms):
+def test_without_the_consent_to_the_terms_nothing_is_read_and_nothing_counts(
+    app: App, store: Store, good: bytes, terms: Any
+) -> None:
     """The checkbox of the form carries the wording of the terms it stands under. No consent, or
     consent to another wording: refused before the team name is even looked at."""
     fields = {"team": "Team Alpha", "lang": "en"} | ({} if terms is None else {"terms": terms})
     response = app.submit("geomforms1", *form(fields, [("submission", "s.csv", good)]))
+    assert response is not None
     assert response.status == 422
     assert f"The terms of use in the version of {rules.TERMS_VERSION} have to be accepted" in response.html
     assert "counts towards" not in response.html
@@ -283,7 +299,9 @@ def test_without_the_consent_to_the_terms_nothing_is_read_and_nothing_counts(app
     assert store.reserve("geomforms1", "team alpha", "2026-11-17") == rules.TEAM_PER_DAY - 1
 
 
-def test_the_accepted_wording_goes_into_the_record(app, store, good, tmp_path, remote):
+def test_the_accepted_wording_goes_into_the_record(
+    app: App, store: Store, good: bytes, tmp_path: Path, remote: Any
+) -> None:
     post(app, "Team Alpha", [("submission", "s.csv", good)])
     (meta,) = queued(store)
     assert meta["terms"] == rules.TERMS_VERSION
@@ -292,14 +310,16 @@ def test_the_accepted_wording_goes_into_the_record(app, store, good, tmp_path, r
     assert stored["terms"] == rules.TERMS_VERSION
 
 
-def test_an_unknown_competition_has_no_answer(app, good):
+def test_an_unknown_competition_has_no_answer(app: App, good: bytes) -> None:
     assert post(app, "a", [("submission", "s.csv", good)], slug="nothere") is None
 
 
 # ----------------------------------------------------------------------------- the quotas
 
 
-def test_ten_a_day_per_team_and_a_rejected_file_counts(app, store, good, ids, clock):
+def test_ten_a_day_per_team_and_a_rejected_file_counts(
+    app: App, store: Store, good: bytes, ids: list[int], clock: Any
+) -> None:
     broken = csv_bytes([(ids[0], "square")])
     assert post(app, "Team Alpha", [("submission", "s.csv", broken)]).status == 422
     answers = [post(app, "Team Alpha", [("submission", "s.csv", good)]) for _ in range(rules.TEAM_PER_DAY - 1)]
@@ -319,7 +339,7 @@ def test_ten_a_day_per_team_and_a_rejected_file_counts(app, store, good, ids, cl
     assert post(app, "Team Alpha", [("submission", "s.csv", good)]).status == 200
 
 
-def test_counters_of_past_days_are_not_kept(store):
+def test_counters_of_past_days_are_not_kept(store: Store) -> None:
     import sqlite3
 
     for team in ("a", "b", "c"):
@@ -331,13 +351,15 @@ def test_counters_of_past_days_are_not_kept(store):
     assert rows == [("geomforms1", "2026-11-18", "a", 1), ("other", "2026-11-17", "a", 1)]
 
 
-def test_an_invalid_team_name_counts_against_nobody(app, store, good):
+def test_an_invalid_team_name_counts_against_nobody(app: App, store: Store, good: bytes) -> None:
     assert post(app, "a/b", [("submission", "s.csv", good)]).status == 422
     assert post(app, "", [("submission", "s.csv", good)]).status == 422
     assert store.reserve("geomforms1", "a/b", "2026-11-17") == rules.TEAM_PER_DAY - 1
 
 
-def test_the_day_of_the_competition_is_full_and_that_is_not_the_teams_fault(app, store, good, monkeypatch):
+def test_the_day_of_the_competition_is_full_and_that_is_not_the_teams_fault(
+    app: App, store: Store, good: bytes, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(rules, "ALL_PER_DAY", 2)
     assert [post(app, f"Team {n}", [("submission", "s.csv", good)]).status for n in range(2)] == [200, 200]
     third = post(app, "Team 2", [("submission", "s.csv", good)], lang="en")
@@ -349,7 +371,9 @@ def test_the_day_of_the_competition_is_full_and_that_is_not_the_teams_fault(app,
 
 
 @pytest.mark.parametrize("limit", ["STORED_MAX", "BYTES_MAX"])
-def test_a_full_competition_says_so_and_takes_nothing(app, store, good, monkeypatch, limit):
+def test_a_full_competition_says_so_and_takes_nothing(
+    app: App, store: Store, good: bytes, monkeypatch: pytest.MonkeyPatch, limit: Any
+) -> None:
     """§4.10: the error state. It is not about the file, it counts against no quota, and nothing
     that is stored is touched."""
     monkeypatch.setattr(rules, limit, 1)
@@ -364,7 +388,9 @@ def test_a_full_competition_says_so_and_takes_nothing(app, store, good, monkeypa
     assert post(app, "Team Beta", [("submission", "s.csv", good)]).status == 200
 
 
-def test_the_reserve_lets_a_submission_in_flight_finish_but_is_a_ceiling(store, monkeypatch):
+def test_the_reserve_lets_a_submission_in_flight_finish_but_is_a_ceiling(
+    store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(rules, "BYTES_MAX", 1000)
     monkeypatch.setattr(rules, "BYTES_RESERVE", 1100)
     entry = {"slug": "c", "team": "t", "shown": "T", "received": "2026-11-17T10:00:00+00:00", "day": "2026-11-17"}
@@ -375,7 +401,9 @@ def test_the_reserve_lets_a_submission_in_flight_finish_but_is_a_ceiling(store, 
     assert store.totals("c") == (2, 1090)
 
 
-def test_limits_hold_when_everybody_asks_at_once(app, store, good, monkeypatch):
+def test_limits_hold_when_everybody_asks_at_once(
+    app: App, store: Store, good: bytes, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Check and count are one transaction (Playbook §3.6: a limit that is checked, awaited, then
     counted is not a limit)."""
     monkeypatch.setattr(rules, "ALL_PER_DAY", 7)
@@ -402,7 +430,7 @@ def test_limits_hold_when_everybody_asks_at_once(app, store, good, monkeypatch):
     assert statuses.count(200) == rules.TEAM_PER_DAY and statuses.count(429) == 25 - rules.TEAM_PER_DAY
 
 
-def test_the_service_never_looks_at_the_senders_address_and_writes_no_log():
+def test_the_service_never_looks_at_the_senders_address_and_writes_no_log() -> None:
     """The privacy text says the service does not store an IP address. It cannot store what it
     never reads: no module of it touches the client's address, and the request log is silent."""
     from conftest import ROOT
@@ -413,7 +441,7 @@ def test_the_service_never_looks_at_the_senders_address_and_writes_no_log():
         source = module.read_text(encoding="utf-8")
         for word in ("client_address", "X-Forwarded-For", "X-Real-IP", "REMOTE_ADDR", "getpeername"):
             assert word not in source, (module.name, word)
-    handler = web.make_handler(app=None)
+    handler = web.make_handler(app=cast(App, None))  # only looked at: no request reaches an app
     assert handler.log_message(None, "%s", "anything") is None
     assert "def log_message" in (ROOT / "service" / "web.py").read_text(encoding="utf-8")
 
@@ -421,18 +449,20 @@ def test_the_service_never_looks_at_the_senders_address_and_writes_no_log():
 # ------------------------------------------------------------------------------ the worker
 
 
-def git(repo, *args: str) -> str:
+def git(repo: Any, *args: str) -> str:
     return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True).stdout.strip()
 
 
 @pytest.fixture
-def remote(tmp_path):
+def remote(tmp_path: Path) -> Path:
     path = tmp_path / "submissions.git"
     subprocess.run(["git", "init", "--quiet", "--bare", str(path)], check=True)
     return path
 
 
-def test_the_worker_writes_one_commit_per_submission_with_the_time_of_receipt(app, store, good, tmp_path, remote):
+def test_the_worker_writes_one_commit_per_submission_with_the_time_of_receipt(
+    app: App, store: Store, good: bytes, tmp_path: Path, remote: Any
+) -> None:
     post(app, "Team Alpha", [("submission", "s.csv", good), ("code", "predict.py", b"print(1)\n")])
     post(app, "Team Beta", [("submission", "s.csv", good)])
     first, second = queued(store)
@@ -482,7 +512,9 @@ def test_the_worker_writes_one_commit_per_submission_with_the_time_of_receipt(ap
     assert len(git(remote, "log", "--format=%H", "submissions").splitlines()) == 3
 
 
-def test_a_push_that_fails_loses_nothing_and_commits_nothing_twice(app, store, good, tmp_path, remote):
+def test_a_push_that_fails_loses_nothing_and_commits_nothing_twice(
+    app: App, store: Store, good: bytes, tmp_path: Path, remote: Any
+) -> None:
     post(app, "Team Alpha", [("submission", "s.csv", good)])
     clone = tmp_path / "worker-clone"
     worker.prepare(clone, str(remote), "submissions")
@@ -504,43 +536,43 @@ def test_a_push_that_fails_loses_nothing_and_commits_nothing_twice(app, store, g
 # never writes; the worker must refuse it, write nothing because of it, and carry on.
 
 
-def rewrite(item, **changes) -> None:
+def rewrite(item: Any, **changes: Any) -> None:
     path = item / "meta.json"
     meta = json.loads(path.read_text(encoding="utf-8")) | changes
     path.write_text(json.dumps(meta), encoding="utf-8")
 
 
-def spoil_target_into_git(item, secret):
+def spoil_target_into_git(item: Any, secret: Any) -> None:
     """The case from the server side's review: the target resolves to the clone's .git."""
     rewrite(item, competition=".git/a", key="..", id="..")
     (item / "config").write_text("[core]\n\tsshCommand = touch /tmp/evil\n", encoding="utf-8")
 
 
-def spoil_link_as_file(item, secret):
+def spoil_link_as_file(item: Any, secret: Any) -> None:
     (item / "submission.csv").unlink()
     (item / "submission.csv").symlink_to(secret)
 
 
-def spoil_link_in_code(item, secret):
+def spoil_link_in_code(item: Any, secret: Any) -> None:
     (item / "code" / "predict.py").unlink()
     (item / "code" / "predict.py").symlink_to(secret)
 
 
-def spoil_code_is_a_link(item, secret):
+def spoil_code_is_a_link(item: Any, secret: Any) -> None:
     import shutil
 
     shutil.rmtree(item / "code")
     (item / "code").symlink_to(secret.parent, target_is_directory=True)
 
 
-def spoil_meta_is_a_link(item, secret):
+def spoil_meta_is_a_link(item: Any, secret: Any) -> None:
     real = item.parent.parent / "elsewhere.json"
     real.write_bytes((item / "meta.json").read_bytes())
     (item / "meta.json").unlink()
     (item / "meta.json").symlink_to(real)
 
 
-def spoil_meta_is_a_directory(item, secret):
+def spoil_meta_is_a_directory(item: Any, secret: Any) -> None:
     """A directory opens as readily as a file; only asking the descriptor tells them apart. Read
     as a file it failed with an error that was no refusal, and the whole run died on it: found
     on 2026-11-18, by a directory among the requests to erase."""
@@ -548,16 +580,16 @@ def spoil_meta_is_a_directory(item, secret):
     (item / "meta.json").mkdir()
 
 
-def spoil_listed_name(name):
-    def spoil(item, secret):
+def spoil_listed_name(name: Any) -> Callable[..., None]:
+    def spoil(item: Any, secret: Any) -> None:
         meta = json.loads((item / "meta.json").read_text(encoding="utf-8"))
         rewrite(item, files=[*meta["files"], name])
 
     return spoil
 
 
-def spoil_stray(kind):
-    def spoil(item, secret):
+def spoil_stray(kind: Any) -> Callable[..., None]:
+    def spoil(item: Any, secret: Any) -> None:
         if kind == "file":
             (item / "notes.txt").write_text("x", encoding="utf-8")
         elif kind == "directory":
@@ -568,7 +600,7 @@ def spoil_stray(kind):
     return spoil
 
 
-def spoil_too_big(item, secret):
+def spoil_too_big(item: Any, secret: Any) -> None:
     (item / "submission.csv").write_bytes(b"x" * (rules.CSV_MAX + 1))
 
 
@@ -610,7 +642,9 @@ SPOILS = {
 
 
 @pytest.mark.parametrize("name", sorted(SPOILS))
-def test_the_worker_refuses_what_a_healthy_web_process_never_writes(app, store, good, tmp_path, remote, name):
+def test_the_worker_refuses_what_a_healthy_web_process_never_writes(
+    app: App, store: Store, good: bytes, tmp_path: Path, remote: Any, name: Any
+) -> None:
     secret = tmp_path / "secrets" / "deploy_key"
     secret.parent.mkdir()
     secret.write_text("-----BEGIN OPENSSH PRIVATE KEY-----\nTOP-SECRET-0815\n", encoding="utf-8")
@@ -651,7 +685,7 @@ def test_the_worker_refuses_what_a_healthy_web_process_never_writes(app, store, 
 
 
 @pytest.fixture
-def raced(app, store, good, tmp_path, remote):
+def raced(app: App, store: Store, good: bytes, tmp_path: Path, remote: Any) -> Any:
     """One queued submission with a code file, and a place outside that holds a secret under the
     very names the submission lists -- and of the very size of the code file, so that the check of
     the sizes cannot be what saves the day (a key has a handful of possible lengths)."""
@@ -665,7 +699,7 @@ def raced(app, store, good, tmp_path, remote):
     return item, outside
 
 
-def nothing_secret_arrived(remote, outside) -> None:
+def nothing_secret_arrived(remote: Any, outside: Any) -> None:
     branch = subprocess.run(["git", "-C", str(remote), "rev-parse", "--verify", "--quiet", "refs/heads/submissions"])
     if branch.returncode == 0:  # without a branch nothing arrived at all
         found = subprocess.run(
@@ -677,11 +711,13 @@ def nothing_secret_arrived(remote, outside) -> None:
     assert (outside / "predict.py").read_text(encoding="utf-8") == "TOP-SECRET-0815\n"
 
 
-def test_code_swapped_for_a_link_after_it_was_looked_through(store, tmp_path, remote, raced, monkeypatch):
+def test_code_swapped_for_a_link_after_it_was_looked_through(
+    store: Store, tmp_path: Path, remote: Any, raced: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
     item, outside = raced
     looked = worker.lying_there
 
-    def then_swap(root):
+    def then_swap(root: Any) -> Any:
         result = looked(root)
         (item / "code").rename(item / "code-was")
         (item / "code").symlink_to(outside, target_is_directory=True)
@@ -695,11 +731,13 @@ def test_code_swapped_for_a_link_after_it_was_looked_through(store, tmp_path, re
     assert stored == "print(12345678)"
 
 
-def test_code_swapped_for_a_link_before_it_is_opened(store, tmp_path, remote, raced, monkeypatch):
+def test_code_swapped_for_a_link_before_it_is_opened(
+    store: Store, tmp_path: Path, remote: Any, raced: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
     item, outside = raced
     opened = worker.open_directory
 
-    def swap_first(name, dir_fd=None):
+    def swap_first(name: Any, dir_fd: Any = None) -> Any:
         if name == "code":
             (item / "code").rename(item / "code-was")
             (item / "code").symlink_to(outside, target_is_directory=True)
@@ -711,11 +749,13 @@ def test_code_swapped_for_a_link_before_it_is_opened(store, tmp_path, remote, ra
     nothing_secret_arrived(remote, outside)
 
 
-def test_the_submission_itself_swapped_for_a_link_after_it_was_opened(store, tmp_path, remote, raced, monkeypatch):
+def test_the_submission_itself_swapped_for_a_link_after_it_was_opened(
+    store: Store, tmp_path: Path, remote: Any, raced: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
     item, outside = raced
     reading = worker.read_open_item
 
-    def swap_first(sid, root):
+    def swap_first(sid: Any, root: Any) -> Any:
         item.rename(item.parent.parent / "moved-away")
         item.symlink_to(outside, target_is_directory=True)
         return reading(sid, root)
@@ -730,7 +770,7 @@ def test_the_submission_itself_swapped_for_a_link_after_it_was_opened(store, tmp
     assert (store.queue / f".refused-{item.name}").is_symlink()
 
 
-def test_a_queue_that_is_a_link_is_not_read(store, tmp_path, remote, raced):
+def test_a_queue_that_is_a_link_is_not_read(store: Store, tmp_path: Path, remote: Any, raced: Any) -> None:
     item, outside = raced
     fake = tmp_path / "fake-queue"
     fake.mkdir()
@@ -742,7 +782,9 @@ def test_a_queue_that_is_a_link_is_not_read(store, tmp_path, remote, raced):
     assert not (tmp_path / "worker-clone").exists() and real.is_dir()
 
 
-def test_a_directory_that_is_no_submission_is_refused_too(app, store, good, tmp_path, remote):
+def test_a_directory_that_is_no_submission_is_refused_too(
+    app: App, store: Store, good: bytes, tmp_path: Path, remote: Any
+) -> None:
     post(app, "Team Alpha", [("submission", "s.csv", good)])
     (healthy,) = store.queue.iterdir()
     (store.queue / "not-an-id").mkdir()
@@ -753,7 +795,9 @@ def test_a_directory_that_is_no_submission_is_refused_too(app, store, good, tmp_
     assert list((tmp_path / "elsewhere").iterdir()) == []
 
 
-def test_a_link_checked_out_from_the_repository_does_not_lead_the_writing_away(app, store, good, tmp_path, remote):
+def test_a_link_checked_out_from_the_repository_does_not_lead_the_writing_away(
+    app: App, store: Store, good: bytes, tmp_path: Path, remote: Any
+) -> None:
     """Whoever can push to the branch could plant a link where the next submission will be
     written. The worker walks the path part by part and refuses a part that is a link."""
     elsewhere = tmp_path / "elsewhere"
@@ -772,7 +816,9 @@ def test_a_link_checked_out_from_the_repository_does_not_lead_the_writing_away(a
     assert len(worker.refused(store.queue)) == 1 and list(elsewhere.iterdir()) == []
 
 
-def test_what_the_worker_stores_is_the_checked_record_not_the_file_it_was_given(app, store, good, tmp_path, remote):
+def test_what_the_worker_stores_is_the_checked_record_not_the_file_it_was_given(
+    app: App, store: Store, good: bytes, tmp_path: Path, remote: Any
+) -> None:
     post(app, "Team Alpha", [("submission", "s.csv", good)])
     (item,) = store.queue.iterdir()
     rewrite(item, smuggled="TOP-SECRET-0815", received="2026-11-17T11:00:01+01:00")
@@ -786,7 +832,9 @@ def test_what_the_worker_stores_is_the_checked_record_not_the_file_it_was_given(
 # ------------------------------------------------- nothing of a submission in the journal
 
 
-def test_a_failed_push_is_reported_without_the_teams_name(app, store, good, tmp_path, capsys):
+def test_a_failed_push_is_reported_without_the_teams_name(
+    app: App, store: Store, good: bytes, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     post(app, "Team Geheimname", [("submission", "s.csv", good)])
     (item,) = store.queue.iterdir()
     status = worker.main(
@@ -799,8 +847,8 @@ def test_a_failed_push_is_reported_without_the_teams_name(app, store, good, tmp_
 
 
 def test_the_worker_says_how_many_it_set_aside_and_fails_so_that_somebody_looks(
-    app, store, good, tmp_path, remote, capsys
-):
+    app: App, store: Store, good: bytes, tmp_path: Path, remote: Any, capsys: pytest.CaptureFixture[str]
+) -> None:
     post(app, "Team Alpha", [("submission", "s.csv", good)])
     post(app, "Team Geheimname", [("submission", "s.csv", good)])
     first, second = sorted(store.queue.iterdir())
@@ -813,7 +861,9 @@ def test_the_worker_says_how_many_it_set_aside_and_fails_so_that_somebody_looks(
     assert worker.main(arguments) == 1  # and it keeps failing until somebody has looked
 
 
-def test_an_error_in_the_web_process_is_named_by_its_kind_only(store, staging_site, good, capfd):
+def test_an_error_in_the_web_process_is_named_by_its_kind_only(
+    store: Store, staging_site: Site, good: bytes, capfd: pytest.CaptureFixture[str]
+) -> None:
     """A parser likes to quote the value it failed on. Whatever is printed stays in the journal for
     months, so what is printed is the kind of the error and not a word of it."""
     import threading
@@ -823,7 +873,7 @@ def test_an_error_in_the_web_process_is_named_by_its_kind_only(store, staging_si
     from service import web
 
     class Broken(App):
-        def submit(self, slug, content_type, body):
+        def submit(self, slug: Any, content_type: Any, body: Any) -> None:
             raise ValueError("could not convert 'Team Geheimname' from the submitted file")
 
     server = web.serve(Broken(store, staging_site), "127.0.0.1", 0)
@@ -842,10 +892,10 @@ def test_an_error_in_the_web_process_is_named_by_its_kind_only(store, staging_si
     assert printed.err == "service.web: ValueError while answering a submission\n" and printed.out == ""
 
 
-def test_the_server_reports_a_broken_handler_without_traceback_or_address(capsys):
+def test_the_server_reports_a_broken_handler_without_traceback_or_address(capsys: pytest.CaptureFixture[str]) -> None:
     from service import web
 
-    server = web.QuietServer(("127.0.0.1", 0), web.make_handler(app=None))
+    server = web.QuietServer(("127.0.0.1", 0), web.make_handler(app=cast(App, None)))  # as above
     try:
         try:
             raise KeyError("Team Geheimname")
@@ -905,7 +955,7 @@ def test_a_thread_that_cannot_start_gives_its_place_back(app: App, monkeypatch: 
     class Small(web.QuietServer):
         at_once = 1
 
-    def refuse(self) -> None:
+    def refuse(self: Any) -> None:
         raise RuntimeError("can't start new thread")
 
     server = Small(("127.0.0.1", 0), web.make_handler(app))
@@ -942,31 +992,31 @@ def dropped_ids(rows: list[dict]) -> list[str]:
     return [r["id"] for r in moderation.to_drop(rows)]
 
 
-def test_a_team_keeps_its_four_best_and_its_newest():
+def test_a_team_keeps_its_four_best_and_its_newest() -> None:
     rows = [row("A", n, acc) for n, acc in enumerate([0.9, 0.5, 0.8, 0.7, 0.6, 0.95, 0.1])]
     # best four: 0.95 (5), 0.9 (0), 0.8 (2), 0.7 (3); newest: 6 -> five stay, 1 and 4 go.
     assert dropped_ids(rows) == ["20261111", "20261114"]
 
 
-def test_four_stay_when_the_newest_is_among_the_best():
+def test_four_stay_when_the_newest_is_among_the_best() -> None:
     rows = [row("A", n, acc) for n, acc in enumerate([0.9, 0.5, 0.8, 0.7, 0.6, 0.95])]
     assert dropped_ids(rows) == ["20261111", "20261114"]
     assert len(rows) - len(dropped_ids(rows)) == rules.KEEP_BEST
 
 
-def test_rejected_ones_go_first_except_the_newest():
+def test_rejected_ones_go_first_except_the_newest() -> None:
     rows = [row("A", 0, None), row("A", 1, 0.5), row("A", 2, None)]
     assert dropped_ids(rows) == ["20261110"]
 
 
-def test_ties_are_broken_by_f1_and_then_by_the_earlier_one():
+def test_ties_are_broken_by_f1_and_then_by_the_earlier_one() -> None:
     rows = [row("A", 0, 0.9, 0.80), row("A", 1, 0.9, 0.85), row("A", 2, 0.9, 0.85), row("A", 3, 0.9, 0.90)]
     rows += [row("A", 4, 0.9, 0.80), row("A", 5, 0.1)]
     # rank: 3, 1, 2, 0, then 4 (same scores as 0, later) -> 4 goes; 5 is the newest and stays.
     assert dropped_ids(rows) == ["20261114"]
 
 
-def test_the_rule_is_per_team_and_a_small_team_loses_nothing():
+def test_the_rule_is_per_team_and_a_small_team_loses_nothing() -> None:
     rows = [row("A", n, 0.5) for n in range(7)] + [row("B", n, 0.1) for n in range(rules.KEEP_PER_TEAM)]
     assert {r["key"] for r in moderation.to_drop(rows)} == {"a"}
     assert moderation.to_drop([row("B", n, 0.1) for n in range(rules.KEEP_BEST)]) == []
@@ -975,11 +1025,11 @@ def test_the_rule_is_per_team_and_a_small_team_loses_nothing():
 # ------------------------------------------- two users write the ledger: the mode of its file
 
 
-def mode_of(path) -> int:
+def mode_of(path: Any) -> int:
     return stat.S_IMODE(path.stat().st_mode)
 
 
-def test_the_ledger_is_writable_for_the_group_whatever_the_umask(tmp_path):
+def test_the_ledger_is_writable_for_the_group_whatever_the_umask(tmp_path: Path) -> None:
     """The worker takes rows off the ledger and is another user of the same group. SQLite creates
     the file under the umask; under the service's 0007 that was 0640, and the worker could read
     it and not write it (found in the server repository's VM, 2026-11-18)."""
@@ -995,13 +1045,14 @@ def test_the_ledger_is_writable_for_the_group_whatever_the_umask(tmp_path):
     assert mode_of(Store(made.dir).db) == 0o660
 
 
-def test_another_process_does_not_open_a_ledger_it_cannot_write(tmp_path):
+def test_another_process_does_not_open_a_ledger_it_cannot_write(tmp_path: Path) -> None:
     """Opening a WAL database creates files next to it. Done without the right to write the
     database, that left -wal and -shm behind as the worker's own, and the web process was locked
     out of its own database: every submission failed after that."""
     made = Store(tmp_path / "state")
     for sid in ("20261117T100000Z-aaaaaa", "20261117T100001Z-bbbbbb"):
-        row = {"sid": sid, "slug": "geomforms1", "team": "ada", "shown": "Ada", "day": "2026-11-17", "size": 10}
+        row: dict[str, Any] = {"sid": sid, "slug": "geomforms1", "team": "ada", "shown": "Ada"}
+        row |= {"day": "2026-11-17", "size": 10}
         assert made.accept(received="2026-11-17T10:00:00+00:00", **row) is None
     lying = sorted(p.name for p in made.dir.iterdir())
 
@@ -1027,7 +1078,7 @@ def test_another_process_does_not_open_a_ledger_it_cannot_write(tmp_path):
     assert all(mode_of(p) == 0o660 for p in made.dir.iterdir() if p.name.startswith("state.sqlite"))
 
 
-def test_a_request_to_erase_is_readable_for_the_group_whatever_the_umask(tmp_path):
+def test_a_request_to_erase_is_readable_for_the_group_whatever_the_umask(tmp_path: Path) -> None:
     old = os.umask(0o077)
     try:
         assert erasure.ask(tmp_path, "geomforms1", "ada", None)

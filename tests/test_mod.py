@@ -20,7 +20,9 @@ import threading
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import app_files
 import dev
@@ -46,7 +48,9 @@ HOSTILE = (
 
 
 @pytest.fixture
-def stack(tmp_path, staging_site, truth_file, small_data, monkeypatch):
+def stack(
+    tmp_path: Path, staging_site: Site, truth_file: Path, small_data: Path, monkeypatch: pytest.MonkeyPatch
+) -> Any:
     for who in ("AUTHOR", "COMMITTER"):
         monkeypatch.setenv(f"GIT_{who}_NAME", "Moderation")
         monkeypatch.setenv(f"GIT_{who}_EMAIL", "moderation@example.invalid")
@@ -58,7 +62,7 @@ def stack(tmp_path, staging_site, truth_file, small_data, monkeypatch):
     return stack
 
 
-def submit(stack, team: str, data: bytes, code: tuple[tuple[str, bytes], ...] = ()) -> None:
+def submit(stack: Any, team: str, data: bytes, code: tuple[tuple[str, bytes], ...] = ()) -> None:
     """One accepted submission, pushed by the worker."""
     files = [("submission", "s.csv", data), *(("code", name, content) for name, content in code)]
     content_type, body = form({"team": team, "terms": rules.TERMS_VERSION}, files)
@@ -69,13 +73,13 @@ def submit(stack, team: str, data: bytes, code: tuple[tuple[str, bytes], ...] = 
 
 
 class Served:
-    def __init__(self, server):
+    def __init__(self, server: Any) -> None:
         self.server = server
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.port = server.server_address[1]
         self.url = f"http://127.0.0.1:{self.port}"
 
-    def ask(self, path: str, fields: dict | None = None, headers: dict | None = None):
+    def ask(self, path: str, fields: dict | None = None, headers: dict | None = None) -> Any:
         """GET, or with *fields* the POST a form sends. (status, headers, text)."""
         data = urllib.parse.urlencode(fields).encode("ascii") if fields is not None else None
         request = urllib.request.Request(self.url + path, data=data, headers=headers or {})
@@ -88,16 +92,16 @@ class Served:
     def token(self) -> str:
         return first(r'<input type="hidden" name="token" value="([^"]*)">', self.ask(HERE)[2])
 
-    def press(self, action: str, **more: str):
+    def press(self, action: str, **more: str) -> Any:
         return self.ask(HERE, {"token": self.token(), "action": action, **more})
 
 
 @pytest.fixture
-def serving():
+def serving() -> Iterator[Any]:
     """Start servers and stop them afterwards."""
     started = []
 
-    def start(server) -> Served:
+    def start(server: Any) -> Served:
         started.append(server)
         return Served(server)
 
@@ -108,10 +112,10 @@ def serving():
 
 
 @pytest.fixture
-def on_the_server(stack, serving):
+def on_the_server(stack: Any, serving: Any) -> Any:
     """The page as the role runs it: over the worker's clone, without a desk."""
 
-    def start(**more) -> Served:
+    def start(**more: Any) -> Served:
         page = mod.Mod(stack.base / "worker-clone", stack.site, **more)
         return serving(mod.serve(page, 0))
 
@@ -119,7 +123,7 @@ def on_the_server(stack, serving):
 
 
 @pytest.fixture
-def at_home(stack, serving) -> Served:
+def at_home(stack: Any, serving: Any) -> Served:
     """The page as tools/dev.py serves it: one address with the site, the form and the desk."""
     return serving(stack.server(0))
 
@@ -136,7 +140,9 @@ def rows_of(page: str) -> list[list[str]]:
 # ------------------------------------------------------------------------- on the server
 
 
-def test_the_list_shows_what_arrived_before_anybody_scored_it(stack, labels, on_the_server):
+def test_the_list_shows_what_arrived_before_anybody_scored_it(
+    stack: Any, labels: dict[int, int], on_the_server: Any
+) -> None:
     submit(stack, "Ada Lovelace", predictions(labels, 10), (("predict.py", b"print('ada')\n"), ("net.py", b"x = 1\n")))
     bobs = predictions(labels, 40)
     submit(stack, "Bob", bobs)
@@ -159,7 +165,7 @@ def test_the_list_shows_what_arrived_before_anybody_scored_it(stack, labels, on_
     assert "form-action 'none'" in headers["Content-Security-Policy"]
 
 
-def test_a_strangers_code_is_text_and_nothing_else(stack, labels, on_the_server):
+def test_a_strangers_code_is_text_and_nothing_else(stack: Any, labels: dict[int, int], on_the_server: Any) -> None:
     submit(stack, "Mallory", predictions(labels, 5), (("evil.py", HOSTILE),))
     served = on_the_server()
     link = first(r'href="(/[^"]*\?id=[^"]*)"', served.ask(HERE)[2])
@@ -187,20 +193,20 @@ def test_a_strangers_code_is_text_and_nothing_else(stack, labels, on_the_server)
     assert headers["X-Robots-Tag"] == "noindex, nofollow" and headers["Cache-Control"] == "no-store"
 
 
-def test_bytes_that_are_no_text_do_not_break_the_page():
+def test_bytes_that_are_no_text_do_not_break_the_page() -> None:
     text, marked, clean = mod.shown(b"a\xff\x00b\x1b[31m\r\n\tc\xef\xbb\xbf")
     assert (text, marked, clean) == ("a\ufffd⟦U+0000⟧b⟦U+001B⟧[31m\r\n\tc⟦U+FEFF⟧", 3, False)
     assert mod.shown("größer <\u2028>".encode()) == ("größer &lt;⟦U+2028⟧&gt;", 1, True)
 
 
-def spoil(clone, truth_file):
+def spoil(clone: Any, truth_file: Path) -> Any:
     """Put into a clone's working tree what the service never writes. Returns the places."""
     base = clone / SLUG / "submissions"
     team = next(p for p in sorted(base.iterdir()) if p.is_dir())
     honest = next(iter(sorted(team.iterdir())))
     meta = json.loads((honest / "meta.json").read_text(encoding="utf-8"))
 
-    def copy_of(sid: str, key: str = team.name, **changed) -> dict:
+    def copy_of(sid: str, key: str = team.name, **changed: Any) -> dict:
         target = base / key / sid
         target.mkdir(parents=True)
         (target / "submission.csv").write_bytes((honest / "submission.csv").read_bytes())
@@ -209,7 +215,7 @@ def spoil(clone, truth_file):
         (target / "meta.json").write_text(json.dumps(record), encoding="utf-8")
         return record
 
-    def rewrite(sid: str, **changed) -> None:
+    def rewrite(sid: str, **changed: Any) -> None:
         path = base / team.name / sid / "meta.json"
         path.write_text(json.dumps({**json.loads(path.read_text(encoding="utf-8")), **changed}), encoding="utf-8")
 
@@ -250,7 +256,9 @@ def spoil(clone, truth_file):
     ]
 
 
-def test_what_the_service_did_not_write_is_listed_and_never_shown(stack, labels, truth_file, on_the_server):
+def test_what_the_service_did_not_write_is_listed_and_never_shown(
+    stack: Any, labels: dict[int, int], truth_file: Path, on_the_server: Any
+) -> None:
     """The clone is another repository's content. A link in it must not put a file of this
     machine on the page -- at the owner's, the hidden labels."""
     submit(stack, "Ada", predictions(labels, 10), (("predict.py", b"print(1)\n"),))
@@ -278,7 +286,9 @@ def test_what_the_service_did_not_write_is_listed_and_never_shown(stack, labels,
     assert all(needle not in answer for answer in answers)
 
 
-def test_a_table_that_was_delivered_shows_its_numbers_and_still_no_button(stack, labels, on_the_server, tmp_path):
+def test_a_table_that_was_delivered_shows_its_numbers_and_still_no_button(
+    stack: Any, labels: dict[int, int], on_the_server: Any, tmp_path: Path
+) -> None:
     submit(stack, "Ada", predictions(labels, 10))
     submit(stack, "Bob", predictions(labels, 40))
     # Scored at the owner's, and the table brought to the server with the service's files.
@@ -300,7 +310,7 @@ def test_a_table_that_was_delivered_shows_its_numbers_and_still_no_button(stack,
     assert "0 davon in der Punktetabelle" in on_the_server(scores={SLUG: broken}).ask(HERE)[2]
 
 
-def test_without_a_desk_nothing_can_be_changed(stack, labels, on_the_server):
+def test_without_a_desk_nothing_can_be_changed(stack: Any, labels: dict[int, int], on_the_server: Any) -> None:
     submit(stack, "Ada", predictions(labels, 10))
     served = on_the_server()
     before = git(stack.remote, "rev-parse", "submissions")
@@ -313,7 +323,7 @@ def test_without_a_desk_nothing_can_be_changed(stack, labels, on_the_server):
     assert git(stack.remote, "rev-parse", "submissions") == before and not stack.scores(SLUG).exists()
 
 
-def test_addresses_that_are_not_the_pages(stack, labels, on_the_server):
+def test_addresses_that_are_not_the_pages(stack: Any, labels: dict[int, int], on_the_server: Any) -> None:
     submit(stack, "Ada", predictions(labels, 10))
     served = on_the_server()
     for path in ("/nothere/mod/", f"{HERE}?id=../../etc", f"{HERE}?id=20261117T100100Z-abcdef&x=1", f"{HERE}?x"):
@@ -335,7 +345,7 @@ def test_addresses_that_are_not_the_pages(stack, labels, on_the_server):
 # ---------------------------------------------------------------- where it listens, and what ships
 
 
-def test_the_page_listens_on_this_machine_only(stack, tmp_path, on_the_server):
+def test_the_page_listens_on_this_machine_only(stack: Any, tmp_path: Path, on_the_server: Any) -> None:
     assert on_the_server().server.server_address[0] == "127.0.0.1"
     assert "host" not in inspect.signature(mod.serve).parameters
     for extra in (["--host", "0.0.0.0"], ["--bind", "0.0.0.0"], ["0.0.0.0"]):
@@ -387,7 +397,9 @@ def test_behind_a_socket_file_a_full_house_makes_the_next_ones_wait(tmp_path: Pa
             server.server_close()
 
 
-def test_behind_a_socket_file_only_its_group_gets_in(stack, labels, tmp_path, serving):
+def test_behind_a_socket_file_only_its_group_gets_in(
+    stack: Any, labels: dict[int, int], tmp_path: Path, serving: Any
+) -> None:
     """For the server: who may ask is then the file's mode, and the web process is not in it."""
     submit(stack, "Ada", predictions(labels, 10))
     path = tmp_path / "m.sock"
@@ -435,7 +447,9 @@ print(json.dumps({
 """
 
 
-def test_the_server_gets_the_page_and_neither_the_desk_nor_a_label(stack, labels, tmp_path):
+def test_the_server_gets_the_page_and_neither_the_desk_nor_a_label(
+    stack: Any, labels: dict[int, int], tmp_path: Path
+) -> None:
     submit(stack, "Ada", predictions(labels, 10))
     listed = app_files.files()
     assert "service/mod.py" in listed
@@ -460,7 +474,7 @@ def test_the_server_gets_the_page_and_neither_the_desk_nor_a_label(stack, labels
     assert not any("/mod/" in (stack.dist / rel).read_text(encoding="utf-8") for rel in built if rel.endswith(".html"))
 
 
-def test_the_score_table_ships_only_behind_its_switch(tmp_path, monkeypatch):
+def test_the_score_table_ships_only_behind_its_switch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The page on the server can show the numbers of a table that was delivered. The table names
     every scored submission with team, time and size, and /srv on the server is backed up, while
     the privacy text says none of that reaches a backup. So it ships only when site.env says so,
@@ -470,7 +484,7 @@ def test_the_score_table_ships_only_behind_its_switch(tmp_path, monkeypatch):
     promise = " ".join((ROOT / "texte" / "datenschutz-abgabe-an.html").read_text(encoding="utf-8").split())
     assert "In eine Sicherung kommt davon nichts." in promise
 
-    def env(**values: str):
+    def env(**values: str) -> Path:
         path = tmp_path / "site.env"
         path.write_text("".join(f"{key}={value}\n" for key, value in values.items()), encoding="utf-8")
         return path
@@ -497,7 +511,7 @@ def test_the_score_table_ships_only_behind_its_switch(tmp_path, monkeypatch):
         table.unlink()
 
 
-def test_the_privacy_text_says_where_the_files_lie():
+def test_the_privacy_text_says_where_the_files_lie() -> None:
     """The worker's clone keeps every submission on the server, and the moderation page reads
     there. The text said the files lie on the server only until they are passed on."""
     text = " ".join((ROOT / "texte" / "datenschutz-abgabe-an.html").read_text(encoding="utf-8").split())
@@ -510,7 +524,9 @@ def test_the_privacy_text_says_where_the_files_lie():
 # ----------------------------------------------------------------------------- at the owner's
 
 
-def test_the_stack_serves_the_page_where_it_will_be_and_every_header_once(stack, labels, at_home):
+def test_the_stack_serves_the_page_where_it_will_be_and_every_header_once(
+    stack: Any, labels: dict[int, int], at_home: Any
+) -> None:
     submit(stack, "Ada", predictions(labels, 10))
     status, headers, page = at_home.ask(HERE)
     assert status == 200 and "Holen und auswerten" in page and "Im Klon liegt keine Abgabe." in page
@@ -525,7 +541,7 @@ def test_the_stack_serves_the_page_where_it_will_be_and_every_header_once(stack,
     assert at_home.ask("/assets/style.css")[0] == 200
 
 
-def test_scoring_is_a_button_and_only_this_pages_own(stack, labels, at_home):
+def test_scoring_is_a_button_and_only_this_pages_own(stack: Any, labels: dict[int, int], at_home: Any) -> None:
     submit(stack, "Ada", predictions(labels, 10), (("predict.py", b"print('ada')\n"),))
     submit(stack, "Bob", predictions(labels, 40))
     table = stack.scores(SLUG)
@@ -590,7 +606,9 @@ def test_scoring_is_a_button_and_only_this_pages_own(stack, labels, at_home):
     assert needle not in page and needle not in one
 
 
-def test_discarding_needs_the_box_and_exactly_the_list_that_was_shown(stack, labels, at_home):
+def test_discarding_needs_the_box_and_exactly_the_list_that_was_shown(
+    stack: Any, labels: dict[int, int], at_home: Any
+) -> None:
     for wrong in (60, 10, 50, 20, 40, 30, 70):
         submit(stack, "Ada", predictions(labels, wrong))
 
@@ -652,7 +670,9 @@ def test_discarding_needs_the_box_and_exactly_the_list_that_was_shown(stack, lab
     assert "Nach der Regel ist nichts zu verwerfen" in at_home.ask(f"{HERE}?step=discard")[2]
 
 
-def test_a_clone_with_something_strange_in_it_is_not_scored(stack, labels, truth_file, at_home, capfd):
+def test_a_clone_with_something_strange_in_it_is_not_scored(
+    stack: Any, labels: dict[int, int], truth_file: Path, at_home: Any, capfd: pytest.CaptureFixture[str]
+) -> None:
     """Scoring reads by path. A link where a table should be would score the labels themselves,
     as somebody's perfect submission."""
     submit(stack, "Ada", predictions(labels, 10))
@@ -672,11 +692,13 @@ def test_a_clone_with_something_strange_in_it_is_not_scored(stack, labels, truth
     assert truth_file.read_text(encoding="utf-8").strip() not in page + said
 
 
-def test_a_desk_that_fails_is_reported_by_its_kind(stack, staging_site, serving, capfd):
+def test_a_desk_that_fails_is_reported_by_its_kind(
+    stack: Any, staging_site: Site, serving: Any, capfd: pytest.CaptureFixture[str]
+) -> None:
     """What the processes print lies in a journal for months; what a message quotes may be a file."""
 
     class Broken(moderation.Desk):
-        def evaluate(self, slug):
+        def evaluate(self, slug: Any) -> Any:
             raise RuntimeError("0,dreieck 1,quadrat from the label file")
 
     page = mod.Mod(stack.base / "nothing-here", staging_site, desk=Broken(stack.base / "nothing-here"))
@@ -687,7 +709,7 @@ def test_a_desk_that_fails_is_reported_by_its_kind(stack, staging_site, serving,
     assert capfd.readouterr().err.strip() == "service.mod: RuntimeError while evaluate"
 
 
-def test_the_owners_start_serves_the_stylesheet_itself(stack, labels, serving):
+def test_the_owners_start_serves_the_stylesheet_itself(stack: Any, labels: dict[int, int], serving: Any) -> None:
     """tools/moderate.py --serve has no built site beside it."""
     submit(stack, "Ada", predictions(labels, 10))
     clone = stack.base / "own-clone"
@@ -711,12 +733,12 @@ def test_the_owners_start_serves_the_stylesheet_itself(stack, labels, serving):
 SECRET = b"MATRIKEL-4711 steht hier und soll weg\n"
 
 
-def tree_of(repo, team: str, rev: str = "submissions") -> str:
+def tree_of(repo: Any, team: str, rev: str = "submissions") -> str:
     """Every file of a team at a revision, with the names of its contents."""
     return git(repo, "ls-tree", "-r", rev, "--", f"{SLUG}/submissions/{team}")
 
 
-def history(repo, rev: str = "submissions") -> list[tuple[str, str, str]]:
+def history(repo: Any, rev: str = "submissions") -> list[tuple[str, str, str]]:
     """(subject, author date, committer date) of every commit, oldest first."""
     lines = git(repo, "log", "--reverse", "--format=%s%x09%aI%x09%cI", rev).splitlines()
     found = []
@@ -726,12 +748,12 @@ def history(repo, rev: str = "submissions") -> list[tuple[str, str, str]]:
     return found
 
 
-def knows(repo, name: str) -> bool:
+def knows(repo: Any, name: str) -> bool:
     """Whether the repository still has this object."""
     return subprocess.run(["git", "-C", str(repo), "cat-file", "-e", name], capture_output=True).returncode == 0
 
 
-def three_teams(stack, labels) -> dict[str, str]:
+def three_teams(stack: Any, labels: dict[int, int]) -> dict[str, str]:
     """Ada, then Bob with a file nobody else has, then Cyd. Returns the id of each."""
     submit(stack, "Ada", predictions(labels, 10), (("net.py", b"x = 1\n"),))
     submit(stack, "Bob", predictions(labels, 40), (("geheim.py", SECRET),))
@@ -740,7 +762,7 @@ def three_teams(stack, labels) -> dict[str, str]:
     return {path.split("/")[2]: path.split("/")[3] for path in listed if path.count("/") == 3 and "/code" not in path}
 
 
-def erase_form(at_home, sid: str) -> tuple[str, dict]:
+def erase_form(at_home: Any, sid: str) -> tuple[str, dict]:
     """The page that asks, and the fields its form would send (without the box)."""
     status, _, page = at_home.ask(f"{HERE}?step=erase&id={sid}")
     assert status == 200, page
@@ -748,7 +770,9 @@ def erase_form(at_home, sid: str) -> tuple[str, dict]:
     return page, fields
 
 
-def test_the_bin_takes_one_submission_out_of_the_history_and_nothing_else(stack, labels, at_home):
+def test_the_bin_takes_one_submission_out_of_the_history_and_nothing_else(
+    stack: Any, labels: dict[int, int], at_home: Any
+) -> None:
     ids = three_teams(stack, labels)
     assert "Ausgewertet: 3 Abgabe(n)" in at_home.press("evaluate")[2]
     clone = stack.base / "moderation-clone"
@@ -811,7 +835,9 @@ def test_the_bin_takes_one_submission_out_of_the_history_and_nothing_else(stack,
     )
 
 
-def test_the_worker_follows_and_does_not_bring_the_erased_submission_back(stack, labels, at_home):
+def test_the_worker_follows_and_does_not_bring_the_erased_submission_back(
+    stack: Any, labels: dict[int, int], at_home: Any
+) -> None:
     """The worker's clone still has the old history. A plain rebase onto the new one would find
     Bob's commit missing there and put it back, and the next push would undo the erasing."""
     ids = three_teams(stack, labels)
@@ -836,7 +862,9 @@ def test_the_worker_follows_and_does_not_bring_the_erased_submission_back(stack,
     assert git(stack.remote, "rev-list", "submissions", "--", f"{SLUG}/submissions/bob") == ""
 
 
-def test_a_submission_queued_while_the_history_was_rewritten_still_lands(stack, labels, at_home):
+def test_a_submission_queued_while_the_history_was_rewritten_still_lands(
+    stack: Any, labels: dict[int, int], at_home: Any
+) -> None:
     """The other order: the worker has not looked since the erasing, and something is queued."""
     ids = three_teams(stack, labels)
     at_home.press("evaluate")
@@ -849,7 +877,9 @@ def test_a_submission_queued_while_the_history_was_rewritten_still_lands(stack, 
     assert git(worker_clone, "rev-list", "--all", "--", f"{SLUG}/submissions/bob") == ""
 
 
-def test_erasing_needs_the_box_and_the_submission_that_was_shown(stack, labels, at_home):
+def test_erasing_needs_the_box_and_the_submission_that_was_shown(
+    stack: Any, labels: dict[int, int], at_home: Any
+) -> None:
     ids = three_teams(stack, labels)
     at_home.press("evaluate")
     head = git(stack.remote, "rev-parse", "submissions")
@@ -870,7 +900,7 @@ def test_erasing_needs_the_box_and_the_submission_that_was_shown(stack, labels, 
     assert at_home.ask(f"{HERE}?step=erase&id=20260101T000000Z-abcdef")[0] == 404
 
 
-def test_on_the_server_there_is_no_bin(stack, labels, on_the_server):
+def test_on_the_server_there_is_no_bin(stack: Any, labels: dict[int, int], on_the_server: Any) -> None:
     ids = three_teams(stack, labels)
     served = on_the_server()
     page = served.ask(HERE)[2]
@@ -881,7 +911,9 @@ def test_on_the_server_there_is_no_bin(stack, labels, on_the_server):
     assert served.ask(HERE, {"action": "erase", "id": ids["bob"], "key": "bob", "confirm": "1"})[0] == 405
 
 
-def test_erasing_refuses_a_clone_that_is_not_where_the_repository_is(stack, labels, at_home, tmp_path):
+def test_erasing_refuses_a_clone_that_is_not_where_the_repository_is(
+    stack: Any, labels: dict[int, int], at_home: Any, tmp_path: Path
+) -> None:
     """The function itself, without the page: it does not rewrite what it has not pulled, it
     leaves the clone as it was when the push fails, and it says when there is nothing to erase."""
     ids = three_teams(stack, labels)
@@ -911,7 +943,9 @@ def test_erasing_refuses_a_clone_that_is_not_where_the_repository_is(stack, labe
     assert git(stack.remote, "rev-list", "submissions", "--", f"{SLUG}/submissions/bob") != ""
 
 
-def test_a_discarding_commit_survives_the_erasing_of_another_team(stack, labels, at_home):
+def test_a_discarding_commit_survives_the_erasing_of_another_team(
+    stack: Any, labels: dict[int, int], at_home: Any
+) -> None:
     """Discarding is a commit of its own. Erasing somebody else rewrites it and keeps it, and the
     page says how much of a team is left in the history only."""
     for wrong in (60, 10, 50, 20, 40, 30, 70):
@@ -943,11 +977,13 @@ def test_a_discarding_commit_survives_the_erasing_of_another_team(stack, labels,
 OWN = {"Host": "compete.example", "Sec-Fetch-Site": "same-origin"}
 
 
-def waiting(stack) -> list[dict]:
+def waiting(stack: Any) -> list[dict]:
     return [json.loads(p.read_text(encoding="utf-8")) for p in sorted(stack.requests.glob("*.json"))]
 
 
-def test_on_the_server_the_bin_asks_and_the_worker_erases(stack, labels, on_the_server):
+def test_on_the_server_the_bin_asks_and_the_worker_erases(
+    stack: Any, labels: dict[int, int], on_the_server: Any
+) -> None:
     ids = three_teams(stack, labels)
     served = on_the_server(requests=stack.requests)
     secret = git(stack.remote, "rev-parse", f"submissions:{SLUG}/submissions/bob/{ids['bob']}/code/geheim.py")
@@ -1008,7 +1044,9 @@ def test_on_the_server_the_bin_asks_and_the_worker_erases(stack, labels, on_the_
     assert stack.work() == [] and list(stack.requests.iterdir()) == []
 
 
-def test_the_owners_clone_follows_what_the_server_erased(stack, labels, at_home, on_the_server):
+def test_the_owners_clone_follows_what_the_server_erased(
+    stack: Any, labels: dict[int, int], at_home: Any, on_the_server: Any
+) -> None:
     """The owner's clone has the old history. Pulling must not fail on that, and must not keep it."""
     ids = three_teams(stack, labels)
     assert "Ausgewertet: 3 Abgabe(n)" in at_home.press("evaluate")[2]
@@ -1028,7 +1066,7 @@ def test_the_owners_clone_follows_what_the_server_erased(stack, labels, at_home,
     assert [row["key"] for row in table] == ["ada", "cyd"]
 
 
-def seven_and_one(stack, labels, at_home) -> None:
+def seven_and_one(stack: Any, labels: dict[int, int], at_home: Any) -> None:
     """Ada seven times, two of them discarded and in the history only; Bob once."""
     for wrong in (60, 10, 50, 20, 40, 30, 70):
         submit(stack, "Ada", predictions(labels, wrong), (("geheim.py", SECRET),))
@@ -1039,7 +1077,7 @@ def seven_and_one(stack, labels, at_home) -> None:
     assert "Verworfen: 2 Abgabe(n)" in at_home.press("discard", set=shown, confirm="1")[2]
 
 
-def test_everything_of_a_team_goes_also_what_was_discarded(stack, labels, at_home):
+def test_everything_of_a_team_goes_also_what_was_discarded(stack: Any, labels: dict[int, int], at_home: Any) -> None:
     seven_and_one(stack, labels, at_home)
     kept = git(stack.remote, "ls-tree", "-d", "--name-only", f"submissions:{SLUG}/submissions/ada").splitlines()
     assert (
@@ -1079,7 +1117,9 @@ def test_everything_of_a_team_goes_also_what_was_discarded(stack, labels, at_hom
     assert [row["key"] for row in table] == ["bob"] and stack.store.totals(SLUG)[0] == 1
 
 
-def test_on_the_server_everything_of_a_team_is_one_request(stack, labels, at_home, on_the_server):
+def test_on_the_server_everything_of_a_team_is_one_request(
+    stack: Any, labels: dict[int, int], at_home: Any, on_the_server: Any
+) -> None:
     seven_and_one(stack, labels, at_home)
     assert stack.work() == []  # the worker's clone learns of the discarding
     served = on_the_server(requests=stack.requests)
@@ -1104,7 +1144,9 @@ def test_on_the_server_everything_of_a_team_is_one_request(stack, labels, at_hom
     assert stack.store.totals(SLUG)[0] == 1 and list(stack.requests.iterdir()) == []
 
 
-def test_the_worker_does_not_take_the_pages_word_for_a_request(stack, labels, tmp_path):
+def test_the_worker_does_not_take_the_pages_word_for_a_request(
+    stack: Any, labels: dict[int, int], tmp_path: Path
+) -> None:
     """Whoever took the page over could write into the directory. A request is three checked
     fields; everything else is set aside, erases nothing, and makes the run fail."""
     ids = three_teams(stack, labels)
@@ -1146,7 +1188,9 @@ def test_the_worker_does_not_take_the_pages_word_for_a_request(stack, labels, tm
         erasure.ask(stack.requests, SLUG, "../..", None)
 
 
-def test_what_the_moderation_discards_leaves_the_ledger_through_the_worker(stack, labels, tmp_path, truth_file):
+def test_what_the_moderation_discards_leaves_the_ledger_through_the_worker(
+    stack: Any, labels: dict[int, int], tmp_path: Path, truth_file: Path
+) -> None:
     """In production nobody told the ledger what was discarded (§19.4). The worker now does: what
     was in its tree before a run and is not after it no longer counts."""
     for wrong in (60, 10, 50, 20, 40, 30, 70):
@@ -1159,12 +1203,14 @@ def test_what_the_moderation_discards_leaves_the_ledger_through_the_worker(stack
     assert stack.store.totals(SLUG)[0] == 5
 
 
-def test_a_page_cannot_have_a_desk_and_requests(stack):
+def test_a_page_cannot_have_a_desk_and_requests(stack: Any) -> None:
     with pytest.raises(ValueError, match="a desk erases itself"):
         mod.Mod(stack.base / "worker-clone", stack.site, desk=object(), requests=stack.requests)
 
 
-def test_the_worker_owes_the_ledger_what_it_could_not_tell_it(stack, labels, on_the_server):
+def test_the_worker_owes_the_ledger_what_it_could_not_tell_it(
+    stack: Any, labels: dict[int, int], on_the_server: Any
+) -> None:
     """Telling the ledger is the last step of a run. If it fails there, the branch is already
     written anew and the request is gone: the next run sees nothing missing in the tree. So the
     worker writes down what it owes, and pays the next time."""
@@ -1175,7 +1221,7 @@ def test_the_worker_owes_the_ledger_what_it_could_not_tell_it(stack, labels, on_
     clone = stack.base / "worker-clone"
     note = clone / ".git" / worker.OWED
 
-    def closed(sids):
+    def closed(sids: Any) -> None:
         raise RuntimeError("the ledger cannot be written")
 
     with pytest.raises(RuntimeError):

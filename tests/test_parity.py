@@ -13,6 +13,7 @@ import random
 import shutil
 import subprocess
 from pathlib import Path
+from types import ModuleType
 
 import build as build_module
 import pytest
@@ -328,7 +329,7 @@ def test_the_sample_submission_validates() -> None:
     assert run.returncode == 0 and "is a valid submission for geomforms1" in run.stdout, run.stdout
 
 
-def test_the_command_line_says_what_the_core_says(tmp_path: Path, ev, labels: dict[int, int]) -> None:
+def test_the_command_line_says_what_the_core_says(tmp_path: Path, ev: ModuleType, labels: dict[int, int]) -> None:
     """One core, two shells (DEVELOPMENT_PLAN.md §18.1): the command line is driven as a
     program, the core as a library, and both must agree, verdict and wording. And the verdict
     is the evaluator's."""

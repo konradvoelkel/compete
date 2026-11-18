@@ -50,6 +50,8 @@ import zipfile
 from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from pathlib import Path
+from types import ModuleType
+from typing import Any
 
 import numpy as np
 
@@ -65,7 +67,7 @@ PUBLIC = ("{slug}.npz", "sample_submission.csv", "manifest.json")
 HIDDEN = ("ground_truth.csv", "ground_truth.seed.json")
 
 
-def load_generator(slug: str):
+def load_generator(slug: str) -> tuple[ModuleType, Path]:
     path = ROOT / slug / "generator.py"
     spec = importlib.util.spec_from_file_location(f"compete_{slug}_generator", path)
     if spec is None or spec.loader is None:
@@ -80,7 +82,7 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def draw(generator, config, seed: int, n: int) -> tuple[np.ndarray, np.ndarray]:
+def draw(generator: Any, config: Any, seed: int, n: int) -> tuple[np.ndarray, np.ndarray]:
     """n pictures as uint8 and their classes, drawn in blocks."""
     rng = np.random.default_rng(seed)
     pictures, classes = [], []
@@ -143,7 +145,14 @@ def generate(slug: str, train: int, test: int, train_seed: int, test_seed: int) 
     }
 
 
-def make(slug: str, out: Path, train: int = TRAIN, test: int = TEST, train_seed=None, test_seed=None) -> Path:
+def make(
+    slug: str,
+    out: Path,
+    train: int = TRAIN,
+    test: int = TEST,
+    train_seed: int | None = None,
+    test_seed: int | None = None,
+) -> Path:
     """Draw twice, compare, write into the empty directory *out*."""
     if out.exists() and (not out.is_dir() or any(out.iterdir())):
         raise SystemExit(f"make_data.py: {out} is not empty; nothing written. Name a directory of its own.")
@@ -259,7 +268,7 @@ def install(directory: Path, data: Path | None = None, now: datetime | None = No
     return moved
 
 
-def main(argv=None) -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--competition", default="geomforms1")
     parser.add_argument("--out", type=Path, help="an empty directory of its own for the generated set")

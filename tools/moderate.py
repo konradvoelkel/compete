@@ -35,7 +35,9 @@ import json
 import os
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import polars as pl
 
@@ -135,7 +137,7 @@ def moderate(
     return rows, dropped
 
 
-def runner(repo: Path):
+def runner(repo: Path) -> Callable[..., Any]:
     """How service/history.py calls git in this clone: with the owner's own configuration and
     access, output as bytes, a failure as CalledProcessError."""
 
@@ -217,7 +219,7 @@ class Desk:
         tables: dict[str, Path] | None = None,
         pull: bool = True,
         push: bool = True,
-    ):
+    ) -> None:
         self.repo = repo
         self.truths = truths or {}
         self.tables = tables or {}
@@ -271,7 +273,7 @@ class Desk:
         showed when "everything of this team" was confirmed."""
         return fingerprint([{"key": key, "id": sid} for sid in [*self.ever(slug, key), "*"]])
 
-    def said(self, step):
+    def said(self, step: Any) -> Any:
         """Run one step; what goes wrong in it is said on the terminal before it is passed on."""
         try:
             return step()
@@ -288,7 +290,7 @@ class Desk:
     def run(self, slug: str, prune: bool, confirmed: str | None = None) -> tuple[list[dict], list[dict], bool]:
         """(rows in the table, what the rule drops, whether it was dropped)."""
 
-        def step():
+        def step() -> Any:
             self.fetch()
             self.sound(slug)
             return moderate(
@@ -306,7 +308,7 @@ class Desk:
         score again: the commits after it have new names, and the table names commits. Returns
         what erase() says, or None if there was nothing to do (it had changed or is gone)."""
 
-        def step():
+        def step() -> Any:
             self.fetch()
             self.sound(slug)
             team = self.repo / slug / "submissions" / key

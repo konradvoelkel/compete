@@ -112,7 +112,7 @@ def score(
     truth = module.load_ground_truth(truth_file)
     # Everything that can refuse comes before the first write: the labels must belong to the
     # published pictures, and the clone must hold submissions and nothing else.
-    pictures = module.COMPETITION["training"]
+    pictures = module.COMPETITION.training
     n_train = module.check_public_data(www / slug / pictures, truth) if pictures else 0
     rows = [
         scoring.row(module, entry.submission, entry.files["submission.csv"], truth)

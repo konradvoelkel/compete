@@ -12,6 +12,8 @@ import subprocess
 import sys
 from dataclasses import replace
 from pathlib import Path
+from types import ModuleType
+from typing import Any
 
 import numpy as np
 import pytest
@@ -42,36 +44,36 @@ IN_PYODIDE = pytest.mark.skipif(
 
 
 @pytest.fixture(scope="session")
-def ev():
+def ev() -> ModuleType:
     """geomforms1/evaluate.py as a module."""
     return build_module.load_competition("geomforms1")
 
 
 @pytest.fixture(scope="session")
-def ids(ev) -> list[int]:
+def ids(ev: ModuleType) -> list[int]:
     """The indices of the test cases: 0 to rows - 1, as the contract counts them."""
     return list(range(ev.CONTRACT.rows))
 
 
 @pytest.fixture(scope="session")
-def labels(ids) -> dict[int, int]:
+def labels(ids: list[int]) -> dict[int, int]:
     """The tests' own truth: a class for every index."""
     rng = random.Random(7)
     return {i: rng.randrange(2) for i in ids}
 
 
-def write_csv(path: Path, rows, header: str = "index,class") -> Path:
+def write_csv(path: Path, rows: Any, header: str = "index,class") -> Path:
     path.write_text(header + "\n" + "".join(f"{i},{value}\n" for i, value in rows), encoding="utf-8")
     return path
 
 
 @pytest.fixture
-def truth_file(tmp_path, labels) -> Path:
+def truth_file(tmp_path: Path, labels: dict[int, int]) -> Path:
     return write_csv(tmp_path / "ground_truth.csv", labels.items())
 
 
 @pytest.fixture(scope="session")
-def small_data(tmp_path_factory, ids) -> Path:
+def small_data(tmp_path_factory: pytest.TempPathFactory, ids: list[int]) -> Path:
     """A stand-in for the published file of pictures. The real one weighs megabytes and every
     build copies it; this one has the same arrays, one test picture for each id, and no content."""
     path = tmp_path_factory.mktemp("pictures") / "geomforms1.npz"
@@ -93,7 +95,7 @@ def staging_site() -> Site:
 
 
 @pytest.fixture
-def public_site(staging_site) -> Site:
+def public_site(staging_site: Site) -> Site:
     return replace(staging_site, staging=False)
 
 
@@ -120,7 +122,7 @@ def form(
     return f"multipart/form-data; boundary={boundary}", b"\r\n".join(out) + f"\r\n--{boundary}--\r\n".encode()
 
 
-def csv_bytes(rows, header: str = "index,class") -> bytes:
+def csv_bytes(rows: Any, header: str = "index,class") -> bytes:
     return (header + "\n" + "".join(f"{i},{value}\n" for i, value in rows)).encode("utf-8")
 
 

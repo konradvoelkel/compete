@@ -187,13 +187,13 @@ installed: a test holds it against the manifest.
 The interface is German and English. Every page exists once per language under its own URL, linked
 by `hreflang` and a language switcher: the landing page at `/` (German) and `/en/`, a competition in
 its first language at `/<slug>/` and in every further one at `/<slug>/<lang>/`. A competition names
-its languages in `COMPETITION["languages"]` of its `evaluate.py`; one language is enough. The words
+its languages in `COMPETITION.languages` of its `evaluate.py`; one language is enough. The words
 shared by all pages live in `STRINGS` in `tools/sitelib.py`, a competition's own task text in its
 `TEXT`. The legal pages are German only, and the validator's messages English only.
 
 ## The contract of a submission file
 
-One definition, `tools/contract.py`, declared per competition as `COMPETITION["contract"]`. For
+One definition, `tools/contract.py`, declared per competition as `COMPETITION.contract`. For
 `geomforms1`:
 
 ```

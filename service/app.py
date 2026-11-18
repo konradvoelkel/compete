@@ -21,6 +21,7 @@ import secrets
 import zoneinfo
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any
 
 import build as site_build
 import rules
@@ -79,7 +80,9 @@ def read_code(parts: list[multipart.Part]) -> tuple[dict[str, bytes], list[Probl
 
 
 class App:
-    def __init__(self, store: Store, site: Site, slugs: tuple[str, ...] = site_build.COMPETITIONS, now=utc_now):
+    def __init__(
+        self, store: Store, site: Site, slugs: tuple[str, ...] = site_build.COMPETITIONS, now: Any = utc_now
+    ) -> None:
         self.store = store
         self.site = site
         self.now = now
@@ -95,7 +98,7 @@ class App:
         if module is None:
             return None
         competition = module.COMPETITION
-        lang = competition["languages"][0]
+        lang = competition.languages[0]
         html = sitelib.result_page(
             self.site,
             competition=competition,
@@ -112,7 +115,7 @@ class App:
         if module is None:
             return None
         competition = module.COMPETITION
-        lang = competition["languages"][0]
+        lang = competition.languages[0]
 
         def answer(status: int, lines: list[str], problems: Sequence[Problem] = (), accepted: bool = False) -> Response:
             html = sitelib.result_page(
@@ -139,7 +142,7 @@ class App:
             if part.filename != "":
                 fields.setdefault(part.name, []).append(part)
         asked = [p for p in fields.get("lang", []) if p.filename is None]
-        if asked and asked[-1].data.decode("ascii", "replace") in competition["languages"]:
+        if asked and asked[-1].data.decode("ascii", "replace") in competition.languages:
             lang = asked[-1].data.decode("ascii")
 
         known = {"lang", "team", "terms", "submission", "code", "environment"}

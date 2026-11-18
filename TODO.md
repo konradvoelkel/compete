@@ -192,9 +192,6 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
     der Seite; welche Hälfte die gezeigte ist, darf niemand außer dem Auswerter wissen.
   - **Der lokale Auswerteweg entfällt:** `tools/moderate.py` schreibt noch
     `geomforms1/data/scores.json`, und der Bau macht daraus den Rückfall der Bestenliste.
-  - **Ausliefern:** `margins.csv` ist aus dem Formular, und die Nutzungsbedingungen tragen die
-    Fassung 2026-11-18 (§29.3). Im Netz ist beides noch nicht; Dienst und Website müssen
-    zusammen hinaus, auf dein Wort.
 - Am Abgabeweg (`DEVELOPMENT_PLAN.md` §19.4): Verwerfen nach der Zählgrenze 1000 und der
   Platzgrenze; der statische Prüfer.
 - Stil nach dem EiPy-Skript, was noch fehlt (`DEVELOPMENT_PLAN.md` §24.7; dein „mach das mal
@@ -202,10 +199,6 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   - **Zeilenlänge 80.** Das Depot ist mit 120 geschrieben; umstellen formatiert jede Datei neu
     und gehört in einen eigenen Commit ohne inhaltliche Änderung. `geomforms1/generator.py` ist
     eingefroren (Nr. 21) und muss davon ausgenommen werden, mit Begründung in `pyproject.toml`.
-  - **367 Funktionen ohne Annotationen**, 316 davon in den Tests. mypy prüft ihre Rümpfe nicht;
-    mit `--check-untyped-defs` meldet es dort 21 Stellen in sechs Dateien.
-  - **`COMPETITION` als Dataclass** statt als `TypedDict`, wenn du die Regel des Skripts
-    wörtlich willst: 45 Stellen in ausgeliefertem Code.
 - An der Moderationsseite (§22.4): Der Stand im Netz hinkt nach dem Verwerfen, bis die nächste
   Abgabe eintrifft, weil der Worker nur mit voller Schlange holt (ein Lauf, der nur holt, und in
   der Rolle eine Uhr dafür); die zwei Knöpfe aus §6 samt Protokollanzeige.

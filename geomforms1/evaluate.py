@@ -71,36 +71,36 @@ from sitelib import (  # noqa: E402
     t,
 )
 
-COMPETITION: Competition = {
-    "slug": "geomforms1",
+COMPETITION = Competition(
+    slug="geomforms1",
     # The languages of this competition's page. The first sits at /geomforms1/, every further
     # one at /geomforms1/<lang>/. A single language is fine. title, summary and TEXT need an
     # entry for each language named here; tests/test_i18n.py checks that.
-    "languages": ("de", "en"),
-    "title": {"de": "Dreiecke gegen Quadrate", "en": "Triangles vs. Squares"},
-    "summary": {
+    languages=("de", "en"),
+    title={"de": "Dreiecke gegen Quadrate", "en": "Triangles vs. Squares"},
+    summary={
         "de": "Binäre Bildklassifikation. Metrik: Accuracy.",
         "en": "Binary image classification. Metric: accuracy.",
     },
     # The course's own name. It stays German on every page and is marked as such.
-    "course": "Einführung in Deep Learning – HHU Düsseldorf",
-    "course_lang": "de",
+    course="Einführung in Deep Learning – HHU Düsseldorf",
+    course_lang="de",
     # The public pictures, as a path below this directory: training pictures with their labels and
     # the test pictures without. The build ships the file and the page offers it; None would make
     # the page say that there is none yet. Drawn by tools/make_data.py (DEVELOPMENT_PLAN.md §21).
-    "training": "data/geomforms1.npz",
+    training="data/geomforms1.npz",
     # What a submission file is (tools/contract.py): one line for each test picture, its index and
     # its class, 0 or 1. The pages describe this contract, the service and the scorer check
     # against it, and CONTRACTS in tools/validate.js carries the same numbers (a test holds them
     # together). Whoever changes it voids every earlier submission and score table.
-    "contract": Contract.classification(rows=4000, classes=2),
+    contract=Contract.classification(rows=4000, classes=2),
     # The smallest valid model, per language as a path below this directory: train(x, y) and
     # predict(x) as the page "Develop" calls them (web/harness.py, DEVELOPMENT_PLAN.md §27). The
     # page shows it and puts it into its editor. One model, its sentences in each language; a
     # test holds the code of the two together and runs both.
-    "example": {"de": "examples/nullen.py", "en": "examples/zeros.py"},
-}
-CONTRACT = COMPETITION["contract"]
+    example={"de": "examples/nullen.py", "en": "examples/zeros.py"},
+)
+CONTRACT = COMPETITION.contract
 # What the classes stand for, by their number. Only words for people: no file a participant
 # sends or gets carries them.
 CLASS_NAMES = ("triangle", "square")
@@ -453,11 +453,11 @@ def load_scores(path: Path, n_test: int) -> list[Result]:
     if not path.is_file():
         return []
     table = json.loads(path.read_text(encoding="utf-8"))
-    ours = (COMPETITION["slug"], n_test, CONTRACT.as_json())
+    ours = (COMPETITION.slug, n_test, CONTRACT.as_json())
     if (table.get("competition"), table.get("n_test"), table.get("contract")) != ours:
         sys.exit(
             f"[evaluate] {path.name} was scored for {table.get('competition')!r} with {table.get('n_test')} test "
-            f"cases under the contract {table.get('contract')}; this is {COMPETITION['slug']!r} with {n_test} "
+            f"cases under the contract {table.get('contract')}; this is {COMPETITION.slug!r} with {n_test} "
             f"under {CONTRACT.as_json()}.\n  Score again: uv run python tools/moderate.py"
         )
     return [
@@ -489,7 +489,7 @@ def render_page(results: list[Result], n_test: int, site: Site, lang: str, n_tra
     valid = [r for r in results if r.valid]
     invalid = [r for r in results if not r.valid]
     c = COMPETITION
-    paths = competition_paths(c["slug"], c["languages"])
+    paths = competition_paths(c.slug, c.languages)
 
     def th(key: str, css: str = "") -> str:
         return f"<th{f' class="{css}"' if css else ''}>{esc(t(lang, key))}</th>"
@@ -528,9 +528,9 @@ def render_page(results: list[Result], n_test: int, site: Site, lang: str, n_tra
     updated = esc(t(lang, "last", time=fmt_time(last, lang)) if last else t(lang, "none"))
 
     body = f"""<header>
-<p><a href="{home_path(lang)}">{esc(site.host)}</a> / {esc(c["slug"])}</p>
-<h1>{mark()}{esc(c["title"][lang])}</h1>
-<p>{in_language(c["course"], c["course_lang"], lang)}</p>
+<p><a href="{home_path(lang)}">{esc(site.host)}</a> / {esc(c.slug)}</p>
+<h1>{mark()}{esc(c.title[lang])}</h1>
+<p>{in_language(c.course, c.course_lang, lang)}</p>
 </header>
 
 {options(site, competition=c, lang=lang)}
@@ -546,8 +546,8 @@ def render_page(results: list[Result], n_test: int, site: Site, lang: str, n_tra
         lang=lang,
         path=paths[lang],
         alternates=paths,
-        title=t(lang, "board.title", title=c["title"][lang]),
-        description=t(lang, "board.description", title=c["title"][lang], course=c["course"]),
+        title=t(lang, "board.title", title=c.title[lang]),
+        description=t(lang, "board.description", title=c.title[lang], course=c.course),
         body=body,
         footer=updated,
     )
@@ -559,8 +559,8 @@ def render_page(results: list[Result], n_test: int, site: Site, lang: str, n_tra
 def board_names() -> list[str]:
     """The files of the board, by their paths below the competition's directory: its page in
     each language and leaderboard.json."""
-    slug = COMPETITION["slug"]
-    pages = competition_paths(slug, COMPETITION["languages"]).values()
+    slug = COMPETITION.slug
+    pages = competition_paths(slug, COMPETITION.languages).values()
     return [f"{path.removeprefix(f'/{slug}/')}index.html" for path in pages] + ["leaderboard.json"]
 
 
@@ -572,9 +572,9 @@ def board_files(results: list[Result], n_test: int, site: Site, n_train: int = 0
     again after every submission, into a tree of its own, and the web server prefers that tree
     for these paths (DEVELOPMENT_PLAN.md §24).
     """
-    slug = COMPETITION["slug"]
+    slug = COMPETITION.slug
     files = {}
-    for lang, path in competition_paths(slug, COMPETITION["languages"]).items():
+    for lang, path in competition_paths(slug, COMPETITION.languages).items():
         rel = f"{path.removeprefix(f'/{slug}/')}index.html"
         files[rel] = render_page(results, n_test, site, lang, n_train).encode("utf-8")
     payload = {"competition": slug, "n_test": n_test, "results": [r.as_json() for r in results]}
@@ -599,7 +599,7 @@ def build(
     truth = load_ground_truth(ground_truth or default_ground_truth())
     sample = sample or SAMPLE
     check_public_sample(sample)
-    pictures = COMPETITION["training"]
+    pictures = COMPETITION.training
     if training and not pictures:
         raise ValueError("build(): pictures were given, but the competition names no place for them")
     training = training or (HERE / pictures if pictures else None)
@@ -609,28 +609,28 @@ def build(
     results = rank(for_the_board(scored))
 
     written = []
-    slug = COMPETITION["slug"]
+    slug = COMPETITION.slug
     for rel, content in board_files(results, len(truth), site, n_train).items():
         target = out_dir / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(content)
         written.append(target)
 
-    for lang, path in check_paths(slug, COMPETITION["languages"]).items():
+    for lang, path in check_paths(slug, COMPETITION.languages).items():
         target = out_dir / path.removeprefix(f"/{slug}/") / "index.html"
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(check_page(site, competition=COMPETITION, lang=lang), encoding="utf-8")
         written.append(target)
 
-    for lang, path in submit_paths(slug, COMPETITION["languages"]).items() if site.submit else ():
+    for lang, path in submit_paths(slug, COMPETITION.languages).items() if site.submit else ():
         target = out_dir / path.removeprefix(f"/{slug}/") / "index.html"
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(submit_page(site, competition=COMPETITION, lang=lang), encoding="utf-8")
         written.append(target)
 
-    examples = COMPETITION.get("example")
+    examples = COMPETITION.example
     if examples and develops(site, COMPETITION):
-        for lang, path in develop_paths(slug, COMPETITION["languages"]).items():
+        for lang, path in develop_paths(slug, COMPETITION.languages).items():
             source = (HERE / examples[lang]).read_text(encoding="utf-8")
             target = out_dir / path.removeprefix(f"/{slug}/") / "index.html"
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -651,7 +651,7 @@ def build(
 
 def report(results: list[Result]) -> None:
     n_valid = sum(r.valid for r in results)
-    print(f"[evaluate] {COMPETITION['slug']}: {len(results)} submission(s), {n_valid} valid")
+    print(f"[evaluate] {COMPETITION.slug}: {len(results)} submission(s), {n_valid} valid")
     for r in results:
         if r.valid:
             print(f"  #{r.rank:<3} {r.participant:<30} acc={r.accuracy:.4f} f1={r.macro_f1:.4f}")
@@ -666,7 +666,7 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--ground-truth", type=Path, default=default_ground_truth())
     p.add_argument("--submissions", type=Path, default=HERE / "submissions")
-    p.add_argument("--out", type=Path, default=ROOT / "dist" / COMPETITION["slug"], help="output directory")
+    p.add_argument("--out", type=Path, default=ROOT / "dist" / COMPETITION.slug, help="output directory")
     args = p.parse_args(argv)
 
     results, _ = build(args.out, load_site(), args.ground_truth, args.submissions)

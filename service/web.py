@@ -15,6 +15,7 @@ import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Any
 
 import rules
 import sitelib
@@ -49,7 +50,7 @@ HEADERS = {
 }
 
 
-def make_handler(app: App, base: type[BaseHTTPRequestHandler] = BaseHTTPRequestHandler):
+def make_handler(app: App, base: type[BaseHTTPRequestHandler] = BaseHTTPRequestHandler) -> type[Any]:
     class Handler(base):  # type: ignore[valid-type,misc]  # the base class is the caller's choice
         def version_string(self) -> str:
             # Not the library's name and version: a visitor has no use for them.
@@ -58,7 +59,7 @@ def make_handler(app: App, base: type[BaseHTTPRequestHandler] = BaseHTTPRequestH
         # A client that sends nothing more is let go; without this one slow upload holds a thread.
         timeout = 30
 
-        def log_message(self, format, *args):  # noqa: A002
+        def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
             pass
 
         def plain(self, status: int, extra: dict[str, str] | None = None) -> None:
@@ -67,7 +68,7 @@ def make_handler(app: App, base: type[BaseHTTPRequestHandler] = BaseHTTPRequestH
                 self.send_header(name, value)
             self.end_headers()
 
-        def do_POST(self):  # noqa: N802
+        def do_POST(self) -> Any:  # noqa: N802
             # One request per connection, and its body is always read to the end (up to
             # DRAIN_MAX): what is left unread would be taken for the next request, and a sender
             # that is cut off mid-upload sees a broken line instead of the answer.
@@ -109,7 +110,7 @@ def make_handler(app: App, base: type[BaseHTTPRequestHandler] = BaseHTTPRequestH
             self.end_headers()
             self.wfile.write(data)
 
-        def do_GET(self):  # noqa: N802
+        def do_GET(self) -> Any:  # noqa: N802
             if base is not BaseHTTPRequestHandler and not self.path.startswith("/api/"):
                 return super().do_GET()
             if self.path == HEALTH:
@@ -136,11 +137,11 @@ class QuietServer(ThreadingHTTPServer):
     at_once = AT_ONCE
     request_queue_size = WAITING
 
-    def __init__(self, *args, **kwargs) -> None:
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         self.places = threading.BoundedSemaphore(self.at_once)
         super().__init__(*args, **kwargs)
 
-    def process_request(self, *connection) -> None:
+    def process_request(self, *connection: Any) -> None:
         """Start the handler's thread once a place is free. Waiting here means no further
         connection is accepted meanwhile; they queue in the kernel. (What the library hands
         over is passed on as it is: the sender's address is in it, and nothing here reads it.)"""
@@ -151,13 +152,13 @@ class QuietServer(ThreadingHTTPServer):
             self.places.release()
             raise
 
-    def process_request_thread(self, *connection) -> None:
+    def process_request_thread(self, *connection: Any) -> None:
         try:
             super().process_request_thread(*connection)
         finally:
             self.places.release()
 
-    def handle_error(self, *_):
+    def handle_error(self, *_: Any) -> None:
         print(f"service.web: {type(sys.exception()).__name__} in a request", file=sys.stderr, flush=True)
 
 

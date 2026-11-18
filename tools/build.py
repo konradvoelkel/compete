@@ -23,6 +23,7 @@ import sys
 import tempfile
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -87,34 +88,34 @@ def load_competition(slug: str) -> ModuleType:
 def landing(site: Site, lang: str, competitions: list[Competition]) -> str:
     cards = []
     for c in competitions:
-        paths = competition_paths(c["slug"], c["languages"])
+        paths = competition_paths(c.slug, c.languages)
         # A competition that has no page in this language is listed in its own first one, and says so.
-        shown = lang if lang in paths else c["languages"][0]
+        shown = lang if lang in paths else c.languages[0]
         foreign = shown != lang
         attrs = f' hreflang="{shown}" lang="{shown}"' if foreign else ""
         note = f' <span class="only" lang="{lang}">({esc(t(lang, f"only.{shown}"))})</span>' if foreign else ""
         actions = [f'<a href="{paths[shown]}#data"{attrs}>{esc(t(lang, "option.data"))}</a>']
         if develops(site, c):
-            editor = develop_paths(c["slug"], c["languages"])[shown]
+            editor = develop_paths(c.slug, c.languages)[shown]
             actions.append(f'<a href="{editor}"{attrs}>{esc(t(lang, "option.develop"))}</a>')
         if site.submit:
-            go = submit_paths(c["slug"], c["languages"])[shown]
+            go = submit_paths(c.slug, c.languages)[shown]
             actions.append(f'<a class="button" href="{go}"{attrs}>{esc(t(lang, "option.submit"))}</a>')
         cards.append(
             f'<div class="comp"><a href="{paths[shown]}"{attrs}>'
-            f"<strong>{esc(c['slug'])} · {esc(c['title'][shown])}</strong></a>{note}"
-            f"<br>{esc(c['summary'][shown])}"
+            f"<strong>{esc(c.slug)} · {esc(c.title[shown])}</strong></a>{note}"
+            f"<br>{esc(c.summary[shown])}"
             f'<p class="actions">{" ".join(actions)}</p></div>'
         )
     first = competitions[0]
-    course = in_language(first["course"], first["course_lang"], lang)
+    course = in_language(first.course, first.course_lang, lang)
     return page(
         site,
         lang=lang,
         path=home_path(lang),
         alternates={code: home_path(code) for code in SITE_LANGS},
         title=t(lang, "home.title"),
-        description=t(lang, "home.description", course=first["course"]),
+        description=t(lang, "home.description", course=first.course),
         body=f"<header>\n<h1>{mark()}{esc(t(lang, 'home.title'))}</h1>\n<p>{course}</p>\n</header>\n"
         + "\n".join(cards),
     )
@@ -312,7 +313,7 @@ def check_languages(tree: Path, site: Site, on_disk: list[str]) -> list[str]:
     return problems
 
 
-def build(dest: Path, site: Site, **sources) -> dict[str, list]:
+def build(dest: Path, site: Site, **sources: Any) -> dict[str, list]:
     dest = dest.resolve()
     if dest.exists() and any(dest.iterdir()) and not (dest / "robots.txt").is_file():
         raise SystemExit(f"build.py: {dest} is not empty and not a previous build; refusing to replace it")

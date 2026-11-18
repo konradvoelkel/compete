@@ -45,7 +45,7 @@ def write_table(path: Path, module: ModuleType, rows: list[dict], mode: int | No
     has to read it: set on the file itself, not left to the umask."""
     contract = module.CONTRACT
     payload = {
-        "competition": module.COMPETITION["slug"],
+        "competition": module.COMPETITION.slug,
         "n_test": contract.rows,
         "contract": contract.as_json(),
         "scored": sorted(rows, key=lambda r: (r["key"], r["id"])),

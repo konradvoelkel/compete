@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from types import ModuleType
 
 import app_files
 import pytest
@@ -154,7 +155,7 @@ def shipped(tmp_path: Path, script: str, *args: str, env: dict[str, str] | None 
     return json.loads(run.stdout)
 
 
-def test_the_list_is_whole_and_carries_no_label():
+def test_the_list_is_whole_and_carries_no_label() -> None:
     listed = app_files.files()
     assert listed == sorted(set(listed)) and app_files.problems() == []
     for rel in listed:
@@ -168,7 +169,7 @@ def test_the_list_is_whole_and_carries_no_label():
     assert {p.relative_to(ROOT).as_posix() for p in (ROOT / "service").glob("*.py")} <= set(listed)
 
 
-def test_a_label_file_on_the_list_is_refused(tmp_path, monkeypatch):
+def test_a_label_file_on_the_list_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(app_files, "SETTINGS", ("site/site.env", "geomforms1/data/ground_truth.csv"))
     assert any("hidden labels must not be shipped" in line for line in app_files.problems())
     with pytest.raises(SystemExit, match="refusing this list"):
@@ -176,7 +177,9 @@ def test_a_label_file_on_the_list_is_refused(tmp_path, monkeypatch):
     assert not (tmp_path / "out").exists()
 
 
-def test_the_content_of_the_labels_on_the_list_is_refused(tmp_path, monkeypatch, labels, ev):
+def test_the_content_of_the_labels_on_the_list_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, labels: dict[int, int], ev: ModuleType
+) -> None:
     """The gate reads content, not only names: a copy of the labels under another name is caught."""
     truth = tmp_path / "truth.csv"
     truth.write_text("index,class\n" + "".join(f"{i},{x}\n" for i, x in labels.items()), encoding="utf-8")
@@ -190,7 +193,9 @@ def test_the_content_of_the_labels_on_the_list_is_refused(tmp_path, monkeypatch,
         leak.unlink()
 
 
-def test_the_service_starts_from_exactly_the_shipped_files_and_without_scikit_learn(tmp_path, ids):
+def test_the_service_starts_from_exactly_the_shipped_files_and_without_scikit_learn(
+    tmp_path: Path, ids: list[int]
+) -> None:
     copy = tmp_path / "app"
     assert app_files.copy(copy) == app_files.files()
     assert sorted(p.relative_to(copy).as_posix() for p in copy.rglob("*") if p.is_file()) == app_files.files()
@@ -256,7 +261,7 @@ def test_the_worker_loads_neither_polars_nor_numpy(tmp_path: Path) -> None:
 
 
 @pytest.mark.skipif(shutil.which("uv") is None, reason="uv is not on the path")
-def test_the_requirements_are_the_lockfiles_service_group():
+def test_the_requirements_are_the_lockfiles_service_group() -> None:
     """service/requirements.txt is output. Changing a dependency means: uv lock, then the export
     command in the file's own header."""
     header = REQUIREMENTS.read_text(encoding="utf-8").splitlines()[1]
@@ -275,7 +280,7 @@ def test_the_requirements_are_the_lockfiles_service_group():
     assert current.count("==") == len(names)
 
 
-def test_the_script_is_sound_and_refuses_a_dry_run_that_is_not_one(tmp_path):
+def test_the_script_is_sound_and_refuses_a_dry_run_that_is_not_one(tmp_path: Path) -> None:
     assert os.access(SCRIPT, os.X_OK)
     assert subprocess.run(["bash", "-n", str(SCRIPT)], capture_output=True).returncode == 0
     for value in ("0", "no", "true"):

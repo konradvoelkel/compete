@@ -19,6 +19,8 @@ import xml.etree.ElementTree as ET
 import zlib
 from fractions import Fraction
 from itertools import combinations
+from pathlib import Path
+from typing import Any
 
 import pytest
 from conftest import ROOT
@@ -89,7 +91,7 @@ def solid(role: str) -> tuple[int, ...]:
 # ---- the files
 
 
-def test_the_files_on_disk_are_what_the_script_writes(made, capsys):
+def test_the_files_on_disk_are_what_the_script_writes(made: Any, capsys: pytest.CaptureFixture[str]) -> None:
     assert set(made) == NAMES
     assert set(os.listdir(BRAND)) == NAMES
     for name, content in made.items():
@@ -98,7 +100,7 @@ def test_the_files_on_disk_are_what_the_script_writes(made, capsys):
     assert capsys.readouterr().err == ""
 
 
-def test_the_script_gives_the_same_bytes_every_time(made):
+def test_the_script_gives_the_same_bytes_every_time(made: Any) -> None:
     assert brand.files() == made
     # And in a fresh interpreter with another hash seed, started the way the docstring says.
     done = subprocess.run(
@@ -110,7 +112,9 @@ def test_the_script_gives_the_same_bytes_every_time(made):
     assert done.returncode == 0, done.stderr
 
 
-def test_check_names_a_changed_and_a_missing_file_and_writes_nothing(made, tmp_path, monkeypatch, capsys):
+def test_check_names_a_changed_and_a_missing_file_and_writes_nothing(
+    made: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
     out = tmp_path / "brand"
     monkeypatch.setattr(brand, "OUT", out)
     assert brand.main(["--check"]) == 1
@@ -137,7 +141,7 @@ def test_check_names_a_changed_and_a_missing_file_and_writes_nothing(made, tmp_p
     assert {path.name: path.read_bytes() for path in out.iterdir()} == made
 
 
-def test_any_other_argument_prints_the_docstring(capsys):
+def test_any_other_argument_prints_the_docstring(capsys: pytest.CaptureFixture[str]) -> None:
     assert brand.main(["--help"]) == 2
     assert "tools/brand.py --check" in capsys.readouterr().err
     assert brand.main(["--check", "now"]) == 2
@@ -146,7 +150,7 @@ def test_any_other_argument_prints_the_docstring(capsys):
 # ---- the geometry
 
 
-def angles(triangle) -> list[float]:
+def angles(triangle: Any) -> list[float]:
     found = []
     for n, corner in enumerate(triangle):
         one, other = (math.atan2(p[1] - corner[1], p[0] - corner[0]) for p in triangle[:n] + triangle[n + 1 :])
@@ -167,7 +171,7 @@ def inside_podium(x: float, y: float) -> bool:
     return any(left <= x < right and top <= y < bottom for left, top, right, bottom in brand.PODIUM)
 
 
-def test_the_triangle_is_in_general_position():
+def test_the_triangle_is_in_general_position() -> None:
     sides = [math.dist(p, q) for p, q in combinations(brand.TRIANGLE, 2)]
     for short, long in combinations(sorted(sides), 2):
         assert long / short > 1.1, sides  # scalene, and visibly so
@@ -184,7 +188,7 @@ def test_the_triangle_is_in_general_position():
     assert sorted(found) == pytest.approx([45, 60, 75], abs=0.25)
 
 
-def test_the_podium_is_second_first_third():
+def test_the_podium_is_second_first_third() -> None:
     (second, first, third) = brand.PODIUM
     assert first[1] < second[1] < third[1]  # y grows downwards: the smaller top is the higher step
     assert second[3] == first[3] == third[3]  # one base
@@ -201,7 +205,7 @@ def test_the_podium_is_second_first_third():
     assert outline[1:-1] == [(x, top) for left, top, right, _ in brand.PODIUM for x in (left, right)]
 
 
-def test_the_podium_stands_in_front_of_a_larger_triangle():
+def test_the_podium_stands_in_front_of_a_larger_triangle() -> None:
     (ax, ay), (bx, by), (cx, cy) = brand.TRIANGLE
     triangle_area = abs((bx - ax) * (cy - ay) - (cx - ax) * (by - ay)) / 2
     podium_area = sum((right - left) * (bottom - top) for left, top, right, bottom in brand.PODIUM)
@@ -217,14 +221,14 @@ def test_the_podium_stands_in_front_of_a_larger_triangle():
     assert not any(inside_podium(x, y) for x, y in brand.TRIANGLE)
     # The box of the logo holds both and nothing more.
     left, top, width, height = brand.mark_box()
-    xs, ys = (
+    all_xs, all_ys = (
         xs + tuple(x for block in brand.PODIUM for x in block[::2]),
         ys + tuple(y for b in brand.PODIUM for y in b[1::2]),
     )
-    assert (left, top, left + width, top + height) == (min(xs), min(ys), max(xs), max(ys))
+    assert (left, top, left + width, top + height) == (min(all_xs), min(all_ys), max(all_xs), max(all_ys))
 
 
-def test_a_podium_with_a_gap_is_refused(monkeypatch):
+def test_a_podium_with_a_gap_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(brand, "PODIUM", ((16, 40, 27, 56), (28, 28, 44, 56), (44, 48, 56, 56)))
     with pytest.raises(ValueError, match="touch"):
         brand.podium_outline()
@@ -233,7 +237,7 @@ def test_a_podium_with_a_gap_is_refused(monkeypatch):
 # ---- the colours
 
 
-def test_every_tone_is_a_name_of_the_palette():
+def test_every_tone_is_a_name_of_the_palette() -> None:
     assert set(brand.ROLES) == {"tile", "triangle", "podium"}
     for mode, tones in (("light", brand.LIGHT), ("dark", brand.DARK)):
         assert tones == {role: palette.MODES[mode][name] for role, name in brand.ROLES.items()}
@@ -243,7 +247,7 @@ def test_every_tone_is_a_name_of_the_palette():
         assert palette.contrast(tones["tile"], tones["podium"]) > 4.5
 
 
-def test_the_stylesheet_colours_the_mark_in_a_heading_by_the_same_names():
+def test_the_stylesheet_colours_the_mark_in_a_heading_by_the_same_names() -> None:
     """The pages draw the mark inline and colour it with the .mark rules of the stylesheet; the
     icons take their tones here. One mark, so one set of names for both."""
     css = (ROOT / "web" / "style.css").read_text(encoding="utf-8")
@@ -251,14 +255,14 @@ def test_the_stylesheet_colours_the_mark_in_a_heading_by_the_same_names():
     assert rules == {role: name for role, name in brand.ROLES.items() if role != "tile"}
 
 
-def test_no_colour_is_typed_in_the_script():
+def test_no_colour_is_typed_in_the_script() -> None:
     source = (ROOT / "tools" / "brand.py").read_text(encoding="utf-8")
     assert re.findall(r"#[0-9a-fA-F]{3,8}\b", source) == []
     assert re.findall(r"\b(?:oklch|oklab|rgba?|hsla?|lab|lch|color)\(", source) == []
 
 
 @pytest.mark.parametrize("name", ["logo.svg", "favicon.svg"])
-def test_an_svg_is_shapes_and_palette_colours_and_nothing_else(made, name):
+def test_an_svg_is_shapes_and_palette_colours_and_nothing_else(made: Any, name: Any) -> None:
     text = made[name].decode("utf-8")
     for needle in ("<script", "href", "<image", "<text", "<font", "<foreignObject", "<use", "url(", "@import"):
         assert needle not in text, needle
@@ -275,7 +279,7 @@ def test_an_svg_is_shapes_and_palette_colours_and_nothing_else(made, name):
     assert all(set(shape.keys()) <= {"class", "fill", "d", "width", "height", "rx"} for shape in root)
 
 
-def test_the_favicon_is_one_picture_and_carries_no_style_sheet(made):
+def test_the_favicon_is_one_picture_and_carries_no_style_sheet(made: Any) -> None:
     """The server sends style-src 'self' with every file, with this one too, and a browser then
     refuses a style element inside it. The tile is the mark's own ground, so the light tones are
     right in both colour schemes, as in the ICO and the PNGs."""
@@ -288,18 +292,18 @@ def test_the_favicon_is_one_picture_and_carries_no_style_sheet(made):
     assert set(re.findall(r"#[0-9a-fA-F]+", text)) == set(fills)
 
 
-def test_the_logo_has_light_tones_as_attributes_and_dark_ones_from_one_media_query(made):
+def test_the_logo_has_light_tones_as_attributes_and_dark_ones_from_one_media_query(made: Any) -> None:
     style, *shapes = list(ET.fromstring(made["logo.svg"]))
     assert style.tag == SVG + "style"
-    roles = [shape.get("class") for shape in shapes]
+    roles = [shape.attrib["class"] for shape in shapes]
     assert roles == ["triangle", "podium"]  # no tile: the ground is the page's
     assert [shape.get("fill") for shape in shapes] == [palette.to_hex(brand.LIGHT[role]) for role in roles]
     rules = "".join(f".{role}{{fill:{palette.to_hex(brand.DARK[role])}}}" for role in roles)
     assert style.text == f"@media (prefers-color-scheme:dark){{{rules}}}"
 
 
-def test_the_svgs_draw_the_geometry_of_the_script(made):
-    def points(shape) -> list[tuple[int, int]]:
+def test_the_svgs_draw_the_geometry_of_the_script(made: Any) -> None:
+    def points(shape: Any) -> list[tuple[int, int]]:
         numbers = [int(n) for n in re.findall(r"-?\d+", shape.get("d"))]
         return list(zip(numbers[::2], numbers[1::2], strict=True))
 
@@ -320,7 +324,7 @@ def test_the_svgs_draw_the_geometry_of_the_script(made):
 # ---- the pictures
 
 
-def test_every_png_is_the_size_it_claims(made):
+def test_every_png_is_the_size_it_claims(made: Any) -> None:
     assert read_png(made["apple-touch-icon.png"])[0] == 180
     assert read_png(made["icon-192.png"])[0] == 192
     images = read_ico(made["favicon.ico"])
@@ -329,7 +333,7 @@ def test_every_png_is_the_size_it_claims(made):
         assert read_png(image)[0] == size
 
 
-def test_the_podium_is_drawn_over_the_triangle_and_the_triangle_over_the_tile(made):
+def test_the_podium_is_drawn_over_the_triangle_and_the_triangle_over_the_tile(made: Any) -> None:
     size, rows = read_png(read_ico(made["favicon.ico"])[48])
     for left, top, right, bottom in brand.PODIUM:
         assert pixel(rows, *at(size, (left + right) / 2, (top + bottom) / 2)) == solid("podium")
@@ -346,7 +350,7 @@ def test_the_podium_is_drawn_over_the_triangle_and_the_triangle_over_the_tile(ma
     assert pixel(rows, size - 1, size // 2) == solid("tile")
 
 
-def test_the_tile_has_round_corners_except_for_apple(made):
+def test_the_tile_has_round_corners_except_for_apple(made: Any) -> None:
     for size, image in read_ico(made["favicon.ico"]).items():
         rows = read_png(image)[1]
         for x, y in ((0, 0), (size - 1, 0), (0, size - 1), (size - 1, size - 1)):
@@ -362,7 +366,7 @@ def test_the_tile_has_round_corners_except_for_apple(made):
     assert pixel(rows, *at(size, (left + right) / 2, (top + bottom) / 2)) == solid("podium")
 
 
-def test_a_step_edge_inside_a_pixel_mixes_by_the_share_it_covers(made):
+def test_a_step_edge_inside_a_pixel_mixes_by_the_share_it_covers(made: Any) -> None:
     """At 180 px the left edge of the first step falls at 78.75: a quarter of that pixel is podium,
     the rest is the triangle behind it. Worked out by hand here, from the edge alone."""
     size, rows = read_png(made["apple-touch-icon.png"])
@@ -383,7 +387,7 @@ def test_a_step_edge_inside_a_pixel_mixes_by_the_share_it_covers(made):
 
 
 @pytest.mark.parametrize("size", brand.ICO_SIZES)
-def test_the_small_icons_match_a_sample_by_sample_count(made, size):
+def test_the_small_icons_match_a_sample_by_sample_count(made: Any, size: Any) -> None:
     """Every sample asked directly: in a step, in the triangle, in the tile? Times 2n, the sample
     centres and all corners of the shapes are whole numbers, so nothing here is rounded."""
     rows = read_png(read_ico(made["favicon.ico"])[size])[1]
@@ -431,7 +435,7 @@ def test_the_small_icons_match_a_sample_by_sample_count(made, size):
     assert undecided <= size  # a sample exactly on an outline is rare
 
 
-def test_the_packed_data_is_plain_deflate_that_zlib_reads():
+def test_the_packed_data_is_plain_deflate_that_zlib_reads() -> None:
     """The script writes its own deflate stream. Runs, rows that repeat and bytes that do neither
     must all come back, also past the longest repeat a single code can hold (258)."""
     row = bytes(range(256)) + b"\0" * 300 + bytes([200, 143, 144, 255]) * 70
@@ -443,7 +447,7 @@ def test_the_packed_data_is_plain_deflate_that_zlib_reads():
     assert brand.deflate(data, (4, len(row))) == packed
 
 
-def test_every_length_and_every_distance_code_is_read_back():
+def test_every_length_and_every_distance_code_is_read_back() -> None:
     """The two tables of RFC 1951 are typed into the script; a slip in one would show only on the
     day a picture needs that entry. So every length is packed once, and each distance code at both
     of its ends."""
@@ -464,12 +468,12 @@ def test_every_length_and_every_distance_code_is_read_back():
         assert distance < 8 or len(packed) < len(block) * 9 // 8 + 64  # the second copy costs next to nothing
 
 
-def test_the_script_needs_nothing_but_the_standard_library():
+def test_the_script_needs_nothing_but_the_standard_library() -> None:
     tree = ast.parse((ROOT / "tools" / "brand.py").read_text(encoding="utf-8"))
     names = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             names |= {alias.name.split(".")[0] for alias in node.names}
         elif isinstance(node, ast.ImportFrom):
-            names.add(node.module.split(".")[0])
+            names.add((node.module or "").split(".")[0])
     assert names - set(sys.stdlib_module_names) == {"palette"}

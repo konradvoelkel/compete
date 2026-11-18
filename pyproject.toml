@@ -53,12 +53,21 @@ ignore = ["E501"]  # the formatter keeps the line length, not the linter
 [tool.ruff.format]
 quote-style = "double"
 
-# Not strict: a function without annotations is not checked. New code is annotated; what is
-# older and still bare is listed as open in TODO.md.
+# Not strict, but every function says what it takes and gives (since 2026-11-18, on the owner's
+# word): a function without annotations is one whose body mypy would not check.
 [tool.mypy]
 python_version = "3.13"
 ignore_missing_imports = true
 warn_redundant_casts = true
 warn_unused_ignores = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
 # Built trees hold a copy of web/harness.py, which mypy would take for a second module.
 exclude = ['^dist/', '^\.dev/', '^vendor/']
+
+# Frozen while a data set is installed (CLAUDE.md, "Was beißt" 21): three of its functions carry
+# no annotations, and adding them would change the file's hash.
+[[tool.mypy.overrides]]
+module = "generator"
+disallow_untyped_defs = false
+disallow_incomplete_defs = false

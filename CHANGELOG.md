@@ -4,7 +4,7 @@ Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
 ## 2026-11-18: `margins.csv` entfällt, der Satz zu den Prüfungen steht
 
-Deine Antworten vom späten Abend (`DEVELOPMENT_PLAN.md` §29). **Nicht ausgeliefert.**
+Deine Antworten vom späten Abend (`DEVELOPMENT_PLAN.md` §29). Seit 23:45 im Netz.
 
 - **`margins.csv` ist heraus** aus Formular, Dienst, Moderationsseite, Regeln und
   Datenschutztext. Eine Anfrage mit dem Feld wird abgelehnt.

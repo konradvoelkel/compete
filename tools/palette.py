@@ -15,6 +15,7 @@ from __future__ import annotations
 import math
 import sys
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 STYLE = ROOT / "web" / "style.css"
@@ -86,7 +87,7 @@ CLIPPED = {
 }
 
 
-def linear_rgb(colour) -> tuple[float, float, float]:
+def linear_rgb(colour: Any) -> tuple[float, float, float]:
     """oklch or hex to linear-light sRGB, not clipped."""
     if isinstance(colour, str):
         digits = colour.lstrip("#")
@@ -114,32 +115,32 @@ def decode(x: float) -> float:
     return x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4
 
 
-def rgb8(colour) -> tuple[int, int, int]:
+def rgb8(colour: Any) -> tuple[int, int, int]:
     """The three bytes a screen gets: clipped to sRGB and rounded."""
     red, green, blue = (round(encode(min(1.0, max(0.0, c))) * 255) for c in linear_rgb(colour))
     return red, green, blue
 
 
-def to_hex(colour) -> str:
+def to_hex(colour: Any) -> str:
     return "#{:02x}{:02x}{:02x}".format(*rgb8(colour))
 
 
-def in_gamut(colour) -> bool:
+def in_gamut(colour: Any) -> bool:
     return all(-GAMUT_SLACK <= c <= 1 + GAMUT_SLACK for c in linear_rgb(colour))
 
 
-def luminance(colour) -> float:
+def luminance(colour: Any) -> float:
     """WCAG relative luminance of the displayed bytes, not of the ideal colour."""
     red, green, blue = (decode(c / 255) for c in rgb8(colour))
     return 0.2126 * red + 0.7152 * green + 0.0722 * blue
 
 
-def contrast(one, other) -> float:
+def contrast(one: Any, other: Any) -> float:
     lighter, darker = sorted((luminance(one), luminance(other)), reverse=True)
     return (lighter + 0.05) / (darker + 0.05)
 
 
-def css_value(colour) -> str:
+def css_value(colour: Any) -> str:
     if isinstance(colour, str):
         return colour
     lightness, chroma, hue = colour

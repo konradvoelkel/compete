@@ -35,7 +35,7 @@ def workflow_commands() -> list[str]:
     return commands
 
 
-def test_the_workflow_is_read_at_all():
+def test_the_workflow_is_read_at_all() -> None:
     assert workflow_commands() == [
         "uv sync --frozen",
         "uv run ruff check .",
@@ -46,7 +46,7 @@ def test_the_workflow_is_read_at_all():
     ]
 
 
-def test_the_hook_runs_every_command_of_the_workflow_in_order():
+def test_the_hook_runs_every_command_of_the_workflow_in_order() -> None:
     hook = [line.strip() for line in HOOK.read_text(encoding="utf-8").splitlines()]
     hook = [line for line in hook if line and not line.startswith("#")]
     positions = []
@@ -59,5 +59,5 @@ def test_the_hook_runs_every_command_of_the_workflow_in_order():
     assert "set -euo pipefail" in hook
 
 
-def test_the_hook_is_executable():
+def test_the_hook_is_executable() -> None:
     assert os.access(HOOK, os.X_OK)

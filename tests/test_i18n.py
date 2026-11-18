@@ -4,10 +4,15 @@ from __future__ import annotations
 
 import re
 import string
+from dataclasses import replace
+from pathlib import Path
+from types import ModuleType
+from typing import Any
 
 import build as build_module
 import pytest
 import sitelib
+from sitelib import Site
 from test_build import files
 
 
@@ -15,7 +20,7 @@ def placeholders(text: str) -> set[str]:
     return {name for _, name, _, _ in string.Formatter().parse(text) if name}
 
 
-def test_catalogue_has_the_same_keys_and_placeholders_in_every_language():
+def test_catalogue_has_the_same_keys_and_placeholders_in_every_language() -> None:
     assert set(sitelib.STRINGS) == set(sitelib.LANG_NAMES)
     reference = sitelib.STRINGS["en"]
     for lang, strings in sitelib.STRINGS.items():
@@ -25,26 +30,26 @@ def test_catalogue_has_the_same_keys_and_placeholders_in_every_language():
             assert placeholders(text) == placeholders(reference[key]), (lang, key)
 
 
-def test_language_settings_are_consistent():
+def test_language_settings_are_consistent() -> None:
     assert set(sitelib.SITE_LANGS) <= set(sitelib.LANG_NAMES)
     assert sitelib.X_DEFAULT in sitelib.LANG_NAMES and sitelib.LEGAL_LANG in sitelib.LANG_NAMES
     for lang in sitelib.LANG_NAMES:
         assert f"only.{lang}" in sitelib.STRINGS["en"]
 
 
-def test_competition_texts_exist_for_every_declared_language(ev):
+def test_competition_texts_exist_for_every_declared_language(ev: ModuleType) -> None:
     c = ev.COMPETITION
-    assert c["languages"] and set(c["languages"]) <= set(sitelib.LANG_NAMES)
-    assert len(set(c["languages"])) == len(c["languages"])
-    for lang in c["languages"]:
-        assert c["title"][lang].strip() and c["summary"][lang].strip(), lang
+    assert c.languages and set(c.languages) <= set(sitelib.LANG_NAMES)
+    assert len(set(c.languages)) == len(c.languages)
+    for lang in c.languages:
+        assert c.title[lang].strip() and c.summary[lang].strip(), lang
         assert lang in ev.TEXT, lang
 
 
-def test_competition_texts_have_the_same_shape(ev):
+def test_competition_texts_have_the_same_shape(ev: ModuleType) -> None:
     """A translation must not lose a step, a link or a code sample."""
 
-    def shape(text: str):
+    def shape(text: str) -> Any:
         tags = re.findall(r"<(h2|ol|li|pre|code|strong|a)\b", text)
         hrefs = re.findall(r'href="([^"]*)"', text)
         return tags.count("h2"), tags.count("li"), tags.count("pre"), tags.count("code"), sorted(hrefs)
@@ -60,12 +65,12 @@ def test_competition_texts_have_the_same_shape(ev):
         assert all(literal in text for text in ev.TEXT.values()), literal
 
 
-def test_the_contract_reads_the_same_in_every_language(ev):
+def test_the_contract_reads_the_same_in_every_language(ev: ModuleType) -> None:
     """The section on the format is the contract in words. A translation must not lose a rule,
     and what is typed is the same everywhere: the header, the example, the numbers."""
     import contract as contract_module
 
-    def shape(html: str):
+    def shape(html: str) -> Any:
         return html.count("<li>"), re.findall(r"<code>([^<]*)</code>", html), re.findall(r"<pre>([^<]*)</pre>", html)
 
     kinds = (
@@ -86,7 +91,7 @@ def test_the_contract_reads_the_same_in_every_language(ev):
     assert "<code>target</code> is the predicted value" in regression and "class" not in regression
 
 
-def test_numbers_follow_the_language():
+def test_numbers_follow_the_language() -> None:
     assert sitelib.fmt_number("de", 0.975) == "0,9750"
     assert sitelib.fmt_number("en", 0.975) == "0.9750"
 
@@ -95,7 +100,7 @@ def test_numbers_follow_the_language():
 
 
 @pytest.fixture
-def sources(tmp_path, truth_file, small_data):
+def sources(tmp_path: Path, truth_file: Path, small_data: Path) -> dict[str, dict[str, Path]]:
     subs = tmp_path / "submissions"
     subs.mkdir()
     return {
@@ -107,14 +112,18 @@ def sources(tmp_path, truth_file, small_data):
     }
 
 
-def head(tree, rel):
+def head(tree: Any, rel: Any) -> tuple[str, dict[str, str], str]:
     text = (tree / rel).read_text(encoding="utf-8")
-    lang = build_module.HTML_LANG.search(text).group(1)
+    declared = build_module.HTML_LANG.search(text)
+    assert declared is not None, rel
+    lang = declared.group(1)
     links = build_module.HEAD_LINK.findall(text)
     return lang, {code: href for kind, code, href in links if kind == "alternate"}, text
 
 
-def test_both_languages_point_at_each_other(tmp_path, public_site, sources):
+def test_both_languages_point_at_each_other(
+    tmp_path: Path, public_site: Site, sources: dict[str, dict[str, Path]]
+) -> None:
     out = tmp_path / "dist"
     build_module.build(out, public_site, **sources)
     origin = public_site.origin
@@ -155,8 +164,17 @@ def test_both_languages_point_at_each_other(tmp_path, public_site, sources):
     ("only", "other", "note"),
     [("en", "de", "(nur auf Englisch)"), ("de", "en", "(in German only)")],
 )
-def test_a_competition_in_one_language(tmp_path, public_site, sources, ev, monkeypatch, only, other, note):
-    monkeypatch.setitem(ev.COMPETITION, "languages", (only,))
+def test_a_competition_in_one_language(
+    tmp_path: Path,
+    public_site: Site,
+    sources: dict[str, dict[str, Path]],
+    ev: ModuleType,
+    monkeypatch: pytest.MonkeyPatch,
+    only: Any,
+    other: Any,
+    note: Any,
+) -> None:
+    monkeypatch.setattr(ev, "COMPETITION", replace(ev.COMPETITION, languages=(only,)))
     out = tmp_path / "dist"
     build_module.build(out, public_site, **sources)
 
@@ -188,7 +206,7 @@ def test_a_competition_in_one_language(tmp_path, public_site, sources, ev, monke
 # -------------------------------------------------------- the gate, failing
 
 
-def tampered(tmp_path, site, sources, rel, old, new):
+def tampered(tmp_path: Path, site: Site, sources: Any, rel: Any, old: Any, new: Any) -> Any:
     tree = tmp_path / "tree"
     tree.mkdir()
     written, _ = build_module.assemble(tree, site, **sources)
@@ -200,7 +218,9 @@ def tampered(tmp_path, site, sources, rel, old, new):
     return build_module.check_languages(tree, site, sorted(written))
 
 
-def test_gate_alternate_that_was_not_built(tmp_path, public_site, sources):
+def test_gate_alternate_that_was_not_built(
+    tmp_path: Path, public_site: Site, sources: dict[str, dict[str, Path]]
+) -> None:
     problems = tampered(
         tmp_path, public_site, sources, "geomforms1/index.html", 'hreflang="en" href="https://compete.example/geomforms1/en/"',
         'hreflang="en" href="https://compete.example/geomforms1/english/"',
@@ -208,7 +228,9 @@ def test_gate_alternate_that_was_not_built(tmp_path, public_site, sources):
     assert any("which this build did not produce" in p for p in problems)
 
 
-def test_gate_alternate_on_a_foreign_origin(tmp_path, public_site, sources):
+def test_gate_alternate_on_a_foreign_origin(
+    tmp_path: Path, public_site: Site, sources: dict[str, dict[str, Path]]
+) -> None:
     problems = tampered(
         tmp_path, public_site, sources, "en/index.html", 'hreflang="de" href="https://compete.example/"',
         'hreflang="de" href="https://example.org/"',
@@ -216,13 +238,13 @@ def test_gate_alternate_on_a_foreign_origin(tmp_path, public_site, sources):
     assert any("hreflang de points to https://example.org/, which this build did not produce" in p for p in problems)
 
 
-def test_gate_set_that_is_not_returned(tmp_path, public_site, sources):
+def test_gate_set_that_is_not_returned(tmp_path: Path, public_site: Site, sources: dict[str, dict[str, Path]]) -> None:
     line = '<link rel="alternate" hreflang="de" href="https://compete.example/geomforms1/">\n'
     problems = tampered(tmp_path, public_site, sources, "geomforms1/en/index.html", line, "")
     assert "geomforms1/index.html: geomforms1/en/index.html does not carry the same hreflang set" in problems
 
 
-def test_gate_wrong_canonical(tmp_path, public_site, sources):
+def test_gate_wrong_canonical(tmp_path: Path, public_site: Site, sources: dict[str, dict[str, Path]]) -> None:
     problems = tampered(
         tmp_path, public_site, sources, "geomforms1/en/index.html",
         'rel="canonical" href="https://compete.example/geomforms1/en/"',
@@ -231,20 +253,22 @@ def test_gate_wrong_canonical(tmp_path, public_site, sources):
     assert any(p.startswith("geomforms1/en/index.html: canonical must be") for p in problems)
 
 
-def test_gate_page_in_another_language_than_announced(tmp_path, public_site, sources):
+def test_gate_page_in_another_language_than_announced(
+    tmp_path: Path, public_site: Site, sources: dict[str, dict[str, Path]]
+) -> None:
     problems = tampered(
         tmp_path, public_site, sources, "geomforms1/en/index.html", '<html lang="en">', '<html lang="de">'
     )
     assert "geomforms1/index.html: hreflang en points to a page written in 'de'" in problems
 
 
-def test_gate_missing_x_default(tmp_path, public_site, sources):
+def test_gate_missing_x_default(tmp_path: Path, public_site: Site, sources: dict[str, dict[str, Path]]) -> None:
     line = '<link rel="alternate" hreflang="x-default" href="https://compete.example/en/">\n'
     problems = tampered(tmp_path, public_site, sources, "index.html", line, "")
     assert "index.html: hreflang set without x-default" in problems
 
 
-def test_gate_unknown_language(tmp_path, public_site, sources):
+def test_gate_unknown_language(tmp_path: Path, public_site: Site, sources: dict[str, dict[str, Path]]) -> None:
     problems = tampered(tmp_path, public_site, sources, "impressum/index.html", '<html lang="de">', '<html lang="xx">')
     assert "impressum/index.html: unknown page language 'xx'" in problems
 
@@ -252,7 +276,9 @@ def test_gate_unknown_language(tmp_path, public_site, sources):
 # ------------------------------------------------------------ the check page
 
 
-def test_the_check_page_exists_in_both_languages_and_points_at_itself(tmp_path, public_site, sources):
+def test_the_check_page_exists_in_both_languages_and_points_at_itself(
+    tmp_path: Path, public_site: Site, sources: dict[str, dict[str, Path]]
+) -> None:
     out = tmp_path / "dist"
     build_module.build(out, public_site, **sources)
     origin = public_site.origin
@@ -266,7 +292,9 @@ def test_the_check_page_exists_in_both_languages_and_points_at_itself(tmp_path, 
         assert f'<a href="{sitelib.competition_paths("geomforms1", ("de", "en"))[lang]}">geomforms1</a>' in text
 
 
-def test_the_check_page_gets_every_word_from_the_catalogue(tmp_path, public_site, sources):
+def test_the_check_page_gets_every_word_from_the_catalogue(
+    tmp_path: Path, public_site: Site, sources: dict[str, dict[str, Path]]
+) -> None:
     """check.js shows text it never contains: sitelib hands it the catalogue's strings as
     data-* attributes (CLAUDE.md, "Was beisst" 7). A missing key would show up as an empty one."""
     out = tmp_path / "dist"
@@ -289,7 +317,7 @@ def test_the_check_page_gets_every_word_from_the_catalogue(tmp_path, public_site
         assert sitelib.format_section(build_module.load_competition("geomforms1").CONTRACT, lang) in text, rel
 
 
-def test_the_browser_shell_has_no_words_of_its_own():
+def test_the_browser_shell_has_no_words_of_its_own() -> None:
     """Every visible word lives in STRINGS. If a sentence appeared in web/check.js it would
     exist only in one language, and tests/test_i18n.py could not see it."""
     for name in ("check.js", "develop.js", "handover.js", "runner.js"):
@@ -303,7 +331,9 @@ def test_the_browser_shell_has_no_words_of_its_own():
         assert "innerHTML" not in code and "insertAdjacentHTML" not in code, name
 
 
-def test_the_submit_page_exists_in_both_languages_and_says_its_rules_in_numbers(tmp_path, public_site, sources):
+def test_the_submit_page_exists_in_both_languages_and_says_its_rules_in_numbers(
+    tmp_path: Path, public_site: Site, sources: dict[str, dict[str, Path]]
+) -> None:
     """The page prints the numbers the service enforces, from the one place both read
     (tools/rules.py). A limit typed into a sentence would drift from the limit that is kept."""
     import rules
@@ -320,8 +350,7 @@ def test_the_submit_page_exists_in_both_languages_and_says_its_rules_in_numbers(
         for name in ("team", "submission", "code", "environment"):
             assert f'name="{name}"' in text, (rel, name)
         keys = ("submit.heading", "submit.intro", "submit.team", "submit.send", "rule.name", "rule.private")
-        keys = (*keys, "rule.voluntary")
-        for key in (*keys, "rule.code", "rule.nopersonal", "rule.nowarranty"):
+        for key in (*keys, "rule.voluntary", "rule.code", "rule.nopersonal", "rule.nowarranty"):
             assert sitelib.esc(sitelib.STRINGS[lang][key]) in text, (rel, key)
         # The predictions come first, and everything that is not required sits under "Optional".
         form = text.split("<form")[1].split("</form>")[0]
@@ -354,7 +383,7 @@ def test_the_submit_page_exists_in_both_languages_and_says_its_rules_in_numbers(
         assert f'maxlength="{rules.TEAM_MAX_LEN}"' in text, rel
 
 
-def test_no_number_of_the_rules_is_typed_into_the_catalogue():
+def test_no_number_of_the_rules_is_typed_into_the_catalogue() -> None:
     """Every sentence about a limit takes its number as a placeholder."""
     for lang, strings in sitelib.STRINGS.items():
         for key, value in strings.items():
@@ -362,7 +391,9 @@ def test_no_number_of_the_rules_is_typed_into_the_catalogue():
                 assert not re.search(r"\d", value), (lang, key, value)
 
 
-def test_the_competition_page_offers_the_two_things_one_comes_for(tmp_path, public_site, sources):
+def test_the_competition_page_offers_the_two_things_one_comes_for(
+    tmp_path: Path, public_site: Site, sources: dict[str, dict[str, Path]]
+) -> None:
     """Get the data, hand in a file: both on the page itself, before the leaderboard, in the
     page's own language."""
     out = tmp_path / "dist"
@@ -386,8 +417,9 @@ def test_the_competition_page_offers_the_two_things_one_comes_for(tmp_path, publ
     assert (out / "geomforms1" / "data" / "geomforms1.npz").is_file()
 
 
-def test_the_pictures_are_offered_by_the_name_of_their_file(public_site):
-    competition = {"slug": "x", "languages": ("de", "en"), "training": "data/train.npz"}
+def test_the_pictures_are_offered_by_the_name_of_their_file(public_site: Site) -> None:
+    ours = build_module.load_competition("geomforms1").COMPETITION
+    competition = replace(ours, slug="x", training="data/train.npz")
     for lang in ("de", "en"):
         block = sitelib.options(public_site, competition=competition, lang=lang)
         label = sitelib.esc(sitelib.t(lang, "option.data.training", name="train.npz"))
@@ -395,15 +427,18 @@ def test_the_pictures_are_offered_by_the_name_of_their_file(public_site):
         assert sitelib.STRINGS[lang]["option.data.pending"] not in block
 
 
-def test_a_competition_without_pictures_says_so_instead_of_linking_nothing(public_site):
-    competition = {"slug": "x", "languages": ("de", "en"), "training": None}
+def test_a_competition_without_pictures_says_so_instead_of_linking_nothing(public_site: Site) -> None:
+    ours = build_module.load_competition("geomforms1").COMPETITION
+    competition = replace(ours, slug="x", training=None)
     for lang in ("de", "en"):
         block = sitelib.options(public_site, competition=competition, lang=lang)
         assert sitelib.esc(sitelib.STRINGS[lang]["option.data.pending"]) in block
         assert "sample_submission.csv" in block and ".npz" not in block
 
 
-def test_the_landing_page_offers_both_per_competition(tmp_path, public_site, sources):
+def test_the_landing_page_offers_both_per_competition(
+    tmp_path: Path, public_site: Site, sources: dict[str, dict[str, Path]]
+) -> None:
     out = tmp_path / "dist"
     build_module.build(out, public_site, **sources)
     for rel, lang, comp in (("index.html", "de", "/geomforms1/"), ("en/index.html", "en", "/geomforms1/en/")):

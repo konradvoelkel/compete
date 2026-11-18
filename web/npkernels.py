@@ -327,7 +327,9 @@ def read_after(uops: list[Any], start: int, end: int, slots: dict[Any, Any], reg
 class Run:
     """One walk through a kernel, for a slice of its global indices."""
 
-    def __init__(self, made: Plan, bufs: tuple, vals: tuple, bounds: list[tuple[int, int]], one_by_one: set[int]):
+    def __init__(
+        self, made: Plan, bufs: tuple, vals: tuple, bounds: list[tuple[int, int]], one_by_one: set[int]
+    ) -> None:
         self.plan = made
         self.values: dict[Any, Any] = {}
         self.slots: dict[tuple[Any, int], Any] = {}
@@ -629,7 +631,13 @@ def install(check: Any = None) -> None:
     emulator = ops_python.PythonProgram.__call__
 
     def call(
-        self: Any, *bufs: Any, global_size=(1, 1, 1), local_size=(1, 1, 1), vals=(), wait=False, **kw: Any
+        self: Any,
+        *bufs: Any,
+        global_size: Any = (1, 1, 1),
+        local_size: Any = (1, 1, 1),
+        vals: Any = (),
+        wait: Any = False,
+        **kw: Any,
     ) -> float:
         started = time.perf_counter()
         made = getattr(self, "_np_plan", None)

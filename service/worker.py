@@ -54,7 +54,9 @@ import shutil
 import stat
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import rules
 
@@ -86,7 +88,7 @@ class GitFailed(Exception):
     """A git call that did not succeed. Says which step and which status, and nothing else: the
     arguments name a team, and this text ends up in the journal."""
 
-    def __init__(self, step: str, status: int):
+    def __init__(self, step: str, status: int) -> None:
         super().__init__(f"git {step} failed with status {status}")
 
 
@@ -104,7 +106,7 @@ def git(clone: Path, *args: str, date: str = "", check: bool = True) -> subproce
     return done
 
 
-def plumbing(clone: Path):
+def plumbing(clone: Path) -> Callable[..., Any]:
     """How service/history.py calls git in this clone: hardened like git() above, output as
     bytes, and a failure named by its step only."""
 
@@ -427,7 +429,7 @@ def run(
     remote: str,
     branch: str = "submissions",
     requests: Path | None = None,
-    ledger=None,
+    ledger: Any = None,
 ) -> list[str]:
     """Commit and push everything queued, then erase what was asked for. Returns the ids that
     were pushed.

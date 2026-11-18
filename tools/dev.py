@@ -27,6 +27,7 @@ import sys
 from dataclasses import dataclass, field, replace
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -84,7 +85,7 @@ class StackDesk(moderation.Desk):
     is made on the first pull; what is discarded is taken off the service's ledger (in production
     this step has no channel yet, TODO.md); and the pages are rebuilt after every run."""
 
-    def __init__(self, stack: Stack):
+    def __init__(self, stack: Stack) -> None:
         self.stack = stack
         slugs = site_build.COMPETITIONS
         super().__init__(
@@ -186,7 +187,7 @@ class Stack:
         stack = self
 
         class DevApp(App):
-            def submit(self, slug, content_type, body):
+            def submit(self, slug: str, content_type: str, body: bytes) -> Any:
                 response = super().submit(slug, content_type, body)
                 if work_after_submit and response is not None and response.status == 200:
                     stack.work()
@@ -194,10 +195,10 @@ class Stack:
                 return response
 
         class Files(SimpleHTTPRequestHandler):
-            def __init__(self, *args, **kwargs):
+            def __init__(self, *args: Any, **kwargs: Any) -> None:
                 super().__init__(*args, directory=str(stack.dist), **kwargs)
 
-            def end_headers(self):
+            def end_headers(self) -> None:
                 # The answers of the service and of the moderation page bring their own headers;
                 # the role leaves both alone as well, or every answer would carry each of them twice.
                 if not self.path.startswith("/api/") and not mod.owns(self.path):

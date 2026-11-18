@@ -18,6 +18,7 @@ import io
 import json
 import tarfile
 from pathlib import Path
+from types import ModuleType
 
 import dev
 import numpy as np
@@ -42,7 +43,7 @@ from conftest import (
 SEEDS = (1, 2, 3)
 
 
-def accuracy(ev, data: bytes, labels: dict[int, int]) -> float:
+def accuracy(ev: ModuleType, data: bytes, labels: dict[int, int]) -> float:
     predicted = ev.CONTRACT.values(data).to_list()
     return sum(predicted[index] == label for index, label in labels.items()) / len(labels)
 
@@ -55,7 +56,7 @@ def model(body: str) -> bytes:
 @IN_PYODIDE
 @pytest.mark.parametrize("example", [ZEROS, NULLEN], ids=["en", "de"])
 def test_the_example_model_predicts_class_zero_for_every_picture(
-    example: Path, ev, small_data: Path, tmp_path: Path
+    example: Path, ev: ModuleType, small_data: Path, tmp_path: Path
 ) -> None:
     """The smallest valid model, the one the page shows and puts into its editor."""
     done = run_model(example.read_bytes(), tmp_path, small_data, ev.CONTRACT.header)
@@ -74,11 +75,11 @@ def without_sentences(source: str) -> str:
     return ast.dump(tree)
 
 
-def test_the_example_is_one_model_in_every_language_of_the_competition(ev) -> None:
+def test_the_example_is_one_model_in_every_language_of_the_competition(ev: ModuleType) -> None:
     """The page shows the example in its own language. Two files, so two chances to drift:
     their code is the same, only the sentences differ."""
-    examples = ev.COMPETITION["example"]
-    assert set(examples) == set(ev.COMPETITION["languages"])
+    examples = ev.COMPETITION.example
+    assert set(examples) == set(ev.COMPETITION.languages)
     sources = {
         lang: (sitelib.ROOT / "geomforms1" / name).read_text(encoding="utf-8") for lang, name in examples.items()
     }
@@ -88,7 +89,7 @@ def test_the_example_is_one_model_in_every_language_of_the_competition(ev) -> No
 
 @IN_PYODIDE
 def test_the_guess_model_makes_a_valid_file_and_about_half_of_it_is_right(
-    ev, labels: dict[int, int], small_data: Path, tmp_path: Path
+    ev: ModuleType, labels: dict[int, int], small_data: Path, tmp_path: Path
 ) -> None:
     seen = set()
     for seed in SEEDS:
@@ -103,14 +104,14 @@ def test_the_guess_model_makes_a_valid_file_and_about_half_of_it_is_right(
     assert len(seen) == len(SEEDS)
 
 
-def test_the_tests_own_labels_are_one_seed_of_the_guess(ev, labels: dict[int, int]) -> None:
+def test_the_tests_own_labels_are_one_seed_of_the_guess(ev: ModuleType, labels: dict[int, int]) -> None:
     """Why SEEDS leaves a number out: a guess is only a guess against labels drawn another way."""
     assert accuracy(ev, guessed(7, ev.CONTRACT.rows), labels) == 1.0
     assert all(abs(accuracy(ev, guessed(seed, ev.CONTRACT.rows), labels) - 0.5) < 0.04 for seed in SEEDS)
 
 
 @IN_PYODIDE
-def test_pyodide_draws_what_this_python_draws(ev, small_data: Path, tmp_path: Path) -> None:
+def test_pyodide_draws_what_this_python_draws(ev: ModuleType, small_data: Path, tmp_path: Path) -> None:
     """The reason the guess draws with Python's own generator: a file made in the browser can
     be made again anywhere, from the code that came with it."""
     for seed in (1, 20261118):
@@ -228,7 +229,9 @@ def test_a_model_that_does_not_keep_the_interface_is_refused_and_nothing_is_bent
 
 
 @IN_PYODIDE
-def test_a_class_the_competition_does_not_have_is_written_and_left_to_the_check(ev, small_data: Path, tmp_path: Path):
+def test_a_class_the_competition_does_not_have_is_written_and_left_to_the_check(
+    ev: ModuleType, small_data: Path, tmp_path: Path
+) -> None:
     """The harness knows the interface, not the competition: whole numbers are written as they
     are, and whether they are classes says the one check every file goes through."""
     body = TRAIN + "def predict(x):\n    return torch.full((len(x),), 2, dtype=torch.long)\n"
@@ -240,7 +243,7 @@ def test_a_class_the_competition_does_not_have_is_written_and_left_to_the_check(
 
 
 @IN_PYODIDE
-def test_a_model_that_fails_says_where_in_its_own_file_and_hands_back_nothing(small_data: Path, tmp_path: Path):
+def test_a_model_that_fails_says_where_in_its_own_file_and_hands_back_nothing(small_data: Path, tmp_path: Path) -> None:
     body = "def train(x, y):\n    print('before')\n    helper()\n\n\ndef helper():\n    raise ValueError('nein')\n"
     done = run_model(model(body + "\n\ndef predict(x):\n    pass\n"), tmp_path, small_data)
     assert done.returncode == 1 and done.stdout == "before\n"
@@ -262,7 +265,7 @@ def test_a_model_that_fails_says_where_in_its_own_file_and_hands_back_nothing(sm
         (b"def train(:\n", "SyntaxError"),
     ],
 )
-def test_a_model_that_cannot_be_loaded_has_not_run(source: bytes, said: str, small_data: Path, tmp_path: Path):
+def test_a_model_that_cannot_be_loaded_has_not_run(source: bytes, said: str, small_data: Path, tmp_path: Path) -> None:
     """Only the packages named in the job are loaded, and they lie next to Pyodide: an import
     of anything else fails as on a machine without a network, it is not fetched."""
     done = run_model(source, tmp_path, small_data)

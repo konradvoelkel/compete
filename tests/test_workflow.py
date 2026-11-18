@@ -16,17 +16,21 @@ import subprocess
 import threading
 import urllib.error
 import urllib.request
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
 
 import dev
 import pytest
 import rules
 from conftest import IN_PYODIDE, csv_bytes, first, form, guess_source, guessed, run_model
+from sitelib import Site
 
 from service import web
 
 
 class Clock:
-    def __init__(self):
+    def __init__(self) -> None:
         self.moment = dt.datetime.fromisoformat("2026-11-17T10:00:00+00:00")
 
     def __call__(self) -> dt.datetime:
@@ -35,7 +39,9 @@ class Clock:
 
 
 @pytest.fixture
-def stack(tmp_path, staging_site, truth_file, small_data, monkeypatch):
+def stack(
+    tmp_path: Path, staging_site: Site, truth_file: Path, small_data: Path, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[Any]:
     # The moderation's discard commit is the owner's own commit, made with his identity. A CI
     # runner has none.
     for who in ("AUTHOR", "COMMITTER"):
@@ -48,7 +54,7 @@ def stack(tmp_path, staging_site, truth_file, small_data, monkeypatch):
         "submissions": {"geomforms1": empty},
         "training": {"geomforms1": small_data},
     }
-    stack = dev.Stack(tmp_path / "stack", staging_site, sources=sources, now=Clock())
+    stack: Any = dev.Stack(tmp_path / "stack", staging_site, sources=sources, now=Clock())
     stack.rebuild()
     server = stack.server(0)
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -58,7 +64,7 @@ def stack(tmp_path, staging_site, truth_file, small_data, monkeypatch):
     server.server_close()
 
 
-def get(stack, path: str):
+def get(stack: Any, path: str) -> Any:
     try:
         with urllib.request.urlopen(stack.url + path, timeout=10) as response:
             return response.status, dict(response.headers), response.read().decode("utf-8")
@@ -66,7 +72,7 @@ def get(stack, path: str):
         return error.code, dict(error.headers), error.read().decode("utf-8")
 
 
-def send(stack, page_path: str, team: str, files: list[tuple[str, str, bytes]]):
+def send(stack: Any, page_path: str, team: str, files: list[tuple[str, str, bytes]]) -> Any:
     """What a browser does: read the form off the page, then post exactly that form."""
     status, _, page = get(stack, page_path)
     assert status == 200
@@ -100,18 +106,18 @@ def predictions(labels: dict[int, int], wrong: int = 0) -> bytes:
     return csv_bytes((i, other[x] if n < turned else x) for n, (i, x) in enumerate(labels.items()))
 
 
-def git(repo, *args: str) -> str:
+def git(repo: Any, *args: str) -> str:
     return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True).stdout.strip()
 
 
-def board(stack, path: str = "/geomforms1/") -> list[tuple[str, str, str]]:
+def board(stack: Any, path: str = "/geomforms1/") -> list[tuple[str, str, str]]:
     """(rank, name, accuracy) of every row of the leaderboard, read off the page."""
     _, _, page = get(stack, path)
     table = page.split("<tbody>")[1].split("</tbody>")[0] if "<tbody>" in page else ""
     return re.findall(r'<td class="rank">(\d+)</td><td class="name">([^<]*)</td><td class="num">([^<]*)</td>', table)
 
 
-def test_somebody_submits_and_ends_up_on_the_leaderboard(stack, labels):
+def test_somebody_submits_and_ends_up_on_the_leaderboard(stack: Any, labels: dict[int, int]) -> None:
     assert board(stack) == []
 
     status, headers, answer = send(
@@ -159,7 +165,9 @@ def test_somebody_submits_and_ends_up_on_the_leaderboard(stack, labels):
     assert rows[0]["submitted"] == "2026-11-17T10:01:00+00:00"
 
 
-def test_a_broken_file_is_refused_at_the_door_in_the_language_of_the_page(stack, labels, ids):
+def test_a_broken_file_is_refused_at_the_door_in_the_language_of_the_page(
+    stack: Any, labels: dict[int, int], ids: list[int]
+) -> None:
     broken = csv_bytes([(ids[0], "triangle"), *((i, 0) for i in ids[1:-2])])
     status, _, answer = send(stack, "/geomforms1/en/submit/", "Eve", [("submission", "s.csv", broken)])
     assert status == 422 and 'lang="en"' in answer
@@ -171,7 +179,7 @@ def test_a_broken_file_is_refused_at_the_door_in_the_language_of_the_page(stack,
 
 
 @pytest.mark.skipif(shutil.which("curl") is None, reason="curl is not installed")
-def test_a_client_we_did_not_write_sends_the_same_form(stack, labels, tmp_path):
+def test_a_client_we_did_not_write_sends_the_same_form(stack: Any, labels: dict[int, int], tmp_path: Path) -> None:
     """The test's own form writer and service/multipart.py could agree on a mistake. curl's
     multipart writer is nobody's here."""
     csv = tmp_path / "upload.csv"
@@ -200,7 +208,9 @@ def test_a_client_we_did_not_write_sends_the_same_form(stack, labels, tmp_path):
     assert stored == csv.read_bytes()
 
 
-def test_discarding_keeps_four_and_the_newest_and_the_next_submission_still_lands(stack, labels):
+def test_discarding_keeps_four_and_the_newest_and_the_next_submission_still_lands(
+    stack: Any, labels: dict[int, int]
+) -> None:
     """§4.9 through the whole path, and the one place where two writers meet: the moderation
     pushes its discard commit to the branch the worker pushes to."""
     for wrong in (60, 10, 50, 20, 40, 30, 70):
@@ -228,7 +238,7 @@ def test_discarding_keeps_four_and_the_newest_and_the_next_submission_still_land
     assert len(rows) == rules.KEEP_BEST and len(dropped) == 2  # the newest is the best: four stay
 
 
-def test_the_addresses_answer_as_the_role_is_meant_to(stack, labels):
+def test_the_addresses_answer_as_the_role_is_meant_to(stack: Any, labels: dict[int, int]) -> None:
     def csp(path: str) -> str:
         return get(stack, path)[1]["Content-Security-Policy"]
 
@@ -294,7 +304,9 @@ def test_the_addresses_answer_as_the_role_is_meant_to(stack, labels):
 
 
 @pytest.mark.parametrize("how", ["here", pytest.param("pyodide", marks=IN_PYODIDE)])
-def test_a_model_guesses_and_ends_up_on_the_leaderboard_at_about_a_half(how, stack, labels, small_data, tmp_path):
+def test_a_model_guesses_and_ends_up_on_the_leaderboard_at_about_a_half(
+    how: str, stack: Any, labels: dict[int, int], small_data: Path, tmp_path: Path
+) -> None:
     """Variant B without its browser (DEVELOPMENT_PLAN.md §26, §27): a model draws a class for
     every test picture, uniformly; the file made from it and the model itself go through the
     form; the scorer ranks it at once. A guess is right about every second time, so each of

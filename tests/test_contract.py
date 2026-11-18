@@ -7,6 +7,8 @@ an object, the files it writes and reads, and that polars only ever sees a file 
 from __future__ import annotations
 
 import random
+from types import ModuleType
+from typing import Any
 
 import contract as contract_module
 import numpy as np
@@ -45,8 +47,8 @@ def test_a_contract_that_makes_no_sense_cannot_be_declared(arguments: dict) -> N
         Contract(**arguments)
 
 
-def test_the_competition_declares_a_binary_contract_for_every_test_picture(ev, ids: list[int]) -> None:
-    assert ev.COMPETITION["contract"] is ev.CONTRACT
+def test_the_competition_declares_a_binary_contract_for_every_test_picture(ev: ModuleType, ids: list[int]) -> None:
+    assert ev.COMPETITION.contract is ev.CONTRACT
     assert ev.CONTRACT == Contract.classification(rows=len(ids), classes=2)
 
 
@@ -83,7 +85,7 @@ def test_values_that_make_no_valid_file_are_not_written(contract: Contract, valu
         contract.write(values)
 
 
-def test_the_line_on_the_page_writes_a_valid_file(ev) -> None:
+def test_the_line_on_the_page_writes_a_valid_file(ev: ModuleType) -> None:
     """The competition's page tells participants how to write the file with polars. What that
     line writes has to pass, for a list and for a NumPy array of whole numbers; and where the
     predictions are not whole numbers, the file is refused instead of read as something."""
@@ -108,7 +110,7 @@ def test_polars_never_sees_a_file_that_did_not_pass(monkeypatch: pytest.MonkeyPa
     seen = []
     real = pl.read_csv
 
-    def watched(source, **options):
+    def watched(source: Any, **options: Any) -> Any:
         seen.append(source.getvalue())
         return real(source, **options)
 

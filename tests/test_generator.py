@@ -10,6 +10,8 @@ import ast
 import importlib.util
 import sys
 from dataclasses import replace
+from types import ModuleType
+from typing import Any
 
 import numpy as np
 import pytest
@@ -19,8 +21,9 @@ SOURCE = ROOT / "geomforms1" / "generator.py"
 
 
 @pytest.fixture(scope="module")
-def gen():
+def gen() -> ModuleType:
     spec = importlib.util.spec_from_file_location("geomforms1_generator", SOURCE)
+    assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     # A dataclass looks its own module up while it is being defined.
     sys.modules[spec.name] = module
@@ -29,16 +32,16 @@ def gen():
 
 
 @pytest.fixture(scope="module")
-def plain(gen):
+def plain(gen: ModuleType) -> Any:
     """The distribution without what this version adds: no circles, full contrast."""
     return gen.Config(circles_min=0, circles_max=0, contrast_min=1.0, contrast_max=1.0)
 
 
-def rng(seed=0):
+def rng(seed: Any = 0) -> Any:
     return np.random.default_rng(seed)
 
 
-def test_a_batch_has_the_promised_shape_and_both_classes_in_halves(gen):
+def test_a_batch_has_the_promised_shape_and_both_classes_in_halves(gen: ModuleType) -> None:
     x, y = gen.sample_batch(gen.Config(), rng(), 101)
     assert x.shape == (101, 32, 32) and x.dtype == np.float32 and y.dtype == np.int64
     assert 0.0 <= x.min() and x.max() <= 1.0
@@ -47,7 +50,7 @@ def test_a_batch_has_the_promised_shape_and_both_classes_in_halves(gen):
     assert len(set(y[:20].tolist())) == 2
 
 
-def test_the_classes_are_the_evaluators(gen, ev):
+def test_the_classes_are_the_evaluators(gen: ModuleType, ev: ModuleType) -> None:
     """The numbers a submission carries are the generator's own, and the page says what they
     stand for."""
     assert (ev.CLASS_NAMES[gen.TRIANGLE], ev.CLASS_NAMES[gen.SQUARE]) == ("triangle", "square")
@@ -58,7 +61,7 @@ def test_the_classes_are_the_evaluators(gen, ev):
     assert "Quadrat (Klasse <code>1</code>)" in ev.TEXT["de"] and "square (class <code>1</code>)" in ev.TEXT["en"]
 
 
-def test_the_same_seed_gives_the_same_pictures_and_another_seed_others(gen):
+def test_the_same_seed_gives_the_same_pictures_and_another_seed_others(gen: ModuleType) -> None:
     first = gen.sample_batch(gen.Config(), rng(5), 64)
     again = gen.sample_batch(gen.Config(), rng(5), 64)
     other = gen.sample_batch(gen.Config(), rng(6), 64)
@@ -66,7 +69,7 @@ def test_the_same_seed_gives_the_same_pictures_and_another_seed_others(gen):
     assert first[0].tobytes() != other[0].tobytes()
 
 
-def test_it_needs_nothing_but_numpy():
+def test_it_needs_nothing_but_numpy() -> None:
     """No ML in this repository: the generator renders, it does not learn."""
     tree = ast.parse(SOURCE.read_text(encoding="utf-8"))
     imported = set()
@@ -74,11 +77,11 @@ def test_it_needs_nothing_but_numpy():
         if isinstance(node, ast.Import):
             imported |= {alias.name.split(".")[0] for alias in node.names}
         elif isinstance(node, ast.ImportFrom):
-            imported.add(node.module.split(".")[0])
+            imported.add((node.module or "").split(".")[0])
     assert imported == {"__future__", "dataclasses", "numpy"}
 
 
-def test_a_polygon_has_the_area_that_was_drawn_and_its_class_shape(gen):
+def test_a_polygon_has_the_area_that_was_drawn_and_its_class_shape(gen: ModuleType) -> None:
     cfg = gen.Config()
     for cls, corners in ((gen.TRIANGLE, 3), (gen.SQUARE, 4)):
         poly, area = gen.sample_polygons(cfg, rng(1), 500, cls)
@@ -98,17 +101,17 @@ def test_a_polygon_has_the_area_that_was_drawn_and_its_class_shape(gen):
             assert angles.min() >= cfg.min_angle_deg - 1e-6 and np.allclose(angles.sum(axis=1), 180.0)
 
 
-def test_without_circles_the_whole_shape_is_visible(gen, plain):
+def test_without_circles_the_whole_shape_is_visible(gen: ModuleType, plain: Any) -> None:
     _, _, drawn = gen.sample_batch(plain, rng(), 200, details=True)
     assert (drawn["circles"] == 0).all() and np.allclose(drawn["visible"], 1.0)
 
 
-def test_circles_behind_the_shape_cover_nothing_of_it(gen):
+def test_circles_behind_the_shape_cover_nothing_of_it(gen: ModuleType) -> None:
     _, _, drawn = gen.sample_batch(replace(gen.Config(), p_front=0.0), rng(), 200, details=True)
     assert (drawn["circles"] >= 1).all() and np.allclose(drawn["visible"], 1.0)
 
 
-def test_circles_in_front_cover_the_shape_and_nothing_promises_it_stays_readable(gen):
+def test_circles_in_front_cover_the_shape_and_nothing_promises_it_stays_readable(gen: ModuleType) -> None:
     cfg = gen.Config()
     assert cfg.min_visible == 0.0
     _, _, drawn = gen.sample_batch(cfg, rng(), 2000, details=True)
@@ -118,12 +121,12 @@ def test_circles_in_front_cover_the_shape_and_nothing_promises_it_stays_readable
     assert (drawn["visible"] < 0.5).any() and (drawn["visible"] > 0.99).any()
 
 
-def test_min_visible_is_kept_when_it_is_asked_for(gen):
+def test_min_visible_is_kept_when_it_is_asked_for(gen: ModuleType) -> None:
     _, _, drawn = gen.sample_batch(replace(gen.Config(), min_visible=0.6), rng(), 500, details=True)
     assert drawn["visible"].min() >= 0.6
 
 
-def test_a_circle_in_front_hides_the_shape_and_one_behind_does_not(gen, plain):
+def test_a_circle_in_front_hides_the_shape_and_one_behind_does_not(gen: ModuleType, plain: Any) -> None:
     """One filled circle larger than the picture: in front nothing else is left, behind it is
     only another ground."""
     huge = replace(plain, circles_min=1, circles_max=1, radius_min=100.0, radius_max=100.0, p_filled=1.0)
@@ -134,7 +137,7 @@ def test_a_circle_in_front_hides_the_shape_and_one_behind_does_not(gen, plain):
     assert all(len(np.unique(picture)) > 1 for picture in gen.to_uint8(behind))
 
 
-def test_the_contrast_factor_bounds_the_range_of_a_picture(gen):
+def test_the_contrast_factor_bounds_the_range_of_a_picture(gen: ModuleType) -> None:
     cfg = replace(gen.Config(), contrast_min=0.05, contrast_max=0.05)
     x, _, drawn = gen.sample_batch(cfg, rng(), 200, details=True)
     spread = x.reshape(200, -1).max(axis=1) - x.reshape(200, -1).min(axis=1)
@@ -144,7 +147,7 @@ def test_the_contrast_factor_bounds_the_range_of_a_picture(gen):
     assert max(levels) <= 14
 
 
-def test_the_details_belong_to_the_pictures_they_are_returned_with(gen):
+def test_the_details_belong_to_the_pictures_they_are_returned_with(gen: ModuleType) -> None:
     """The batch is shuffled at the end; what was drawn has to be shuffled with it."""
     x, _, drawn = gen.sample_batch(gen.Config(), rng(2), 400, details=True)
     spread = x.reshape(400, -1).max(axis=1) - x.reshape(400, -1).min(axis=1)
@@ -153,6 +156,6 @@ def test_the_details_belong_to_the_pictures_they_are_returned_with(gen):
     assert np.corrcoef(spread, drawn["contrast"])[0, 1] > 0.8
 
 
-def test_to_uint8_keeps_the_ends_of_the_scale(gen):
+def test_to_uint8_keeps_the_ends_of_the_scale(gen: ModuleType) -> None:
     out = gen.to_uint8(np.array([0.0, 0.5, 1.0], dtype=np.float32))
     assert out.dtype == np.uint8 and out.tolist() == [0, 128, 255]

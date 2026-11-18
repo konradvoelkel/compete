@@ -110,10 +110,10 @@ uv run python tools/moderate.py --repo DIR --serve
   Vorschau-Schalter.
 - Jede Seite gibt es je Sprache unter eigener Adresse: Startseite `/` (deutsch) und `/en/`, ein
   Wettbewerb in seiner ersten Sprache unter `/<slug>/`, jede weitere unter `/<slug>/<lang>/`. Welche
-  Sprachen ein Wettbewerb hat, steht in `COMPETITION["languages"]` seiner `evaluate.py`; eine genügt.
+  Sprachen ein Wettbewerb hat, steht in `COMPETITION.languages` seiner `evaluate.py`; eine genügt.
 - **Der Vertrag einer Abgabedatei** (`DEVELOPMENT_PLAN.md` §25) steht in `tools/contract.py`: eine
   Textdatei in UTF-8, Kopfzeile `index,class`, dann je Testfall genau eine Zeile aus Index, Komma
-  und Vorhersage, nur Zahlen. Ein Wettbewerb erklärt seinen als `COMPETITION["contract"]` in
+  und Vorhersage, nur Zahlen. Ein Wettbewerb erklärt seinen als `COMPETITION.contract` in
   `evaluate.py` (geomforms1: 4 000 Zeilen, Klasse 0 oder 1); für spätere gibt es k Klassen
   (0 bis k − 1) und die Regression (Spalte `target`, endliche Dezimalzahl als float32). Seiten,
   Dienst, Auswerter und `tools/make_data.py` lesen ihn von dort; auch die verborgenen Labels
@@ -123,7 +123,7 @@ uv run python tools/moderate.py --repo DIR --serve
   Entwickeln, Abgeben. **„Entwickeln“** (`/<slug>/develop/`, `develop_page` in `tools/sitelib.py`)
   ist ein Editor für eine Datei `model.py` mit `train(x, y)` und `predict(x)`, dazu ein
   aufklappbarer Text, was ein Modell können muss, und das kleinste gültige Modell als Beispiel
-  (`COMPETITION["example"]`, je Sprache eine Datei unter `geomforms1/examples/`).
+  (`COMPETITION.example`, je Sprache eine Datei unter `geomforms1/examples/`).
   `web/develop.js` ist der Editor und der Knopf; `web/runner.js` führt das Modell in Pyodide
   aus (ein Kern mit zwei Schalen: im Browser ein Web Worker, unter Node die Kommandozeile der
   Tests); **`web/harness.py` ist die eine Stelle, die sagt, was ein Modell bekommt und
@@ -370,8 +370,9 @@ uv run python tools/moderate.py --repo DIR --serve
     ändert, liefert `site/deploy-app.sh` und `site/deploy.sh` zusammen aus. `BOARD=server` in
     `site/site.env` erst an dem Tag, an dem der Auswerter läuft: Am Schalter hängt, was der
     Datenschutztext über den Ort der Auswertung sagt (`texte/datenschutz-auswertung-*.html`).
-28. **mypy läuft in CI und im Hook, nicht `strict`.** Es prüft jede Funktion, die Annotationen
-    trägt; neuer Code trägt sie, auch in Tests (`-> None`). Kein `# type: ignore` und kein
+28. **mypy läuft in CI und im Hook, nicht `strict`, aber es verlangt Annotationen an jeder
+    Funktion** (`disallow_untyped_defs`, seit dem 2026-11-18; ausgenommen ist nur der
+    eingefrorene Generator), auch in Tests (`-> None`). Kein `# type: ignore` und kein
     `# noqa` ohne Grund in derselben Zeile. Ein Feld, das auch `None` sein darf, bekommt einen
     Zugriff, der den Fall prüft (`Entry.submission`, `Result.scores`), statt an jeder Stelle
     eine Annahme.

@@ -71,7 +71,7 @@ def forget(state_dir: Path, sids: list[str]) -> int:
 
 
 class Store:
-    def __init__(self, state_dir: Path):
+    def __init__(self, state_dir: Path) -> None:
         self.dir = Path(state_dir)
         self.queue = self.dir / "queue"
         self.incoming = self.dir / "incoming"

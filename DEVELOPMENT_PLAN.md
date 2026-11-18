@@ -2958,6 +2958,20 @@ umstellen formatiert jede Datei neu und ist nach dem Skript ein eigener Commit, 
 `geomforms1/generator.py` ist eingefroren und müsste ausgenommen werden), und die 367 Funktionen
 ohne Annotationen, davon 316 in den Tests, deren Rümpfe mypy deshalb nicht prüft.
 
+**Nachtrag 2026-11-18, auf Konrads „mach das mal schnell“ (§29):**
+
+- **Jede Funktion trägt Annotationen** (738 Parameter und 309 Rückgaben nachgetragen), und mypy
+  verlangt sie jetzt (`disallow_untyped_defs`), außer im eingefrorenen Generator. Die Fixtures
+  mit einer Bedeutung im ganzen Depot haben ihren Typ (`tmp_path: Path`, `labels: dict[int,
+  int]`, `staging_site: Site`, `store: Store` und so weiter); **rund 200 seltene Parameter
+  tragen `Any`**, weil ihr Typ je Test ein anderer ist und einzeln nachzusehen wäre. Das ist
+  ehrlich annotiert, aber nicht genau.
+- Mit den Annotationen sah mypy zum ersten Mal in die Rümpfe der Tests: 34 Stellen, alle
+  behoben, keine unterdrückt. Die meisten waren `None`, das nicht geprüft wurde.
+- **`COMPETITION` ist eine Dataclass** (`Competition` in `tools/sitelib.py`, eingefroren): 77
+  Stellen lesen jetzt ein Feld statt eines Schlüssels.
+- Die Zeilenlänge 80 folgt als eigener Commit ohne inhaltliche Änderung.
+
 ### §24.8 Was damit schlechter wird
 
 - **Label-Probing wird schneller** (§14 Punkt 8, §16.2). Bisher kam eine Kennzahl erst, wenn
@@ -3889,4 +3903,7 @@ leer. Eingereicht hat die Sitzung im Netz nichts.
 - **Die Nutzungsbedingungen tragen damit die Fassung 2026-11-18** (`TERMS_VERSION`, Was beißt
   20). Formular und Dienst müssen zusammen hinaus.
 
-**Nicht ausgeliefert.** Im Netz steht der Stand aus §29.1, mit dem Feld und der Fassung vom 17.
+**Ausgeliefert um 23:45** (Dienst, dann Website, nach beiden Probeläufen; Konrads Wort im
+Dialog der Sitzung). Danach im Netz gemessen: jede Datei die des Baus, das Formular ohne das
+Feld, das Häkchen mit der Fassung 2026-11-18. Eine Abgabe unter der neuen Fassung hat im Netz
+noch niemand eingereicht.

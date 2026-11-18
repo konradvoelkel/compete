@@ -58,6 +58,8 @@ import urllib.parse
 from dataclasses import dataclass, field, replace
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
+from types import ModuleType
+from typing import Any, cast
 
 import build as site_build
 import rules
@@ -353,7 +355,7 @@ def number(value: object) -> str:
     return fmt_number(LANG, value) if isinstance(value, float) else "–"
 
 
-def when(module, iso: str) -> str:
+def when(module: ModuleType, iso: str) -> str:
     """The competition's own way of writing a time, without the zone: the column's head names it."""
     return module.fmt_time(iso, LANG).removesuffix(" UTC")
 
@@ -378,11 +380,11 @@ class Mod:
         site: Site,
         *,
         scores: dict[str, Path] | None = None,
-        desk=None,
+        desk: Any = None,
         requests: Path | None = None,
         scored_here: bool = False,
         slugs: tuple[str, ...] = site_build.COMPETITIONS,
-    ):
+    ) -> None:
         if desk is not None and requests is not None:
             raise ValueError("Mod(): a desk erases itself; requests are for the page without one")
         self.clone = clone
@@ -871,7 +873,9 @@ class Mod:
         return self.list_page(slug, (True, [say("done.asked", what=what)]))
 
 
-def make_handler(mod: Mod, base: type[BaseHTTPRequestHandler] = BaseHTTPRequestHandler, assets: Path | None = None):
+def make_handler(
+    mod: Mod, base: type[BaseHTTPRequestHandler] = BaseHTTPRequestHandler, assets: Path | None = None
+) -> type:
     """The handler for /<slug>/mod/. Everything else goes to *base* where it answers (tools/dev.py
     puts the site and the submit service there); *assets* is the repository, for a start that has
     neither and must serve the stylesheet itself."""
@@ -882,7 +886,7 @@ def make_handler(mod: Mod, base: type[BaseHTTPRequestHandler] = BaseHTTPRequestH
         def version_string(self) -> str:
             return "compete"
 
-        def log_message(self, format, *args):  # noqa: A002
+        def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
             pass
 
         def bare(self, status: int, extra: dict[str, str] | None = None) -> None:
@@ -928,7 +932,7 @@ def make_handler(mod: Mod, base: type[BaseHTTPRequestHandler] = BaseHTTPRequestH
             host = self.headers.get("Host", "")
             return origin is None or origin in (f"http://{host}", f"https://{host}")
 
-        def do_GET(self):  # noqa: N802
+        def do_GET(self) -> Any:  # noqa: N802
             url = urllib.parse.urlsplit(self.path)
             found = ROUTE.fullmatch(url.path)
             if found is None:
@@ -952,7 +956,7 @@ def make_handler(mod: Mod, base: type[BaseHTTPRequestHandler] = BaseHTTPRequestH
                 return self.bare(500)
             self.page(answer)
 
-        def do_POST(self):  # noqa: N802
+        def do_POST(self) -> Any:  # noqa: N802
             url = urllib.parse.urlsplit(self.path)
             found = ROUTE.fullmatch(url.path)
             if found is None:
@@ -1001,7 +1005,7 @@ class Server(web.QuietServer):
     # web.py).
     at_once = 8
 
-    def handle_error(self, *_):
+    def handle_error(self, *_: Any) -> None:
         print(f"service.mod: {type(sys.exception()).__name__} in a request", file=sys.stderr, flush=True)
 
 
@@ -1012,9 +1016,10 @@ class SocketServer(Server):
 
     address_family = socket.AF_UNIX
 
-    def server_bind(self):
+    def server_bind(self) -> None:
         # Not HTTPServer's: that one asks for a host name and a port, and a file has neither.
-        path = self.server_address
+        # For a socket file the address is its path, which the type of the base class does not say.
+        path = cast(str, self.server_address)
         try:
             if stat.S_ISSOCK(os.lstat(path).st_mode):
                 os.unlink(path)

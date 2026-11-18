@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import tempfile
 from pathlib import Path
+from typing import Any
 
 
 class NotErased(Exception):
@@ -23,11 +24,11 @@ class NotErased(Exception):
     which and names no team."""
 
 
-def text(git, *args: str) -> str:
+def text(git: Any, *args: str) -> str:
     return git(*args).decode().strip()
 
 
-def is_ancestor(git, older: str, newer: str) -> bool:
+def is_ancestor(git: Any, older: str, newer: str) -> bool:
     try:
         git("merge-base", "--is-ancestor", older, newer)
     except Exception:  # noqa: BLE001  (each caller's git raises its own kind)
@@ -35,7 +36,7 @@ def is_ancestor(git, older: str, newer: str) -> bool:
     return True
 
 
-def ids_in_tree(git, rev: str = "HEAD") -> set[tuple[str, str, str]]:
+def ids_in_tree(git: Any, rev: str = "HEAD") -> set[tuple[str, str, str]]:
     """(competition, team key, id) of every submission in the tree of *rev*."""
     found = set()
     for line in git("ls-tree", "-r", "-d", "-z", "--name-only", rev).split(b"\0"):
@@ -45,7 +46,7 @@ def ids_in_tree(git, rev: str = "HEAD") -> set[tuple[str, str, str]]:
     return found
 
 
-def ids_ever(git, tip: str, path: str) -> set[str]:
+def ids_ever(git: Any, tip: str, path: str) -> set[str]:
     """The id of every submission that ever lay under *path* (a team's directory or one
     submission's) in the history of *tip*: also the discarded ones."""
     depth = path.count("/")  # <slug>/submissions/<key> is 2, with the id 3
@@ -58,7 +59,7 @@ def ids_ever(git, tip: str, path: str) -> set[str]:
     return found
 
 
-def rewrite_without(git, git_dir: Path, tip: str, path: str) -> tuple[str, int, int]:
+def rewrite_without(git: Any, git_dir: Path, tip: str, path: str) -> tuple[str, int, int]:
     """The history up to *tip* once more, without anything under *path*.
 
     Returns (new tip, commits left out, commits written anew). A commit that did nothing but
@@ -107,7 +108,7 @@ def rewrite_without(git, git_dir: Path, tip: str, path: str) -> tuple[str, int, 
     return new_of[tip], left_out, written
 
 
-def purge(git, git_dir: Path) -> None:
+def purge(git: Any, git_dir: Path) -> None:
     """Throw away what no branch reaches any more, now. git keeps old commits in the reflog and
     as loose objects for weeks; an erased submission would lie there until then."""
     for leftover in ("ORIG_HEAD", "FETCH_HEAD"):
@@ -116,7 +117,7 @@ def purge(git, git_dir: Path) -> None:
     git("gc", "--quiet", "--prune=now")
 
 
-def erase_path(git, git_dir: Path, branch: str, path: str, push: bool = True) -> dict | None:
+def erase_path(git: Any, git_dir: Path, branch: str, path: str, push: bool = True) -> dict | None:
     """Take everything under *path* out of the branch and its history, push that with force, and
     forget the old commits here. None if nothing of the path is in the history.
 
@@ -156,7 +157,7 @@ def erase_path(git, git_dir: Path, branch: str, path: str, push: bool = True) ->
     return {"ids": sorted(ids), "left_out": left_out, "written": written, "old": old, "new": new}
 
 
-def known(git, name: str) -> bool:
+def known(git: Any, name: str) -> bool:
     try:
         git("cat-file", "-e", name)
     except Exception:  # noqa: BLE001
@@ -164,7 +165,7 @@ def known(git, name: str) -> bool:
     return True
 
 
-def follow(git, git_dir: Path, branch: str) -> bool:
+def follow(git: Any, git_dir: Path, branch: str) -> bool:
     """Fetch, and put a clone that has nothing of its own where the remote branch now stands,
     also if that is not ahead of where it stood: somebody erased something. Returns whether the
     branch was written anew; then the old commits are forgotten here as well.

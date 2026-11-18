@@ -89,7 +89,7 @@ def finite_float32(text: str) -> bool:
 class Contract:
     """What a submission file of one competition is: how many test cases, and what is predicted.
 
-    A competition declares one (COMPETITION["contract"] in its evaluate.py). The pages describe
+    A competition declares one (COMPETITION.contract in its evaluate.py). The pages describe
     it, the service and the scorer check against it, and tools/validate.js carries the same
     numbers for the command line (a test holds them together).
     """

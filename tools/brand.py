@@ -29,6 +29,7 @@ from bisect import bisect_right
 from collections.abc import Callable
 from itertools import pairwise
 from pathlib import Path
+from typing import Any
 
 import palette
 
@@ -81,7 +82,7 @@ def mark_box() -> tuple[int, int, int, int]:
 # ---- SVG
 
 
-def path(points) -> str:
+def path(points: Any) -> str:
     return "M" + "L".join(f"{x} {y}" for x, y in points) + "Z"
 
 
@@ -129,7 +130,7 @@ def first_sample(numerator: int, denominator: int, n: int) -> int:
     return min(max(index, 0), n)
 
 
-def polygon(points) -> Spans:
+def polygon(points: Any) -> Spans:
     edges = list(pairwise([*points, points[0]]))
 
     def spans(row: int, n: int) -> list[tuple[int, int]]:
@@ -169,7 +170,7 @@ def tile_shapes(rounded: bool) -> list[Spans]:
     return cross + [disc(cx, cy, RADIUS) for cx in (near, far) for cy in (near, far)]
 
 
-def layers(tones, rounded: bool) -> list[Layer]:
+def layers(tones: Any, rounded: bool) -> list[Layer]:
     """Back to front: what comes later covers what came before."""
     return [
         (palette.rgb8(tones["tile"]), tile_shapes(rounded)),
