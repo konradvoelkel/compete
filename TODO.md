@@ -69,7 +69,7 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 8. **Die Moderationsseite ins Netz bringen** (`DEVELOPMENT_PLAN.md` §22). Gebaut und lokal
    geprüft ist sie; unter `https://compete.konradvoelkel.com/geomforms1/mod/` gibt es sie erst
    nach diesen Schritten, jeder mit deinem Wort:
-   - **Die Rolle `compete` im Server-Repo** (§22.3, dort nicht angefragt): Einheit `compete-mod`,
+   - **Die Rolle `compete` im Server-Repo** (§22.3, der Sitzung dort mitgeteilt, nicht gebaut): Einheit `compete-mod`,
      Lesen im Klon des Workers, `basic_auth` und Durchreichen in Caddy, Neustart-Recht für
      `admin`. Das Passwort wählst du; sein Hash gehört in den Vault.
    - **Den Satz im Datenschutztext lesen** (`texte/datenschutz-abgabe-an.html`, §22.6). Der alte

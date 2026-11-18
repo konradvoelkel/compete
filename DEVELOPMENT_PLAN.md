@@ -2252,7 +2252,8 @@ Nichts davon hat Konrad entschieden; jeder Punkt lässt sich kippen.
 ### §22.3 Was die Rolle `compete` dafür braucht
 
 Vorgabe von dieser Seite, wie §19.8; die Rolle gehört dem Server-Repo, und wo sie abweicht, gilt
-sie. **Nichts davon ist angefragt oder gebaut**, das Server-Repo hat diese Sitzung nur gelesen.
+sie. **Der Sitzung des Server-Repos am 2026-11-18 mitgeteilt (Konrads Wort), gebaut ist dort
+nichts**; das Server-Repo hat diese Sitzung nur gelesen.
 
 - **Eine Einheit `compete-mod.service`**, dauerhaft, eigener Benutzer `compete-mod`:
   `/srv/compete/venv/bin/python -s -m service.mod --clone /var/lib/compete-worker/clone --socket
