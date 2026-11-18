@@ -3022,3 +3022,153 @@ numpy 2 unter Linux; eine neue Fassung kann sie ändern, und dann melden sich di
 **Die Lehre** steht im Playbook: Eine Bibliothek mit nativem Code bringt ihre eigenen Threads
 mit, nach der Zahl der CPUs, und ein Limit an Tasks, das auf der einen Maschine reicht, tötet
 denselben Dienst auf der nächsten. Gemessen wird es unter dem Limit, nicht im Test daneben.
+
+## §25 Der Vertrag einer Abgabedatei: `index,class`, nur Zahlen (2026-11-18)
+
+**Konrad, 2026-11-18:** „Remove the possibility to submit data with string content ("triangle").
+Force binary, i.e. file format is each line "index,class" with index a nonnegative integer and
+class either 0 or 1. Also force utf-8 and column headers "index, class". Also force correct
+number of lines in the submission (depends on Challenge). For future challenges, class may also
+be a nonnegative integer between 0 and k-1 in a k-class situation, or th field may be called
+target and is an arbitrary float32 for regression tasks. We want to be very clear about these
+contracts throughout.“
+
+Das löst ab, was §1, §3, §13 und §16 über `id,label` mit `triangle`/`square` oder `0`/`1` sagen.
+
+### §25.1 Der Vertrag
+
+Eine Textdatei in UTF-8 mit genau `rows + 1` Zeilen:
+
+```
+index,class
+0,1
+1,0
+…
+```
+
+- Die erste Zeile ist genau `index,class`.
+- Jede weitere Zeile ist ein Index, ein Komma und die Vorhersage, sonst nichts.
+- `index` ist eine ganze Zahl von 0 bis `rows − 1`, jede genau einmal. Die Zeile `i` von
+  `x_test` ist der Index `i`.
+- `class` ist eine ganze Zahl von 0 bis k − 1; bei geomforms1 also 0 (Dreieck) oder 1 (Quadrat).
+- Für eine Regression heißt die Spalte `target` und trägt eine Dezimalzahl.
+
+Ein Wettbewerb erklärt seinen Vertrag als `COMPETITION["contract"]` in seiner `evaluate.py`
+(`Contract.classification(rows=4000, classes=2)`), und alles andere liest ihn von dort: die
+Seiten (`sitelib.format_section()` setzt jede Zahl und jeden Namen ein), der Dienst und der
+Auswerter (`check_submission()`), `tools/make_data.py` und die Prüfseite, der der Bau den
+Vertrag als `data-*` mitgibt.
+
+### §25.2 Was die Sitzung dazu festgelegt hat
+
+Konrads Text lässt offen, was an den Rändern gilt. Gewählt ist überall die strenge Lesart, und
+jede steht so auf der Seite. **Jede dieser Festlegungen kann Konrad kippen:**
+
+- **Die Kopfzeile ist `index,class` ohne Leerzeichen.** Sein Text schreibt „index, class“; als
+  Zeile einer CSV-Datei ist das ohne Leerzeichen gemeint gelesen.
+- **Keine Byte-Order-Mark.** UTF-8 mit BOM ist auch UTF-8, aber die Kopfzeile wäre dann nicht
+  mehr „genau“ `index,class`. Excel („CSV UTF-8“) und die alte PowerShell schreiben eine; wer so
+  speichert, bekommt die Meldung mit dem Hinweis.
+- **Zeilenenden LF oder CRLF**, auch gemischt, und die letzte Zeile darf ohne enden. pandas
+  schreibt unter Windows CRLF; das abzulehnen träfe Leute, die nichts falsch gemacht haben.
+- **Die Reihenfolge der Zeilen ist frei.** Jeder Index genau einmal genügt.
+- **Eine ganze Zahl hat eine Schreibweise:** nur Ziffern, kein Vorzeichen, keine führende Null,
+  kein Dezimalpunkt. `07`, `+7` und `7.0` sind keine.
+- **Keine Leerzeichen, keine Anführungszeichen, keine weitere Spalte, keine Leerzeile**, auch
+  nicht am Ende der Datei.
+- **`target` ist eine endliche Dezimalzahl**, die als float32 endlich bleibt: `-1.5`, `3`,
+  `2.5e-3`. `NaN`, `inf` und `1e39` sind keine Vorhersage. Konrad schrieb „arbitrary float32“;
+  mit `NaN` ließe sich nicht werten.
+- **Die verborgenen Labels sind eine Datei unter demselben Vertrag**, die Abgabe, die überall
+  recht hat. Ein Leser, ein Format, auch für spätere Wettbewerbe.
+- **Nichts wird berichtigt**, auch nicht beim Schreiben: `Contract.write()` rundet 0.5 nicht zur
+  Klasse 0, es lehnt ab. (Der erste Entwurf rundete; ein Test fand es.)
+
+Gebaut sind alle drei Arten des Vertrags, in beiden Prüfern. **Gewertet wird nur die
+Klassifikation**: Für eine Regression fehlen Metrik und Richtung der Rangfolge, und die kommen
+mit dem ersten Wettbewerb dieser Art.
+
+### §25.3 Zwei Prüfer, eine Antwort
+
+Die alte Prüfung las die Datei mit polars als CSV und räumte dann auf (Leerzeichen, Groß- und
+Kleinschreibung, Aliase, Spaltenreihenfolge); der Validator im Browser hatte seinen eigenen
+CSV-Leser, und der Paritätstest hielt nur das Urteil gleich, mit einer benannten Ausnahme.
+
+Der Vertrag ist jetzt eine Regel je Zeile, und beide Seiten prüfen genau so: Bytes als UTF-8
+lesen, an `\n` teilen, ein `\r` am Ende abnehmen, je Zeile am Komma teilen und zwei Muster
+anlegen (`0|[1-9][0-9]*` für ganze Zahlen). `tools/contract.py` und `tools/validate.js` nennen
+dieselben Probleme unter denselben Schlüsseln, mit Anzahl und erster Zeile:
+`err.empty`, `err.bom`, `err.encoding`, `err.header`, `err.rows`, `err.line`, `err.class`
+(oder `err.target`), `err.index`, `err.duplicate`, `err.missing`. Der Validator fügt englische
+Sätze und Hinweise an („Written as a float … `astype(int)`“).
+
+**polars liest erst danach** (`Contract.table()`): eine Datei, die bestanden hat, mit festem
+Schema. Der native Leser bekommt damit nie Bytes, die jemand Fremdes gewählt hat, nur Ziffern,
+Kommas und Zeilenenden. Web-Prozess und Moderationsseite prüfen nur und lesen gar nicht; gelesen
+wird beim Auswerten.
+
+Die Prüfseite liest die Bytes der Datei statt `File.text()`: Das ersetzt, was kein UTF-8 ist,
+statt es zu sagen. Die Beispielabgabe holt sie nicht mehr, und der Dienst bekommt sie nicht mehr
+mit: Welche Indizes es gibt, sagt der Vertrag.
+
+### §25.4 Die verborgenen Labels
+
+Die eingebaute `ground_truth.csv` war in der alten Form (`id,label` mit Wörtern), und der neue
+Leser nimmt eine solche nicht: Der Bau bricht ab und nennt den Weg. Überschrieben hat die
+Sitzung sie nicht (Nr. 1, Nr. 21).
+
+- **`tools/make_data.py --redraw DIR`** zieht den eingebauten Satz aus seinem eigenen Rezept noch
+  einmal (Manifest und verborgener Seed, nie von der Kommandozeile) und lehnt ab, wenn die Bilder
+  nicht Byte für Byte die eingebauten sind.
+- **Ausgeführt nach `.dev/redrawn`** (gitignored) und nachgemessen: Bilddatei bytegleich,
+  Manifest bytegleich, Seed gleich, und alle 4 000 Labels gleich, die alten Wörter gegen die
+  neuen Zahlen gehalten. `--verify` bestätigt den Satz.
+- **Eingesetzt am 2026-11-18, 10:01, auf Konrads Wort** (`--install .dev/redrawn`). Die alten
+  verborgenen Dateien liegen unter `data/retired/20261118T090126Z/`, mit denselben Hashes wie
+  vorher, und die eingesetzten Labels sind danach noch einmal gegen sie gehalten: alle 4 000
+  gleich.
+
+Die öffentliche `sample_submission.csv` ist schon die neue (alle Klasse 0), bytegleich mit der
+aus dem neuen Zug. Sie wertet sich zu 0,5000 und 0,3333, wie die alte mit „triangle“.
+
+### §25.5 Was damit ungültig wird
+
+- **Jede frühere Abgabe.** Im Depot liegt eine, die des Testteams „Sample“; beim nächsten
+  Auswerten steht sie unter den abgelehnten.
+- **Jede Punktetabelle.** Eine Zeile, die gültig war, als Klassen Wörter sein durften, ist es
+  nicht mehr. Die Tabelle nennt deshalb den Vertrag, unter dem sie entstand (`"contract"`), und
+  `load_scores()` liest keine andere: „Score again“. Das traf die lokale
+  `geomforms1/data/scores.json`; sie ist nach dem Einsetzen neu geschrieben, mit „Sample“ als
+  abgelehnt.
+- **Was im Netz steht.** Bis Dienst und Seite zusammen ausgeliefert sind, beschreibt die Seite
+  das alte Format, und der Dienst nimmt es an.
+
+### §25.6 Wie es geprüft ist
+
+- **`tests/test_contract.py`**: der Vertrag als Objekt, Schreiben und Zurücklesen, dass polars
+  keine Datei sieht, die nicht bestanden hat, dass beide Leser dieselben Werte liefern, dass die
+  Zeile mit `write_csv` von der Seite eine gültige Datei schreibt (Liste, NumPy-Ganzzahlen) und
+  mit Gleitkomma- oder Wahrheitswerten eine abgelehnte, und dass jedes Problem in jeder Sprache
+  einen Satz hat.
+- **`tests/test_parity.py`**: 108 Fälle unter drei Verträgen (binär, fünf Klassen, Regression),
+  je mit dem erwarteten Urteil; beide Prüfer müssen dieselben Probleme mit denselben Zahlen
+  nennen. Dazu tausend zufällig verdorbene Dateien mit derselben Forderung. Darunter, was zwei
+  Sprachen gern verschieden sehen: Ziffern anderer Schriften, `\x0b` und U+2028 als falsche
+  Zeilenumbrüche, überlange UTF-8-Folgen, Zahlen jenseits von 2^53, die Rundungskante von
+  float32.
+- **Im Browser** (Chromium, Dateien per Skript ins Feld gelegt): gültig, CRLF, altes Format,
+  Klassenwörter, BOM, kein UTF-8, zu kurz, Gleitkomma. Keine Anfrage außer den eigenen Skripten.
+- **Über das Formular** eines Probierstands mit `curl`: die Beispielabgabe und eine zweite
+  angenommen, ausgewertet und auf der Bestenliste; das alte Format mit 422 abgelehnt.
+- **Der Bau mit den eingesetzten Labels:** 21 Dateien, „Sample“ unter den abgelehnten.
+- 502 Tests, ruff und mypy sauber.
+
+**Nicht geprüft:** nichts davon auf dem Server. Die Prüfseite über den echten Dateidialog und
+in Firefox oder Safari (`TextDecoder` mit `fatal`).
+
+### §25.7 Nebenbei: der Web-Prozess liest nicht mehr mit polars
+
+Seit die Form einer Datei ohne polars geprüft wird, hat `python -m service.web` vier Tasks, nach
+dem Start wie nach Abgaben, auf 4 wie auf 16 CPUs (§24.10: vorher 11 mit den Deckeln). Die
+Deckel, das Schloss (jetzt `READING` in `tools/contract.py`) und die Plätze des Servers bleiben:
+Der Auswerter liest, und was heute nicht liest, kann es morgen wieder tun.

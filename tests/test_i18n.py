@@ -51,11 +51,39 @@ def test_competition_texts_have_the_same_shape(ev):
 
     reference = ev.TEXT["en"]
     for lang, text in ev.TEXT.items():
-        assert placeholders(text) == placeholders(reference) == {"n_test", "n_train"}, lang
+        assert placeholders(text) == placeholders(reference) == {"n_test", "n_train", "format"}, lang
         assert shape(text) == shape(reference), lang
-    # What is typed, not translated: the same commands and the same file format everywhere.
-    for literal in ("id,label\n0,triangle\n1,square", 'write_csv("submission.csv")'):
+    # What is typed, not translated: the same command everywhere, and the same words for the
+    # two classes' numbers.
+    write = 'pl.DataFrame({{"index": range(len(pred)), "class": pred}}).write_csv("submission.csv")'
+    for literal in (write, "<code>0</code>", "<code>1</code>", "<code>index</code>"):
         assert all(literal in text for text in ev.TEXT.values()), literal
+
+
+def test_the_contract_reads_the_same_in_every_language(ev):
+    """The section on the format is the contract in words. A translation must not lose a rule,
+    and what is typed is the same everywhere: the header, the example, the numbers."""
+    import contract as contract_module
+
+    def shape(html: str):
+        return html.count("<li>"), re.findall(r"<code>([^<]*)</code>", html), re.findall(r"<pre>([^<]*)</pre>", html)
+
+    kinds = (
+        ev.CONTRACT,
+        contract_module.Contract.classification(rows=12, classes=5),
+        contract_module.Contract.regression(rows=12),
+    )
+    for kind in kinds:
+        sections = {lang: sitelib.format_section(kind, lang) for lang in sitelib.STRINGS}
+        assert len({str(shape(html)) for html in sections.values()}) == 1, kind
+        for lang, html in sections.items():
+            assert f"<code>{kind.header}</code>" in html and f"<pre>{kind.header}\n0," in html, (kind, lang)
+            assert f"<code>{kind.lines}</code>" in html and f"<code>{kind.rows - 1}</code>" in html, (kind, lang)
+    # Binary says "0 or 1", five classes say "0 to 4", a regression names no class at all.
+    binary, five, regression = (sitelib.format_section(kind, "en") for kind in kinds)
+    assert "<code>class</code> is the predicted class: <code>0</code> or <code>1</code>." in binary
+    assert "a whole number from <code>0</code> to <code>4</code>" in five
+    assert "<code>target</code> is the predicted value" in regression and "class" not in regression
 
 
 def test_numbers_follow_the_language():
@@ -73,6 +101,8 @@ def sources(tmp_path, truth_file, small_data):
     return {
         "ground_truth": {"geomforms1": truth_file},
         "submissions": {"geomforms1": subs},
+        # A table that does not exist: no test may read the repository's own data/scores.json.
+        "scores": {"geomforms1": tmp_path / "no-scores.json"},
         "training": {"geomforms1": small_data},
     }
 
@@ -244,15 +274,19 @@ def test_the_check_page_gets_every_word_from_the_catalogue(tmp_path, public_site
     for rel, lang in (("geomforms1/check/index.html", "de"), ("geomforms1/en/check/index.html", "en")):
         text = (out / rel).read_text(encoding="utf-8")
         attrs = dict(re.findall(r'data-([a-z]+)="([^"]*)"', text))
-        assert attrs["sample"] == "/geomforms1/data/sample_submission.csv", rel
-        assert attrs["rows"].isdigit() and int(attrs["rows"]) > 0, rel
-        for key in ("ok", "reading", "nosample", "unreadable"):
+        # The contract the script checks against is the competition's own, handed over whole.
+        contract = build_module.load_competition("geomforms1").CONTRACT.as_json()
+        assert {key: attrs[key] for key in contract} == {key: str(value) for key, value in contract.items()}, rel
+        assert "sample" not in attrs, rel
+        for key in ("ok", "reading", "unreadable"):
             assert attrs[key] == sitelib.STRINGS[lang][f"check.{key}"], (rel, key)
         # The two that the script fills in before showing them keep their placeholder.
         assert "{n}" in attrs["bad"] and "{name}" in attrs["file"], rel
         for key in ("check.heading", "check.intro", "check.pick", "check.same", "check.noscript"):
             assert sitelib.esc(sitelib.STRINGS[lang][key]) in text, (rel, key)
         assert sitelib.CLI_EXAMPLE in text, rel
+        # The rules of the format stand on the page where a file is checked against them.
+        assert sitelib.format_section(build_module.load_competition("geomforms1").CONTRACT, lang) in text, rel
 
 
 def test_the_browser_shell_has_no_words_of_its_own():
@@ -299,7 +333,11 @@ def test_the_submit_page_exists_in_both_languages_and_says_its_rules_in_numbers(
         # input carries the id the script looks for and the name the service reads.
         assert '<input id="csv" name="submission" type="file"' in form and '<div id="result"' in form
         attrs = dict(re.findall(r'data-([a-z]+)="([^"]*)"', form))
-        assert attrs["sample"] == "/geomforms1/data/sample_submission.csv" and int(attrs["rows"]) > 0, rel
+        contract = build_module.load_competition("geomforms1").CONTRACT
+        assert (attrs["rows"], attrs["column"], attrs["classes"]) == (str(contract.rows), "class", "2"), rel
+        # The hint under the file field names the header as the contract has it.
+        hint = sitelib.t(lang, "submit.csv.hint", header=contract.header, kb=rules.kb(rules.CSV_MAX))
+        assert sitelib.esc(hint) in text and "index,class" in hint, rel
         assert attrs["ok"] == sitelib.STRINGS[lang]["check.ok"], rel
         assert attrs["badnote"] == sitelib.esc(sitelib.STRINGS[lang]["submit.badnote"]), rel
         assert sitelib.esc(sitelib.STRINGS[lang]["submit.noscript"]) in form, rel

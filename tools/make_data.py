@@ -4,20 +4,30 @@
     uv run python tools/make_data.py --out DIR [--train N] [--test M]
     uv run python tools/make_data.py --verify DIR
     uv run python tools/make_data.py --install DIR
+    uv run python tools/make_data.py --redraw DIR
 
 Written into DIR, which must not exist yet or be empty:
 
     geomforms1.npz            public   x_train, y_train, x_test, all uint8
-    sample_submission.csv     public   one row for each test picture, all "triangle"
+    sample_submission.csv     public   one line for each test picture, all class 0
     manifest.json             public   where the data come from: generator, Config, sizes, hashes
-    ground_truth.csv          hidden   the labels of the test pictures
+    ground_truth.csv          hidden   the classes of the test pictures
     ground_truth.seed.json    hidden   the seed of the test set
+
+The two CSV files are files under the competition's contract (tools/contract.py): the sample is
+a valid submission, and the hidden labels are the submission that is right everywhere.
 
 Drawing never writes into a competition's data directory: the hidden labels there are git-ignored
 and cannot be restored. Putting a set in place is a step of its own, --install, and the owner's
 to order. It verifies the set first, then moves the labels that are there aside into
 data/retired/<time>/ (git-ignored as well) and copies the new files in. Nothing is deleted.
-After it: EXPECTED_ROWS in tools/validate.js, the tests, and every earlier submission is void.
+After it: the rows of the contract in the competition's evaluate.py and in tools/validate.js,
+the tests, and every earlier submission is void.
+
+--redraw draws the set that is in place once more, from its own manifest and hidden seed. It is
+for a change in how the files are written (2026-11-18: index,class with numbers instead of
+id,label with words): the pictures and their classes stay what they are, the files get the form
+of today. It refuses if the pictures do not come out byte for byte as the installed ones.
 
 A seed is a recipe, the generated file is the truth (DEVELOPMENT_PLAN.md §16.3). So everything is
 drawn twice and compared before a byte is written, the manifest holds the hash of what was
@@ -37,7 +47,7 @@ import secrets
 import shutil
 import sys
 import zipfile
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -96,10 +106,6 @@ def npz_bytes(arrays: dict[str, np.ndarray]) -> bytes:
     return buffer.getvalue()
 
 
-def csv_bytes(ids, labels) -> bytes:
-    return ("id,label\n" + "".join(f"{i},{label}\n" for i, label in zip(ids, labels, strict=True))).encode()
-
-
 def generate(slug: str, train: int, test: int, train_seed: int, test_seed: int) -> dict[str, bytes]:
     """Every file of one set, by name. Nothing is written here."""
     competition = load_competition(slug)
@@ -109,15 +115,16 @@ def generate(slug: str, train: int, test: int, train_seed: int, test_seed: int) 
     x_test, y_test = draw(generator, config, test_seed, test)
     arrays = {"x_train": x_train, "y_train": y_train, "x_test": x_test}
     archive = npz_bytes(arrays)
-    ids = range(test)
-    truth = csv_bytes(ids, (competition.ALIASES[str(int(c))] for c in y_test))
+    # The competition's contract, for as many test pictures as this draw has.
+    contract = replace(competition.CONTRACT, rows=test)
+    truth = contract.write(int(c) for c in y_test)
     manifest = {
         "competition": slug,
         "generator": {"file": f"{slug}/generator.py", "sha256": sha256(source.read_bytes())},
         "config": asdict(config),
         "numpy": np.__version__,
         "block": BLOCK,
-        "classes": {str(k): competition.ALIASES[str(k)] for k in (generator.TRIANGLE, generator.SQUARE)},
+        "classes": {str(k): competition.CLASS_NAMES[k] for k in (generator.TRIANGLE, generator.SQUARE)},
         "train": {"n": train, "seed": str(train_seed)},
         "test": {"n": test},
         "arrays": {
@@ -129,7 +136,7 @@ def generate(slug: str, train: int, test: int, train_seed: int, test_seed: int) 
     hidden = {"competition": slug, "test_seed": str(test_seed), "ground_truth_sha256": sha256(truth)}
     return {
         f"{slug}.npz": archive,
-        "sample_submission.csv": csv_bytes(ids, ("triangle" for _ in ids)),
+        "sample_submission.csv": contract.write(0 for _ in range(test)),
         "manifest.json": (json.dumps(manifest, indent=2) + "\n").encode(),
         "ground_truth.csv": truth,
         "ground_truth.seed.json": (json.dumps(hidden, indent=2) + "\n").encode(),
@@ -146,7 +153,8 @@ def make(slug: str, out: Path, train: int = TRAIN, test: int = TEST, train_seed=
     if train < 2 or test < 2:
         raise SystemExit("make_data.py: both sets need at least one picture of each class.")
     # A submission names every test picture; written with CRLF it must still fit under the cap.
-    heaviest = len(csv_bytes(range(test), ("triangle" for _ in range(test)))) + test + 1
+    contract = replace(load_competition(slug).CONTRACT, rows=test)
+    heaviest = len(contract.write(contract.classes - 1 for _ in range(test))) + test + 1
     if heaviest > rules.CSV_MAX:
         raise SystemExit(
             f"make_data.py: a submission for {test} test pictures can weigh {heaviest} bytes, the cap is "
@@ -162,6 +170,29 @@ def make(slug: str, out: Path, train: int = TRAIN, test: int = TEST, train_seed=
     out.mkdir(parents=True, exist_ok=True)
     for name, content in files.items():
         (out / name).write_bytes(content)
+    return out
+
+
+def redraw(slug: str, out: Path, data: Path | None = None) -> Path:
+    """Draw the set that is in place again, from its manifest and its hidden seed, into the empty
+    directory *out*, and return it.
+
+    A seed is a recipe, the generated file is the truth: the pictures drawn now must be the
+    installed ones byte for byte, or the recipe no longer gives this set and *out* is emptied
+    again. The seed is read from its file and never shown.
+    """
+    data = data or ROOT / slug / "data"
+    manifest = json.loads((data / "manifest.json").read_text(encoding="utf-8"))
+    hidden = json.loads((data / "ground_truth.seed.json").read_text(encoding="utf-8"))
+    train, test = manifest["train"], manifest["test"]
+    make(slug, out, train["n"], test["n"], int(train["seed"]), int(hidden["test_seed"]))
+    pictures = f"{slug}.npz"
+    if (out / pictures).read_bytes() != (data / pictures).read_bytes():
+        shutil.rmtree(out)
+        raise SystemExit(
+            f"make_data.py: the recipe of the installed set no longer gives its pictures ({pictures} differs); "
+            f"{out} is removed again, nothing is to be installed."
+        )
     return out
 
 
@@ -236,15 +267,22 @@ def main(argv=None) -> int:
     parser.add_argument("--test", type=int, default=TEST, help=f"test pictures (default {TEST})")
     parser.add_argument("--verify", type=Path, metavar="DIR", help="draw a generated set again and compare")
     parser.add_argument("--install", type=Path, metavar="DIR", help="put a generated set into the data directory")
+    parser.add_argument("--redraw", type=Path, metavar="DIR", help="draw the installed set again, into DIR")
     args = parser.parse_args(argv)
-    if sum(option is not None for option in (args.out, args.verify, args.install)) != 1:
-        parser.error("name exactly one of --out, --verify and --install")
+    if sum(option is not None for option in (args.out, args.verify, args.install, args.redraw)) != 1:
+        parser.error("name exactly one of --out, --verify, --install and --redraw")
+    if args.redraw:
+        out = redraw(args.competition, args.redraw)
+        print(f"make_data.py: the installed set drawn again in {out}; its pictures are the installed ones")
+        print(f"  to put its files in place:  uv run python tools/make_data.py --install {out}")
+        return 0
     if args.install:
         moved = install(args.install)
         print(f"make_data.py: {args.install} installed")
         for line in moved:
             print(f"  moved aside, not deleted: {line}")
-        print("  next: EXPECTED_ROWS in tools/validate.js, uv run pytest; every earlier submission is void")
+        print("  next: the contract's rows in evaluate.py and tools/validate.js, uv run pytest;")
+        print("  after a new draw every earlier submission is void")
         return 0
     if args.verify:
         problems = verify(args.verify)

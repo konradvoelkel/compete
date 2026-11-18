@@ -16,10 +16,14 @@ import html
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TypedDict
+from typing import TYPE_CHECKING, TypedDict
 
 import brand
 import rules
+
+if TYPE_CHECKING:
+    # Only for the type checker: tools/contract.py imports Problem from here.
+    from contract import Contract
 
 
 class Competition(TypedDict):
@@ -35,6 +39,8 @@ class Competition(TypedDict):
     course_lang: str
     # The public pictures as a path below the competition's directory, or None while there are none.
     training: str | None
+    # What a submission file is: how many test cases, and what is predicted (tools/contract.py).
+    contract: Contract
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -81,12 +87,36 @@ STRINGS = {
         "none": "Noch keine Abgaben.",
         "time": "%d.%m.%Y, %H:%M UTC",
         "decimal": ",",
-        "err.parse": "CSV nicht lesbar ({detail})",
-        "err.columns": "Spalte(n) fehlen: {columns}",
-        "err.duplicate": "{n} doppelte ID(s)",
-        "err.missing": "{n} Test-ID(s) fehlen",
-        "err.unknown": "{n} unbekannte ID(s)",
-        "err.label": "{n} ungültige oder leere Label(s)",
+        # What is wrong with a file, by the keys of tools/contract.py. tools/validate.js says the
+        # same things under the same keys, in English and with hints.
+        "err.empty": "die Datei ist leer",
+        "err.bom": "die Datei beginnt mit einer Byte-Order-Mark (als UTF-8 ohne BOM speichern)",
+        "err.encoding": "die Datei ist kein UTF-8",
+        "err.header": "die erste Zeile ist nicht genau {header}",
+        "err.rows": "{found} Zeilen nach der Kopfzeile statt genau {rows}",
+        "err.line": "{n} Zeile(n) nicht von der Form Index,Vorhersage (zuerst Zeile {line})",
+        "err.class": "{n} Zeile(n) mit einer Klasse, die keine ganze Zahl von 0 bis {max} ist (zuerst Zeile {line})",
+        "err.target": "{n} Zeile(n) mit einem Wert, der keine endliche Dezimalzahl ist (zuerst Zeile {line})",
+        "err.index": "{n} Zeile(n) mit einem Index außerhalb von 0 bis {max} (zuerst Zeile {line})",
+        "err.duplicate": "{n} Zeile(n) wiederholen einen Index (zuerst Zeile {line})",
+        "err.missing": "{n} Indizes fehlen (der kleinste: {index})",
+        # The contract of a submission file in words, filled from a Contract (format_section()).
+        "format.heading": "Format der Abgabe",
+        "format.intro": "Eine Textdatei in UTF-8 mit genau {lines} Zeilen: der Kopfzeile und einer Zeile für "
+        "jeden der {rows} Testfälle.",
+        "format.rule.header": "Die erste Zeile ist genau {header}.",
+        "format.rule.line": "Jede weitere Zeile ist ein Index, ein Komma und die Vorhersage, sonst nichts: keine "
+        "Leerzeichen, keine Anführungszeichen, keine weitere Spalte, keine Leerzeile.",
+        "format.rule.index": "{index} ist die Nummer des Testfalls, eine ganze Zahl von {first} bis {last}. Jede "
+        "kommt genau einmal vor; die Reihenfolge ist frei.",
+        "format.rule.binary": "{column} ist die vorhergesagte Klasse: {first} oder {top}.",
+        "format.rule.class": "{column} ist die vorhergesagte Klasse, eine ganze Zahl von {first} bis {top}.",
+        "format.rule.target": "{column} ist der vorhergesagte Wert, eine Dezimalzahl, die als float32 endlich ist, "
+        "etwa {a}, {b} oder {c}.",
+        "format.rule.whole": "Eine ganze Zahl besteht nur aus Ziffern: kein Vorzeichen, keine führende Null, kein "
+        "Dezimalpunkt. Also {good} und nicht {padded} oder {float}.",
+        "format.rule.ends": "Zeilen enden mit LF oder CRLF. Die Datei beginnt nicht mit einer Byte-Order-Mark.",
+        "format.strict": "Eine Datei, die davon abweicht, wird abgelehnt. Nichts wird stillschweigend berichtigt.",
         "check.title": "{title} · Abgabe prüfen",
         "check.description": "Prüft eine Abgabedatei für „{title}“ im Browser, ohne sie hochzuladen.",
         "check.heading": "Abgabe prüfen",
@@ -100,7 +130,6 @@ STRINGS = {
         "check.bad": "Nicht gültig: {n} Fehler.",
         "check.file": "Geprüft: {name}",
         "check.reading": "Wird gelesen …",
-        "check.nosample": "Die Liste der Test-IDs war nicht erreichbar; geprüft wurde nur die Zeilenzahl.",
         "check.unreadable": "Die Datei konnte nicht gelesen werden.",
         "submit.title": "{title} · Abgeben",
         "submit.description": "Abgabe für „{title}“: Teamname, Vorhersagen und Code.",
@@ -115,8 +144,8 @@ STRINGS = {
         "und hochgeladenen Code gebe ich gemeinfrei.",
         "submit.terms.read": "Nutzungsbedingungen lesen",
         "submit.csv": "Vorhersagen (submission.csv)",
-        "submit.csv.hint": "Spalten id und label, höchstens {kb} kB. Die Datei wird hier im Browser geprüft, "
-        "sobald du sie gewählt hast; hochgeladen wird sie erst mit „Abgeben“.",
+        "submit.csv.hint": "Kopfzeile {header}, dann eine Zeile je Testfall; höchstens {kb} kB. Die Datei wird "
+        "hier im Browser geprüft, sobald du sie gewählt hast; hochgeladen wird sie erst mit „Abgeben“.",
         "submit.noscript": "Ohne JavaScript wird die Datei erst nach dem Abschicken geprüft.",
         "submit.badnote": "Du kannst trotzdem abgeben. Eine abgelehnte Datei zählt aber gegen deine Abgaben pro Tag.",
         "submit.checkonly": "Nur prüfen, ohne abzugeben",
@@ -129,7 +158,7 @@ STRINGS = {
         "Höchstens {kb} kB.",
         "submit.margins": "Modell-Ausgaben (margins.csv)",
         "submit.margins.hint": "Je Testbild die Zahl, die dein Modell vor der Entscheidung ausgibt, zum Beispiel die "
-        "Sigmoid-Ausgabe: Spalten id und score. Daran sieht man bei der Gewinnerprüfung, wie knapp eine "
+        "Sigmoid-Ausgabe: Spalten index und score. Daran sieht man bei der Gewinnerprüfung, wie knapp eine "
         "Entscheidung war. Höchstens {kb} kB.",
         "submit.send": "Abgeben",
         "option.data": "Daten",
@@ -218,12 +247,33 @@ STRINGS = {
         "none": "No submissions yet.",
         "time": "%Y-%m-%d %H:%M UTC",
         "decimal": ".",
-        "err.parse": "could not parse CSV ({detail})",
-        "err.columns": "missing column(s): {columns}",
-        "err.duplicate": "{n} duplicate id(s)",
-        "err.missing": "{n} test id(s) missing",
-        "err.unknown": "{n} unknown id(s)",
-        "err.label": "{n} invalid/empty label(s)",
+        "err.empty": "the file is empty",
+        "err.bom": "the file starts with a byte order mark (save it as UTF-8 without BOM)",
+        "err.encoding": "the file is not UTF-8",
+        "err.header": "the first line is not exactly {header}",
+        "err.rows": "{found} lines after the header instead of exactly {rows}",
+        "err.line": "{n} line(s) not of the form index,prediction (first: line {line})",
+        "err.class": "{n} line(s) with a class that is not a whole number from 0 to {max} (first: line {line})",
+        "err.target": "{n} line(s) with a value that is not a finite decimal number (first: line {line})",
+        "err.index": "{n} line(s) with an index outside 0 to {max} (first: line {line})",
+        "err.duplicate": "{n} line(s) repeat an index (first: line {line})",
+        "err.missing": "{n} indices missing (the smallest: {index})",
+        "format.heading": "Format of a submission",
+        "format.intro": "A text file in UTF-8 of exactly {lines} lines: the header and one line for each of the "
+        "{rows} test cases.",
+        "format.rule.header": "The first line is exactly {header}.",
+        "format.rule.line": "Every further line is an index, a comma and the prediction, nothing else: no spaces, "
+        "no quotes, no further column, no blank line.",
+        "format.rule.index": "{index} is the number of the test case, a whole number from {first} to {last}. Each "
+        "appears exactly once; the order is free.",
+        "format.rule.binary": "{column} is the predicted class: {first} or {top}.",
+        "format.rule.class": "{column} is the predicted class, a whole number from {first} to {top}.",
+        "format.rule.target": "{column} is the predicted value, a decimal number that is finite as a float32, such "
+        "as {a}, {b} or {c}.",
+        "format.rule.whole": "A whole number is digits only: no sign, no leading zero, no decimal point. So {good} "
+        "and not {padded} or {float}.",
+        "format.rule.ends": "Lines end with LF or CRLF. The file does not start with a byte order mark.",
+        "format.strict": "A file that deviates is rejected. Nothing is corrected silently.",
         "check.title": "{title} · Check your submission",
         "check.description": "Checks a submission file for {title} in your browser, without uploading it.",
         "check.heading": "Check your submission",
@@ -237,7 +287,6 @@ STRINGS = {
         "check.bad": "Not valid: {n} error(s).",
         "check.file": "Checked: {name}",
         "check.reading": "Reading …",
-        "check.nosample": "The list of test ids could not be loaded; only the row count was checked.",
         "check.unreadable": "The file could not be read.",
         "submit.title": "{title} · Submit",
         "submit.description": "Submit to {title}: team name, predictions and code.",
@@ -252,8 +301,8 @@ STRINGS = {
         "and I release the code I upload into the public domain.",
         "submit.terms.read": "Read the terms of use (in German)",
         "submit.csv": "Predictions (submission.csv)",
-        "submit.csv.hint": "Columns id and label, at most {kb} kB. The file is checked here in your browser as "
-        "soon as you have picked it; it is uploaded only with “Submit”.",
+        "submit.csv.hint": "Header {header}, then one line per test case; at most {kb} kB. The file is checked "
+        "here in your browser as soon as you have picked it; it is uploaded only with “Submit”.",
         "submit.noscript": "Without JavaScript the file is checked only after you have sent it.",
         "submit.badnote": "You can submit anyway. A rejected file counts towards your submissions per day, though.",
         "submit.checkonly": "Check only, without submitting",
@@ -265,7 +314,7 @@ STRINGS = {
         "submit.env.hint": "Versions, seed, start command and the hardware you trained on. At most {kb} kB.",
         "submit.margins": "Model outputs (margins.csv)",
         "submit.margins.hint": "Per test image the number your model puts out before deciding, for example the "
-        "sigmoid output: columns id and score. It shows in the winner check how close a decision was. "
+        "sigmoid output: columns index and score. It shows in the winner check how close a decision was. "
         "At most {kb} kB.",
         "submit.send": "Submit",
         "option.data": "Data",
@@ -562,17 +611,48 @@ def page(
 
 
 # The one command the pages print verbatim, in every language (tests/test_i18n.py pins it).
-CLI_EXAMPLE = "node validate.js deinname.csv --sample sample_submission.csv"
+CLI_EXAMPLE = "node validate.js submission.csv"
 
 
-def check_page(
-    site: Site,
-    *,
-    competition: Competition,
-    lang: str,
-    n_test: int,
-    sample_url: str,
-) -> str:
+def format_section(contract: Contract, lang: str) -> str:
+    """The contract of a submission file in words, with an example: the heading, what the file
+    is, its rules one by one. The same section stands on the competition's page and on its check
+    page, and every number and name in it comes from the contract.
+    """
+
+    def say(key: str, **shown: object) -> str:
+        """A sentence of the catalogue, with what it names set as code."""
+        code = {name: f"<code>{esc(value)}</code>" for name, value in shown.items()}
+        return esc(STRINGS[lang][key]).format(**code)
+
+    last = contract.rows - 1
+    if contract.column == "class":
+        key = "format.rule.binary" if contract.classes == 2 else "format.rule.class"
+        value = say(key, column=contract.column, first=0, top=contract.classes - 1)
+        sample: list[object] = [1, 0, contract.classes - 1, 1]
+    else:
+        value = say("format.rule.target", column=contract.column, a="-1.5", b="3", c="2.5e-3")
+        sample = ["0.25", "-1.5", "3", "2.5e-3"]
+    rules_list = [
+        say("format.rule.header", header=contract.header),
+        say("format.rule.line"),
+        say("format.rule.index", index="index", first=0, last=last),
+        value,
+        say("format.rule.whole", good="7", padded="07", float="7.0"),
+        say("format.rule.ends"),
+    ]
+    example = [contract.header, f"0,{sample[0]}", f"1,{sample[1]}", f"2,{sample[2]}", "…", f"{last},{sample[3]}"]
+    items = "\n".join(f"<li>{item}</li>" for item in rules_list)
+    return f"""<h2>{esc(t(lang, "format.heading"))}</h2>
+<p>{say("format.intro", lines=contract.lines, rows=contract.rows)}</p>
+<pre>{esc(chr(10).join(example))}</pre>
+<ul>
+{items}
+</ul>
+<p>{esc(t(lang, "format.strict"))}</p>"""
+
+
+def check_page(site: Site, *, competition: Competition, lang: str) -> str:
     """The check page of one competition, in one language.
 
     It validates in the browser with the very code the command line uses (web/check.js calls
@@ -585,7 +665,8 @@ def check_page(
     comp = competition_paths(slug, competition["languages"])[lang]
     paths = check_paths(slug, competition["languages"])
 
-    attrs = check_attributes(lang, sample_url=sample_url, n_test=n_test)
+    contract = competition["contract"]
+    attrs = check_attributes(lang, contract)
 
     crumb = esc(t(lang, "check.crumb"))
     body = f"""<header>
@@ -601,6 +682,8 @@ def check_page(
 </div>
 
 <noscript><p>{esc(t(lang, "check.noscript"))}</p></noscript>
+
+{format_section(contract, lang)}
 
 <p>{esc(t(lang, "check.same"))}</p>
 <p>{esc(t(lang, "check.cli"))}</p>
@@ -618,17 +701,16 @@ def check_page(
     )
 
 
-def check_attributes(lang: str, *, sample_url: str, n_test: int, bad_note: str = "") -> str:
-    """The data-* attributes web/check.js reads: where the test ids are, and every word it shows.
-    The script carries no text of its own, so the catalogue stays the only place with any."""
+def check_attributes(lang: str, contract: Contract, bad_note: str = "") -> str:
+    """The data-* attributes web/check.js reads: the contract a file is checked against, and
+    every word the script shows. It carries neither a rule nor a text of its own, so the contract
+    and the catalogue stay the only places with any."""
     data = {
-        "sample": sample_url,
-        "rows": str(n_test),
+        **{key: str(value) for key, value in contract.as_json().items()},
         "ok": t(lang, "check.ok"),
         "bad": t(lang, "check.bad", n="{n}"),
         "file": t(lang, "check.file", name="{name}"),
         "reading": t(lang, "check.reading"),
-        "nosample": t(lang, "check.nosample"),
         "unreadable": t(lang, "check.unreadable"),
     }
     if bad_note:
@@ -670,7 +752,7 @@ def options(site: Site, *, competition: Competition, lang: str) -> str:
 </div>"""
 
 
-def submit_page(site: Site, *, competition: Competition, lang: str, n_test: int, sample_url: str) -> str:
+def submit_page(site: Site, *, competition: Competition, lang: str) -> str:
     """The submit page of one competition, in one language.
 
     A form that works without script and posts to the service (api_path). With script, the
@@ -725,7 +807,8 @@ def submit_page(site: Site, *, competition: Competition, lang: str, n_test: int,
         "rule.nowarranty": {},
     }
     rule_items = "\n".join(f"<li>{esc(t(lang, key, **params))}</li>" for key, params in rule_params.items())
-    attrs = check_attributes(lang, sample_url=sample_url, n_test=n_test, bad_note=t(lang, "submit.badnote"))
+    contract = competition["contract"]
+    attrs = check_attributes(lang, contract, bad_note=t(lang, "submit.badnote"))
     terms_lang = "" if lang == LEGAL_LANG else f' hreflang="{LEGAL_LANG}"'
 
     crumb = esc(t(lang, "submit.crumb"))
@@ -741,7 +824,7 @@ def submit_page(site: Site, *, competition: Competition, lang: str, n_test: int,
 <div id="check" {attrs}>
 <p><label for="csv">{esc(t(lang, "submit.csv"))}</label>
 <input id="csv" name="submission" {csv_attrs} required>
-<span class="hint">{esc(t(lang, "submit.csv.hint", kb=rules.kb(rules.CSV_MAX)))}</span></p>
+<span class="hint">{esc(t(lang, "submit.csv.hint", header=contract.header, kb=rules.kb(rules.CSV_MAX)))}</span></p>
 <div id="result" role="status" aria-live="polite"></div>
 <noscript><p class="hint">{esc(t(lang, "submit.noscript"))}</p></noscript>
 </div>

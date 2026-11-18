@@ -48,7 +48,14 @@ def test_a_batch_has_the_promised_shape_and_both_classes_in_halves(gen):
 
 
 def test_the_classes_are_the_evaluators(gen, ev):
-    assert ev.ALIASES == {str(gen.TRIANGLE): "triangle", str(gen.SQUARE): "square"}
+    """The numbers a submission carries are the generator's own, and the page says what they
+    stand for."""
+    assert (ev.CLASS_NAMES[gen.TRIANGLE], ev.CLASS_NAMES[gen.SQUARE]) == ("triangle", "square")
+    assert ev.CONTRACT.classes == len(ev.CLASS_NAMES) == 2
+    assert (
+        "Dreieck zeigt (Klasse <code>0</code>)" in ev.TEXT["de"] and "triangle (class <code>0</code>)" in ev.TEXT["en"]
+    )
+    assert "Quadrat (Klasse <code>1</code>)" in ev.TEXT["de"] and "square (class <code>1</code>)" in ev.TEXT["en"]
 
 
 def test_the_same_seed_gives_the_same_pictures_and_another_seed_others(gen):

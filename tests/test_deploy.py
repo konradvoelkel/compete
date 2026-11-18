@@ -69,19 +69,24 @@ import polars
 
 app = App(Store(Path(sys.argv[1])), sitelib.load_site())
 module = app.competitions["geomforms1"]
-assert module.check_submission(module.SAMPLE, app.ids["geomforms1"])[1] == []
+contract = module.CONTRACT
+good = contract.write(0 for _ in range(contract.rows))
+assert module.check_submission(good) == []
+# What the scorer does with every valid file, and what starts the libraries' threads.
+assert len(contract.values(good)) == contract.rows
 tasks = len(os.listdir("/proc/self/task"))
 print(json.dumps({"numpy": after_numpy, "pool": polars.thread_pool_size(), "tasks": tasks}))
 """
 
-# What the libraries add while many callers check a file at the same moment: measured 0 to 3
-# with the lock in read_label_csv(), 5 to 19 without it (16 callers).
+# What the libraries add while many callers have polars read a file at the same moment:
+# measured 1 to 2 with the lock in tools/contract.py and up to 6 without it (32 callers). Before
+# the contract, when polars also read the files that are not valid, it was up to 19.
 SPARE = 4
 
 # Every Python thread stays alive while the tasks are counted, so the difference is the
 # libraries' own.
 CROWD = """
-import io, json, os, sys, threading
+import json, os, sys, threading
 os.sched_setaffinity(0, set(sorted(os.sched_getaffinity(0))[: int(sys.argv[2])]))
 from pathlib import Path
 from service.app import App
@@ -89,9 +94,9 @@ from service.store import Store
 import sitelib
 
 app = App(Store(Path(sys.argv[1])), sitelib.load_site())
-module, ids = app.competitions["geomforms1"], app.ids["geomforms1"]
-good = module.SAMPLE.read_bytes()
-broken = good[: len(good) // 2] + b'"\\n,,,\\n\\xff\\xfe' + good[len(good) // 2 :]
+contract = app.competitions["geomforms1"].CONTRACT
+good = contract.write(n % 2 for n in range(contract.rows))
+crlf = good.replace(b"\\n", b"\\r\\n")
 
 def foreign():
     return len(os.listdir("/proc/self/task")) - threading.active_count()
@@ -103,8 +108,7 @@ go, done = threading.Barrier(callers), threading.Event()
 def work(n):
     go.wait()
     for turn in range(turns):
-        source = (module.SAMPLE, io.BytesIO(good), io.BytesIO(broken))[(n + turn) % 3]
-        module.check_submission(source, ids)
+        contract.values((good, crlf)[(n + turn) % 2])
         seen.append(foreign())
     done.wait()
 
@@ -175,7 +179,7 @@ def test_a_label_file_on_the_list_is_refused(tmp_path, monkeypatch):
 def test_the_content_of_the_labels_on_the_list_is_refused(tmp_path, monkeypatch, labels, ev):
     """The gate reads content, not only names: a copy of the labels under another name is caught."""
     truth = tmp_path / "truth.csv"
-    truth.write_text("id,label\n" + "".join(f"{i},{x}\n" for i, x in labels.items()), encoding="utf-8")
+    truth.write_text("index,class\n" + "".join(f"{i},{x}\n" for i, x in labels.items()), encoding="utf-8")
     monkeypatch.setenv("GROUND_TRUTH_PATH", str(truth))
     leak = ROOT / "service" / "leak-for-test.txt"
     leak.write_bytes(b"prefix\n" + truth.read_bytes())
@@ -194,7 +198,7 @@ def test_the_service_starts_from_exactly_the_shipped_files_and_without_scikit_le
     import rules
 
     fields = {"team": "Team Server", "terms": rules.TERMS_VERSION}
-    content_type, body = form(fields, [("submission", "s.csv", csv_bytes((i, "square") for i in ids))])
+    content_type, body = form(fields, [("submission", "s.csv", csv_bytes((i, 1) for i in ids))])
     (tmp_path / "body").write_bytes(body)
     (tmp_path / "probe.py").write_text(ISOLATED, encoding="utf-8")
     env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "GROUND_TRUTH_PATH")}
@@ -236,8 +240,8 @@ def test_a_thread_setting_of_the_unit_wins_over_the_services_own(tmp_path: Path)
 @pytest.mark.skipif(not hasattr(os, "sched_setaffinity"), reason="needs Linux: affinity and /proc")
 def test_a_crowd_of_callers_starts_hardly_a_thread_more(tmp_path: Path) -> None:
     """polars starts a further thread for every caller that reads a CSV at the same moment.
-    With one reader at a time (READING in evaluate.py) a process stays within OWN_TASKS under
-    any number of callers (DEVELOPMENT_PLAN.md §24.10)."""
+    With one reader at a time (READING in tools/contract.py) a process stays within OWN_TASKS
+    under any number of callers (DEVELOPMENT_PLAN.md §24.10)."""
     available = len(os.sched_getaffinity(0))
     for cpus in sorted({min(2, available), available}):
         found = shipped(tmp_path, CROWD, str(tmp_path / f"state-{cpus}"), str(cpus))

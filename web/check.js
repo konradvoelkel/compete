@@ -1,9 +1,12 @@
 /*
  * check.js - the browser shell of tools/validate.js (DEVELOPMENT_PLAN.md §18.1).
  *
- * Reads the chosen file with File.text() and validates it here, in the browser: nothing is
- * uploaded. The checking itself is not repeated in this file -- it calls the one core that
- * the command line calls too, so there is no second definition of "valid" (§13.6).
+ * Reads the bytes of the chosen file and validates them here, in the browser: nothing is
+ * uploaded. (The bytes and not File.text(): that one replaces what is not UTF-8 instead of
+ * saying so, and the contract asks for UTF-8.) The checking itself is not repeated in this
+ * file -- it calls the one core that the command line calls too, so there is no second
+ * definition of "valid" (§13.6). The contract the file is checked against comes from the
+ * page, which the build wrote from the competition's own (DEVELOPMENT_PLAN.md §25).
  *
  * No text of its own: every word it shows comes from data-* attributes that tools/sitelib.py
  * fills from STRINGS, so the catalogue stays the only place with visible text (CLAUDE.md,
@@ -22,10 +25,11 @@
   if (!input || !out) return;
 
   var text = function (key) { return box.getAttribute('data-' + key) || ''; };
-  var sampleUrl = text('sample');
-  var rows = parseInt(text('rows'), 10) || 0;
-  var ids = null;      // the test ids, once fetched
-  var idsFailed = false;
+  var contract = {
+    rows: parseInt(text('rows'), 10) || 0,
+    column: text('column'),
+    classes: parseInt(text('classes'), 10) || 0,
+  };
 
   function clear() {
     while (out.firstChild) out.removeChild(out.firstChild);
@@ -61,31 +65,13 @@
     out.appendChild(ul);
   }
 
-  /** Fetch the public sample submission once; its ids are what a submission is checked against. */
-  function loadIds() {
-    if (ids || idsFailed || !sampleUrl) return Promise.resolve();
-    return fetch(sampleUrl)
-      .then(function (r) {
-        if (!r.ok) throw new Error(String(r.status));
-        return r.text();
-      })
-      .then(function (body) { ids = window.CompeteValidator.idsFromText(body); })
-      .catch(function () { idsFailed = true; });
-  }
-
-  function show(file, body) {
-    var result = window.CompeteValidator.validateText(body, {
-      fileName: file.name,
-      expectedIds: ids,
-      rows: rows,
-      sampleName: ids ? sampleUrl : null,
-    });
+  function show(file, buffer) {
+    var result = window.CompeteValidator.validateBytes(new Uint8Array(buffer), contract, { fileName: file.name });
     clear();
     var bad = result.errors.length;
     line('verdict ' + (bad ? 'bad' : 'ok'),
       bad ? text('bad').replace('{n}', String(bad)) : text('ok'));
     line('checked', text('file').replace('{name}', file.name));
-    if (idsFailed) line('note', text('nosample'));
     // On the submit page only: what an error means for somebody about to send the file.
     if (bad && text('badnote')) line('note', text('badnote'));
     messageList(result.errors, '[ERROR]', 'errors');
@@ -97,9 +83,8 @@
     if (!file) return;
     clear();
     line('note', text('reading'));
-    loadIds()
-      .then(function () { return file.text(); })
-      .then(function (body) { show(file, body); })
+    file.arrayBuffer()
+      .then(function (buffer) { show(file, buffer); })
       .catch(function () {
         clear();
         line('verdict bad', text('unreadable'));

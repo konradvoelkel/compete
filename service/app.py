@@ -6,8 +6,9 @@ In this order, and the order is the rule about what counts (§4.2):
    form without the consent to the terms of use: nothing of it is looked at, let alone kept.
 2. Take the team name. Without a valid one there is nobody to count against.
 3. Count one attempt of this team today, or refuse: ten a day.
-4. Check the caps and the CSV's shape -- the same check_submission() the scoring uses, against
-   the public ids, never a parser of the service's own (§2, §13.6). A refusal here keeps its count.
+4. Check the caps and the CSV's form -- the same check_submission() the scoring uses, against
+   the competition's contract (tools/contract.py), never a parser of the service's own (§2,
+   §13.6). A refusal here keeps its count.
 5. Ask the competition for room: today's 500, the 1000, the bytes. A refusal here is not about
    the file, so the attempt is given back.
 6. Hand the submission to the worker's queue.
@@ -82,9 +83,9 @@ class App:
         self.store = store
         self.site = site
         self.now = now
+        # Each competition brings its contract; the service checks a file's form against it and
+        # never holds a label.
         self.competitions = {slug: site_build.load_competition(slug) for slug in slugs}
-        # The public ids, read once: the service checks shape against them and never holds a label.
-        self.ids = {slug: module.sample_ids() for slug, module in self.competitions.items()}
         self.zone = zoneinfo.ZoneInfo(rules.DAY_ZONE)
 
     def too_large(self, slug: str) -> Response | None:
@@ -202,8 +203,8 @@ class App:
         # The CSV is read whenever there is one of a size worth reading, also when something else
         # is already wrong: whoever submits should see everything at once, not one thing per try.
         if "submission.csv" in files:
-            staged = self.store.stage(sid, files)
-            problems += module.check_submission(staged / "submission.csv", self.ids[slug])[1]
+            self.store.stage(sid, files)
+            problems += module.check_submission(files["submission.csv"])
         if problems:
             self.store.discard(sid)
             return refuse(422, problems, counted=True)

@@ -32,16 +32,12 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import hashlib
-import io
 import json
 import os
 import subprocess
 import sys
-import threading
-from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import BinaryIO
 
 import numpy as np
 import polars as pl
@@ -49,6 +45,7 @@ import polars as pl
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "tools"))
 
+from contract import Contract  # noqa: E402
 from sitelib import (  # noqa: E402
     ROOT,
     Competition,
@@ -59,6 +56,7 @@ from sitelib import (  # noqa: E402
     competition_paths,
     esc,
     fmt_number,
+    format_section,
     home_path,
     in_language,
     load_site,
@@ -88,16 +86,26 @@ COMPETITION: Competition = {
     # the test pictures without. The build ships the file and the page offers it; None would make
     # the page say that there is none yet. Drawn by tools/make_data.py (DEVELOPMENT_PLAN.md §21).
     "training": "data/geomforms1.npz",
+    # What a submission file is (tools/contract.py): one line for each test picture, its index and
+    # its class, 0 or 1. The pages describe this contract, the service and the scorer check
+    # against it, and CONTRACTS in tools/validate.js carries the same numbers (a test holds them
+    # together). Whoever changes it voids every earlier submission and score table.
+    "contract": Contract.classification(rows=4000, classes=2),
 }
+CONTRACT = COMPETITION["contract"]
+# What the classes stand for, by their number. Only words for people: no file a participant
+# sends or gets carries them.
+CLASS_NAMES = ("triangle", "square")
 
-# The task and the file format, per language. Trusted HTML; {n_test} and {n_train} are filled in. How to get
-# the data and how to submit is not said here: that is the same for every competition and comes
-# from sitelib.options(). The shared words of the leaderboard (headings, columns, problems) live
-# in sitelib.STRINGS.
+# The task and the pictures, per language. Trusted HTML; {n_test} and {n_train} are filled in, and
+# {format} is the contract of the file in words, the same section for every competition
+# (sitelib.format_section()). How to get the data and how to submit is not said here either: that
+# comes from sitelib.options(). The shared words of the leaderboard (headings, columns, problems)
+# live in sitelib.STRINGS.
 TEXT = {
     "de": """<h2>Aufgabe</h2>
-<p>Ordne jedes der {n_test} Testbilder einer der beiden Klassen
-<code>triangle</code> oder <code>square</code> zu. Gewertet wird nach <strong>Accuracy</strong>;
+<p>Sage für jedes der {n_test} Testbilder voraus, ob es ein Dreieck zeigt (Klasse <code>0</code>)
+oder ein Quadrat (Klasse <code>1</code>). Gewertet wird nach <strong>Accuracy</strong>;
 bei Gleichstand entscheidet Macro-F1, danach die frühere Abgabe.</p>
 
 <h2>Die Bilder</h2>
@@ -113,21 +121,24 @@ data = np.load("geomforms1.npz")
 x_train = data["x_train"]
 y_train = data["y_train"]
 x_test = data["x_test"]</pre>
-<p>In <code>y_train</code> steht 0 für <code>triangle</code> und 1 für <code>square</code>. Die Zeile
-<code>i</code> von <code>x_test</code> ist das Testbild mit der <code>id</code>&nbsp;<code>i</code>.</p>
+<p>In <code>y_train</code> steht <code>0</code> für ein Dreieck und <code>1</code> für ein Quadrat,
+genau wie in der Abgabe. Die Zeile <code>i</code> von <code>x_test</code> ist der Testfall mit dem
+<code>index</code>&nbsp;<code>i</code>.</p>
 
-<h2>Format der Abgabe</h2>
-<p>Eine CSV-Datei mit den Spalten <code>id</code> und <code>label</code>, eine Zeile je Testbild:</p>
-<pre>id,label
-0,triangle
-1,square
-…</pre>
-<p>Die Labels schreibst du als <code>triangle</code>/<code>square</code> oder als <code>0</code>/<code>1</code>
-(0&nbsp;=&nbsp;triangle, 1&nbsp;=&nbsp;square). Mit polars:
-<code>df.write_csv("submission.csv")</code>.</p>""",
+{format}
+
+<h2>Die Datei schreiben</h2>
+<p>Ist <code>pred</code> deine Vorhersage für jedes Testbild, in der Reihenfolge von
+<code>x_test</code> und als ganze Zahlen, dann schreibt polars die Datei so:</p>
+<pre>import polars as pl
+
+pl.DataFrame({{"index": range(len(pred)), "class": pred}}).write_csv("submission.csv")</pre>
+<p>Gibt dein Modell Wahrscheinlichkeiten aus, entscheide dich vorher: In der Datei stehen nur
+<code>0</code> und <code>1</code>, kein <code>0.0</code>, kein <code>0.73</code>, kein
+<code>True</code> und kein Wort.</p>""",
     "en": """<h2>Task</h2>
-<p>Classify each of the {n_test} test images as
-<code>triangle</code> or <code>square</code>. Submissions are ranked by
+<p>Predict for each of the {n_test} test images whether it shows a triangle (class <code>0</code>)
+or a square (class <code>1</code>). Submissions are ranked by
 <strong>accuracy</strong>; ties are broken by macro F1 and then by submission time.</p>
 
 <h2>The images</h2>
@@ -143,23 +154,22 @@ data = np.load("geomforms1.npz")
 x_train = data["x_train"]
 y_train = data["y_train"]
 x_test = data["x_test"]</pre>
-<p>In <code>y_train</code>, 0 stands for <code>triangle</code> and 1 for <code>square</code>. Row
-<code>i</code> of <code>x_test</code> is the test image with the <code>id</code>&nbsp;<code>i</code>.</p>
+<p>In <code>y_train</code>, <code>0</code> stands for a triangle and <code>1</code> for a square,
+exactly as in a submission. Row <code>i</code> of <code>x_test</code> is the test case with the
+<code>index</code>&nbsp;<code>i</code>.</p>
 
-<h2>Format of a submission</h2>
-<p>A CSV file with the columns <code>id</code> and <code>label</code>, one row per test image:</p>
-<pre>id,label
-0,triangle
-1,square
-…</pre>
-<p>Labels may be written as <code>triangle</code>/<code>square</code> or <code>0</code>/<code>1</code>
-(0&nbsp;=&nbsp;triangle, 1&nbsp;=&nbsp;square). With polars:
-<code>df.write_csv("submission.csv")</code>.</p>""",
+{format}
+
+<h2>Writing the file</h2>
+<p>If <code>pred</code> is your prediction for every test image, in the order of
+<code>x_test</code> and as whole numbers, polars writes the file like this:</p>
+<pre>import polars as pl
+
+pl.DataFrame({{"index": range(len(pred)), "class": pred}}).write_csv("submission.csv")</pre>
+<p>If your model puts out probabilities, decide first: the file holds only
+<code>0</code> and <code>1</code>, no <code>0.0</code>, no <code>0.73</code>, no
+<code>True</code> and no word.</p>""",
 }
-
-# Canonical classes; numeric aliases are accepted (0 = triangle, 1 = square).
-CLASSES = ("triangle", "square")
-ALIASES = {"0": "triangle", "1": "square"}
 
 SAMPLE = HERE / "data" / "sample_submission.csv"
 # What the published file of pictures holds, and nothing else.
@@ -226,45 +236,6 @@ class Result:
 # --------------------------------------------------------------------------- IO
 
 
-# The class of each test picture by its id, in the order of the file it was read from.
-Labels = dict[str, str]
-# Where a CSV comes from: a file, or the bytes a reader has already checked.
-Source = Path | BinaryIO
-# One caller reads at a time. polars starts a further thread for every caller that reads at the
-# same moment (measured: 32 callers, up to 31 threads more), and a process on the server may
-# only have so many tasks (DEVELOPMENT_PLAN.md §24.10). Reading a submission takes two
-# milliseconds, so nobody waits long.
-READING = threading.Lock()
-
-
-def read_label_csv(source: Source) -> pl.DataFrame:
-    """Read a CSV as it stands: every field a string, nothing guessed.
-
-    The column names come back stripped and in lower case. Rows without any content are left
-    out: a blank line, also at the end of the file, is not a row. (polars reads a blank line as
-    a row of empty fields, so a line of nothing but commas counts as blank too.)
-
-    Raises whatever polars raises for a file that is no CSV, and ValueError for two columns of
-    the same name.
-    """
-    with READING:
-        frame = pl.read_csv(source, infer_schema=False, empty_string_is_null=False, encoding="utf8")
-        names = [name.strip().lower() for name in frame.columns]
-        if len(set(names)) != len(names):
-            raise ValueError("two columns of the same name")
-        frame = frame.rename(dict(zip(frame.columns, names, strict=True))).fill_null("")
-        return frame.filter(pl.any_horizontal(pl.all().str.len_chars() > 0))
-
-
-def normalized(frame: pl.DataFrame) -> pl.DataFrame:
-    """The columns id and label as they are compared: the id stripped, the label stripped, in
-    lower case, and a number turned into its class (ALIASES). Needs both columns."""
-    return frame.with_columns(
-        pl.col("id").str.strip_chars(),
-        pl.col("label").str.strip_chars().str.to_lowercase().replace(ALIASES),
-    )
-
-
 def submission_time(path: Path) -> dt.datetime:
     """Time of the last git commit touching *path*; falls back to mtime.
 
@@ -293,11 +264,12 @@ def default_ground_truth() -> Path:
 # --------------------------------------------------------------------- scoring
 
 
-def load_ground_truth(path: Path) -> Labels:
-    """The hidden labels: the class of each test picture, by id.
+def load_ground_truth(path: Path, contract: Contract = CONTRACT) -> pl.Series:
+    """The hidden labels: the class of each test picture, element i for the picture with index i.
 
-    Ends the program with a message if the file is missing, lacks a column, names an id twice or
-    carries a label that is no class. The message names the file and never a label.
+    They are a file under the competition's own contract, the submission that is right
+    everywhere. Ends the program with a message if the file is missing or is no such file. The
+    message names the file and what is wrong with its form, never a label.
     """
     if not path.is_file():
         sys.exit(
@@ -305,57 +277,53 @@ def load_ground_truth(path: Path) -> Labels:
             "  Set GROUND_TRUTH_PATH or pass --ground-truth. In a checkout without the hidden labels:\n"
             "  uv run python tools/placeholder_data.py"
         )
-    frame = read_label_csv(path)
-    missing = {"id", "label"} - set(frame.columns)
-    if missing:
-        sys.exit(f"[evaluate] ground truth is missing columns: {sorted(missing)}")
-    frame = normalized(frame)
-    if frame["id"].n_unique() != frame.height:
-        sys.exit("[evaluate] ground truth contains duplicate ids")
-    bad = set(frame["label"].to_list()) - set(CLASSES)
-    if bad:
-        sys.exit(f"[evaluate] ground truth contains unknown labels: {sorted(bad)}")
-    return dict(zip(frame["id"].to_list(), frame["label"].to_list(), strict=True))
+    data = path.read_bytes()
+    problems = contract.check(data)
+    if problems:
+        said = "; ".join(p.text("en") for p in problems)
+        old = (
+            "\n  It is written in the format of before 2026-11-18 (id,label with class names). Draw the set again"
+            "\n  with its own recipe and put it in place: tools/make_data.py --redraw DIR, then --install DIR"
+            if data.startswith(b"id,label")
+            else ""
+        )
+        sys.exit(
+            f"[evaluate] {path.name} is no file under the contract "
+            f"({contract.header}, {contract.rows} test cases): {said}{old}"
+        )
+    return contract.values(data)
 
 
-def check_public_sample(sample_path: Path, truth: Mapping[str, str]) -> None:
-    """The sample submission is published, and students validate their ids against it.
+def check_public_sample(sample_path: Path, contract: Contract = CONTRACT) -> None:
+    """The sample submission is published as the example of the format.
 
     Two gates, both about the one file that sits next to the hidden labels:
-    * its ids must be exactly the test ids, or every correct submission fails the validator;
-    * it must carry one constant label. A sample produced by copying the ground truth
-      and forgetting to blank the labels would publish the answers.
+    * it must be a valid file under the contract, or the example teaches the wrong format;
+    * it must carry one constant prediction. A sample produced by copying the ground truth
+      and forgetting to blank it would publish the answers.
 
     Ends the program with a message if either does not hold.
     """
     if not sample_path.is_file():
         sys.exit(f"[evaluate] sample submission not found: {sample_path}")
-    sample = read_label_csv(sample_path)
-    missing = {"id", "label"} - set(sample.columns)
-    if missing:
-        sys.exit(f"[evaluate] sample submission is missing columns: {sorted(missing)}")
-    sample = normalized(sample)
-    ids = sample["id"].to_list()
-    if len(set(ids)) != len(ids) or set(ids) != set(truth):
+    data = sample_path.read_bytes()
+    problems = contract.check(data)
+    if problems:
+        sys.exit(f"[evaluate] {sample_path.name} is no valid submission: " + "; ".join(p.text("en") for p in problems))
+    if contract.values(data).n_unique() != 1:
         sys.exit(
-            f"[evaluate] {sample_path.name}: ids differ from the ground truth "
-            f"({len(set(ids) - set(truth))} unknown, {len(set(truth) - set(ids))} missing)"
-        )
-    labels = set(sample["label"].to_list())
-    if len(labels) != 1 or not labels <= set(CLASSES):
-        sys.exit(
-            f"[evaluate] {sample_path.name} must carry one constant, valid label; found {sorted(labels)[:5]}.\n"
-            "  It is public. Varying labels there could be the hidden answers."
+            f"[evaluate] {sample_path.name} must carry one constant prediction.\n"
+            "  It is public. Varying predictions there could be the hidden answers."
         )
 
 
-def check_public_data(path: Path, truth: Mapping[str, str]) -> int:
+def check_public_data(path: Path, truth: pl.Series) -> int:
     """The file of pictures is published, and its test pictures are what a submission answers.
 
     Three gates, and the number of training pictures as the result:
     * it holds the three arrays and no fourth: one more could be the answers;
-    * it has one test picture for each id, and the ids are the row numbers, or a submission cannot
-      say which picture it means;
+    * it has one test picture for each label, and the index is the row number, or a submission
+      cannot say which picture it means;
     * where a manifest lies next to it (tools/make_data.py), it is the file the manifest names.
       A seed is a recipe, the generated file is the truth.
     """
@@ -367,11 +335,8 @@ def check_public_data(path: Path, truth: Mapping[str, str]) -> int:
         n_train, n_labels, n_test = (archive[name].shape[0] for name in DATA_ARRAYS)
     if n_train != n_labels:
         sys.exit(f"[evaluate] {path.name}: {n_train} training pictures, {n_labels} labels")
-    if set(truth) != {str(i) for i in range(n_test)}:
-        sys.exit(
-            f"[evaluate] {path.name}: {n_test} test pictures, but the ids of the ground truth are not "
-            f"0 to {n_test - 1} ({len(truth)} of them)"
-        )
+    if n_test != len(truth):
+        sys.exit(f"[evaluate] {path.name}: {n_test} test pictures, but the ground truth has {len(truth)} labels")
     manifest = path.with_name("manifest.json")
     if manifest.is_file():
         named = json.loads(manifest.read_text(encoding="utf-8"))["files"].get(path.name, {}).get("sha256")
@@ -380,76 +345,49 @@ def check_public_data(path: Path, truth: Mapping[str, str]) -> int:
     return n_train
 
 
-def sample_ids(sample_path: Path = SAMPLE) -> list[str]:
-    """The test ids, from the public sample submission. They are no secret, so the service can
-    check a file's shape without ever holding a label (DEVELOPMENT_PLAN.md §15.6.1)."""
-    return read_label_csv(sample_path)["id"].str.strip_chars().to_list()
+def check_submission(data: bytes) -> list[Problem]:
+    """Everything that is wrong with a submission's CSV, all of it at once; nothing, if it is
+    valid. No label is needed for it: the contract says what a file is.
 
-
-def check_submission(source: Source, ids: Iterable[str]) -> tuple[Labels | None, list[Problem]]:
-    """Everything about a submission that needs no label: readable, the two columns, the ids, the
-    label words. Returns the predictions (id -> class) of a file without problems, else None and
-    what is wrong with it, all of it at once.
-
-    This is the one definition of "valid" on the Python side. scored() uses it with the ground
-    truth's ids, the service with the sample's; tests/test_parity.py holds it against the
-    validator students run.
+    This is the one definition of "valid" on the Python side (tools/contract.py). The service
+    asks it for every upload, scored() before it scores, and tests/test_parity.py holds it
+    against the validator students run.
     """
-    try:
-        frame = read_label_csv(source)
-    except Exception as exc:  # noqa: BLE001  (whatever a file that is no CSV can raise: its kind is the answer)
-        return None, [Problem("err.parse", {"detail": type(exc).__name__})]
-
-    missing = {"id", "label"} - set(frame.columns)
-    if missing:
-        return None, [Problem("err.columns", {"columns": ", ".join(sorted(missing))})]
-
-    frame = normalized(frame)
-    given = frame["id"].to_list()
-    expected = set(ids)
-    counts = {
-        "err.duplicate": len(given) - len(set(given)),
-        "err.missing": len(expected - set(given)),
-        "err.unknown": len(set(given) - expected),
-        "err.label": frame.select((~pl.col("label").is_in(CLASSES)).sum()).item(),
-    }
-    problems = [Problem(key, {"n": n}) for key, n in counts.items() if n]
-    if problems:
-        return None, problems
-    return dict(zip(given, frame["label"].to_list(), strict=True)), []
+    return CONTRACT.check(data)
 
 
-def macro_f1(truth: Mapping[str, str], pred: Mapping[str, str]) -> float:
-    """The mean of the two classes' F1, for predictions that name every id of *truth*.
+def macro_f1(truth: pl.Series, pred: pl.Series, classes: int = CONTRACT.classes) -> float:
+    """The mean of the classes' F1, for predictions and labels by index.
 
     A class that is never predicted and never true scores 0, as scikit-learn's
     f1_score(average="macro", zero_division=0) does.
     """
     scores = []
-    for cls in CLASSES:
-        hit = sum(1 for i, label in truth.items() if label == cls and pred[i] == cls)
-        said = sum(1 for label in pred.values() if label == cls)
-        there = sum(1 for label in truth.values() if label == cls)
+    for cls in range(classes):
+        hit = int(((truth == cls) & (pred == cls)).sum())
+        said = int((pred == cls).sum())
+        there = int((truth == cls).sum())
         scores.append(2 * hit / (said + there) if said + there else 0.0)
     return sum(scores) / len(scores)
 
 
-def scored(res: Result, source: Source, truth: Mapping[str, str]) -> Result:
+def scored(res: Result, data: bytes, truth: pl.Series) -> Result:
     """Fill *res* from a CSV against the hidden labels and return it.
 
     The two numbers are counted here, without scikit-learn: the scorer on the server
     (service/score.py) runs with polars and numpy alone (service/requirements.txt).
     scikit-learn stays an oracle the tests hold these counts against (tests/test_evaluate.py).
     """
-    pred, res.problems = check_submission(source, truth)
-    if pred is None:
+    res.problems = check_submission(data)
+    if res.problems:
         return res
-    res.accuracy = sum(1 for i, label in truth.items() if pred[i] == label) / len(truth)
+    pred = CONTRACT.values(data)
+    res.accuracy = int((pred == truth).sum()) / len(truth)
     res.macro_f1 = macro_f1(truth, pred)
     return res
 
 
-def score_submission(path: Path, truth: Mapping[str, str], participant: str = "", submitted: str = "") -> Result:
+def score_submission(path: Path, truth: pl.Series, participant: str = "", submitted: str = "") -> Result:
     """Score one file. *participant* and *submitted* come from the submission's own record where
     there is one (tools/moderate.py); a flat file is named by its stem and timed by its commit."""
     res = Result(
@@ -457,13 +395,13 @@ def score_submission(path: Path, truth: Mapping[str, str], participant: str = ""
         file=path.name,
         submitted=submitted or submission_time(path).isoformat(timespec="seconds"),
     )
-    return scored(res, path, truth)
+    return scored(res, path.read_bytes(), truth)
 
 
-def score_bytes(data: bytes, truth: Mapping[str, str], participant: str, submitted: str) -> Result:
+def score_bytes(data: bytes, truth: pl.Series, participant: str, submitted: str) -> Result:
     """Score a submission's CSV as it was read: from its bytes, never from a path a second time
     (the reader of the clone has checked the bytes, not what a path leads to later)."""
-    return scored(Result(participant=participant, file="submission.csv", submitted=submitted), io.BytesIO(data), truth)
+    return scored(Result(participant=participant, file="submission.csv", submitted=submitted), data, truth)
 
 
 def rank(results: list[Result]) -> list[Result]:
@@ -502,14 +440,17 @@ def for_the_board(results: list[Result]) -> list[Result]:
 
 def load_scores(path: Path, n_test: int) -> list[Result]:
     """The rows of the score table as results. The table was scored elsewhere, so the one thing
-    checked here is that it was scored against a test set of the same size."""
+    checked here is that it was scored for this competition under the contract of today: a row
+    that was valid under another one is not valid now."""
     if not path.is_file():
         return []
     table = json.loads(path.read_text(encoding="utf-8"))
-    if table.get("competition") != COMPETITION["slug"] or table.get("n_test") != n_test:
+    ours = (COMPETITION["slug"], n_test, CONTRACT.as_json())
+    if (table.get("competition"), table.get("n_test"), table.get("contract")) != ours:
         sys.exit(
-            f"[evaluate] {path.name} belongs to {table.get('competition')!r} with {table.get('n_test')} test ids, "
-            f"this is {COMPETITION['slug']!r} with {n_test}.\n  Score again: uv run python tools/moderate.py"
+            f"[evaluate] {path.name} was scored for {table.get('competition')!r} with {table.get('n_test')} test "
+            f"cases under the contract {table.get('contract')}; this is {COMPETITION['slug']!r} with {n_test} "
+            f"under {CONTRACT.as_json()}.\n  Score again: uv run python tools/moderate.py"
         )
     return [
         Result(
@@ -590,7 +531,7 @@ def render_page(results: list[Result], n_test: int, site: Site, lang: str, n_tra
 {board}
 {invalid_html}
 
-{TEXT[lang].format(n_test=n_test, n_train=n_train)}"""
+{TEXT[lang].format(n_test=n_test, n_train=n_train, format=format_section(CONTRACT, lang))}"""
 
     return page(
         site,
@@ -649,7 +590,7 @@ def build(
     """
     truth = load_ground_truth(ground_truth or default_ground_truth())
     sample = sample or SAMPLE
-    check_public_sample(sample, truth)
+    check_public_sample(sample)
     pictures = COMPETITION["training"]
     if training and not pictures:
         raise ValueError("build(): pictures were given, but the competition names no place for them")
@@ -667,23 +608,16 @@ def build(
         target.write_bytes(content)
         written.append(target)
 
-    sample_url = f"/{slug}/data/sample_submission.csv"
     for lang, path in check_paths(slug, COMPETITION["languages"]).items():
         target = out_dir / path.removeprefix(f"/{slug}/") / "index.html"
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(
-            check_page(site, competition=COMPETITION, lang=lang, n_test=len(truth), sample_url=sample_url),
-            encoding="utf-8",
-        )
+        target.write_text(check_page(site, competition=COMPETITION, lang=lang), encoding="utf-8")
         written.append(target)
 
     for lang, path in submit_paths(slug, COMPETITION["languages"]).items() if site.submit else ():
         target = out_dir / path.removeprefix(f"/{slug}/") / "index.html"
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(
-            submit_page(site, competition=COMPETITION, lang=lang, n_test=len(truth), sample_url=sample_url),
-            encoding="utf-8",
-        )
+        target.write_text(submit_page(site, competition=COMPETITION, lang=lang), encoding="utf-8")
         written.append(target)
 
     public_sample = out_dir / "data" / "sample_submission.csv"

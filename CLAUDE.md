@@ -103,10 +103,18 @@ uv run python tools/moderate.py --repo DIR --serve
 - Jede Seite gibt es je Sprache unter eigener Adresse: Startseite `/` (deutsch) und `/en/`, ein
   Wettbewerb in seiner ersten Sprache unter `/<slug>/`, jede weitere unter `/<slug>/<lang>/`. Welche
   Sprachen ein Wettbewerb hat, steht in `COMPETITION["languages"]` seiner `evaluate.py`; eine genügt.
-- `tools/validate.js` ist der Validator für Studierende: ein Kern mit zwei Schalen, Node für die
-  Kommandozeile und der Browser für die Prüfseite `/<slug>/check/`. `web/check.js` (ausgeliefert als
-  `assets/check.js`) liest dort die Datei und zeigt die Meldungen; was gültig ist, entscheidet nur
-  der Kern. Hochgeladen wird dabei nichts.
+- **Der Vertrag einer Abgabedatei** (`DEVELOPMENT_PLAN.md` §25) steht in `tools/contract.py`: eine
+  Textdatei in UTF-8, Kopfzeile `index,class`, dann je Testfall genau eine Zeile aus Index, Komma
+  und Vorhersage, nur Zahlen. Ein Wettbewerb erklärt seinen als `COMPETITION["contract"]` in
+  `evaluate.py` (geomforms1: 4 000 Zeilen, Klasse 0 oder 1); für spätere gibt es k Klassen
+  (0 bis k − 1) und die Regression (Spalte `target`, endliche Dezimalzahl als float32). Seiten,
+  Dienst, Auswerter und `tools/make_data.py` lesen ihn von dort; auch die verborgenen Labels
+  sind eine Datei unter demselben Vertrag.
+- `tools/validate.js` ist der Validator für Studierende und dieselben Regeln ein zweites Mal: ein
+  Kern mit zwei Schalen, Node für die Kommandozeile und der Browser für die Prüfseite
+  `/<slug>/check/`. `web/check.js` (ausgeliefert als `assets/check.js`) liest dort die Bytes der
+  Datei und zeigt die Meldungen; was gültig ist, entscheidet nur der Kern, und wogegen geprüft
+  wird, schreibt der Bau als `data-*` auf die Seite. Hochgeladen wird dabei nichts.
 - `web/style.css`, `texte/*.html` (Rechtstexte als HTML-Fragmente mit `__KONTAKT__`, `__ANSCHRIFT__`).
   `texte/nutzungsbedingungen.html` gibt es nur zusammen mit dem Formular; ihre Fassung ist
   `TERMS_VERSION` in `tools/rules.py`.
@@ -126,7 +134,8 @@ uv run python tools/moderate.py --repo DIR --serve
   ist sie noch nicht (`TODO.md`).
 - **Auf den Server** geht vom Dienst nur, was `tools/app_files.py` beim Namen nennt (22 Dateien,
   seit dem Löschen aus der Geschichte auch `service/erasure.py` und `service/history.py`, seit
-  §24 `service/score.py` und `service/scoring.py`; die Labels nie),
+  §24 `service/score.py` und `service/scoring.py`, seit §25 `tools/contract.py` und dafür die
+  Beispielabgabe nicht mehr; die Labels nie),
   geliefert von `site/deploy-app.sh` nach `/srv/compete/app`; installiert wird dort
   `service/requirements.txt`. Was die Rolle `compete` dafür bereitstellt, steht in
   `DEVELOPMENT_PLAN.md` §19.8. Die Abgaben liegen im privaten Depot
@@ -136,8 +145,10 @@ uv run python tools/moderate.py --repo DIR --serve
   (`DEVELOPMENT_PLAN.md` §21). Nur NumPy; ausgeliefert wird er nirgendwohin. Die Werte in
   `Config` hat Konrad unter gemessenen Fassungen gewählt (§21.3, §21.4).
   `tools/make_data.py` zieht damit einen Trainings- und einen Testsatz in ein eigenes Verzeichnis
-  (`--out`), prüft einen gezogenen Satz gegen sein Rezept (`--verify`) und legt ihn an seinen
-  Platz (`--install`). In `geomforms1/data/` liegt der Satz vom 2026-11-18: `geomforms1.npz`
+  (`--out`), prüft einen gezogenen Satz gegen sein Rezept (`--verify`), legt ihn an seinen
+  Platz (`--install`) und zieht den eingebauten Satz aus seinem eigenen Rezept noch einmal
+  (`--redraw`, für eine geänderte Schreibweise der Dateien). In `geomforms1/data/` liegt der
+  Satz vom 2026-11-18: `geomforms1.npz`
   (16 384 Trainings- und 4 000 Testbilder, ausgeliefert), `manifest.json` (Herkunft, nicht
   ausgeliefert) und, gitignored, `ground_truth.csv` mit `ground_truth.seed.json`.
 - `tools/brand.py` hält die Form des Logos und schreibt `web/brand/` (Favicon in drei Formaten,
@@ -151,14 +162,17 @@ uv run python tools/moderate.py --repo DIR --serve
 1. **Die verborgenen Labels dürfen nie ins Repo und nie in `dist/`.** `*/data/ground_truth.csv` ist
    gitignored, also auch nicht wiederherstellbar: nie überschreiben. Dasselbe gilt für den Seed
    daneben (`ground_truth.seed.json`) und für `data/retired/`. Der Build bricht ab, wenn die
-   öffentliche Beispielabgabe mehr als ein Label trägt oder der Inhalt der Labels im Baum auftaucht.
+   öffentliche Beispielabgabe mehr als eine Klasse trägt oder der Inhalt der Labels im Baum auftaucht.
 2. **`dist/` entsteht aus einer Allowlist.** Jede Datei schreibt `tools/build.py` beim Namen. Abgaben
    werden nicht ausgeliefert, nur die Rangliste. Wer eine Datei ausliefern will, trägt sie dort ein
    und in `EXPECTED_FILES` in `tests/test_build.py`.
-3. **Validator und Evaluator müssen dasselbe sagen.** Gefährlich ist die Richtung „Validator sagt
-   gültig, Evaluator lehnt ab“. `tests/test_parity.py` hält beide an denselben Fällen gegeneinander;
-   jede neue Regel bekommt dort einen Fall. `EXPECTED_ROWS` im Validator ist eine zweite Definition
-   der Testset-Größe, ein Test hält sie gegen die Beispielabgabe.
+3. **Validator und Evaluator müssen dasselbe sagen, Problem für Problem.** Gefährlich ist die
+   Richtung „Validator sagt gültig, Evaluator lehnt ab“. Seit §25 sind beide dieselben Regeln
+   (`tools/contract.py`, `tools/validate.js`), und `tests/test_parity.py` verlangt für jeden Fall
+   dieselben Probleme mit demselben Schlüssel und derselben Zahl, dazu für tausend zufällig
+   verdorbene Dateien. Jede neue Regel bekommt dort einen Fall und in beiden Dateien dieselbe
+   Zeile. `CONTRACTS` im Validator ist eine zweite Niederschrift des Vertrags für die
+   Kommandozeile; ein Test hält sie gegen die erste.
 4. **Vorschau ist die Vorgabe.** Nur ein ausdrückliches `STAGING=0` baut die öffentliche Fassung, und
    das verlangt `RECHTSTEXTE_FREIGEGEBEN=<Datum>` in `site/site.env`. Die Rechtstexte sind Entwürfe,
    bis Konrad sie freigibt.
@@ -193,9 +207,9 @@ uv run python tools/moderate.py --repo DIR --serve
     `tests/test_hook.py` hält beide gegeneinander.
 12. **Web-Prozess, Worker und Moderationsseite sehen nie ein Label, und der Dienst bekommt
     keinen eigenen Parser.** Die Form einer CSV prüft er mit `check_submission()` aus
-    `evaluate.py` gegen die öffentlichen IDs. Wer dort eine Regel ändert, ändert sie für Dienst,
-    Bewertung und (über `tests/test_parity.py`) den Validator. Die Labels liest auf dem Server
-    nur der Auswerter (Nr. 27).
+    `evaluate.py` gegen den Vertrag des Wettbewerbs (Nr. 30). Wer dort eine Regel ändert, ändert
+    sie für Dienst, Bewertung und (über `tests/test_parity.py`) den Validator. Die Labels liest
+    auf dem Server nur der Auswerter (Nr. 27).
 13. **Keine Zahl einer Regel in einem Satz.** Deckel und Kontingente stehen in `tools/rules.py`;
     Seite und Dienst lesen sie dort. Ein Test verbietet Ziffern in den Regelsätzen des Katalogs.
 14. **Prüfen und Zählen sind eine Transaktion** (`service/store.py`). Ein Kontingent, das erst
@@ -230,7 +244,9 @@ uv run python tools/moderate.py --repo DIR --serve
     scikit-learn ist nur das Orakel der Tests). `tests/test_deploy.py` und `tests/test_score.py`
     starten Dienst und Auswerter aus den ausgelieferten Dateien, mit gesperrtem scikit-learn und
     pandas. `service/requirements.txt` ist Ausgabe: `uv lock`, dann der Befehl aus ihrem Kopf.
-    CSV liest polars (`read_label_csv`), dieselbe Hauptversion wie im EiPy-Skript.
+    CSV liest polars (`Contract.table()`), dieselbe Hauptversion wie im EiPy-Skript, und erst,
+    nachdem die Datei Zeile für Zeile geprüft ist: Der native Leser bekommt nie Bytes, die keine
+    gültige Datei sind. Web-Prozess und Moderationsseite prüfen nur und lesen gar nicht.
     Ein neues Modul unter `service/` oder ein neuer Import aus `tools/` gehört in
     `tools/app_files.py`.
 18. **Der Worker traut der Warteschlange nicht** (`DEVELOPMENT_PLAN.md` §19.10). Er hält den
@@ -271,12 +287,12 @@ uv run python tools/moderate.py --repo DIR --serve
     nicht ausgeliefert, weil es `Config` nennt.
 22. **Die Bilddatei ist öffentlich, und der Bau hält sie an drei Toren fest**
     (`check_public_data` in `evaluate.py`): nur die drei Felder `x_train`, `y_train`, `x_test`
-    (ein viertes könnten die Antworten sein), je ID ein Testbild mit der ID als Zeilennummer, und
-    neben einem Manifest genau die Datei, die es nennt. Die Größe des Testsatzes steht damit an
-    vier Stellen: Labels, Beispielabgabe, Bilddatei und `EXPECTED_ROWS` im Validator; Tests und
-    Bau halten sie zusammen. Wer sie ändert, macht jede frühere Abgabe ungültig und liefert
-    Dienst und Seite zusammen aus: Der Dienst prüft IDs gegen die Beispielabgabe, die er
-    mitbringt. Test-Bauten nehmen eine kleine Ersatzdatei (`small_data` in `tests/conftest.py`),
+    (ein viertes könnten die Antworten sein), je Label ein Testbild mit dem Index als
+    Zeilennummer, und neben einem Manifest genau die Datei, die es nennt. Die Größe des
+    Testsatzes erklärt der Vertrag (`rows`); Labels, Beispielabgabe, Bilddatei und `CONTRACTS`
+    im Validator werden von Bau und Tests daran gehalten. Wer sie ändert, macht jede frühere
+    Abgabe ungültig und liefert Dienst und Seite zusammen aus: Beide tragen den Vertrag.
+    Test-Bauten nehmen eine kleine Ersatzdatei (`small_data` in `tests/conftest.py`),
     sonst kopierte jeder von ihnen neun Megabyte.
 23. **Die Moderationsseite zeigt fremden Code, und auf dem Server kann sie nur um eine Löschung
     bitten** (Nr. 24). Gelesen
@@ -328,13 +344,27 @@ uv run python tools/moderate.py --repo DIR --serve
     stirbt oder hängt, und Abgaben bleiben ohne Antwort, bis die nächste kommt. Dagegen stehen
     drei Dinge, jedes mit seinem Test: die Deckel in `service/__init__.py` (vor jedem Import
     der Bibliotheken; was die Einheit setzt, gilt), ein Leser zur selben Zeit (`READING` in
-    `evaluate.py`; `pl.read_csv` steht nur in `read_label_csv`), und die Plätze des Servers
+    `tools/contract.py`; `pl.read_csv` steht nur in `Contract.table()`), und die Plätze des Servers
     (`AT_ONCE` in `service/web.py`, 8 an der Moderationsseite; wer darüber kommt, wartet). Die
     Rechnung ist `OWN_TASKS` plus Plätze gegen `TasksMax` der Rolle: 48 von 64, 24 von 32. Wer
     eine Bibliothek mit nativem Code dazunimmt, polars oder numpy anhebt oder die Plätze
     ändert, misst neu (`tests/test_deploy.py` zählt die Tasks aus den ausgelieferten Dateien)
     und sagt der Server-Sitzung die neue Zahl. `QuietServer` reicht die Verbindung durch, ohne
-    die Adresse des Absenders zu nennen (Nr. 19).
+    die Adresse des Absenders zu nennen (Nr. 19). Seit §25 liest der Web-Prozess mit polars
+    gar nicht mehr und hat vier Tasks; die Rechnung bleibt, wie sie ist, für den Tag, an dem
+    das wieder anders wird.
+30. **Der Vertrag einer Abgabedatei steht an einer Stelle, und nichts wird stillschweigend
+    berichtigt** (`tools/contract.py`, `DEVELOPMENT_PLAN.md` §25; Konrads Vorgabe vom
+    2026-11-18). Keine Klassenwörter, keine Aliase, kein Abschneiden von Leerzeichen, kein
+    Umsortieren von Spalten: Was abweicht, wird abgelehnt, mit Art, Anzahl und erster Zeile.
+    Wer den Vertrag ändert, ändert `contract.py` und `validate.js` in derselben Zeile, gibt
+    der Regel einen Fall in `tests/test_parity.py` und den Sätzen (`format.*`, `err.*` in
+    `STRINGS`) ihre Fassung in jeder Sprache; die Seiten setzen jede Zahl und jeden Namen aus
+    dem Vertrag ein. Ein geänderter Vertrag macht jede frühere Abgabe und jede Punktetabelle
+    ungültig: Die Tabelle nennt den Vertrag, unter dem sie entstand, und der Bau liest keine
+    andere. Die verborgenen Labels sind eine Datei unter demselben Vertrag; ihre Schreibweise
+    ändert nur `tools/make_data.py --redraw` und dann `--install`, auf Konrads Wort (Nr. 1,
+    Nr. 21). `Contract.write()` rundet nichts: 0.5 ist keine Klasse.
 
 ## Nur lokal, gitignored
 

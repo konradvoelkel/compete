@@ -47,8 +47,16 @@ SERVICE = (
     "service/requirements.txt",
 )
 # What the service imports from the site's own tools: the page shell and its catalogue, the
-# numbers of the rules, and the list of competitions (build.py, which draws in brand and palette).
-TOOLS = ("tools/sitelib.py", "tools/rules.py", "tools/build.py", "tools/brand.py", "tools/palette.py")
+# numbers of the rules, the contract of a submission file, and the list of competitions
+# (build.py, which draws in brand and palette).
+TOOLS = (
+    "tools/sitelib.py",
+    "tools/rules.py",
+    "tools/contract.py",
+    "tools/build.py",
+    "tools/brand.py",
+    "tools/palette.py",
+)
 # Address and contact for the answer pages.
 SETTINGS = ("site/site.env",)
 # Written by tools/moderate.py. Shipped only if site.env says MOD_TABLE=1 (see ship_table()).
@@ -66,12 +74,10 @@ def ship_table(env: Path = SITE_ENV) -> bool:
 
 
 def files() -> list[str]:
-    """Paths relative to the repository, sorted. Per competition: its evaluate.py, for the check
-    of a file's shape, the public sample, for the ids to check against, and, behind its switch
-    and once there is one, the score table."""
-    per_competition = [
-        f"{slug}/{name}" for slug in COMPETITIONS for name in ("evaluate.py", "data/sample_submission.csv")
-    ]
+    """Paths relative to the repository, sorted. Per competition: its evaluate.py, which brings
+    the contract a file is checked against, and, behind its switch and once there is one, the
+    score table."""
+    per_competition = [f"{slug}/evaluate.py" for slug in COMPETITIONS]
     tables = [f"{slug}/{TABLE}" for slug in COMPETITIONS if ship_table() and (ROOT / slug / TABLE).is_file()]
     return sorted([*SERVICE, *TOOLS, *SETTINGS, *per_competition, *tables])
 

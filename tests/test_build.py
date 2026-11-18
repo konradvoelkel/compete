@@ -72,7 +72,7 @@ def sources(tmp_path, truth_file, labels, small_data):
     subs = tmp_path / "submissions"
     subs.mkdir()
     write_csv(subs / "ada.csv", labels.items())
-    write_csv(subs / "baseline.csv", ((i, "triangle") for i in labels))
+    write_csv(subs / "baseline.csv", ((i, 0) for i in labels))
     write_csv(subs / "broken.csv", [("0", "circle")])
     # A table that does not exist: no test may read the repository's own data/scores.json.
     return {
@@ -122,7 +122,7 @@ def test_no_labels_and_no_submissions_in_the_tree(tmp_path, staging_site, source
     out = tmp_path / "dist"
     build_module.build(out, staging_site, **sources)
     truth_bytes = truth_file.read_bytes().strip()
-    column = "\n".join(labels.values()).encode()
+    column = "\n".join(str(x) for x in labels.values()).encode()
     for rel in files(out):
         data = (out / rel).read_bytes()
         assert truth_bytes not in data, rel
@@ -515,9 +515,9 @@ def test_gate_a_fourth_array_in_the_pictures(tmp_path, staging_site, sources, id
 
 
 def test_gate_pictures_that_do_not_match_the_ids(tmp_path, staging_site, sources, ids):
-    """Row i of x_test is the picture with id i. One picture short, and nobody can answer."""
+    """Row i of x_test is the picture with index i. One picture short, and nobody can answer."""
     short = pictures(tmp_path / "geomforms1.npz", len(ids) - 1)
-    with pytest.raises(SystemExit, match="test pictures, but the ids of the ground truth"):
+    with pytest.raises(SystemExit, match="test pictures, but the ground truth has"):
         build_module.build(tmp_path / "dist", staging_site, **{**sources, "training": {"geomforms1": short}})
 
 

@@ -51,7 +51,7 @@ def app(store, staging_site, clock) -> App:
 
 @pytest.fixture
 def good(ids) -> bytes:
-    return csv_bytes((i, "triangle") for i in ids)
+    return csv_bytes((i, 0) for i in ids)
 
 
 def post(app: App, team: str, files: list[tuple[str, str, bytes]], lang: str | None = None, slug: str = "geomforms1"):
@@ -110,7 +110,7 @@ def test_the_longest_allowed_name_is_allowed():
 
 def test_parts_come_back_byte_for_byte():
     binary = bytes(range(256)) + b"\r\n--not-the-boundary\r\n"
-    crlf = b"id,label\r\n0,triangle\r\n"
+    crlf = b"index,class\r\n0,1\r\n"
     content_type, body = form(
         {"team": "Ünïcode Team", "lang": "de"}, [("submission", "s.csv", crlf), ("code", "a.bin", binary)]
     )
@@ -193,10 +193,11 @@ def test_the_answer_escapes_what_it_repeats(app, good):
 
 
 def test_a_file_the_evaluator_would_reject_is_refused_at_the_door_with_its_reason(app, store, ids):
-    short = csv_bytes((i, "triangle") for i in ids[:-3])
+    short = csv_bytes((i, 0) for i in ids[:-3])
     response = post(app, "Team Beta", [("submission", "s.csv", short)], lang="en")
     assert response.status == 422
-    assert "3 test id(s) missing" in response.html and "Not accepted" in response.html
+    assert f"{len(ids) - 3} lines after the header instead of exactly {len(ids)}" in response.html
+    assert f"3 indices missing (the smallest: {len(ids) - 3})" in response.html and "Not accepted" in response.html
     assert queued(store) == [] and list(store.incoming.iterdir()) == []
     assert store.totals("geomforms1") == (0, 0)
 
@@ -252,13 +253,14 @@ def test_a_request_that_is_not_the_form_counts_against_nobody(app, store, good, 
 
 def test_everything_that_is_wrong_is_said_at_once(app, store, ids):
     """A file of weights among the code must not hide what is wrong with the CSV."""
-    short = csv_bytes([(ids[0], "circle"), *((i, "square") for i in ids[1:-3])])
+    short = csv_bytes([(ids[0], "square"), *((i, 1) for i in ids[1:-3])])
     response = post(app, "Team Delta", [("submission", "s.csv", short), ("code", "weights.pt", b"x")], lang="en")
     assert response.status == 422
-    for sentence in ("weights.pt: we do not accept", "3 test id(s) missing", "1 invalid/empty label(s)"):
+    wrong_class = "1 line(s) with a class that is not a whole number from 0 to 1 (first: line 2)"
+    for sentence in ("weights.pt: we do not accept", "3 indices missing", wrong_class):
         assert sentence in response.html
     # First what is wrong, then what it costs.
-    assert response.html.index("3 test id(s) missing") < response.html.index("It counts towards")
+    assert response.html.index("3 indices missing") < response.html.index("It counts towards")
     assert queued(store) == [] and list(store.incoming.iterdir()) == []
 
 
@@ -292,7 +294,7 @@ def test_an_unknown_competition_has_no_answer(app, good):
 
 
 def test_ten_a_day_per_team_and_a_rejected_file_counts(app, store, good, ids, clock):
-    broken = csv_bytes([(ids[0], "circle")])
+    broken = csv_bytes([(ids[0], "square")])
     assert post(app, "Team Alpha", [("submission", "s.csv", broken)]).status == 422
     answers = [post(app, "Team Alpha", [("submission", "s.csv", good)]) for _ in range(rules.TEAM_PER_DAY - 1)]
     assert [a.status for a in answers] == [200] * (rules.TEAM_PER_DAY - 1)
@@ -923,7 +925,7 @@ def row(team: str, n: int, accuracy: float | None, f1: float | None = None) -> d
         "accuracy": accuracy,
         "macro_f1": (accuracy if f1 is None else f1) if valid else None,
         "valid": valid,
-        "problems": [] if valid else [{"key": "err.label", "params": {"n": 1}}],
+        "problems": [] if valid else [{"key": "err.empty", "params": {}}],
         "bytes": 10,
     }
 

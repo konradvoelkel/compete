@@ -2,6 +2,32 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-18: Der Vertrag der Abgabedatei: `index,class`, nur Zahlen
+
+Deine Vorgabe vom selben Tag (`DEVELOPMENT_PLAN.md` §25): keine Klassenwörter mehr, UTF-8, die
+Kopfzeile `index,class`, die genaue Zeilenzahl, und für später k Klassen und die Regression.
+**Gebaut und getestet, nicht ausgeliefert**; im Netz gilt bis dahin das alte Format.
+
+- **Ein Vertrag, an einer Stelle** (`tools/contract.py`): Kopfzeile, je Testfall eine Zeile aus
+  Index, Komma und Vorhersage, nur Zahlen. geomforms1 erklärt 4 000 Zeilen und die Klassen 0
+  und 1. Seiten, Dienst, Auswerter, Datenwerkzeug und Prüfseite lesen ihn von dort.
+- **Nichts wird mehr berichtigt.** `triangle`, `1.0`, `True`, Leerzeichen, Anführungszeichen,
+  eine dritte Spalte, eine Leerzeile, eine Byte-Order-Mark, `Index,Class`: alles abgelehnt, mit
+  Art, Anzahl und erster Zeile.
+- **Die Seite sagt den Vertrag Regel für Regel**, auf der Wettbewerbs- und auf der Prüfseite, in
+  beiden Sprachen, und zeigt die Zeile, mit der polars die Datei schreibt.
+- **Validator und Evaluator sind dieselben Regeln** und geben dieselbe Antwort: 108 Fälle und
+  tausend zufällig verdorbene Dateien, je dieselben Probleme mit denselben Zahlen.
+- **polars liest nur noch Dateien, die bestanden haben.** Der Web-Prozess liest gar nicht mehr
+  und hat vier Tasks statt elf.
+- **Die verborgenen Labels** sind eine Datei unter demselben Vertrag. Der eingebaute Satz ist
+  dafür noch einmal gezogen (`make_data.py --redraw`, neu) und nachgemessen: dieselben Bilder,
+  dieselben 4 000 Labels. Eingesetzt am selben Tag, 10:01, auf dein Wort; die alten Dateien
+  liegen unter `geomforms1/data/retired/`.
+- **Ungültig damit:** jede frühere Abgabe und jede Punktetabelle. Die Tabelle nennt jetzt ihren
+  Vertrag, und der Bau liest keine andere.
+- 502 Tests, vorher 401.
+
 ## 2026-11-18: Threads und das Task-Limit (Fund aus der VM des Server-Repos)
 
 Die Server-Sitzung hat `7fec451` in ihrer VM geprobt, bevor etwas davon ausgeliefert war

@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import csv
 import json
+from dataclasses import replace
+from pathlib import Path
 
 import make_data
 import numpy as np
@@ -35,11 +37,11 @@ def test_a_set_is_five_files_and_the_archive_holds_pictures_and_training_labels_
     assert np.bincount(y_train).tolist() == [32, 32]
 
     truth = rows(made / "ground_truth.csv")
-    assert [r["id"] for r in truth] == [str(i) for i in range(40)]
-    assert sorted(r["label"] for r in truth) == ["square"] * 20 + ["triangle"] * 20
-    assert set(ev.CLASSES) == {"triangle", "square"}
+    assert [r["index"] for r in truth] == [str(i) for i in range(40)]
+    assert sorted(r["class"] for r in truth) == ["0"] * 20 + ["1"] * 20
+    assert ev.CLASS_NAMES == ("triangle", "square")
     sample = rows(made / "sample_submission.csv")
-    assert [r["id"] for r in sample] == [r["id"] for r in truth] and {r["label"] for r in sample} == {"triangle"}
+    assert [r["index"] for r in sample] == [r["index"] for r in truth] and {r["class"] for r in sample} == {"0"}
 
 
 def test_what_is_public_says_nothing_about_the_test_labels(made):
@@ -68,10 +70,16 @@ def test_the_manifest_names_the_generator_the_configuration_and_the_file(made):
             assert entry["sha256"] == make_data.sha256(loaded[name].tobytes()) and entry["dtype"] == "uint8"
 
 
-def test_the_evaluator_takes_the_generated_sample_against_the_generated_labels(made, ev):
-    ids = [r["id"] for r in rows(made / "ground_truth.csv")]
-    predictions, problems = ev.check_submission(made / "sample_submission.csv", ids)
-    assert problems == [] and len(predictions) == 40
+def test_the_generated_sample_and_labels_are_files_under_the_contract(made, ev):
+    """Both CSV files of a set are what a participant's file has to be: the sample a valid
+    submission of one constant class, the labels the submission that is right everywhere."""
+    contract = replace(ev.CONTRACT, rows=40)
+    sample, truth = (made / "sample_submission.csv").read_bytes(), (made / "ground_truth.csv").read_bytes()
+    assert contract.check(sample) == [] and contract.check(truth) == []
+    assert contract.values(sample).n_unique() == 1 and contract.values(truth).n_unique() == 2
+    ev.check_public_sample(made / "sample_submission.csv", contract)
+    # And not under the competition's own, which counts another number of test pictures.
+    assert [p.key for p in ev.CONTRACT.check(sample)] == ["err.rows", "err.missing"]
 
 
 def test_the_same_seeds_give_the_same_bytes_and_another_test_seed_another_test_set(made, tmp_path):
@@ -109,7 +117,7 @@ def test_nothing_goes_into_the_competitions_data_directory():
 
 def test_a_test_set_too_large_for_one_submission_is_refused(tmp_path):
     with pytest.raises(SystemExit, match="the cap is"):
-        make_data.make(SLUG, tmp_path / "large", train=8, test=10_000)
+        make_data.make(SLUG, tmp_path / "large", train=8, test=20_000)
     assert not (tmp_path / "large").exists()
 
 
@@ -125,7 +133,7 @@ def test_verify_accepts_a_fresh_set_and_names_what_was_changed(tmp_path):
     truth = made / "ground_truth.csv"
     original = truth.read_bytes()
     lines = original.decode().splitlines()
-    lines[1] = "0,square" if lines[1] == "0,triangle" else "0,triangle"
+    lines[1] = "0,1" if lines[1] == "0,0" else "0,0"
     truth.write_bytes(("\n".join(lines) + "\n").encode())
     assert make_data.verify(made) == ["ground_truth.csv differs from a fresh draw"]
     truth.write_bytes(original)
@@ -183,6 +191,37 @@ def test_a_set_that_is_not_what_its_recipe_gives_is_not_installed(tmp_path):
     assert sorted(p.name for p in data.iterdir()) == ["ground_truth.csv"]
 
 
+def installed(tmp_path: Path) -> tuple[Path, Path]:
+    """A small set, put in place in a data directory of the test's own: (the set, the directory)."""
+    made = make_data.make(SLUG, tmp_path / "set", train=16, test=12, train_seed=1, test_seed=2)
+    data = tmp_path / "data"
+    make_data.install(made, data=data)
+    return made, data
+
+
+def test_the_installed_set_can_be_drawn_again_from_its_own_recipe(tmp_path: Path) -> None:
+    """For a change in how the files are written: the same seeds, read from the files and from
+    nowhere else, give the same pictures and labels, in the form the writer has today."""
+    made, data = installed(tmp_path)
+    again = make_data.redraw(SLUG, tmp_path / "again", data=data)
+    assert {p.name for p in again.iterdir()} == FILES
+    assert all((again / name).read_bytes() == (made / name).read_bytes() for name in FILES)
+    assert make_data.verify(again) == []
+
+
+def test_a_recipe_that_no_longer_gives_the_installed_pictures_is_not_drawn_again(tmp_path: Path) -> None:
+    """A seed is a recipe, the generated file is the truth: where the two part, nothing is left
+    behind that could be installed over the labels that are in place."""
+    _, data = installed(tmp_path)
+    other = make_data.make(SLUG, tmp_path / "other", train=16, test=12, train_seed=1, test_seed=3)
+    (data / "geomforms1.npz").write_bytes((other / "geomforms1.npz").read_bytes())
+    before = {p.name: p.read_bytes() for p in data.iterdir()}
+    with pytest.raises(SystemExit, match="no longer gives its pictures"):
+        make_data.redraw(SLUG, tmp_path / "again", data=data)
+    assert not (tmp_path / "again").exists()
+    assert {p.name: p.read_bytes() for p in data.iterdir()} == before
+
+
 def test_git_ignores_everything_hidden():
     ignored = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
     assert {"*/data/ground_truth.csv", "*/data/ground_truth.seed.json", "*/data/retired/"} <= set(ignored)
@@ -198,7 +237,8 @@ def test_the_pictures_in_the_repository_are_what_their_manifest_names(ev, ids):
     manifest = json.loads((data / "manifest.json").read_text(encoding="utf-8"))
     archive = data / "geomforms1.npz"
     assert manifest["files"]["geomforms1.npz"]["sha256"] == make_data.sha256(archive.read_bytes())
-    assert ids == [str(i) for i in range(manifest["test"]["n"])]
+    assert ids == list(range(manifest["test"]["n"])) and ev.CONTRACT.rows == manifest["test"]["n"]
+    assert manifest["classes"] == {str(number): name for number, name in enumerate(ev.CLASS_NAMES)}
     with np.load(archive, allow_pickle=False) as loaded:
         assert set(loaded.files) == set(ev.DATA_ARRAYS)
         assert loaded["x_test"].shape == (len(ids), 32, 32)
@@ -219,16 +259,13 @@ def test_the_generator_is_still_the_one_the_pictures_were_drawn_with():
     assert manifest["block"] == make_data.BLOCK
 
 
-def test_placeholder_labels_are_written_for_the_tracked_ids_and_never_over_anything(tmp_path, capsys):
+def test_placeholder_labels_are_a_file_under_the_contract_and_never_written_over_anything(tmp_path, capsys, ev):
     import placeholder_data
 
     data = tmp_path / "data"
     data.mkdir()
-    assert placeholder_data.main(data) == 1  # no sample submission: nothing names the ids
-    (data / "sample_submission.csv").write_text("id,label\n0,triangle\n1,triangle\n2,triangle\n", encoding="utf-8")
     assert placeholder_data.main(data) == 0
-    written = rows(data / "ground_truth.csv")
-    assert [r["id"] for r in written] == ["0", "1", "2"] and {r["label"] for r in written} <= {"triangle", "square"}
     before = (data / "ground_truth.csv").read_bytes()
+    assert ev.CONTRACT.check(before) == [] and ev.CONTRACT.values(before).n_unique() == 2
     assert placeholder_data.main(data) == 1 and (data / "ground_truth.csv").read_bytes() == before
     assert "nothing written" in capsys.readouterr().err

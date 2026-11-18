@@ -1,163 +1,383 @@
-"""tools/validate.js (what students run) against geomforms1/evaluate.py (what decides).
+"""tools/validate.js (what students run) against tools/contract.py (what decides).
 
-The dangerous direction is a file the validator accepts and the evaluator rejects: the student
-was told it is fine. The validator may be stricter, and the cases where it is are named below.
+The two are the same rules written twice, so they are held to the same answer: for every case
+both must name the same problems, by key and by number (DEVELOPMENT_PLAN.md §25). The dangerous
+direction is a file the validator accepts and the evaluator rejects, where the student was told
+it is fine; with one answer for both, neither direction is left.
 """
 
 from __future__ import annotations
 
 import json
-import re
+import random
 import shutil
 import subprocess
+from pathlib import Path
 
+import build as build_module
 import pytest
-from conftest import ROOT, SAMPLE, write_csv
+from conftest import ROOT, SAMPLE
+from contract import Contract
 
 VALIDATOR = ROOT / "tools" / "validate.js"
 NODE = shutil.which("node")
 
 pytestmark = pytest.mark.skipif(NODE is None, reason="node is not installed")
 
+BINARY = Contract.classification(rows=12)
+FIVE = Contract.classification(rows=12, classes=5)
+REGRESSION = Contract.regression(rows=6)
 
-def cases(labels: dict[str, str]) -> dict[str, tuple[str | bytes, bool, bool]]:
-    """name -> (file content, evaluator accepts, validator accepts)."""
-    rows = list(labels.items())
-    number = {"triangle": "0", "square": "1"}
+Case = tuple[Contract, bytes, bool]
 
-    def body(rs, header="id,label", eol="\n"):
-        return header + eol + "".join(f"{i},{label}{eol}" for i, label in rs)
 
-    def changed(index, row):
-        return [*rows[:index], row, *rows[index + 1 :]]
+def file_of(contract: Contract, rows: list[tuple[object, object]], header: str | None = None, eol: str = "\n") -> str:
+    header = contract.header if header is None else header
+    return header + eol + "".join(f"{index},{value}{eol}" for index, value in rows)
+
+
+def cases() -> dict[str, Case]:
+    """name -> (the contract, the file's bytes, whether it is valid)."""
+    rows: list[tuple[object, object]] = [(index, index % 2) for index in range(BINARY.rows)]
+    good = file_of(BINARY, rows)
+
+    def changed(at: int, row: tuple[object, object]) -> str:
+        return file_of(BINARY, [*rows[:at], row, *rows[at + 1 :]])
+
+    def line(text: str) -> str:
+        """The good file with its sixth line replaced by *text*."""
+        lines = good.split("\n")
+        return "\n".join([*lines[:5], text, *lines[6:]])
+
+    table: dict[str, tuple[Contract, str | bytes, bool]] = {
+        # ---- what the contract leaves open
+        "valid": (BINARY, good, True),
+        "crlf": (BINARY, file_of(BINARY, rows, eol="\r\n"), True),
+        "mixed_line_ends": (BINARY, good.replace("\n", "\r\n", 3), True),
+        "no_final_line_end": (BINARY, good.removesuffix("\n"), True),
+        "shuffled": (BINARY, file_of(BINARY, list(reversed(rows))), True),
+        "all_one_class": (BINARY, file_of(BINARY, [(index, 1) for index in range(12)]), True),
+        # ---- the file as a whole
+        "empty_file": (BINARY, "", False),
+        "only_a_line_end": (BINARY, "\n", False),
+        "header_only": (BINARY, "index,class\n", False),
+        "header_without_line_end": (BINARY, "index,class", False),
+        "byte_order_mark": (BINARY, "﻿" + good, False),
+        "byte_order_mark_and_more": (BINARY, "﻿" + changed(0, (0, "x")), False),
+        "utf16": (BINARY, good.encode("utf-16"), False),
+        "latin1_byte": (BINARY, good.encode() + b"\xe4\n", False),
+        "overlong_utf8": (BINARY, good.encode() + b"\xc0\xaf\n", False),
+        "lone_surrogate": (BINARY, good.encode() + b"\xed\xa0\x80\n", False),
+        "nul_byte": (BINARY, line("4,\x000"), False),
+        "lone_carriage_returns": (BINARY, good.replace("\n", "\r"), False),
+        "cr_cr_lf": (BINARY, line("4,0\r\r"), False),
+        # ---- the header
+        "format_of_before": (
+            BINARY,
+            file_of(BINARY, [(i, ("triangle", "square")[i % 2]) for i in range(12)], "id,label"),
+            False,
+        ),
+        "old_header_new_rows": (BINARY, file_of(BINARY, rows, "id,label"), False),
+        "upper_case_header": (BINARY, file_of(BINARY, rows, "Index,Class"), False),
+        "header_with_a_space": (BINARY, file_of(BINARY, rows, "index, class"), False),
+        "quoted_header": (BINARY, file_of(BINARY, rows, '"index","class"'), False),
+        "reordered_columns": (BINARY, file_of(BINARY, [(c, i) for i, c in rows], "class,index"), False),
+        "pandas_index_column": (BINARY, file_of(BINARY, [(f"{i},{i}", c) for i, c in rows], ",index,class"), False),
+        "semicolons": (BINARY, good.replace(",", ";"), False),
+        "tabs": (BINARY, good.replace(",", "\t"), False),
+        "no_header": (BINARY, good.split("\n", 1)[1], False),
+        "header_of_a_regression": (BINARY, file_of(BINARY, rows, "index,target"), False),
+        # ---- the number of lines
+        "one_line_missing": (BINARY, file_of(BINARY, rows[:-1]), False),
+        "one_line_too_many": (BINARY, file_of(BINARY, [*rows, (12, 0)]), False),
+        "blank_line_at_the_end": (BINARY, good + "\n", False),
+        "blank_line_inside": (BINARY, line("4,0\n"), False),
+        "twice_the_file": (BINARY, good + good.split("\n", 1)[1], False),
+        # ---- the index
+        "duplicate_index": (BINARY, changed(4, (3, 0)), False),
+        "index_out_of_range": (BINARY, changed(4, (12, 0)), False),
+        "index_beyond_counting": (BINARY, changed(4, ("9" * 30, 0)), False),
+        "index_of_ten_digits": (BINARY, changed(4, ("1000000000", 0)), False),
+        "negative_index": (BINARY, changed(4, (-4, 0)), False),
+        "index_with_a_plus": (BINARY, changed(4, ("+4", 0)), False),
+        "index_with_a_leading_zero": (BINARY, changed(4, ("04", 0)), False),
+        "float_index": (BINARY, changed(4, ("4.0", 0)), False),
+        "index_with_a_space": (BINARY, changed(4, (" 4", 0)), False),
+        "empty_index": (BINARY, changed(4, ("", 0)), False),
+        "index_in_other_digits": (BINARY, changed(4, ("٤", 0)), False),  # ARABIC-INDIC DIGIT FOUR
+        "index_in_wide_digits": (BINARY, changed(4, ("４", 0)), False),  # FULLWIDTH DIGIT FOUR
+        # ---- the class
+        "class_as_a_word": (BINARY, changed(4, (4, "square")), False),
+        "class_as_a_float": (BINARY, changed(4, (4, "1.0")), False),
+        "class_as_a_probability": (BINARY, changed(4, (4, "0.73")), False),
+        "class_as_a_truth_value": (BINARY, changed(4, (4, "True")), False),
+        "no_such_class": (BINARY, changed(4, (4, 2)), False),
+        "negative_class": (BINARY, changed(4, (4, -1)), False),
+        "empty_class": (BINARY, changed(4, (4, "")), False),
+        "class_nan": (BINARY, changed(4, (4, "NaN")), False),
+        "class_with_a_leading_zero": (BINARY, changed(4, (4, "01")), False),
+        "class_with_a_space_before": (BINARY, changed(4, (4, " 1")), False),
+        "class_with_a_space_after": (BINARY, changed(4, (4, "1 ")), False),
+        "class_of_many_zeros": (BINARY, changed(4, (4, "0" * 12)), False),
+        "class_beyond_counting": (BINARY, changed(4, (4, "1" * 30)), False),
+        # Names of Object.prototype members: `value in table` is true for them in JavaScript.
+        "class_constructor": (BINARY, changed(4, (4, "constructor")), False),
+        "class_proto": (BINARY, changed(4, (4, "__proto__")), False),
+        "bad_class_and_out_of_range": (BINARY, changed(4, (99, "x")), False),
+        # ---- the line
+        "three_fields": (BINARY, changed(4, (4, "0,0")), False),
+        "one_field": (BINARY, line("4"), False),
+        "trailing_comma": (BINARY, changed(4, (4, "0,")), False),
+        "quoted_fields": (BINARY, changed(4, ('"4"', '"0"')), False),
+        "tab_in_a_line": (BINARY, changed(4, (4, "\t0")), False),
+        "no_break_space": (BINARY, changed(4, (4, " 0")), False),
+        # Line breaks that are none: Python's splitlines() would take them, the contract does not.
+        "vertical_tab": (BINARY, line("4,0\x0b5,1"), False),
+        "unicode_line_separator": (BINARY, line("4,0 5,1"), False),
+        "many_mistakes_at_once": (
+            BINARY,
+            file_of(BINARY, [(0, 0), (0, 1), (1, "x"), (50, 1), ("z", 1), (2, 1), (2, 0), (3, 3)]) + "\n",
+            False,
+        ),
+        # ---- more classes than two
+        "five_classes": (FIVE, file_of(FIVE, [(index, index % 5) for index in range(12)]), True),
+        "five_classes_and_a_sixth": (FIVE, file_of(FIVE, [(index, index % 6) for index in range(12)]), False),
+        "five_classes_and_a_tenth": (
+            FIVE,
+            file_of(FIVE, [(index, 10 if index == 7 else 0) for index in range(12)]),
+            False,
+        ),
+        "five_classes_under_the_binary_contract": (BINARY, file_of(FIVE, [(i, i % 5) for i in range(12)]), False),
+    }
+
+    def target(text: str) -> str:
+        return file_of(REGRESSION, [(index, text if index == 3 else "0.5") for index in range(REGRESSION.rows)])
+
+    valid_targets = {
+        "fraction": "0.25",
+        "negative": "-1.5",
+        "whole": "3",
+        "exponent": "2.5e-3",
+        "capital_exponent": "1E5",
+        "signed_exponent": "1e+5",
+        "minus_zero": "-0",
+        "largest_float32": "3.4028235e38",
+        "rounded_down_to_the_largest_float32": "3.40282356e38",
+        "too_small_to_tell_from_zero": "1e-999",
+        "many_digits": "0." + "123456789" * 5,
+    }
+    broken_targets = {
+        "nan": "nan",
+        "NaN": "NaN",
+        "inf": "inf",
+        "minus_infinity": "-Infinity",
+        "too_large_for_float32": "1e39",
+        "just_too_large": "3.5e38",
+        "on_the_rounding_edge": "3.40282356779733661637539395458142568447e38",
+        "too_large_for_any_float": "1e999",
+        "no_digit_before_the_point": ".5",
+        "no_digit_after_the_point": "5.",
+        "plus_sign": "+1",
+        "decimal_comma": "1,5",
+        "hexadecimal": "0x10",
+        "exponent_without_digits": "1e",
+        "underscore": "1_000",
+        "leading_zero": "01.5",
+        "space": " 1.5",
+        "empty": "",
+        "other_digits": "١.٥",
+        "word": "high",
+    }
+    for name, text in valid_targets.items():
+        table[f"target_{name}"] = (REGRESSION, target(text), True)
+    for name, text in broken_targets.items():
+        table[f"target_{name}"] = (REGRESSION, target(text), False)
+    table["class_column_under_a_regression"] = (REGRESSION, file_of(BINARY, [(i, 0) for i in range(6)]), False)
 
     return {
-        "names": (body(rows), True, True),
-        "numbers": (body((i, number[x]) for i, x in rows), True, True),
-        "mixed_forms": (body((i, number[x] if n % 2 else x) for n, (i, x) in enumerate(rows)), True, True),
-        "crlf_and_bom": ("﻿" + body(rows, eol="\r\n"), True, True),
-        "upper_case": (body(((i, x.upper()) for i, x in rows), header="ID,Label"), True, True),
-        "quoted": (body(((f'"{i}"', f'"{x}"') for i, x in rows), header='"id","label"'), True, True),
-        "extra_column": (body(((f"{n},{i}", x) for n, (i, x) in enumerate(rows)), header=",id,label"), True, True),
-        "reordered_columns": (body(((x, i) for i, x in rows), header="label,id"), True, True),
-        "shuffled_rows": (body(reversed(rows)), True, True),
-        "no_header": (body(rows[1:], header=",".join(rows[0])), False, False),
-        "semicolons": (body(rows).replace(",", ";"), False, False),
-        "tabs": (body(rows).replace(",", "\t"), False, False),
-        "empty_file": ("", False, False),
-        "header_only": ("id,label\n", False, False),
-        "one_row_missing": (body(rows[:-1]), False, False),
-        "duplicate_id": (body(changed(0, rows[1])), False, False),
-        "unknown_id": (body(changed(0, ("9999", "square"))), False, False),
-        "float_id": (body(changed(0, (rows[0][0] + ".0", rows[0][1]))), False, False),
-        "bad_label": (body(changed(0, (rows[0][0], "circle"))), False, False),
-        "float_label": (body(changed(0, (rows[0][0], "1.0"))), False, False),
-        "empty_label": (body(changed(0, (rows[0][0], ""))), False, False),
-        "nan_label": (body(changed(0, (rows[0][0], "NaN"))), False, False),
-        # Names of Object.prototype members: `label in ALIASES` is true for them in JavaScript.
-        "label_constructor": (body(changed(0, (rows[0][0], "constructor"))), False, False),
-        "label_proto": (body(changed(0, (rows[0][0], "__proto__"))), False, False),
-        # The validator is stricter here, which is the harmless direction.
-        "blank_line_inside": (body(rows[:3]) + "\n" + body(rows[3:], header="").lstrip("\n"), True, False),
+        name: (contract, content if isinstance(content, bytes) else content.encode("utf-8"), valid)
+        for name, (contract, content, valid) in table.items()
     }
 
 
-@pytest.fixture(scope="module")
-def case_table(labels):
-    return cases(labels)
+CASES = cases()
 
-
-CASE_NAMES = sorted(cases({"0": "triangle", "1": "square", "2": "triangle", "3": "square"}))
-
-
-def run_validator(path) -> subprocess.CompletedProcess:
-    return subprocess.run(
-        [NODE or "node", str(VALIDATOR), str(path), "--sample", str(SAMPLE)],
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
-
-
-@pytest.mark.parametrize("name", CASE_NAMES)
-def test_validator_and_evaluator(ev, tmp_path, truth_file, case_table, name):
-    content, evaluator_accepts, validator_accepts = case_table[name]
-    path = tmp_path / f"{name}.csv"
-    path.write_bytes(content if isinstance(content, bytes) else content.encode("utf-8"))
-
-    result = ev.score_submission(path, ev.load_ground_truth(truth_file))
-    run = run_validator(path)
-    assert run.returncode in (0, 1), run.stdout + run.stderr
-
-    assert result.valid == evaluator_accepts, result.errors
-    assert (run.returncode == 0) == validator_accepts, run.stdout
-    # Whatever the table says: the validator never passes a file the evaluator rejects.
-    assert not (run.returncode == 0 and not result.valid), run.stdout
-
-
-def test_expected_rows_is_the_size_of_the_test_set(ids):
-    """EXPECTED_ROWS is the fallback when a student runs the validator without --sample:
-    a second definition of the test-set size, so it is held against the first."""
-    found = re.search(r"^const EXPECTED_ROWS = (\d+);$", VALIDATOR.read_text(encoding="utf-8"), re.MULTILINE)
-    assert found, "EXPECTED_ROWS not found in tools/validate.js"
-    assert int(found.group(1)) == len(ids)
-
-
-def test_the_sample_submission_validates(tmp_path, ids):
-    path = write_csv(tmp_path / "copy.csv", ((i, "triangle") for i in ids))
-    run = run_validator(path)
-    assert run.returncode == 0, run.stdout
-
-
-# ------------------------------------------------- the core against its own shell
-
+# Every case goes through the core in one run of node: the bytes of each file and its contract.
 CORE_DRIVER = """
 const core = require(process.argv[2]);
 const fs = require('fs');
-const text = fs.readFileSync(process.argv[3], 'utf8');
-const ids = core.idsFromText(fs.readFileSync(process.argv[4], 'utf8'));
-const r = core.validateText(text, {
-  fileName: process.argv[3], expectedIds: ids, sampleName: process.argv[4],
-});
-console.log(JSON.stringify({ errors: r.errors.map((e) => e.msg), ok: r.errors.length === 0 }));
+const out = {};
+for (const [name, file, contract] of JSON.parse(fs.readFileSync(process.argv[3], 'utf8'))) {
+  const result = core.validateBytes(fs.readFileSync(file), contract, { fileName: 'submission.csv' });
+  out[name] = {
+    problems: result.errors.map((e) => [e.key, e.params]),
+    messages: result.errors.map((e) => e.msg),
+    warnings: result.warnings.length,
+  };
+}
+console.log(JSON.stringify(out));
 """
 
 
-def run_core(tmp_path, path) -> dict:
-    """What tools/validate.js reports when called as a library, the way the browser calls it."""
-    driver = tmp_path / "core_driver.js"
-    driver.write_text(CORE_DRIVER, encoding="utf-8")
+def through_the_core(directory: Path, files: dict[str, tuple[Contract, bytes]]) -> dict[str, dict]:
+    """What tools/validate.js says about each file when called as a library, the way the browser
+    calls it."""
+    directory.mkdir(parents=True, exist_ok=True)
+    listed = []
+    for number, (name, (contract, data)) in enumerate(files.items()):
+        path = directory / f"{number}.csv"
+        path.write_bytes(data)
+        listed.append([name, str(path), contract.as_json()])
+    (directory / "cases.json").write_text(json.dumps(listed), encoding="utf-8")
+    (directory / "driver.js").write_text(CORE_DRIVER, encoding="utf-8")
     run = subprocess.run(
-        [NODE or "node", str(driver), str(VALIDATOR), str(path), str(SAMPLE)],
+        [NODE or "node", str(directory / "driver.js"), str(VALIDATOR), str(directory / "cases.json")],
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=120,
     )
     assert run.returncode == 0, run.stdout + run.stderr
     return json.loads(run.stdout)
 
 
-@pytest.mark.parametrize("name", CASE_NAMES)
-def test_the_core_says_the_same_as_the_command_line(tmp_path, case_table, name):
-    """One core, two shells (DEVELOPMENT_PLAN.md §18.1): the browser must not be a third
-    definition of "valid". The command line is driven as a program, the core as a library,
-    and both must agree -- verdict and wording."""
-    content, _, validator_accepts = case_table[name]
-    path = tmp_path / f"{name}.csv"
-    path.write_bytes(content if isinstance(content, bytes) else content.encode("utf-8"))
-
-    core = run_core(tmp_path, path)
-    cli = run_validator(path)
-    assert cli.returncode in (0, 1), cli.stdout + cli.stderr
-
-    assert core["ok"] == (cli.returncode == 0) == validator_accepts, (core, cli.stdout)
-    from_cli = [line.removeprefix("[ERROR] ") for line in cli.stdout.splitlines() if line.startswith("[ERROR] ")]
-    assert core["errors"] == from_cli, (core["errors"], from_cli)
+def said_here(contract: Contract, data: bytes) -> list[list]:
+    """The problems tools/contract.py names, in the shape the core's come in."""
+    return [[problem.key, problem.params] for problem in contract.check(data)]
 
 
-def test_the_browser_shell_carries_no_checking_of_its_own(tmp_path):
-    """web/check.js may read a file and paint messages; deciding what is valid is the core's job."""
+@pytest.fixture(scope="module")
+def core(tmp_path_factory: pytest.TempPathFactory) -> dict[str, dict]:
+    files = {name: (contract, data) for name, (contract, data, _) in CASES.items()}
+    return through_the_core(tmp_path_factory.mktemp("parity"), files)
+
+
+@pytest.mark.parametrize("name", sorted(CASES))
+def test_validator_and_contract_say_the_same(core: dict[str, dict], name: str) -> None:
+    contract, data, valid = CASES[name]
+    here = said_here(contract, data)
+    assert (here == []) == valid, here
+    assert core[name]["problems"] == here
+    # Every problem comes with a sentence for the person, and a good file with no complaint.
+    assert all(message.strip() for message in core[name]["messages"]) and core[name]["warnings"] == 0
+
+
+def test_a_thousand_spoiled_files_get_the_same_answer_from_both(tmp_path: Path) -> None:
+    """Beyond the cases somebody thought of: valid files with random bytes put in, taken out
+    and swapped, under each kind of contract. Whatever comes out, both sides name the same
+    problems with the same numbers."""
+    rng = random.Random(20261118)
+    pieces = [bytes([b]) for b in b'0123456789,,,\n\n\r .-+eE"x\t'] + [
+        b"\xef\xbb\xbf",
+        b"\xc3\xa4",
+        b"\xff",
+        b"\r\n",
+        b"10",
+        b"index",
+        b"class",
+        b"target",
+        b"",
+    ]
+    starts = {
+        BINARY: BINARY.write(index % 2 for index in range(BINARY.rows)),
+        FIVE: FIVE.write(index % 5 for index in range(FIVE.rows)),
+        REGRESSION: REGRESSION.write([0.5, -1.25, 3, 2.5e-3, 1e30, 0]),
+    }
+    files: dict[str, tuple[Contract, bytes]] = {}
+    for number in range(1000):
+        contract = rng.choice(list(starts))
+        spoiled = bytearray(starts[contract])
+        for _ in range(rng.choice([1, 1, 1, 2, 3, 6])):
+            at = rng.randrange(len(spoiled) + 1)
+            spoiled[at : at + rng.choice([0, 0, 1, 1, 2, 5])] = rng.choice(pieces)
+        files[str(number)] = (contract, bytes(spoiled))
+    answers = through_the_core(tmp_path / "spoiled", files)
+    valid = 0
+    for name, (contract, data) in files.items():
+        here = said_here(contract, data)
+        assert answers[name]["problems"] == here, (contract, data)
+        valid += not here
+    # The spoiling is worth something only if it breaks most files and leaves some whole.
+    assert 20 < valid < 500, valid
+
+
+# ------------------------------------------------------------- the command line
+
+
+def on_the_command_line(path: Path, *arguments: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [NODE or "node", str(VALIDATOR), str(path), *arguments], capture_output=True, text=True, timeout=30
+    )
+
+
+def test_the_validators_table_is_the_competitions_own_contracts() -> None:
+    """CONTRACTS in tools/validate.js is a second writing of every competition's contract, for
+    the command line, which has no page to read it from. It is held against the first."""
+    printed = subprocess.run(
+        [NODE or "node", "-e", f"console.log(JSON.stringify(require({json.dumps(str(VALIDATOR))}).CONTRACTS))"],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=True,
+    )
+    ours = {slug: build_module.load_competition(slug).CONTRACT.as_json() for slug in build_module.COMPETITIONS}
+    assert json.loads(printed.stdout) == ours
+
+
+def test_the_sample_submission_validates() -> None:
+    run = on_the_command_line(SAMPLE)
+    assert run.returncode == 0 and "is a valid submission for geomforms1" in run.stdout, run.stdout
+
+
+def test_the_command_line_says_what_the_core_says(tmp_path: Path, ev, labels: dict[int, int]) -> None:
+    """One core, two shells (DEVELOPMENT_PLAN.md §18.1): the command line is driven as a
+    program, the core as a library, and both must agree, verdict and wording. And the verdict
+    is the evaluator's."""
+    good = "index,class\n" + "".join(f"{index},{value}\n" for index, value in labels.items())
+    files = {
+        "valid": good,
+        "crlf": good.replace("\n", "\r\n"),
+        "format_of_before": "id,label\n" + "".join(f"{i},{('triangle', 'square')[x]}\n" for i, x in labels.items()),
+        "class_words": good.replace(",0\n", ",triangle\n"),
+        "one_line_missing": good.rsplit("\n", 2)[0] + "\n",
+        "byte_order_mark": "﻿" + good,
+        "floats": good.replace(",1\n", ",1.0\n"),
+        "empty": "",
+    }
+    encoded = {name: (ev.CONTRACT, text.encode("utf-8")) for name, text in files.items()}
+    core = through_the_core(tmp_path / "core", encoded)
+    for name, (_, data) in encoded.items():
+        path = tmp_path / f"{name}.csv"
+        path.write_bytes(data)
+        run = on_the_command_line(path)
+        assert run.returncode in (0, 1), run.stdout + run.stderr
+        assert (run.returncode == 0) == (ev.check_submission(data) == []) == (core[name]["problems"] == []), name
+        printed = [line.removeprefix("[ERROR] ") for line in run.stdout.splitlines() if line.startswith("[ERROR] ")]
+        assert printed == core[name]["messages"], name
+        if run.returncode:
+            # A refusal ends with the whole contract in one sentence.
+            assert 'The contract: header "index,class", then 4000 lines' in run.stdout, name
+
+
+def test_the_command_line_knows_its_competitions_and_nothing_else(tmp_path: Path) -> None:
+    path = tmp_path / "s.csv"
+    path.write_bytes(SAMPLE.read_bytes())
+    assert on_the_command_line(path, "--competition", "geomforms1").returncode == 0
+    for unknown in ("geomforms9", "constructor", "__proto__"):
+        run = on_the_command_line(path, "--competition", unknown)
+        assert run.returncode == 2 and "no such competition" in run.stderr, unknown
+    assert on_the_command_line(path, "--sample", "x.csv").returncode == 2
+    # A name that does not end in .csv is a warning, not a refusal.
+    other = tmp_path / "s.txt"
+    other.write_bytes(SAMPLE.read_bytes())
+    run = on_the_command_line(other)
+    assert run.returncode == 0 and "[WARNING] File does not end in .csv: s.txt" in run.stdout
+
+
+def test_the_browser_shell_carries_no_checking_of_its_own() -> None:
+    """web/check.js may read a file and paint messages; deciding what is valid is the core's job,
+    and what a file is checked against is the page's contract."""
     glue = (ROOT / "web" / "check.js").read_text(encoding="utf-8")
-    assert "CompeteValidator.validateText" in glue
-    for own in ("triangle", "square", "id,label", "NULLISH", "parseLine"):
-        assert own not in glue, own
+    assert "CompeteValidator.validateBytes" in glue and "arrayBuffer()" in glue
+    code = "\n".join(line for line in glue.splitlines() if not line.lstrip().startswith(("*", "/*", "//")))
+    for own in ("index,class", "TextDecoder", ".split(", "err.", "fetch(", ".text()"):
+        assert own not in code, own

@@ -35,8 +35,9 @@ import json
 import os
 import subprocess
 import sys
-from collections.abc import Mapping
 from pathlib import Path
+
+import polars as pl
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(1, str(Path(__file__).resolve().parent.parent))  # the package service/, for --serve
@@ -63,7 +64,7 @@ def read_submissions(repo: Path, slug: str) -> list[tuple[dict, Path]]:
     return sorted(found, key=lambda pair: (pair[0]["received"], pair[0]["id"]))
 
 
-def score(repo: Path, slug: str, truth: Mapping[str, str]) -> list[dict]:
+def score(repo: Path, slug: str, truth: pl.Series) -> list[dict]:
     """One row of the table per submission in the clone (§15.6), built where the scorer on the
     server builds its rows (service/scoring.py), so that a row means the same in both tables.
     Here the row also names the commit that brought the submission in: it names exactly the
@@ -130,7 +131,7 @@ def moderate(
             git(repo, "push", "--quiet", "origin", "HEAD")
         gone = {row["id"] for row in dropped}
         rows = [row for row in rows if row["id"] not in gone]
-    scoring.write_table(table, slug, len(truth), rows)
+    scoring.write_table(table, module, rows)
     return rows, dropped
 
 

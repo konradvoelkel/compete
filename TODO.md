@@ -5,6 +5,17 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 
 ## Wartet auf Konrad
 
+0. **Der neue Vertrag der Abgabedatei** (`DEVELOPMENT_PLAN.md` §25, deine Vorgabe vom
+   2026-11-18): `index,class` mit Zahlen. Im Depot, die verborgenen Labels sind in der neuen Form
+   eingesetzt, **nicht ausgeliefert**. Von dir:
+   - **Ausliefern**, Dienst und Seite zusammen: Bis dahin beschreibt die Seite im Netz das alte
+     Format, und der Dienst nimmt es an.
+   - **Die Festlegungen der Sitzung lesen** (§25.2). Dein Text ließ die Ränder offen, gewählt
+     ist überall das Strenge: Kopfzeile ohne Leerzeichen, keine Byte-Order-Mark, LF oder CRLF,
+     Reihenfolge frei, keine führenden Nullen, keine Leerzeile am Ende, und für die Regression
+     kein `NaN` und kein `inf`.
+   - **Die eine Abgabe im Depot** (dein Testteam „Sample“, 04:16) ist im alten Format und steht
+     seit dem neuen Auswerten unter den abgelehnten; der Mülleimer nimmt sie heraus.
 1. **Auswerten auf dem Server einschalten** (`DEVELOPMENT_PLAN.md` §24, deine Entscheidung vom
    2026-11-18: automatisch nach jeder Abgabe, und die Bestenliste folgt). Gebaut und getestet,
    **nicht ausgeliefert**; im Netz ändert sich nichts, bis diese Schritte getan sind, jeder mit
@@ -25,10 +36,9 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
      Abgabe im Netz (Label-Probing, Punkt 2, wird schneller), und Teamnamen erscheinen, ohne
      dass du sie vorher gesehen hast. Der Datenschutztext sagt beides, sobald der Schalter
      steht (`texte/datenschutz-auswertung-server.html`, von dir ungelesen).
-   - Bis dahin gilt der alte Weg: Die Abgabe von 04:16 (Team „Sample“) ist hier ausgewertet
-     (Accuracy 0,5000, Macro-F1 0,3333); die Punktetabelle `geomforms1/data/scores.json` liegt
-     lokal und ist nicht committet, und im Netz ist die Bestenliste leer, bis `site/deploy.sh`
-     läuft. Ob diese Datei ins Depot gehört, wenn der Server selbst auswertet, ist offen.
+   - Bis dahin gilt der alte Weg: ausgewertet wird bei dir, und die Punktetabelle
+     `geomforms1/data/scores.json` liegt lokal und ist nicht committet. Ob diese Datei ins Depot
+     gehört, wenn der Server selbst auswertet, ist offen.
    Bei der Server-Sitzung steht außerdem aus, mit deinem Wort dort: `/api/health` in die Wache.
    Von dir zu lesen und zu entscheiden:
    - **Die Nutzungsbedingungen** (`texte/nutzungsbedingungen.html`). Ein Entwurf in einfacher
@@ -37,7 +47,9 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
    - **Die verborgenen Labels sichern.** `geomforms1/data/ground_truth.csv` und
      `ground_truth.seed.json` gibt es genau einmal, auf diesem Rechner, gitignored. Gehen sie
      verloren, kann niemand mehr bewerten. Wohin die Kopie kommt, entscheidest du; ins Depot
-     gehört sie nicht. Mit §24 liegen die Labels auch auf dem Server, der Seed nicht; ob das
+     gehört sie nicht. Eine zweite Fassung liegt seit dem 2026-11-18 in `.dev/redrawn` (der neu
+     gezogene Satz; `tools/dev.py reset` löscht ihn), die Labels in der alten Schreibweise unter
+     `geomforms1/data/retired/`. Beides ist dieselbe Platte und keine Sicherung. Mit §24 liegen die Labels auch auf dem Server, der Seed nicht; ob das
      Verzeichnis dort in die Sicherung kommt, ist deine Entscheidung bei der Rolle.
    - **Ob der Generator veröffentlicht wird.** Vorgabe der Sitzung: nein, die Seite beschreibt
      die Bilder in Worten und ohne Zahlen (§21.5). Du hast dazu nichts gesagt.
@@ -144,9 +156,9 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 - **Die Korrektur zum Task-Limit lief nur hier** (§24.10): unter `systemd-run --user` mit
   `TasksMax`, nicht unter den Einheiten der Rolle und nicht in der VM der Server-Sitzung;
   `compete-mod` mit seinen 32 Tasks gar nicht. Die Zahlen gelten für polars 2.1.0 und numpy 2.
-- **Polars gegen kaputte Dateien ist gemessen, nicht bewiesen** (§24.6): 40 000 verstümmelte
-  CSV-Dateien, kein Absturz. Ein Abbruch im nativen Code schriebe seine eigene Meldung ins
-  Journal, und in ihr könnte ein Stück der Datei stehen.
+- **Der neue Vertrag lief nur hier** (§25.6): die Prüfseite in Chromium mit Dateien, die ein
+  Skript ins Feld legte, nicht über den Dateidialog und nicht in Firefox oder Safari; der Dienst
+  in einem Probierstand, nicht auf dem Server.
 
 ## Noch zu bauen
 
@@ -168,6 +180,9 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   Anfragen zugleich, und eine Verbindung, die tröpfelt statt zu schweigen, hält ihren Platz, so
   lange sie will: 32 davon, und das Formular antwortet niemandem mehr, bis sie gehen. Ob Caddy
   davor eine Frist setzt, ist Sache der Rolle und nicht gemessen.
+- **Eine Regression oder mehr als zwei Klassen werten** (§25.2). Der Vertrag und beide Prüfer
+  kennen sie; Metrik, Richtung der Rangfolge und die Spalten der Bestenliste kommen mit dem
+  ersten Wettbewerb dieser Art, in dessen eigener `evaluate.py`.
 - Am Abgabeweg (`DEVELOPMENT_PLAN.md` §19.4): Verwerfen nach der Zählgrenze 1000 und der
   Platzgrenze; der statische Prüfer; Variante B mit Pyodide; eine Formatprüfung für
   `margins.csv`.

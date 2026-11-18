@@ -119,7 +119,7 @@ def score(
         for entry in submissions(clone, slug)
     ]
     table = tables / f"{slug}.json"
-    changed = int(scoring.write_table(table, slug, len(truth), rows, mode=TABLE_MODE))
+    changed = int(scoring.write_table(table, module, rows, mode=TABLE_MODE))
 
     # The board, from the table as the build reads it: one definition of who is shown and how.
     results = module.rank(module.for_the_board(module.load_scores(table, len(truth))))

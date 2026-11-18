@@ -12,12 +12,13 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import Mapping
 from pathlib import Path
 from types import ModuleType
 
+import polars as pl
 
-def row(module: ModuleType, record: dict, data: bytes, truth: Mapping[str, str], commit: str = "") -> dict:
+
+def row(module: ModuleType, record: dict, data: bytes, truth: pl.Series, commit: str = "") -> dict:
     """Who, when, the two scores, valid or why not, and the size. *record* is the submission's
     own (meta.json, checked by its reader), *data* its submission.csv. *commit* names the commit
     that brought it into the repository, where the caller can ask git; the scorer on the server
@@ -37,11 +38,18 @@ def row(module: ModuleType, record: dict, data: bytes, truth: Mapping[str, str],
     }
 
 
-def write_table(path: Path, slug: str, n_test: int, rows: list[dict], mode: int | None = None) -> bool:
-    """Write the table in one step, so that a reader never sees half of it. Returns whether the
-    file changed. *mode*, where another user has to read it: set on the file itself, not left to
-    the umask."""
-    payload = {"competition": slug, "n_test": n_test, "scored": sorted(rows, key=lambda r: (r["key"], r["id"]))}
+def write_table(path: Path, module: ModuleType, rows: list[dict], mode: int | None = None) -> bool:
+    """Write the table of *module*'s competition in one step, so that a reader never sees half
+    of it. Returns whether the file changed. The table names the contract its rows were scored
+    under: a table of another contract is not read (load_scores()). *mode*, where another user
+    has to read it: set on the file itself, not left to the umask."""
+    contract = module.CONTRACT
+    payload = {
+        "competition": module.COMPETITION["slug"],
+        "n_test": contract.rows,
+        "contract": contract.as_json(),
+        "scored": sorted(rows, key=lambda r: (r["key"], r["id"])),
+    }
     content = (json.dumps(payload, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
     if path.is_file() and path.read_bytes() == content:
         return False

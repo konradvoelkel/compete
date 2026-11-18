@@ -52,7 +52,7 @@ def ranked(stack: dev.Stack) -> list[tuple[str, int | None, float | None]]:
     return [(r["participant"], r["rank"], r["accuracy"]) for r in published["results"]]
 
 
-def test_what_arrives_is_scored_and_stands_on_the_board(stack: dev.Stack, labels: dict[str, str]) -> None:
+def test_what_arrives_is_scored_and_stands_on_the_board(stack: dev.Stack, labels: dict[int, int]) -> None:
     submit(stack, "Ada", predictions(labels, 10))
     submit(stack, "Bob", predictions(labels, 40))
     assert ranked(stack) == []
@@ -68,7 +68,7 @@ def test_what_arrives_is_scored_and_stands_on_the_board(stack: dev.Stack, labels
     assert "0,9500" in german and "0,8000" in german and "0.9500" in english
 
 
-def test_a_teams_best_submission_is_the_one_on_the_board(stack: dev.Stack, labels: dict[str, str]) -> None:
+def test_a_teams_best_submission_is_the_one_on_the_board(stack: dev.Stack, labels: dict[int, int]) -> None:
     for wrong in (40, 10, 30):
         submit(stack, "Ada", predictions(labels, wrong))
     stack.score()
@@ -76,7 +76,7 @@ def test_a_teams_best_submission_is_the_one_on_the_board(stack: dev.Stack, label
     assert ranked(stack) == [("Ada", 1, 0.95)]
 
 
-def test_a_second_run_changes_nothing(stack: dev.Stack, labels: dict[str, str]) -> None:
+def test_a_second_run_changes_nothing(stack: dev.Stack, labels: dict[int, int]) -> None:
     submit(stack, "Ada", predictions(labels, 10))
     stack.score()
     stamps = {name: (stack.dist / SLUG / name).stat().st_mtime_ns for name in BOARD}
@@ -86,7 +86,7 @@ def test_a_second_run_changes_nothing(stack: dev.Stack, labels: dict[str, str]) 
 
 
 def test_the_scorer_writes_the_board_the_build_writes(
-    stack: dev.Stack, labels: dict[str, str], tmp_path: Path, truth_file: Path, small_data: Path
+    stack: dev.Stack, labels: dict[int, int], tmp_path: Path, truth_file: Path, small_data: Path
 ) -> None:
     """One definition of the board: the owner's build from the same table gives the same bytes."""
     submit(stack, "Ada", predictions(labels, 10))
@@ -110,7 +110,7 @@ def test_the_scorer_writes_the_board_the_build_writes(
     assert build_module.board_paths() == [f"{SLUG}/{name}" for name in BOARD]
 
 
-def test_an_erased_submission_leaves_table_and_board(stack: dev.Stack, labels: dict[str, str]) -> None:
+def test_an_erased_submission_leaves_table_and_board(stack: dev.Stack, labels: dict[int, int]) -> None:
     ids = three_teams(stack, labels)
     stack.score()
     assert [team for team, _, _ in ranked(stack)] == ["Ada", "Cyd", "Bob"]
@@ -126,7 +126,7 @@ def test_an_erased_submission_leaves_table_and_board(stack: dev.Stack, labels: d
     assert "Bob" not in (stack.dist / SLUG / "index.html").read_text(encoding="utf-8")
 
 
-def test_no_label_is_in_anything_the_scorer_writes(stack: dev.Stack, labels: dict[str, str], truth_file: Path) -> None:
+def test_no_label_is_in_anything_the_scorer_writes(stack: dev.Stack, labels: dict[int, int], truth_file: Path) -> None:
     """What leaves the one process that reads the labels: two numbers per team and a rank."""
     submit(stack, "Ada", predictions(labels, 10))
     stack.score()
@@ -141,7 +141,7 @@ def test_no_label_is_in_anything_the_scorer_writes(stack: dev.Stack, labels: dic
 
 
 def test_the_table_is_readable_for_the_group_and_the_pages_for_everybody(
-    stack: dev.Stack, labels: dict[str, str], tmp_path: Path
+    stack: dev.Stack, labels: dict[int, int], tmp_path: Path
 ) -> None:
     """Whatever the umask of the service: the table is for the moderation page's group, the
     pages and every directory the scorer made on the way to them are for the web server."""
@@ -163,7 +163,7 @@ def test_the_table_is_readable_for_the_group_and_the_pages_for_everybody(
 
 
 def test_a_clone_with_something_strange_in_it_is_not_scored(
-    stack: dev.Stack, labels: dict[str, str], truth_file: Path, monkeypatch: pytest.MonkeyPatch
+    stack: dev.Stack, labels: dict[int, int], truth_file: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A link where a submission should lie could lead to the labels themselves, which would
     then be scored as somebody's flawless file."""
@@ -181,7 +181,7 @@ def test_a_clone_with_something_strange_in_it_is_not_scored(
     assert table(stack) == before and ranked(stack) == [("Ada", 1, 0.95)]
 
 
-def test_without_labels_nothing_is_written(stack: dev.Stack, labels: dict[str, str], tmp_path: Path) -> None:
+def test_without_labels_nothing_is_written(stack: dev.Stack, labels: dict[int, int], tmp_path: Path) -> None:
     submit(stack, "Ada", predictions(labels, 10))
     clone, tables = stack.base / "worker-clone", tmp_path / "tables"
     (tmp_path / "no-labels").mkdir()
@@ -193,7 +193,7 @@ def test_without_labels_nothing_is_written(stack: dev.Stack, labels: dict[str, s
 
 
 def test_labels_for_another_test_set_stop_the_scorer(
-    stack: dev.Stack, labels: dict[str, str], tmp_path: Path, truth_file: Path
+    stack: dev.Stack, labels: dict[int, int], tmp_path: Path, truth_file: Path
 ) -> None:
     """The published pictures and the labels belong together: one row short, and nothing is
     written, because the board would rank against a test set nobody was given."""
@@ -208,12 +208,12 @@ def test_labels_for_another_test_set_stop_the_scorer(
     board.mkdir()
     outcome = score.run(stack.base / "worker-clone", short, tables, stack.dist, board, site=stack.site)
 
-    assert isinstance(outcome[SLUG], str) and "test pictures" in outcome[SLUG]
+    assert isinstance(outcome[SLUG], str) and "is no file under the contract" in outcome[SLUG]
     assert ranked(stack) == [] and list(tables.iterdir()) == [] and list(board.iterdir()) == []
 
 
 def test_a_missing_place_to_write_to_is_refused_by_its_name(
-    stack: dev.Stack, labels: dict[str, str], tmp_path: Path
+    stack: dev.Stack, labels: dict[int, int], tmp_path: Path
 ) -> None:
     """The two directories are the role's. Made here, they would get the modes of the scorer's
     umask, and the page and the web server would stand in front of a closed door."""
@@ -230,7 +230,7 @@ def test_a_missing_place_to_write_to_is_refused_by_its_name(
 
 def test_the_command_fails_by_kind_and_names_no_team(
     stack: dev.Stack,
-    labels: dict[str, str],
+    labels: dict[int, int],
     tmp_path: Path,
     capfd: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
@@ -267,7 +267,7 @@ raise SystemExit(status)
 
 
 def test_the_scorer_runs_from_the_shipped_files_with_polars_and_numpy_alone(
-    stack: dev.Stack, labels: dict[str, str], tmp_path: Path
+    stack: dev.Stack, labels: dict[int, int], tmp_path: Path
 ) -> None:
     """On the server there is no scikit-learn and no pandas, and of this repository only what
     tools/app_files.py names. The pictures it reads are the published ones, in the served tree;
@@ -305,7 +305,7 @@ def test_the_scorer_runs_from_the_shipped_files_with_polars_and_numpy_alone(
     assert {path: path.read_bytes() for path in stack.dist.rglob("*") if path.is_file()} == served
 
 
-def test_the_worker_and_the_scorer_keep_their_hands_off_each_other(stack: dev.Stack, labels: dict[str, str]) -> None:
+def test_the_worker_and_the_scorer_keep_their_hands_off_each_other(stack: dev.Stack, labels: dict[int, int]) -> None:
     """The scorer reads the clone and writes elsewhere: after it ran, the clone is as git left it."""
     submit(stack, "Ada", predictions(labels, 10))
     clone = stack.base / "worker-clone"

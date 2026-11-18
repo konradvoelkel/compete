@@ -4,6 +4,10 @@ Stand 2026-11-18, nachts: Die Seite ist als Vorschau live, und man kann über da
 abgeben, seit 01:08 mit dem neuen Ablauf und den Nutzungsbedingungen (§20). Eine Abgabe gab es
 noch nicht. Seit 02:44 ist der echte Datensatz aus dem eigenen Generator (§21) live: 16 384
 Trainings- und 4 000 Testbilder in einer Datei, und der Dienst prüft gegen die 4 000 IDs.
+**Im Depot, nicht ausgeliefert** (2026-11-18): der Vertrag der Abgabedatei (§25),
+`index,class` mit Zahlen statt `id,label` mit Wörtern, in Evaluator, Dienst, Validator und auf
+den Seiten. Die verborgenen Labels sind seit 10:01 in der neuen Form eingesetzt (Konrads Wort),
+die alten liegen unter `data/retired/`. Im Netz gilt das alte Format.
 **Im Depot, nicht ausgeliefert** (2026-11-18): der Auswerter für den Server
 (`service/score.py`, §24), der Evaluator auf polars, mypy in CI und Hook, dazu die Korrektur
 zum Task-Limit (§24.10: Deckel für die Threads, ein Leser zur selben Zeit, höchstens 32

@@ -1,9 +1,8 @@
 """Shared fixtures. No test needs the real, git-ignored ground truth: each one builds its own
-labels over the ids of the tracked sample submission, so the suite runs on a fresh clone."""
+labels for the test cases of the competition's contract, so the suite runs on a fresh clone."""
 
 from __future__ import annotations
 
-import csv
 import random
 import re
 import sys
@@ -30,19 +29,20 @@ def ev():
 
 
 @pytest.fixture(scope="session")
-def ids() -> list[str]:
-    with SAMPLE.open(newline="", encoding="utf-8") as f:
-        return [row["id"] for row in csv.DictReader(f)]
+def ids(ev) -> list[int]:
+    """The indices of the test cases: 0 to rows - 1, as the contract counts them."""
+    return list(range(ev.CONTRACT.rows))
 
 
 @pytest.fixture(scope="session")
-def labels(ids) -> dict[str, str]:
+def labels(ids) -> dict[int, int]:
+    """The tests' own truth: a class for every index."""
     rng = random.Random(7)
-    return {i: rng.choice(["triangle", "square"]) for i in ids}
+    return {i: rng.randrange(2) for i in ids}
 
 
-def write_csv(path: Path, rows, header: str = "id,label") -> Path:
-    path.write_text(header + "\n" + "".join(f"{i},{label}\n" for i, label in rows), encoding="utf-8")
+def write_csv(path: Path, rows, header: str = "index,class") -> Path:
+    path.write_text(header + "\n" + "".join(f"{i},{value}\n" for i, value in rows), encoding="utf-8")
     return path
 
 
@@ -101,5 +101,5 @@ def form(
     return f"multipart/form-data; boundary={boundary}", b"\r\n".join(out) + f"\r\n--{boundary}--\r\n".encode()
 
 
-def csv_bytes(rows, header: str = "id,label") -> bytes:
-    return (header + "\n" + "".join(f"{i},{label}\n" for i, label in rows)).encode("utf-8")
+def csv_bytes(rows, header: str = "index,class") -> bytes:
+    return (header + "\n" + "".join(f"{i},{value}\n" for i, value in rows)).encode("utf-8")

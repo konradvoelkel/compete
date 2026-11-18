@@ -1,43 +1,54 @@
 #!/usr/bin/env node
 /*
- * validate.js – check a geomforms1 submission CSV before you submit it.
+ * validate.js – check a submission file before you submit it.
+ *
+ * The contract of a submission file (the same words as on the competition's page):
+ *
+ *   - a text file in UTF-8, no byte order mark, lines ending with LF or CRLF;
+ *   - the first line is exactly the header: index,class
+ *   - then exactly one line for each test case: its index, a comma, the prediction,
+ *     and nothing else: no spaces, no quotes, no further column, no blank line;
+ *   - index is a whole number from 0 to rows - 1, each exactly once, in any order;
+ *   - class is a whole number from 0 to k - 1 (binary: 0 or 1). In a regression the
+ *     column is called target and holds a decimal number that is finite as a float32;
+ *   - a whole number is digits only: no sign, no leading zero, no decimal point.
+ *
+ * Nothing is corrected silently: a file that deviates is not valid.
  *
  * Two shells, one core (DEVELOPMENT_PLAN.md §18.1):
  *
  *   Command line (Node.js >= 16, no dependencies):
- *     node validate.js <submission.csv> [--sample sample_submission.csv] [--rows N]
+ *     node validate.js <submission.csv> [--competition NAME]
  *   Browser (the check page loads this file and calls the core):
- *     CompeteValidator.validateText(text, { fileName, expectedIds })
+ *     CompeteValidator.validateBytes(bytes, contract, { fileName })
  *
- * The core is pure: it takes text, returns { errors, warnings, idsChecked }, and touches
- * neither the file system nor the console. Everything that reads files, paints colours or
- * sets an exit code lives in the Node shell at the bottom and never runs in a browser.
+ * The core is pure: it takes the bytes of a file and a contract, returns
+ * { errors, warnings }, and touches neither the file system nor the console. Everything
+ * that reads files, paints colours or sets an exit code lives in the Node shell at the
+ * bottom and never runs in a browser.
  *
- * Why one file: validate.js and geomforms1/evaluate.py are already two definitions of
- * "valid", held against each other by tests/test_parity.py. A separate browser copy would
- * be a third one (DEVELOPMENT_PLAN.md §13.6), so the browser calls this very code.
- *
- * If --sample is given (or a sample_submission.csv is found next to your file,
- * in the current directory, or in ../geomforms1/data/ relative to this script),
- * your ids are compared against the sample's ids. Otherwise only the row count
- * is checked against EXPECTED_ROWS (or --rows).
+ * This file and tools/contract.py are two writings of the same rules. tests/test_parity.py
+ * holds them against each other: for every case both must name the same problems, by key
+ * and by count (DEVELOPMENT_PLAN.md §25).
  *
  * Exit code 0 = valid, 1 = invalid, 2 = wrong usage.
  */
 'use strict';
 
-const EXPECTED_ROWS = 4000;
-const CLASSES = ['triangle', 'square'];
-const ALIASES = { 0: 'triangle', 1: 'square' };
-const NULLISH = new Set(['', 'nan', 'null', 'none', 'na', 'n/a', 'undefined']);
-const MAX_EXAMPLES = 5;
+// The contract of each competition: how many test cases, the name of the second column, and
+// the number of classes (0 for a regression). The check page passes its own from the build;
+// the command line reads this table, and a test holds it against the competitions' own.
+const CONTRACTS = {
+  geomforms1: { rows: 4000, column: 'class', classes: 2 },
+};
+
+const WHOLE = /^(0|[1-9][0-9]*)$/;
+const DECIMAL = /^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?$/;
+// A whole number with more digits is not read as a number at all (as in tools/contract.py).
+const DIGITS_MAX = 9;
+const MAX_SHOWN = 40;
 
 // ============================================================ core (pure)
-
-function examples(list) {
-  const shown = list.slice(0, MAX_EXAMPLES).join(', ');
-  return list.length > MAX_EXAMPLES ? `${shown}, … (${list.length} total)` : shown;
-}
 
 /** Last path segment, without needing node:path. */
 function baseName(name) {
@@ -45,169 +56,216 @@ function baseName(name) {
   return cut[cut.length - 1];
 }
 
-/** Minimal RFC-4180-ish line parser (quotes, escaped quotes). */
-function parseLine(line, delim = ',') {
-  const out = [];
-  let cur = '';
-  let inQ = false;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (inQ) {
-      if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
-      else if (ch === '"') inQ = false;
-      else cur += ch;
-    } else if (ch === '"') inQ = true;
-    else if (ch === delim) { out.push(cur); cur = ''; }
-    else cur += ch;
+/** A line as it is quoted in a message: whole if short, cut if long. */
+function shown(line) {
+  return line.length > MAX_SHOWN ? `${line.slice(0, MAX_SHOWN)}…` : line;
+}
+
+function wholeBelow(text, limit) {
+  return WHOLE.test(text) && text.length <= DIGITS_MAX && Number(text) < limit;
+}
+
+function finiteFloat32(text) {
+  if (!DECIMAL.test(text)) return false;
+  const value = Number(text);
+  return Number.isFinite(value) && Number.isFinite(Math.fround(value));
+}
+
+function header(contract) {
+  return `index,${contract.column}`;
+}
+
+function valueFits(contract, text) {
+  return contract.column === 'class' ? wholeBelow(text, contract.classes) : finiteFloat32(text);
+}
+
+/** The contract in one sentence, for the command line. */
+function describe(contract) {
+  const whole = contract.classes === 2 ? '0 or 1' : `a whole number from 0 to ${contract.classes - 1}`;
+  const value = contract.column === 'class' ? `class ${whole}` : 'target a finite decimal number';
+  return `header "${header(contract)}", then ${contract.rows} lines "index,${contract.column}" `
+    + `with index from 0 to ${contract.rows - 1}, each once, and ${value}`;
+}
+
+function headerHint(contract, first) {
+  const want = header(contract);
+  const loose = first.toLowerCase().replace(/["'\s]/g, '');
+  if (first === 'id,label') {
+    return `This is the format of before. The header is now "${want}", and classes are written as numbers.`;
   }
-  out.push(cur);
-  return out;
+  if (!first.includes(',') && first.includes(';')) {
+    return 'The file uses ";" instead of ",". Excel with a German locale does this. Write the file with polars or pandas.';
+  }
+  if (!first.includes(',') && first.includes('\t')) return 'The file is tab-separated, not comma-separated.';
+  if (loose === `,${want}` || loose === `unnamed:0,${want}`) {
+    return 'The pandas index was written as a column of its own. Use df.to_csv("submission.csv", index=False).';
+  }
+  if (loose === want) return 'Write it exactly like that: lower case, no spaces, no quotes.';
+  if (/^[0-9]/.test(first)) return 'Your file seems to have no header line at all.';
+  return undefined;
 }
 
-/** CSV text -> lines, BOM removed, trailing blank lines dropped. */
-function splitLines(text) {
-  if (text.charCodeAt(0) === 0xfeff) text = text.slice(1); // BOM (Excel)
-  const lines = text.split(/\r?\n/);
-  while (lines.length && lines[lines.length - 1].trim() === '') lines.pop();
-  return lines;
+function lineHint(line) {
+  if (line === '') return 'A blank line. The file has no blank lines, also not at its end.';
+  if (/^\s|\s$|\s,|,\s/.test(line)) return 'No spaces around the numbers.';
+  if (line.includes('"') || line.includes("'")) return 'No quotes around the numbers.';
+  if (line.includes(';')) return 'The separator is a comma.';
+  const parts = line.split(',');
+  if (parts.length > 2) return 'Two columns only. If the pandas index was written: df.to_csv("submission.csv", index=False).';
+  if (parts.length < 2) return 'Every line needs both: the index and the prediction.';
+  if (/^[0-9]+\.0*$/.test(parts[0])) return 'The index is written as a float. Write whole numbers: df["index"].astype(int).';
+  if (/^0[0-9]/.test(parts[0])) return 'No leading zeros.';
+  if (/^[-+]/.test(parts[0])) return 'No sign: an index is 0 or larger.';
+  return undefined;
 }
 
-/** The id column of a sample submission, in file order. Throws if there is none. */
-function idsFromText(text) {
-  const lines = splitLines(text);
-  const header = parseLine(lines[0]).map((h) => h.trim().toLowerCase());
-  const idx = header.indexOf('id');
-  if (idx < 0) throw new Error('sample file has no "id" column');
-  return lines.slice(1).map((l) => parseLine(l)[idx].trim());
+function classHint(contract, value) {
+  const range = contract.classes === 2 ? '0 or 1' : `a whole number from 0 to ${contract.classes - 1}`;
+  if (value === '' || /^(nan|null|none|na)$/i.test(value)) return 'An empty prediction. Check your predictions for NaN.';
+  if (/^\s|\s$/.test(value)) return 'No spaces around the numbers.';
+  if (/^[0-9]+\.[0-9]*$/.test(value)) return `Written as a float. A class is ${range}: df["class"].astype(int).`;
+  if (/^(true|false)$/i.test(value)) return `Written as a truth value. A class is ${range}: df["class"].astype(int).`;
+  if (/^[a-z_ -]+$/i.test(value)) return `Written as a word. A class is ${range}.`;
+  return `A class is ${range}.`;
+}
+
+function targetHint(value) {
+  if (value === '' || /^(nan|null|none|na)$/i.test(value)) return 'An empty prediction. Check your predictions for NaN.';
+  if (/^[-+]?inf(inity)?$/i.test(value)) return 'Infinity is not a prediction.';
+  if (DECIMAL.test(value)) return 'The number is too large for a float32.';
+  return 'Write a decimal number such as -1.5, 3 or 2.5e-3.';
 }
 
 /**
- * Check one submission.
+ * Check the bytes of one file against a contract.
  *
- * text         the file's contents
- * opts.fileName    optional, only for the ".csv" warning
- * opts.expectedIds optional array of test ids; without it only the row count is checked
- * opts.rows        optional row count to use when expectedIds is absent
- * opts.sampleName  optional, names the file the ids came from in one message
- * opts.readError   the shell could not read the file: report it after the name check and stop
- * opts.sampleError the shell could not read the sample: report it instead of the id check
+ * bytes        Uint8Array (a Node Buffer is one)
+ * contract     { rows, column, classes }
+ * opts.fileName   optional, only for the ".csv" warning
+ * opts.readError  the shell could not read the file: report it after the name check and stop
  *
- * Returns fresh arrays on every call: the browser validates more than once per page.
+ * Returns { errors, warnings }, fresh on every call. Each error is { key, params, msg, hint };
+ * key and params are those of tools/contract.py, msg and hint are for a person.
  */
-function validateText(text, opts) {
+function validateBytes(bytes, contract, opts) {
   opts = opts || {};
   const errors = [];
   const warnings = [];
-  const error = (msg, hint) => { errors.push({ msg, hint }); };
-  const warn = (msg, hint) => { warnings.push({ msg, hint }); };
-  const done = (idsChecked) => ({ errors, warnings, idsChecked: !!idsChecked });
+  const error = (key, params, msg, hint) => { errors.push({ key, params, msg, hint }); };
+  const done = () => ({ errors, warnings });
 
-  // 1. name
   if (opts.fileName && !/\.csv$/i.test(opts.fileName)) {
-    warn(`File does not end in .csv: ${baseName(opts.fileName)}`, 'The submission must be named <yourname>.csv.');
+    warnings.push({ msg: `File does not end in .csv: ${baseName(opts.fileName)}`, hint: 'A submission is named submission.csv.' });
   }
-
   if (opts.readError) {
-    error(opts.readError);
-    return done(false);
+    error('err.read', {}, opts.readError);
+    return done();
   }
 
-  const lines = splitLines(text);
-  if (lines.length === 0) {
-    error('File is empty.');
-    return done(false);
+  if (bytes.length === 0) {
+    error('err.empty', {}, 'The file is empty.');
+    return done();
+  }
+  if (bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
+    error('err.bom', {}, 'The file starts with a byte order mark.',
+      'Excel ("CSV UTF-8") and PowerShell write one. Write the file with polars or pandas, as UTF-8 without BOM.');
+    bytes = bytes.subarray(3);
+  }
+  let text;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch (e) {
+    error('err.encoding', {}, 'The file is not UTF-8.',
+      'Save it as UTF-8. A file redirected with ">" in PowerShell is UTF-16.');
+    return done();
   }
 
-  // 2. header
-  const rawHeader = lines[0];
-  if (!rawHeader.includes(',') && rawHeader.includes(';')) {
-    error('The file uses ";" as separator instead of ",".',
-      'Excel with a German locale does this. Export with pandas: df.to_csv("name.csv", index=False)');
-    return done(false);
-  }
-  if (!rawHeader.includes(',') && rawHeader.includes('\t')) {
-    error('The file is tab-separated, not comma-separated.', 'Use df.to_csv("name.csv", index=False).');
-    return done(false);
-  }
-  const header = parseLine(rawHeader).map((h) => h.trim().toLowerCase());
-  const idIdx = header.indexOf('id');
-  const labelIdx = header.indexOf('label');
-  if (idIdx < 0 || labelIdx < 0) {
-    const miss = ['id', 'label'].filter((c) => !header.includes(c)).join(', ');
-    let hint = 'The first line must be exactly: id,label';
-    if (header.length && /^\d/.test(header[0])) hint += '  (your file seems to have no header line at all)';
-    error(`Missing column(s): ${miss}. Found header: ${rawHeader}`, hint);
-    return done(false);
-  }
-  const extra = header.filter((h) => h !== 'id' && h !== 'label');
-  if (extra.length) {
-    const indexCol = extra.some((h) => h === '' || h.startsWith('unnamed'));
-    warn(`Extra column(s) will be ignored: ${extra.map((h) => h || '(empty)').join(', ')}`,
-      indexCol ? 'Looks like the pandas index was written. Use df.to_csv(..., index=False).' : undefined);
-  }
-  if (header[0] !== 'id' || header[1] !== 'label' || rawHeader.trim() !== rawHeader.trim().toLowerCase()) {
-    warn(`Header is "${rawHeader}" – the recommended form is exactly "id,label".`);
+  let lines = text.split('\n');
+  if (lines[lines.length - 1] === '') lines.pop();
+  lines = lines.map((line) => (line.endsWith('\r') ? line.slice(0, -1) : line));
+
+  const want = header(contract);
+  if (lines.length === 0 || lines[0] !== want) {
+    const first = lines.length ? lines[0] : '';
+    error('err.header', { header: want },
+      `The first line must be exactly "${want}". Found: "${shown(first)}"`, headerHint(contract, first));
+    return done();
   }
 
-  // 3. rows
   const rows = lines.slice(1);
-  const seen = new Map();
-  const nullIds = [], nullLabels = [], badLabels = [], floatLabels = [], dupIds = [], badWidth = [];
-  const forms = new Set();
+  if (rows.length !== contract.rows) {
+    error('err.rows', { rows: contract.rows, found: rows.length },
+      `Expected exactly ${contract.rows} lines after the header, found ${rows.length}.`,
+      'One line for each test case, and no blank line at the end.');
+  }
 
+  const valueKey = `err.${contract.column}`;
+  const seen = new Set();
+  // For each kind of mistake: the numbers of the lines that make it.
+  const found = { 'err.line': [], [valueKey]: [], 'err.index': [], 'err.duplicate': [] };
   rows.forEach((line, i) => {
-    const lineNo = i + 2;
-    const f = parseLine(line);
-    if (f.length !== header.length) { badWidth.push(`line ${lineNo}`); }
-    const id = (f[idIdx] ?? '').trim();
-    const rawLabel = (f[labelIdx] ?? '').trim();
-    const label = rawLabel.toLowerCase();
-
-    if (NULLISH.has(id.toLowerCase())) nullIds.push(`line ${lineNo}`);
-    else if (seen.has(id)) dupIds.push(`${id} (lines ${seen.get(id)} & ${lineNo})`);
-    else seen.set(id, lineNo);
-
-    if (NULLISH.has(label)) nullLabels.push(`line ${lineNo}`);
-    else if (CLASSES.includes(label)) forms.add('name');
-    // Own keys only: `label in ALIASES` is also true for "constructor" and "__proto__".
-    else if (Object.prototype.hasOwnProperty.call(ALIASES, label)) forms.add('number');
-    else if (/^[01]\.0+$/.test(label)) floatLabels.push(`line ${lineNo} ("${rawLabel}")`);
-    else badLabels.push(`line ${lineNo} ("${rawLabel}")`);
+    const number = i + 2;
+    const parts = line.split(',');
+    if (parts.length !== 2 || !WHOLE.test(parts[0])) {
+      found['err.line'].push(number);
+      return;
+    }
+    const index = wholeBelow(parts[0], contract.rows) ? Number(parts[0]) : null;
+    if (!valueFits(contract, parts[1])) {
+      found[valueKey].push(number);
+      // The test case was named, only its prediction is wrong: it is not missing too.
+      if (index !== null) seen.add(index);
+    } else if (index === null) {
+      found['err.index'].push(number);
+    } else if (seen.has(index)) {
+      found['err.duplicate'].push(number);
+    } else {
+      seen.add(index);
+    }
   });
 
-  if (badWidth.length) error(`Wrong number of fields in ${badWidth.length} row(s): ${examples(badWidth)}`, 'Every row needs the same columns as the header.');
-  if (nullIds.length) error(`Empty/NaN id in ${nullIds.length} row(s): ${examples(nullIds)}`);
-  if (dupIds.length) error(`Duplicate id(s): ${examples(dupIds)}`, 'Each test id must appear exactly once.');
-  if (nullLabels.length) error(`Empty/NaN label in ${nullLabels.length} row(s): ${examples(nullLabels)}`, 'Every image needs a prediction. Check for NaN in your predictions.');
-  if (floatLabels.length) error(`Labels written as floats in ${floatLabels.length} row(s): ${examples(floatLabels)}`, 'Write integers: df["label"] = df["label"].astype(int)');
-  if (badLabels.length) error(`Invalid label(s) in ${badLabels.length} row(s): ${examples(badLabels)}`, `Allowed: ${CLASSES.join(', ')} (or 0 = triangle, 1 = square).`);
-  if (forms.size > 1) warn('Labels mix names (triangle/square) and numbers (0/1).', 'This is accepted, but probably not intended.');
+  const lineOf = (number) => rows[number - 2];
+  const say = {
+    'err.line': (n, line) => [
+      `${n} line(s) are not of the form "index,${contract.column}". The first is line ${line}: "${shown(lineOf(line))}"`,
+      lineHint(lineOf(line))],
+    'err.class': (n, line) => [
+      `${n} line(s) carry a class that is not a whole number from 0 to ${contract.classes - 1}. The first is line ${line}: "${shown(lineOf(line))}"`,
+      classHint(contract, lineOf(line).split(',')[1])],
+    'err.target': (n, line) => [
+      `${n} line(s) carry a target that is not a finite decimal number. The first is line ${line}: "${shown(lineOf(line))}"`,
+      targetHint(lineOf(line).split(',')[1])],
+    'err.index': (n, line) => [
+      `${n} line(s) carry an index outside 0 to ${contract.rows - 1}. The first is line ${line}: "${shown(lineOf(line))}"`,
+      'The index is the row number of the test case, starting at 0.'],
+    'err.duplicate': (n, line) => [
+      `${n} line(s) repeat an index. The first is line ${line}: "${shown(lineOf(line))}"`,
+      'Every index appears exactly once.'],
+  };
+  const top = { 'err.class': { max: contract.classes - 1 }, 'err.index': { max: contract.rows - 1 } };
+  Object.keys(found).forEach((key) => {
+    const numbers = found[key];
+    if (!numbers.length) return;
+    const [msg, hint] = say[key](numbers.length, numbers[0]);
+    error(key, Object.assign({ n: numbers.length, line: numbers[0] }, top[key] || {}), msg, hint);
+  });
 
-  // 4. ids / row count
-  if (opts.sampleError) {
-    error(opts.sampleError);
-    return done(false);
-  }
-  if (opts.expectedIds) {
-    const expected = opts.expectedIds;
-    const expSet = new Set(expected);
-    const missing = expected.filter((id) => !seen.has(id));
-    const unknown = [...seen.keys()].filter((id) => !expSet.has(id));
-    const against = opts.sampleName ? ` (like ${baseName(opts.sampleName)})` : '';
-    if (rows.length !== expected.length) error(`Expected ${expected.length} data rows${against}, found ${rows.length}.`);
-    if (missing.length) error(`Missing id(s): ${examples(missing)}`, 'Predict every image of the test set.');
-    if (unknown.length) {
-      const hint = unknown.some((id) => /^\d+\.0+$/.test(id)) ? 'ids look like floats ("1.0"); write them as integers.' : 'Use the ids from sample_submission.csv.';
-      error(`Unknown id(s) not in the test set: ${examples(unknown)}`, hint);
+  let missing = 0;
+  let smallest = null;
+  for (let index = 0; index < contract.rows; index++) {
+    if (!seen.has(index)) {
+      missing += 1;
+      if (smallest === null) smallest = index;
     }
-    return done(true);
   }
-  const n = opts.rows || EXPECTED_ROWS;
-  if (rows.length !== n) error(`Expected ${n} data rows, found ${rows.length}.`, 'Pass --sample sample_submission.csv for a precise id check.');
-  return done(false);
+  if (missing) {
+    error('err.missing', { n: missing, index: smallest },
+      `${missing} indices are missing. The smallest is ${smallest}.`, 'Predict every test case.');
+  }
+  return done();
 }
 
-const CORE = { validateText, idsFromText, splitLines, parseLine, EXPECTED_ROWS, CLASSES };
+const CORE = { validateBytes, describe, header, CONTRACTS };
 
 // ============================================================ shells
 
@@ -220,7 +278,6 @@ if (typeof window !== 'undefined') window.CompeteValidator = CORE;
 
 function runCli(argv) {
   const fs = require('fs');
-  const path = require('path');
 
   const useColor = process.stdout.isTTY && !process.env.NO_COLOR;
   const paint = (code) => (s) => (useColor ? `\x1b[${code}m${s}\x1b[0m` : s);
@@ -228,60 +285,47 @@ function runCli(argv) {
   const green = paint('32;1');
   const yellow = paint('33;1');
   const dim = paint('2');
+  const names = Object.keys(CONTRACTS);
+  const usage = `Usage: node validate.js <submission.csv> [--competition ${names.join('|')}]`;
 
   function parseArgs(args) {
-    const opts = { file: null, sample: null, rows: null };
+    const opts = { file: null, competition: names[0] };
     for (let i = 0; i < args.length; i++) {
       const a = args[i];
-      if (a === '--sample') opts.sample = args[++i];
-      else if (a === '--rows') opts.rows = Number(args[++i]);
+      if (a === '--competition') opts.competition = args[++i];
       else if (a === '-h' || a === '--help') opts.help = true;
-      else if (!opts.file) opts.file = a;
-      else { console.error(red('[ERROR]') + ` unexpected argument: ${a}`); process.exit(2); }
+      else if (!opts.file && !a.startsWith('--')) opts.file = a;
+      else { console.error(`${red('[ERROR]')} unexpected argument: ${a}\n${usage}`); process.exit(2); }
     }
     return opts;
   }
 
-  function findSample(file) {
-    const candidates = [
-      path.join(path.dirname(file), 'sample_submission.csv'),
-      path.join(process.cwd(), 'sample_submission.csv'),
-      path.join(__dirname, '..', 'geomforms1', 'data', 'sample_submission.csv'),
-    ];
-    return candidates.find((p) => fs.existsSync(p) && path.resolve(p) !== path.resolve(file)) || null;
-  }
-
   const opts = parseArgs(argv);
   if (opts.help || !opts.file) {
-    console.log('Usage: node validate.js <submission.csv> [--sample sample_submission.csv] [--rows N]');
+    console.log(usage);
     process.exit(opts.help ? 0 : 2);
   }
+  // Own keys only: `name in CONTRACTS` is also true for "constructor" and "__proto__".
+  if (!Object.prototype.hasOwnProperty.call(CONTRACTS, opts.competition)) {
+    console.error(`${red('[ERROR]')} no such competition: ${opts.competition}\n${usage}`);
+    process.exit(2);
+  }
+  const contract = CONTRACTS[opts.competition];
 
   const file = opts.file;
   let result = null;
-  let samplePath = null;
 
   // The two checks that happen before anything is read, and report nothing else.
   if (!fs.existsSync(file)) {
-    result = { errors: [{ msg: `File not found: ${file}`, hint: 'Check the path and file name.' }], warnings: [], idsChecked: false };
+    result = { errors: [{ msg: `File not found: ${file}`, hint: 'Check the path and file name.' }], warnings: [] };
   } else if (!fs.statSync(file).isFile()) {
-    result = { errors: [{ msg: `Not a regular file: ${file}` }], warnings: [], idsChecked: false };
+    result = { errors: [{ msg: `Not a regular file: ${file}` }], warnings: [] };
   } else {
-    let text = '';
+    let bytes = new Uint8Array(0);
     let readError = null;
-    try { text = fs.readFileSync(file, 'utf8'); }
+    try { bytes = fs.readFileSync(file); }
     catch (e) { readError = `Cannot read file: ${e.message}`; }
-
-    samplePath = opts.sample || (opts.rows ? null : findSample(file));
-    let expectedIds = null;
-    let sampleError = null;
-    if (samplePath && !readError) {
-      try { expectedIds = idsFromText(fs.readFileSync(samplePath, 'utf8')); }
-      catch (e) { sampleError = `Cannot read sample file: ${e.message}: ${samplePath}`; }
-    }
-    result = validateText(text, {
-      fileName: file, expectedIds, rows: opts.rows, sampleName: samplePath, readError, sampleError,
-    });
+    result = validateBytes(bytes, contract, { fileName: file, readError });
   }
 
   for (const w of result.warnings) {
@@ -293,13 +337,11 @@ function runCli(argv) {
     if (e.hint) console.log(dim(`        hint: ${e.hint}`));
   }
   if (result.errors.length) {
-    console.log(red(`\n✗ ${baseName(file)} is NOT a valid submission (${result.errors.length} error(s)).`));
+    console.log(red(`\n✗ ${baseName(file)} is NOT a valid submission for ${opts.competition} (${result.errors.length} error(s)).`));
+    console.log(dim(`  The contract: ${describe(contract)}.`));
     process.exit(1);
   }
-  const against = result.idsChecked
-    ? ` (ids checked against ${baseName(samplePath)})`
-    : ' (row count only; use --sample for an id check)';
-  console.log(`${green('[SUCCESS]')} ${baseName(file)} is a valid submission${against}.`);
+  console.log(`${green('[SUCCESS]')} ${baseName(file)} is a valid submission for ${opts.competition}.`);
   process.exit(0);
 }
 

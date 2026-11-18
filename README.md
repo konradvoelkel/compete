@@ -8,14 +8,15 @@ service that takes submissions through a form.
 | Path | Purpose |
 |---|---|
 | `geomforms1/evaluate.py` | Scores every `submissions/*.csv` (accuracy, macro F1) and renders the competition page |
-| `geomforms1/data/sample_submission.csv` | Public format example, and the id list for the validator |
-| `geomforms1/data/ground_truth.csv` | Hidden labels: **git-ignored**, never part of the site |
-| `tools/validate.js` | Dependency-free validator for students, shipped with the site: one core, run by Node on the command line and by the browser on the check page |
+| `tools/contract.py` | The contract of a submission file, said once: how many lines, which header, what a prediction is. Pages, service, scorer and data tool read it from the competition's declaration |
+| `geomforms1/data/sample_submission.csv` | Public example of the format: a valid submission that predicts class 0 everywhere |
+| `geomforms1/data/ground_truth.csv` | Hidden labels, a file under the same contract: **git-ignored**, never part of the site |
+| `tools/validate.js` | Dependency-free validator for students, shipped with the site: the same rules as `tools/contract.py`, one core, run by Node on the command line and by the browser on the check page |
 | `web/check.js` | Browser glue of the check page: reads the chosen file, shows the core's messages, uploads nothing |
 | `tools/build.py` | Assembles the site into `dist/` and checks it |
 | `tools/placeholder_data.py` | Placeholder labels for a checkout without the hidden ones (a clone, a worktree) |
 | `geomforms1/generator.py` | The distribution of the competition: triangles and squares with circles behind and in front of them and a reduced contrast. NumPy only |
-| `tools/make_data.py` | Draws a training and a test set with the generator into a directory of its own; `--verify` draws a set again and compares; `--install` puts one in place |
+| `tools/make_data.py` | Draws a training and a test set with the generator into a directory of its own; `--verify` draws a set again and compares; `--install` puts one in place; `--redraw` draws the installed set once more, for a change in how the files are written |
 | `geomforms1/data/geomforms1.npz`, `manifest.json` | The pictures of the competition and where they come from; shipped is the `.npz` only |
 | `service/` | The submit service: `web.py`/`app.py` take the form, count and check; `store.py` keeps counters and the queue; `worker.py` commits each submission to the submissions repository |
 | `tools/moderate.py` | Scores the submissions repository against the hidden labels and writes `geomforms1/data/scores.json`, the table the leaderboard is built from. With `--serve` it is the moderation page on 127.0.0.1, with buttons to score, to discard, and a bin that erases one submission from the history of the repository |
@@ -29,7 +30,7 @@ service that takes submissions through a form.
 | `.githooks/pre-push` | Runs what the CI workflow runs, before every push |
 | `web/`, `texte/` | Stylesheet and legal texts; the privacy text's paragraphs about submitting are switched with the form (`datenschutz-abgabe-an.html` / `-aus.html`) |
 | `site/` | `site.env` (address, contact, preview switch) and `deploy.sh` (rsync) |
-| `tests/` | Scoring against an independent oracle, validator/evaluator parity, the build gates |
+| `tests/` | Scoring against an independent oracle, the contract and its parity with the validator (same problems, same counts), the build gates |
 
 ## Local use
 
@@ -66,7 +67,7 @@ git config core.hooksPath .githooks
 Check a single submission the way a student would:
 
 ```bash
-node tools/validate.js path/to/submission.csv --sample geomforms1/data/sample_submission.csv
+node tools/validate.js path/to/submission.csv
 ```
 
 The same check runs in the browser at `/geomforms1/check/` (English: `/geomforms1/en/check/`), without
@@ -77,8 +78,8 @@ Node. These two pages are the only ones that load script; every other page is pl
 A submission is a form: `submission.csv` first, checked in the browser the moment it is picked,
 then a team name (a pseudonym), optionally code, `UMGEBUNG.md` and `margins.csv`, and a required
 checkbox for the terms of use (`texte/nutzungsbedingungen.html`: no personal data, uploaded code
-goes into the public domain, no warranty, no prizes). The service checks the caps and the file's shape (with the evaluator's own check,
-against the public ids; it never holds a label), counts ten submissions a day per team name and 500
+goes into the public domain, no warranty, no prizes). The service checks the caps and the file's form (with the evaluator's own check,
+against the competition's contract; it never holds a label), counts ten submissions a day per team name and 500
 a day per competition, and queues what it accepts. A worker commits each submission to a
 repository of its own, one commit each. Scoring happens on the owner's machine:
 `tools/moderate.py` writes the score table, and the next build shows each team once, with its best
@@ -144,13 +145,14 @@ uv run python tools/make_data.py --install /some/empty/dir
 
 Drawing writes into a directory of its own. Installing verifies the set, moves the hidden files
 that are in place into `geomforms1/data/retired/` (nothing is deleted) and copies the new ones
-in. Then update `EXPECTED_ROWS` in `tools/validate.js` if the number of test pictures changed; a
-test holds it against the sample. Every earlier submission is void, and service and site have to
-be delivered together, because the service checks ids against the sample it ships with.
+in. Then update the rows of the contract in `geomforms1/evaluate.py` and in `CONTRACTS` of
+`tools/validate.js` if the number of test pictures changed; a test holds the two together. Every
+earlier submission is void, and service and site have to be delivered together, because both
+carry the contract.
 
-The build refuses a sample whose ids differ from the ground truth or whose labels vary, and a
-file of pictures that holds anything but the three arrays, that has not one test picture per id,
-or that is not the file its manifest names. `geomforms1/generator.py` is frozen while a set is
+The build refuses labels and a sample that are no files under the contract, a sample whose
+predictions vary, and a file of pictures that holds anything but the three arrays, that has not
+one test picture per label, or that is not the file its manifest names. `geomforms1/generator.py` is frozen while a set is
 installed: a test holds it against the manifest.
 
 ## Languages
@@ -162,9 +164,40 @@ its languages in `COMPETITION["languages"]` of its `evaluate.py`; one language i
 shared by all pages live in `STRINGS` in `tools/sitelib.py`, a competition's own task text in its
 `TEXT`. The legal pages are German only, and the validator's messages English only.
 
+## The contract of a submission file
+
+One definition, `tools/contract.py`, declared per competition as `COMPETITION["contract"]`. For
+`geomforms1`:
+
+```
+index,class
+0,1
+1,0
+…
+3999,1
+```
+
+- A text file in UTF-8, no byte order mark, lines ending with LF or CRLF.
+- The first line is exactly `index,class`.
+- Then exactly one line for each of the 4000 test pictures: its index, a comma, the class,
+  nothing else. No spaces, no quotes, no further column, no blank line.
+- `index` is a whole number from 0 to 3999, each exactly once, in any order. Row `i` of `x_test`
+  is index `i`.
+- `class` is 0 (triangle) or 1 (square). No words, no `1.0`, no `True`.
+- A whole number is digits only: no sign, no leading zero, no decimal point.
+
+Nothing is corrected silently: a file that deviates is rejected, with the kind of each mistake,
+how many lines make it and the first of them. The contract has two more kinds for later
+competitions: `class` as a whole number from 0 to k − 1 for k classes, and, for a regression,
+the column `target` with a decimal number that is finite as a float32 (`-1.5`, `3`, `2.5e-3`).
+Scoring a regression is not written yet.
+
+The same rules are written a second time in `tools/validate.js`, for the browser and the
+command line. `tests/test_parity.py` holds the two to the same answer, problem by problem.
+
 ## Rules of the leaderboard
 
-Labels are `triangle`/`square` or `0`/`1` (0 = triangle). Ranking: accuracy ↓, then macro F1 ↓, then
+Ranking: accuracy ↓, then macro F1 ↓, then
 earlier submission; equal scores share a rank. A team is listed once, with its best submission;
 the time shown is when the service received it. For a file placed by hand in
 `geomforms1/submissions/<name>.csv` the name is the file name and the time is its last commit.

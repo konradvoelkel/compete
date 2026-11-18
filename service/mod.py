@@ -45,7 +45,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import hmac
-import io
 import json
 import os
 import re
@@ -397,9 +396,9 @@ class Mod:
         # public; it says so in a header of its own.
         self.site = replace(site, staging=False)
         self.desk = desk
+        # Each competition brings its contract: the form of a file is checked against it,
+        # without a label.
         self.competitions = {slug: site_build.load_competition(slug) for slug in slugs}
-        # The public ids: the shape of a file is checked against them, without a label.
-        self.ids = {slug: module.sample_ids() for slug, module in self.competitions.items()}
         self.scores = {slug: (scores or {}).get(slug) or module.SCORES for slug, module in self.competitions.items()}
         self.token = secrets.token_urlsafe(24)
         self.busy = threading.Lock()
@@ -426,11 +425,11 @@ class Mod:
 
     def shape_of(self, slug: str, entry: Entry) -> list[Problem]:
         """What check_submission() says about the CSV: the one definition of "valid", against the
-        public ids. From the bytes the reader returned, never from a path a second time."""
+        competition's contract. From the bytes the reader returned, never from a path a second time."""
         data = entry.files["submission.csv"]
         key = (slug, hashlib.sha256(data).digest())
         if key not in self.checked:
-            self.checked[key] = self.competitions[slug].check_submission(io.BytesIO(data), self.ids[slug])[1]
+            self.checked[key] = self.competitions[slug].check_submission(data)
         return self.checked[key]
 
     def would_drop(self, table: dict[tuple[str, str], dict]) -> list[dict]:

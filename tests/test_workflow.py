@@ -91,10 +91,10 @@ def tag_and_after(page: str) -> str:
     return page[page.index("<form") :]
 
 
-def predictions(labels: dict[str, str], wrong: int = 0) -> bytes:
+def predictions(labels: dict[int, int], wrong: int = 0) -> bytes:
     """The truth, with the first labels turned over: *wrong* of every 200, whatever the size of
     the test set. So 40 is an accuracy of 0.8, and the numbers below do not move with the data."""
-    other = {"triangle": "square", "square": "triangle"}
+    other = {0: 1, 1: 0}
     assert len(labels) % 200 == 0, len(labels)
     turned = wrong * len(labels) // 200
     return csv_bytes((i, other[x] if n < turned else x) for n, (i, x) in enumerate(labels.items()))
@@ -160,10 +160,10 @@ def test_somebody_submits_and_ends_up_on_the_leaderboard(stack, labels):
 
 
 def test_a_broken_file_is_refused_at_the_door_in_the_language_of_the_page(stack, labels, ids):
-    broken = csv_bytes([(ids[0], "circle"), *((i, "triangle") for i in ids[1:-2])])
+    broken = csv_bytes([(ids[0], "triangle"), *((i, 0) for i in ids[1:-2])])
     status, _, answer = send(stack, "/geomforms1/en/submit/", "Eve", [("submission", "s.csv", broken)])
     assert status == 422 and 'lang="en"' in answer
-    assert "2 test id(s) missing" in answer and "1 invalid/empty label(s)" in answer
+    assert "2 indices missing" in answer and "1 line(s) with a class that is not a whole number" in answer
     assert "It counts towards this team name" in answer
     # Nothing reached the repository: there is not even a branch yet.
     assert git(stack.remote, "branch", "--list") == ""
