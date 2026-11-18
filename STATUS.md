@@ -59,8 +59,8 @@ Gebaut werden einundzwanzig Dateien, ohne `SUBMIT=1` achtzehn (`EXPECTED_FILES` 
 Beispielabgabe, die Bilder (`geomforms1.npz`, 9,3 MB), Impressum, Datenschutz, `robots.txt`; mit dem Schalter dazu die Abgabeseite
 deutsch und englisch und die Nutzungsbedingungen.
 
-**Ausgeliefert sind alle einundzwanzig**, seit dem 2026-11-18, 02:44, und bytegleich mit dem
-Bau zurückgelesen (Stand `d3c13ad`).
+**Ausgeliefert sind alle einundzwanzig**, zuletzt am 2026-11-18 um 02:53, und bytegleich mit dem
+Bau zurückgelesen (Stand `964c033`). Vom Dienst liegen 18 Dateien auf dem Server.
 
 ## Was geprüft ist
 
@@ -161,6 +161,15 @@ Bau zurückgelesen (Stand `d3c13ad`).
   Browser dort: Eine Probedatei, per Skript ins Feld gesetzt und nicht abgeschickt, wurde sofort
   geprüft (zwei Fehler wie erwartet), und die Seite holte dafür `sample_submission.csv` per
   `fetch`; `connect-src` trägt also. Das Journal von `compete-web` hat niemand gelesen.
+- **Die Moderationsseite ist ausgeliefert** (2026-11-18, 02:53, Stand `964c033`, auf Konrads
+  Wort „push und deploy“, nach grüner CI): `site/deploy-app.sh` brachte `service/mod.py` und die
+  neue `site.env` (18 Dateien, keine Löschung), startete `compete-web` und zum ersten Mal
+  `compete-mod` neu, beide nach fünf Sekunden aktiv und ohne automatischen Neustart;
+  `site/deploy.sh` brachte Stylesheet und Datenschutzseite, alle 21 Dateien per GET bytegleich.
+  Von außen ohne Anmeldung: `/geomforms1/mod/`, dieselbe Adresse mit `?id=`, ohne Schrägstrich
+  und mit `index.html` geben 401 mit Aufforderung, `no-store` und einer CSP-Zeile; ein `POST`
+  dorthin 401; `/geomforms1/en/mod/` 404. Der berichtigte Satz zur Arbeitskopie steht auf der
+  Datenschutzseite. Eine Abgabe ohne Häkchen bekommt weiter 422.
 - **Der Datensatz ist ausgeliefert** (2026-11-18, 02:44, Stand `d3c13ad`, auf Konrads Wort „Ja,
   ausliefern“): erst `site/deploy-app.sh` (02:44:00 bis 02:44:07), drei Sekunden später
   `site/deploy.sh`, je mit Probelauf davor, der dieselben Zeilen zeigte. Dienst: vier geänderte
@@ -306,12 +315,12 @@ Bau zurückgelesen (Stand `d3c13ad`).
 
 - **Vom Abgabeweg nicht gebaut** (§19.4): der Rückweg vom Verwerfen zum Zähler des Dienstes,
   der statische Prüfer, Variante B und das Grandfathering.
-- **Keine Moderationsseite im Netz.** Gebaut ist sie (§22) und seit dem 2026-11-18 in `main`
-  (Merge `cd0dc86`, 360 Tests). Die Rolle `compete` reicht die Adresse laut der Server-Sitzung
-  seit 02:42 hinter `basic_auth` durch; `service/mod.py` liegt aber nicht auf dem Server, die
-  Einheit `compete-mod` ist deshalb inaktiv, und `/geomforms1/mod/` antwortet ohne Anmeldung mit
-  401, mit Anmeldung mit 502. Geprüft ist die Seite lokal: 18 Tests, 18 Gegenproben, Chromium am
-  Probierstand. Hinter Caddy lief sie nie.
+- **Die Moderationsseite hat hinter der Anmeldung noch niemand gesehen.** Seit dem 2026-11-18,
+  02:53 ist sie ausgeliefert (siehe „Was geprüft ist“), und `compete-mod` läuft. Von außen ist
+  nur das Tor gemessen: 401 mit Aufforderung zur Anmeldung. Was Caddy einem Angemeldeten
+  durchreicht, ob der Dienst den Klon des Workers lesen darf und wie die Seite dort aussieht,
+  weiß niemand; diese Sitzung kennt das Passwort nicht und meldet sich nirgends an. Lokal ist
+  die Seite geprüft: 18 Tests, 18 Gegenproben, Chromium am Probierstand.
 - **Keinen Schutz gegen Force-Push.** Das Depot `konradvoelkel/compete-submissions` gibt es seit
   dem 2026-11-17, privat und leer; Rulesets lehnt GitHub auf einem privaten Depot ohne Pro ab
   (§19.9).

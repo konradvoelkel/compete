@@ -64,19 +64,16 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
    Prüfmeldungen). Vor dem
    Weiterbauen lesen: **§16.3**, ein Seed ist ein Rezept, eine Datei ist die Wahrheit.
 
-8. **Die Moderationsseite ins Netz bringen** (`DEVELOPMENT_PLAN.md` §22). Gebaut und lokal
-   geprüft ist sie; unter `https://compete.konradvoelkel.com/geomforms1/mod/` gibt es sie erst
-   nach diesen Schritten, jeder mit deinem Wort:
-   - **`site/deploy-app.sh`, damit `service/mod.py` auf den Server kommt.** Der Zweig ist seit
-     dem 2026-11-18 in `main` (Merge `cd0dc86`), und die Rolle `compete` ist laut der
-     Server-Sitzung seit 02:42 ausgespielt (`basic_auth`, Socket, Gruppen). Bis der Dienst dort
-     liegt, ist `compete-mod` inaktiv, und `/geomforms1/mod/` antwortet ohne Anmeldung mit 401 und
-     mit Anmeldung mit 502.
+8. **Die Moderationsseite im Netz ansehen** (`DEVELOPMENT_PLAN.md` §22). Seit dem 2026-11-18,
+   02:53 liegt `service/mod.py` auf dem Server und `compete-mod` läuft; unter
+   `https://compete.konradvoelkel.com/geomforms1/mod/` fragt Caddy nach der Anmeldung. Dahinter
+   hat sie noch niemand gesehen:
+   - **Anmelden und ansehen**, du, mit dem Passwort aus der Rolle: die Liste (darin die Abgabe
+     des Teams „test“ von 01:15) und eine Abgabe mit ihren Dateien.
    - **Den Satz im Datenschutztext lesen** (`texte/datenschutz-abgabe-an.html`, §22.6). Der alte
      Satz, die Dateien lägen auf dem Server nur bis zur Weitergabe, stimmt seit dem Start des
-     Dienstes nicht: Der Klon des Workers behält sie. Er steht so noch im Netz.
-   - **Mit `site/deploy.sh` geht der berichtigte Satz im Datenschutztext hinaus**; zuerst je der
-     Probelauf.
+     Dienstes nicht: Der Klon des Workers behält sie. Der berichtigte Satz steht seit dem
+     2026-11-18, 02:53 im Netz, von dir ungelesen.
    - **Kennzahlen auf der Seite im Netz?** Dafür müsste die Punktetabelle auf den Server, und
      `/srv` liegt in der Sicherung (§22.5). Der Schalter `MOD_TABLE` in `site/site.env` ist aus.
      Entweder nimmt die Rolle die Datei aus der Sicherung, oder der Datenschutztext sagt es

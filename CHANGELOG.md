@@ -5,8 +5,9 @@ Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 ## 2026-11-18: Moderationsseite
 
 **In `main` seit dem Merge `cd0dc86`** (dein Wort), zusammen mit dem Datensatz: 360 Tests, auf den
-Server gehen damit 18 statt 17 Dateien. Die Rolle `compete` ist laut der Server-Sitzung seit
-02:42 ausgespielt; ausgeliefert ist `service/mod.py` nicht.
+Server gehen damit 18 statt 17 Dateien. **Ausgeliefert um 02:53** (dein Wort), nach grüner CI:
+`compete-mod` läuft, `/geomforms1/mod/` fragt nach der Anmeldung, der berichtigte Satz im
+Datenschutztext steht im Netz. Hinter der Anmeldung hat die Seite noch niemand gesehen.
 
 Dein Wunsch: eine Moderationsoberfläche unter `/geomforms1/mod/`. Deine zwei Entscheidungen dazu
 (`DEVELOPMENT_PLAN.md` §22): Der Server liest, gerechnet wird bei dir; das Tor ist `basic_auth`
