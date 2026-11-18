@@ -18,12 +18,20 @@ from types import ModuleType
 import polars as pl
 
 
-def row(module: ModuleType, record: dict, data: bytes, truth: pl.Series, commit: str = "") -> dict:
+def row(
+    module: ModuleType,
+    record: dict,
+    data: bytes,
+    truth: pl.Series,
+    commit: str = "",
+) -> dict:
     """Who, when, the two scores, valid or why not, and the size. *record* is the submission's
     own (meta.json, checked by its reader), *data* its submission.csv. *commit* names the commit
     that brought it into the repository, where the caller can ask git; the scorer on the server
     reads a working tree that is another user's and leaves it empty."""
-    result = module.score_bytes(data, truth, participant=record["team"], submitted=record["received"])
+    result = module.score_bytes(
+        data, truth, participant=record["team"], submitted=record["received"]
+    )
     return {
         "team": record["team"],
         "key": record["key"],
@@ -33,12 +41,16 @@ def row(module: ModuleType, record: dict, data: bytes, truth: pl.Series, commit:
         "accuracy": result.accuracy,
         "macro_f1": result.macro_f1,
         "valid": result.valid,
-        "problems": [{"key": p.key, "params": p.params} for p in result.problems],
+        "problems": [
+            {"key": p.key, "params": p.params} for p in result.problems
+        ],
         "bytes": record["bytes"],
     }
 
 
-def write_table(path: Path, module: ModuleType, rows: list[dict], mode: int | None = None) -> bool:
+def write_table(
+    path: Path, module: ModuleType, rows: list[dict], mode: int | None = None
+) -> bool:
     """Write the table of *module*'s competition in one step, so that a reader never sees half
     of it. Returns whether the file changed. The table names the contract its rows were scored
     under: a table of another contract is not read (load_scores()). *mode*, where another user
@@ -50,7 +62,9 @@ def write_table(path: Path, module: ModuleType, rows: list[dict], mode: int | No
         "contract": contract.as_json(),
         "scored": sorted(rows, key=lambda r: (r["key"], r["id"])),
     }
-    content = (json.dumps(payload, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    content = (json.dumps(payload, indent=2, ensure_ascii=False) + "\n").encode(
+        "utf-8"
+    )
     if path.is_file() and path.read_bytes() == content:
         return False
     path.parent.mkdir(parents=True, exist_ok=True)

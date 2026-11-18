@@ -61,11 +61,18 @@ def forget(state_dir: Path, sids: list[str]) -> int:
     that leaves files behind that lock the web process out.
     """
     db = Path(state_dir) / DATABASE
-    if not db.is_file() or not os.access(db, os.W_OK) or not os.access(db.parent, os.W_OK):
+    if (
+        not db.is_file()
+        or not os.access(db, os.W_OK)
+        or not os.access(db.parent, os.W_OK)
+    ):
         raise LedgerClosed("the ledger is not writable for this process")
     with closing(sqlite3.connect(db, timeout=30, isolation_level=None)) as conn:
         conn.execute("BEGIN IMMEDIATE")
-        n = sum(conn.execute("DELETE FROM accepted WHERE id=?", (sid,)).rowcount for sid in sids)
+        n = sum(
+            conn.execute("DELETE FROM accepted WHERE id=?", (sid,)).rowcount
+            for sid in sids
+        )
         conn.execute("COMMIT")
         return n
 
@@ -106,8 +113,13 @@ class Store:
             conn.execute("BEGIN IMMEDIATE")
             # Yesterday's counters are of no use to anybody; without this a new name a day would
             # leave a row forever.
-            conn.execute("DELETE FROM attempts WHERE slug=? AND day<?", (slug, day))
-            row = conn.execute("SELECT n FROM attempts WHERE slug=? AND day=? AND team=?", (slug, day, team)).fetchone()
+            conn.execute(
+                "DELETE FROM attempts WHERE slug=? AND day<?", (slug, day)
+            )
+            row = conn.execute(
+                "SELECT n FROM attempts WHERE slug=? AND day=? AND team=?",
+                (slug, day, team),
+            ).fetchone()
             used = row[0] if row else 0
             if used >= rules.TEAM_PER_DAY:
                 conn.execute("ROLLBACK")
@@ -123,21 +135,42 @@ class Store:
     def release(self, slug: str, team: str, day: str) -> None:
         """Give an attempt back: the refusal was the service's, not the file's (§4.2)."""
         with closing(self._connect()) as conn:
-            conn.execute("UPDATE attempts SET n = n - 1 WHERE slug=? AND day=? AND team=? AND n > 0", (slug, day, team))
+            conn.execute(
+                "UPDATE attempts SET n = n - 1 WHERE slug=? AND day=? AND team=? AND n > 0",
+                (slug, day, team),
+            )
 
     # --------------------------------------------------- the competition's limits, and the ledger
 
-    def accept(self, *, sid: str, slug: str, team: str, shown: str, received: str, day: str, size: int) -> str | None:
+    def accept(
+        self,
+        *,
+        sid: str,
+        slug: str,
+        team: str,
+        shown: str,
+        received: str,
+        day: str,
+        size: int,
+    ) -> str | None:
         """Enter a submission in the ledger if the competition has room for it. Returns None when
         it is entered, else the key of the refusal."""
         with closing(self._connect()) as conn:
             conn.execute("BEGIN IMMEDIATE")
-            today = conn.execute("SELECT COUNT(*) FROM accepted WHERE slug=? AND day=?", (slug, day)).fetchone()[0]
+            today = conn.execute(
+                "SELECT COUNT(*) FROM accepted WHERE slug=? AND day=?",
+                (slug, day),
+            ).fetchone()[0]
             count, stored = conn.execute(
-                "SELECT COUNT(*), COALESCE(SUM(bytes), 0) FROM accepted WHERE slug=?", (slug,)
+                "SELECT COUNT(*), COALESCE(SUM(bytes), 0) FROM accepted WHERE slug=?",
+                (slug,),
             ).fetchone()
             refusal = None
-            if count >= rules.STORED_MAX or stored >= rules.BYTES_MAX or stored + size > rules.BYTES_RESERVE:
+            if (
+                count >= rules.STORED_MAX
+                or stored >= rules.BYTES_MAX
+                or stored + size > rules.BYTES_RESERVE
+            ):
                 refusal = "sub.full"
             elif today >= rules.ALL_PER_DAY:
                 refusal = "sub.quota.day"
@@ -156,7 +189,10 @@ class Store:
         against the limits (§4.7). Returns how many were known."""
         with closing(self._connect()) as conn:
             conn.execute("BEGIN IMMEDIATE")
-            n = sum(conn.execute("DELETE FROM accepted WHERE id=?", (sid,)).rowcount for sid in sids)
+            n = sum(
+                conn.execute("DELETE FROM accepted WHERE id=?", (sid,)).rowcount
+                for sid in sids
+            )
             conn.execute("COMMIT")
             return n
 
@@ -164,7 +200,10 @@ class Store:
         """(submissions, bytes) the ledger holds for this competition."""
         with closing(self._connect()) as conn:
             return tuple(
-                conn.execute("SELECT COUNT(*), COALESCE(SUM(bytes), 0) FROM accepted WHERE slug=?", (slug,)).fetchone()
+                conn.execute(
+                    "SELECT COUNT(*), COALESCE(SUM(bytes), 0) FROM accepted WHERE slug=?",
+                    (slug,),
+                ).fetchone()
             )
 
     # -------------------------------------------------------------------------------- the queue
@@ -182,7 +221,9 @@ class Store:
         """Hand a staged submission to the worker: one rename, so it never sees half of one."""
         staged = self.incoming / sid
         (staged / "meta.json").write_text(
-            json.dumps(meta, indent=2, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8"
+            json.dumps(meta, indent=2, ensure_ascii=False, sort_keys=True)
+            + "\n",
+            encoding="utf-8",
         )
         os.rename(staged, self.queue / sid)
         return self.queue / sid

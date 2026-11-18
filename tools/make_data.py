@@ -69,11 +69,15 @@ HIDDEN = ("ground_truth.csv", "ground_truth.seed.json")
 
 def load_generator(slug: str) -> tuple[ModuleType, Path]:
     path = ROOT / slug / "generator.py"
-    spec = importlib.util.spec_from_file_location(f"compete_{slug}_generator", path)
+    spec = importlib.util.spec_from_file_location(
+        f"compete_{slug}_generator", path
+    )
     if spec is None or spec.loader is None:
         raise ImportError(f"no generator.py to load for {slug}")
     module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module  # dataclasses look their module up while it is being executed
+    sys.modules[spec.name] = (
+        module  # dataclasses look their module up while it is being executed
+    )
     spec.loader.exec_module(module)
     return module, path
 
@@ -82,7 +86,9 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def draw(generator: Any, config: Any, seed: int, n: int) -> tuple[np.ndarray, np.ndarray]:
+def draw(
+    generator: Any, config: Any, seed: int, n: int
+) -> tuple[np.ndarray, np.ndarray]:
     """n pictures as uint8 and their classes, drawn in blocks."""
     rng = np.random.default_rng(seed)
     pictures, classes = [], []
@@ -101,14 +107,18 @@ def npz_bytes(arrays: dict[str, np.ndarray]) -> bytes:
         for name, array in arrays.items():
             member = io.BytesIO()
             np.lib.format.write_array(member, array, allow_pickle=False)
-            info = zipfile.ZipInfo(f"{name}.npy", date_time=(1980, 1, 1, 0, 0, 0))
+            info = zipfile.ZipInfo(
+                f"{name}.npy", date_time=(1980, 1, 1, 0, 0, 0)
+            )
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o644 << 16
             archive.writestr(info, member.getvalue())
     return buffer.getvalue()
 
 
-def generate(slug: str, train: int, test: int, train_seed: int, test_seed: int) -> dict[str, bytes]:
+def generate(
+    slug: str, train: int, test: int, train_seed: int, test_seed: int
+) -> dict[str, bytes]:
     """Every file of one set, by name. Nothing is written here."""
     competition = load_competition(slug)
     generator, source = load_generator(slug)
@@ -122,26 +132,44 @@ def generate(slug: str, train: int, test: int, train_seed: int, test_seed: int) 
     truth = contract.write(int(c) for c in y_test)
     manifest = {
         "competition": slug,
-        "generator": {"file": f"{slug}/generator.py", "sha256": sha256(source.read_bytes())},
+        "generator": {
+            "file": f"{slug}/generator.py",
+            "sha256": sha256(source.read_bytes()),
+        },
         "config": asdict(config),
         "numpy": np.__version__,
         "block": BLOCK,
-        "classes": {str(k): competition.CLASS_NAMES[k] for k in (generator.TRIANGLE, generator.SQUARE)},
+        "classes": {
+            str(k): competition.CLASS_NAMES[k]
+            for k in (generator.TRIANGLE, generator.SQUARE)
+        },
         "train": {"n": train, "seed": str(train_seed)},
         "test": {"n": test},
         "arrays": {
-            name: {"shape": list(a.shape), "dtype": str(a.dtype), "sha256": sha256(a.tobytes())}
+            name: {
+                "shape": list(a.shape),
+                "dtype": str(a.dtype),
+                "sha256": sha256(a.tobytes()),
+            }
             for name, a in arrays.items()
         },
-        "files": {f"{slug}.npz": {"bytes": len(archive), "sha256": sha256(archive)}},
+        "files": {
+            f"{slug}.npz": {"bytes": len(archive), "sha256": sha256(archive)}
+        },
     }
-    hidden = {"competition": slug, "test_seed": str(test_seed), "ground_truth_sha256": sha256(truth)}
+    hidden = {
+        "competition": slug,
+        "test_seed": str(test_seed),
+        "ground_truth_sha256": sha256(truth),
+    }
     return {
         f"{slug}.npz": archive,
         "sample_submission.csv": contract.write(0 for _ in range(test)),
         "manifest.json": (json.dumps(manifest, indent=2) + "\n").encode(),
         "ground_truth.csv": truth,
-        "ground_truth.seed.json": (json.dumps(hidden, indent=2) + "\n").encode(),
+        "ground_truth.seed.json": (
+            json.dumps(hidden, indent=2) + "\n"
+        ).encode(),
     }
 
 
@@ -155,15 +183,25 @@ def make(
 ) -> Path:
     """Draw twice, compare, write into the empty directory *out*."""
     if out.exists() and (not out.is_dir() or any(out.iterdir())):
-        raise SystemExit(f"make_data.py: {out} is not empty; nothing written. Name a directory of its own.")
+        raise SystemExit(
+            f"make_data.py: {out} is not empty; nothing written. Name a directory of its own."
+        )
     data = (ROOT / slug / "data").resolve()
     if out.resolve() == data or data in out.resolve().parents:
-        raise SystemExit(f"make_data.py: {out} lies in the competition's data directory; nothing written.")
+        raise SystemExit(
+            f"make_data.py: {out} lies in the competition's data directory; nothing written."
+        )
     if train < 2 or test < 2:
-        raise SystemExit("make_data.py: both sets need at least one picture of each class.")
+        raise SystemExit(
+            "make_data.py: both sets need at least one picture of each class."
+        )
     # A submission names every test picture; written with CRLF it must still fit under the cap.
     contract = replace(load_competition(slug).CONTRACT, rows=test)
-    heaviest = len(contract.write(contract.classes - 1 for _ in range(test))) + test + 1
+    heaviest = (
+        len(contract.write(contract.classes - 1 for _ in range(test)))
+        + test
+        + 1
+    )
     if heaviest > rules.CSV_MAX:
         raise SystemExit(
             f"make_data.py: a submission for {test} test pictures can weigh {heaviest} bytes, the cap is "
@@ -172,10 +210,14 @@ def make(
     train_seed = secrets.randbits(128) if train_seed is None else train_seed
     test_seed = secrets.randbits(128) if test_seed is None else test_seed
     if train_seed == test_seed:
-        raise SystemExit("make_data.py: training and test set must not share a seed.")
+        raise SystemExit(
+            "make_data.py: training and test set must not share a seed."
+        )
     files = generate(slug, train, test, train_seed, test_seed)
     if generate(slug, train, test, train_seed, test_seed) != files:
-        raise SystemExit("make_data.py: the same seeds gave other bytes the second time; nothing written.")
+        raise SystemExit(
+            "make_data.py: the same seeds gave other bytes the second time; nothing written."
+        )
     out.mkdir(parents=True, exist_ok=True)
     for name, content in files.items():
         (out / name).write_bytes(content)
@@ -192,9 +234,18 @@ def redraw(slug: str, out: Path, data: Path | None = None) -> Path:
     """
     data = data or ROOT / slug / "data"
     manifest = json.loads((data / "manifest.json").read_text(encoding="utf-8"))
-    hidden = json.loads((data / "ground_truth.seed.json").read_text(encoding="utf-8"))
+    hidden = json.loads(
+        (data / "ground_truth.seed.json").read_text(encoding="utf-8")
+    )
     train, test = manifest["train"], manifest["test"]
-    make(slug, out, train["n"], test["n"], int(train["seed"]), int(hidden["test_seed"]))
+    make(
+        slug,
+        out,
+        train["n"],
+        test["n"],
+        int(train["seed"]),
+        int(hidden["test_seed"]),
+    )
     pictures = f"{slug}.npz"
     if (out / pictures).read_bytes() != (data / pictures).read_bytes():
         shutil.rmtree(out)
@@ -207,24 +258,44 @@ def redraw(slug: str, out: Path, data: Path | None = None) -> Path:
 
 def verify(directory: Path) -> list[str]:
     """What differs between the files in *directory* and a fresh draw from their own recipe."""
-    manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
-    hidden = json.loads((directory / "ground_truth.seed.json").read_text(encoding="utf-8"))
+    manifest = json.loads(
+        (directory / "manifest.json").read_text(encoding="utf-8")
+    )
+    hidden = json.loads(
+        (directory / "ground_truth.seed.json").read_text(encoding="utf-8")
+    )
     slug = manifest["competition"]
     generator, source = load_generator(slug)
     problems = []
     if sha256(source.read_bytes()) != manifest["generator"]["sha256"]:
-        problems.append(f"{slug}/generator.py is not the file these data were drawn with")
+        problems.append(
+            f"{slug}/generator.py is not the file these data were drawn with"
+        )
     if asdict(generator.Config()) != manifest["config"]:
-        problems.append("Config() is not the configuration these data were drawn with")
+        problems.append(
+            "Config() is not the configuration these data were drawn with"
+        )
     if BLOCK != manifest["block"]:
-        problems.append(f"the block size is {BLOCK}, the data were drawn with {manifest['block']}")
+        problems.append(
+            f"the block size is {BLOCK}, the data were drawn with {manifest['block']}"
+        )
     # The archive on disk is held against its own manifest, its content against a fresh draw:
     # another zlib may pack the same arrays into other bytes, and that would not be a difference.
     archive = directory / f"{slug}.npz"
-    if not archive.is_file() or sha256(archive.read_bytes()) != manifest["files"][archive.name]["sha256"]:
+    if (
+        not archive.is_file()
+        or sha256(archive.read_bytes())
+        != manifest["files"][archive.name]["sha256"]
+    ):
         problems.append(f"{archive.name} is not the file the manifest names")
     train, test = manifest["train"], manifest["test"]
-    fresh = generate(slug, train["n"], test["n"], int(train["seed"]), int(hidden["test_seed"]))
+    fresh = generate(
+        slug,
+        train["n"],
+        test["n"],
+        int(train["seed"]),
+        int(hidden["test_seed"]),
+    )
     for name, entry in manifest["arrays"].items():
         if json.loads(fresh["manifest.json"])["arrays"].get(name) != entry:
             problems.append(f"the array {name} differs from a fresh draw")
@@ -237,7 +308,9 @@ def verify(directory: Path) -> list[str]:
     return problems
 
 
-def install(directory: Path, data: Path | None = None, now: datetime | None = None) -> list[str]:
+def install(
+    directory: Path, data: Path | None = None, now: datetime | None = None
+) -> list[str]:
     """Put the verified set in *directory* into the competition's data directory.
 
     The hidden files that are there are moved aside first, never deleted and never overwritten.
@@ -246,15 +319,20 @@ def install(directory: Path, data: Path | None = None, now: datetime | None = No
     problems = verify(directory)
     if problems:
         raise SystemExit(
-            "make_data.py: not installed, the set is not what its recipe gives:\n  " + "\n  ".join(problems)
+            "make_data.py: not installed, the set is not what its recipe gives:\n  "
+            + "\n  ".join(problems)
         )
-    slug = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))["competition"]
+    slug = json.loads(
+        (directory / "manifest.json").read_text(encoding="utf-8")
+    )["competition"]
     data = data or ROOT / slug / "data"
     names = [name.format(slug=slug) for name in PUBLIC] + list(HIDDEN)
     stamp = (now or datetime.now(UTC)).strftime("%Y%m%dT%H%M%SZ")
     retired = data / "retired" / stamp
     if retired.exists():
-        raise SystemExit(f"make_data.py: {retired} exists already; nothing moved, nothing installed.")
+        raise SystemExit(
+            f"make_data.py: {retired} exists already; nothing moved, nothing installed."
+        )
     moved = []
     for name in HIDDEN:
         if (data / name).exists():
@@ -271,26 +349,66 @@ def install(directory: Path, data: Path | None = None, now: datetime | None = No
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--competition", default="geomforms1")
-    parser.add_argument("--out", type=Path, help="an empty directory of its own for the generated set")
-    parser.add_argument("--train", type=int, default=TRAIN, help=f"training pictures (default {TRAIN})")
-    parser.add_argument("--test", type=int, default=TEST, help=f"test pictures (default {TEST})")
-    parser.add_argument("--verify", type=Path, metavar="DIR", help="draw a generated set again and compare")
-    parser.add_argument("--install", type=Path, metavar="DIR", help="put a generated set into the data directory")
-    parser.add_argument("--redraw", type=Path, metavar="DIR", help="draw the installed set again, into DIR")
+    parser.add_argument(
+        "--out",
+        type=Path,
+        help="an empty directory of its own for the generated set",
+    )
+    parser.add_argument(
+        "--train",
+        type=int,
+        default=TRAIN,
+        help=f"training pictures (default {TRAIN})",
+    )
+    parser.add_argument(
+        "--test", type=int, default=TEST, help=f"test pictures (default {TEST})"
+    )
+    parser.add_argument(
+        "--verify",
+        type=Path,
+        metavar="DIR",
+        help="draw a generated set again and compare",
+    )
+    parser.add_argument(
+        "--install",
+        type=Path,
+        metavar="DIR",
+        help="put a generated set into the data directory",
+    )
+    parser.add_argument(
+        "--redraw",
+        type=Path,
+        metavar="DIR",
+        help="draw the installed set again, into DIR",
+    )
     args = parser.parse_args(argv)
-    if sum(option is not None for option in (args.out, args.verify, args.install, args.redraw)) != 1:
-        parser.error("name exactly one of --out, --verify, --install and --redraw")
+    if (
+        sum(
+            option is not None
+            for option in (args.out, args.verify, args.install, args.redraw)
+        )
+        != 1
+    ):
+        parser.error(
+            "name exactly one of --out, --verify, --install and --redraw"
+        )
     if args.redraw:
         out = redraw(args.competition, args.redraw)
-        print(f"make_data.py: the installed set drawn again in {out}; its pictures are the installed ones")
-        print(f"  to put its files in place:  uv run python tools/make_data.py --install {out}")
+        print(
+            f"make_data.py: the installed set drawn again in {out}; its pictures are the installed ones"
+        )
+        print(
+            f"  to put its files in place:  uv run python tools/make_data.py --install {out}"
+        )
         return 0
     if args.install:
         moved = install(args.install)
         print(f"make_data.py: {args.install} installed")
         for line in moved:
             print(f"  moved aside, not deleted: {line}")
-        print("  next: the contract's rows in evaluate.py and tools/validate.js, uv run pytest;")
+        print(
+            "  next: the contract's rows in evaluate.py and tools/validate.js, uv run pytest;"
+        )
         print("  after a new draw every earlier submission is void")
         return 0
     if args.verify:
@@ -298,13 +416,20 @@ def main(argv: list[str] | None = None) -> int:
         for line in problems:
             print(f"make_data.py: {line}", file=sys.stderr)
         if not problems:
-            print(f"make_data.py: {args.verify} is what its recipe gives (NumPy {np.__version__})")
+            print(
+                f"make_data.py: {args.verify} is what its recipe gives (NumPy {np.__version__})"
+            )
         return 1 if problems else 0
     out = make(args.competition, args.out, args.train, args.test)
     manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
     size = manifest["files"][f"{args.competition}.npz"]["bytes"]
-    print(f"make_data.py: {args.train} training and {args.test} test pictures in {out} ({size / 1e6:.1f} MB)")
-    print("  public: " + ", ".join(name.format(slug=args.competition) for name in PUBLIC))
+    print(
+        f"make_data.py: {args.train} training and {args.test} test pictures in {out} ({size / 1e6:.1f} MB)"
+    )
+    print(
+        "  public: "
+        + ", ".join(name.format(slug=args.competition) for name in PUBLIC)
+    )
     print("  hidden, never to be committed or shipped: " + ", ".join(HIDDEN))
     return 0
 

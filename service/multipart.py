@@ -15,7 +15,10 @@ MAX_PARTS = 40
 MAX_HEADER_BYTES = 2000
 
 # RFC 2046: 1 to 70 of these, not ending in a space.
-BOUNDARY = re.compile(r"""multipart/form-data\s*;\s*boundary=("?)([0-9A-Za-z'()+_,\-./:=? ]{1,70})\1\s*""", re.I)
+BOUNDARY = re.compile(
+    r"""multipart/form-data\s*;\s*boundary=("?)([0-9A-Za-z'()+_,\-./:=? ]{1,70})\1\s*""",
+    re.I,
+)
 NAME = re.compile(r'(?:^|;)\s*name="([^"]*)"')
 FILENAME = re.compile(r'(?:^|;)\s*filename="([^"]*)"')
 
@@ -27,7 +30,9 @@ class BadRequest(ValueError):
 @dataclass(frozen=True)
 class Part:
     name: str
-    filename: str | None  # None for a plain field; "" for a file input nothing was chosen in
+    filename: (
+        str | None
+    )  # None for a plain field; "" for a file input nothing was chosen in
     data: bytes
 
 
@@ -71,5 +76,7 @@ def parse(content_type: str, body: bytes) -> list[Part]:
         if kind.strip().lower() != "form-data" or not field:
             raise BadRequest("a part without a field name")
         filename = FILENAME.search(params)
-        parts.append(Part(field.group(1), filename.group(1) if filename else None, data))
+        parts.append(
+            Part(field.group(1), filename.group(1) if filename else None, data)
+        )
     return parts

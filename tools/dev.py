@@ -50,10 +50,11 @@ PORT = 8772
 # What the role `compete` sends, per address (the server repository is the authority; this is its
 # mirror for a local try). Script on the check, the develop and the submit pages, a form target
 # only on the submit pages.
-NARROW = (
-    "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+NARROW = "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+CHECK = NARROW.replace(
+    "default-src 'none';",
+    "default-src 'none'; script-src 'self'; connect-src 'self';",
 )
-CHECK = NARROW.replace("default-src 'none';", "default-src 'none'; script-src 'self'; connect-src 'self';")
 # The submit page checks the chosen file with the check page's script before anything is sent.
 SUBMIT = CHECK.replace("form-action 'none'", "form-action 'self'")
 # The develop pages (DEVELOPMENT_PLAN.md §27) load script and no form: the check pages' line.
@@ -66,7 +67,8 @@ SPECIAL = re.compile(r"/[^/]+(?:/[^/]+)?/(check|develop|submit)/")
 # sends this line since 2026-11-18: the narrow one plus what the worker needs. Without it the
 # live page says that Pyodide could not be started (seen that day, §26.7).
 WORKER = NARROW.replace(
-    "default-src 'none';", "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self';"
+    "default-src 'none';",
+    "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self';",
 )
 
 
@@ -76,7 +78,9 @@ def csp_for(path: str) -> str:
     if path == sitelib.RUNNER_PATH:
         return WORKER
     found = SPECIAL.fullmatch(path)
-    return {None: NARROW, "check": CHECK, "develop": CHECK, "submit": SUBMIT}[found.group(1) if found else None]
+    return {None: NARROW, "check": CHECK, "develop": CHECK, "submit": SUBMIT}[
+        found.group(1) if found else None
+    ]
 
 
 @dataclass
@@ -100,11 +104,30 @@ class StackDesk(moderation.Desk):
         if self.repo.is_dir():
             return super().fetch()
         remote = str(self.stack.remote)
-        asked = ["git", "-C", remote, "rev-parse", "--verify", "--quiet", f"refs/heads/{BRANCH}"]
+        asked = [
+            "git",
+            "-C",
+            remote,
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            f"refs/heads/{BRANCH}",
+        ]
         arrived = subprocess.run(asked, capture_output=True)
         if arrived.returncode:
             raise SystemExit("dev.py: no submission has arrived yet")
-        subprocess.run(["git", "clone", "--quiet", "--branch", BRANCH, remote, str(self.repo)], check=True)
+        subprocess.run(
+            [
+                "git",
+                "clone",
+                "--quiet",
+                "--branch",
+                BRANCH,
+                remote,
+                str(self.repo),
+            ],
+            check=True,
+        )
 
     def done(self, slug: str, dropped: list[dict]) -> None:
         if dropped:
@@ -119,7 +142,9 @@ class Stack:
 
     base: Path
     site: sitelib.Site
-    sources: dict = field(default_factory=dict)  # further sources for the build, e.g. ground_truth
+    sources: dict = field(
+        default_factory=dict
+    )  # further sources for the build, e.g. ground_truth
     now: object = utc_now
     # Build the submit page with the button that runs code in Pyodide (§26). The tests leave it
     # off, or every stack of theirs would copy 25 MB; `serve` turns it on where the files lie.
@@ -136,7 +161,10 @@ class Stack:
         self.requests = self.base / "erase-requests"
         self.requests.mkdir(exist_ok=True)
         if not self.remote.is_dir():
-            subprocess.run(["git", "init", "--quiet", "--bare", str(self.remote)], check=True)
+            subprocess.run(
+                ["git", "init", "--quiet", "--bare", str(self.remote)],
+                check=True,
+            )
 
     def scores(self, slug: str) -> Path:
         return self.base / f"scores-{slug}.json"
@@ -147,7 +175,9 @@ class Stack:
 
     def rebuild(self) -> None:
         tables = {slug: self.scores(slug) for slug in site_build.COMPETITIONS}
-        site_build.build(self.dist, self.site, **{**self.sources, "scores": tables})
+        site_build.build(
+            self.dist, self.site, **{**self.sources, "scores": tables}
+        )
 
     def work(self) -> list[str]:
         """The worker's turn: queue -> commits -> push."""
@@ -173,7 +203,14 @@ class Stack:
             link = labels / f"{slug}.csv"
             link.unlink(missing_ok=True)
             link.symlink_to(self.truth(slug).resolve())
-        return score.run(self.base / "worker-clone", labels, tables, www=self.dist, board=self.dist, site=self.site)
+        return score.run(
+            self.base / "worker-clone",
+            labels,
+            tables,
+            www=self.dist,
+            board=self.dist,
+            site=self.site,
+        )
 
     def moderation_page(self) -> mod.Mod:
         """The moderation page over this stack, with the desk: here the labels are at hand."""
@@ -181,7 +218,9 @@ class Stack:
         tables = {slug: self.scores(slug) for slug in site_build.COMPETITIONS}
         return mod.Mod(desk.repo, self.site, scores=tables, desk=desk)
 
-    def server(self, port: int = 0, work_after_submit: bool = True) -> ThreadingHTTPServer:
+    def server(
+        self, port: int = 0, work_after_submit: bool = True
+    ) -> ThreadingHTTPServer:
         """One process in four parts: the files with the role's headers, the web process, (if
         asked) the worker right behind every accepted submission, and the moderation page."""
         stack = self
@@ -189,7 +228,11 @@ class Stack:
         class DevApp(App):
             def submit(self, slug: str, content_type: str, body: bytes) -> Any:
                 response = super().submit(slug, content_type, body)
-                if work_after_submit and response is not None and response.status == 200:
+                if (
+                    work_after_submit
+                    and response is not None
+                    and response.status == 200
+                ):
                     stack.work()
                     stack.score()
                 return response
@@ -201,25 +244,46 @@ class Stack:
             def end_headers(self) -> None:
                 # The answers of the service and of the moderation page bring their own headers;
                 # the role leaves both alone as well, or every answer would carry each of them twice.
-                if not self.path.startswith("/api/") and not mod.owns(self.path):
-                    self.send_header("Content-Security-Policy", csp_for(self.path))
+                if not self.path.startswith("/api/") and not mod.owns(
+                    self.path
+                ):
+                    self.send_header(
+                        "Content-Security-Policy", csp_for(self.path)
+                    )
                     self.send_header("Cache-Control", "no-cache")
                 super().end_headers()
 
         app = DevApp(self.store, self.site, now=self.now)
-        handler = mod.make_handler(self.moderation_page(), base=make_handler(app, base=Files))
+        handler = mod.make_handler(
+            self.moderation_page(), base=make_handler(app, base=Files)
+        )
         return QuietServer(("127.0.0.1", port), handler)
 
-    def moderate(self, prune: bool = False) -> dict[str, tuple[list[dict], list[dict]]]:
+    def moderate(
+        self, prune: bool = False
+    ) -> dict[str, tuple[list[dict], list[dict]]]:
         """Pull what the worker pushed, score it, write the tables, rebuild the pages."""
         clone = self.base / "moderation-clone"
         if not clone.is_dir():
-            subprocess.run(["git", "clone", "--quiet", "--branch", BRANCH, str(self.remote), str(clone)], check=True)
+            subprocess.run(
+                [
+                    "git",
+                    "clone",
+                    "--quiet",
+                    "--branch",
+                    BRANCH,
+                    str(self.remote),
+                    str(clone),
+                ],
+                check=True,
+            )
         else:
             moderation.git(clone, "pull", "--quiet", "--ff-only")
         outcome = {}
         for slug in site_build.COMPETITIONS:
-            rows, dropped = moderation.moderate(clone, slug, self.truth(slug), self.scores(slug), prune=prune)
+            rows, dropped = moderation.moderate(
+                clone, slug, self.truth(slug), self.scores(slug), prune=prune
+            )
             outcome[slug] = (rows, dropped)
             if prune and dropped:
                 # In production this step has no channel yet (TODO.md): here the service's ledger
@@ -236,16 +300,32 @@ def serve(port: int) -> int:
     # As on the server after a delivery: the board shows what lies in the worker's clone.
     stack.score()
     server = stack.server(port)
-    print(f"dev.py: http://127.0.0.1:{port}/geomforms1/submit/   (Ctrl-C ends it)", flush=True)
     print(
-        "dev.py: a submission is scored at once and stands on the leaderboard, as the server is meant to do", flush=True
+        f"dev.py: http://127.0.0.1:{port}/geomforms1/submit/   (Ctrl-C ends it)",
+        flush=True,
+    )
+    print(
+        "dev.py: a submission is scored at once and stands on the leaderboard, as the server is meant to do",
+        flush=True,
     )
     if runs:
-        print(f"dev.py: the submit page runs code in Pyodide {pyodide_files.VERSION} (vendor/pyodide/)", flush=True)
+        print(
+            f"dev.py: the submit page runs code in Pyodide {pyodide_files.VERSION} (vendor/pyodide/)",
+            flush=True,
+        )
     else:
-        print("dev.py: no Pyodide in vendor/pyodide/, so the submit page has no button to run code", flush=True)
-    print(f"dev.py: to read and discard, moderate at http://127.0.0.1:{port}/geomforms1/mod/", flush=True)
-    print("dev.py: or, in a second terminal:  uv run python tools/dev.py moderate", flush=True)
+        print(
+            "dev.py: no Pyodide in vendor/pyodide/, so the submit page has no button to run code",
+            flush=True,
+        )
+    print(
+        f"dev.py: to read and discard, moderate at http://127.0.0.1:{port}/geomforms1/mod/",
+        flush=True,
+    )
+    print(
+        "dev.py: or, in a second terminal:  uv run python tools/dev.py moderate",
+        flush=True,
+    )
     try:
         server.serve_forever()
     except KeyboardInterrupt:
@@ -257,14 +337,27 @@ def moderate(prune: bool) -> int:
     # The same pages as `serve` builds: this rebuilds the tree a running `serve` hands out.
     stack = Stack(DEV, sitelib.load_site(), pyodide=pyodide_files.installed())
     arrived = subprocess.run(
-        ["git", "-C", str(stack.remote), "rev-parse", "--verify", "--quiet", f"refs/heads/{BRANCH}"],
+        [
+            "git",
+            "-C",
+            str(stack.remote),
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            f"refs/heads/{BRANCH}",
+        ],
         capture_output=True,
     )
     if arrived.returncode:
-        raise SystemExit("dev.py: no submission has arrived yet; start with `serve` and submit something")
+        raise SystemExit(
+            "dev.py: no submission has arrived yet; start with `serve` and submit something"
+        )
     for slug, (rows, dropped) in stack.moderate(prune).items():
         moderation.report(slug, rows, dropped, prune)
-    print(f"dev.py: pages rebuilt; reload http://127.0.0.1:{PORT}/geomforms1/", flush=True)
+    print(
+        f"dev.py: pages rebuilt; reload http://127.0.0.1:{PORT}/geomforms1/",
+        flush=True,
+    )
     return 0
 
 

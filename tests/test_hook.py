@@ -47,12 +47,18 @@ def test_the_workflow_is_read_at_all() -> None:
 
 
 def test_the_hook_runs_every_command_of_the_workflow_in_order() -> None:
-    hook = [line.strip() for line in HOOK.read_text(encoding="utf-8").splitlines()]
+    hook = [
+        line.strip() for line in HOOK.read_text(encoding="utf-8").splitlines()
+    ]
     hook = [line for line in hook if line and not line.startswith("#")]
     positions = []
     for command in workflow_commands():
         # The hook may add flags that only change the noise (--quiet), never drop a word.
-        matches = [n for n, line in enumerate(hook) if line == command or line.startswith(command + " ")]
+        matches = [
+            n
+            for n, line in enumerate(hook)
+            if line == command or line.startswith(command + " ")
+        ]
         assert matches, f"the hook does not run: {command}"
         positions.append(matches[0])
     assert positions == sorted(positions)

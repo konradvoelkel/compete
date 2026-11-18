@@ -64,7 +64,9 @@ def submissions(clone: Path, slug: str) -> list[mod.Entry]:
         if attempt == 0:
             time.sleep(2)
     odd = sum(1 for entry in entries if not entry.record)
-    raise NotScored(f"{odd} place(s) under {slug}/submissions/ are not submissions as the service writes them")
+    raise NotScored(
+        f"{odd} place(s) under {slug}/submissions/ are not submissions as the service writes them"
+    )
 
 
 def publish(root: Path, rel: str, content: bytes) -> bool:
@@ -93,7 +95,13 @@ def publish(root: Path, rel: str, content: bytes) -> bool:
 
 
 def score(
-    slug: str, clone: Path, labels: Path, tables: Path, www: Path, board: Path, site: sitelib.Site
+    slug: str,
+    clone: Path,
+    labels: Path,
+    tables: Path,
+    www: Path,
+    board: Path,
+    site: sitelib.Site,
 ) -> tuple[int, int]:
     """Score one competition and write its table and its board. Requires the labels as
     `<labels>/<slug>.csv`, the published pictures below *www*, and *tables* and *board* as
@@ -113,23 +121,38 @@ def score(
     # Everything that can refuse comes before the first write: the labels must belong to the
     # published pictures, and the clone must hold submissions and nothing else.
     pictures = module.COMPETITION.training
-    n_train = module.check_public_data(www / slug / pictures, truth) if pictures else 0
+    n_train = (
+        module.check_public_data(www / slug / pictures, truth)
+        if pictures
+        else 0
+    )
     rows = [
-        scoring.row(module, entry.submission, entry.files["submission.csv"], truth)
+        scoring.row(
+            module, entry.submission, entry.files["submission.csv"], truth
+        )
         for entry in submissions(clone, slug)
     ]
     table = tables / f"{slug}.json"
     changed = int(scoring.write_table(table, module, rows, mode=TABLE_MODE))
 
     # The board, from the table as the build reads it: one definition of who is shown and how.
-    results = module.rank(module.for_the_board(module.load_scores(table, len(truth))))
-    for rel, content in module.board_files(results, len(truth), site, n_train).items():
+    results = module.rank(
+        module.for_the_board(module.load_scores(table, len(truth)))
+    )
+    for rel, content in module.board_files(
+        results, len(truth), site, n_train
+    ).items():
         changed += publish(board, f"{slug}/{rel}", content)
     return len(rows), changed
 
 
 def run(
-    clone: Path, labels: Path, tables: Path, www: Path, board: Path, site: sitelib.Site | None = None
+    clone: Path,
+    labels: Path,
+    tables: Path,
+    www: Path,
+    board: Path,
+    site: sitelib.Site | None = None,
 ) -> dict[str, Outcome]:
     """Score every competition. Requires the worker's clone, the directory of the labels, the
     served site (read) and the two places to write to: *tables* and *board*. Returns per
@@ -145,7 +168,9 @@ def run(
         except SystemExit as stop:
             # The evaluator's own refusals (a table of another size, labels it cannot read): they
             # name files and numbers, never a team.
-            done[slug] = str(stop.code).splitlines()[0] if stop.code else "stopped"
+            done[slug] = (
+                str(stop.code).splitlines()[0] if stop.code else "stopped"
+            )
         except Exception as error:  # noqa: BLE001  (a traceback would quote what was submitted)
             done[slug] = type(error).__name__
     return done
@@ -154,20 +179,52 @@ def run(
 def main(argv: list[str] | None = None) -> int:
     """The command. Returns 0 if every competition was scored, otherwise 1."""
     p = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
-    p.add_argument("--clone", type=Path, required=True, help="the worker's clone of the submissions repository")
-    p.add_argument("--labels", type=Path, required=True, help="directory with <slug>.csv, the hidden labels")
-    p.add_argument("--tables", type=Path, required=True, help="where the score tables go, <slug>.json")
-    p.add_argument("--www", type=Path, required=True, help="where the site is served from; read for the pictures")
-    p.add_argument("--board", type=Path, required=True, help="where the board goes: <slug>/ with the pages")
+    p.add_argument(
+        "--clone",
+        type=Path,
+        required=True,
+        help="the worker's clone of the submissions repository",
+    )
+    p.add_argument(
+        "--labels",
+        type=Path,
+        required=True,
+        help="directory with <slug>.csv, the hidden labels",
+    )
+    p.add_argument(
+        "--tables",
+        type=Path,
+        required=True,
+        help="where the score tables go, <slug>.json",
+    )
+    p.add_argument(
+        "--www",
+        type=Path,
+        required=True,
+        help="where the site is served from; read for the pictures",
+    )
+    p.add_argument(
+        "--board",
+        type=Path,
+        required=True,
+        help="where the board goes: <slug>/ with the pages",
+    )
     args = p.parse_args(argv)
     done = run(args.clone, args.labels, args.tables, args.www, args.board)
     failed = False
     for slug, result in done.items():
         if isinstance(result, tuple):
-            print(f"service.score: {slug}: {result[0]} submission(s) scored, {result[1]} file(s) changed", flush=True)
+            print(
+                f"service.score: {slug}: {result[0]} submission(s) scored, {result[1]} file(s) changed",
+                flush=True,
+            )
         else:
             failed = True
-            print(f"service.score: {slug}: not scored ({result})", file=sys.stderr, flush=True)
+            print(
+                f"service.score: {slug}: not scored ({result})",
+                file=sys.stderr,
+                flush=True,
+            )
     return 1 if failed else 0
 
 

@@ -64,9 +64,17 @@ SHIM = "torch-shim.tar"
 SHIM_PIN = "43e80f3adc92a00e0180f9fa4299bbfdaf9786b0156945ed579157d957d0561d"
 TINYGRAD = "0.14.0"
 # What of tinygrad is left out, as futurecoder leaves it out: nothing a run in Pyodide loads.
-TINYGRAD_SKIP = ("tinygrad/runtime/autogen", "tinygrad/viz", "tinygrad/renderer/amd", "tinygrad/nn/onnx.py")
+TINYGRAD_SKIP = (
+    "tinygrad/runtime/autogen",
+    "tinygrad/viz",
+    "tinygrad/renderer/amd",
+    "tinygrad/nn/onnx.py",
+)
 # Where the three lie in a checkout of futurecoder.
-SHIM_SOURCES = {"tinygrad": ".venv/lib/python3.12/site-packages/tinygrad", "torch": "eidl/shim/torch"}
+SHIM_SOURCES = {
+    "tinygrad": ".venv/lib/python3.12/site-packages/tinygrad",
+    "torch": "eidl/shim/torch",
+}
 SHIM_PATCH = "eidl/tinygrad_pyodide_patch.py"
 # What a browser loads the first time, in decimal megabytes: the page says it before anybody
 # presses the button. problems() holds the number against the files.
@@ -85,8 +93,17 @@ def sha256(path: Path) -> str:
 def wheels(directory: Path) -> dict[str, tuple[str, str, str]]:
     """Per package of PACKAGES: (file name, sha256, version), as the lock file in *directory*
     says. Requires the lock file to be the pinned one; whoever calls this has checked that."""
-    lock = json.loads((directory / LOCK).read_text(encoding="utf-8"))["packages"]
-    return {name: (lock[name]["file_name"], lock[name]["sha256"], lock[name]["version"]) for name in PACKAGES}
+    lock = json.loads((directory / LOCK).read_text(encoding="utf-8"))[
+        "packages"
+    ]
+    return {
+        name: (
+            lock[name]["file_name"],
+            lock[name]["sha256"],
+            lock[name]["version"],
+        )
+        for name in PACKAGES
+    }
 
 
 def problems(directory: Path = VENDOR) -> list[str]:
@@ -112,21 +129,31 @@ def problems(directory: Path = VENDOR) -> list[str]:
     elif sha256(shim) != SHIM_PIN:
         found.append(f"{SHIM}: not the pinned content")
     if not found:
-        weight = round(sum((directory / name).stat().st_size for name in files(directory)) / 1e6)
+        weight = round(
+            sum((directory / name).stat().st_size for name in files(directory))
+            / 1e6
+        )
         if weight != DOWNLOAD_MB:
-            found.append(f"DOWNLOAD_MB says {DOWNLOAD_MB}, the files weigh {weight} MB")
+            found.append(
+                f"DOWNLOAD_MB says {DOWNLOAD_MB}, the files weigh {weight} MB"
+            )
     return found
 
 
 def files(directory: Path = VENDOR) -> list[str]:
     """The names of the files that make the distribution, sorted. Requires *directory* to have
     passed problems()."""
-    return sorted([*PINS, SHIM, *(name for name, _, _ in wheels(directory).values())])
+    return sorted(
+        [*PINS, SHIM, *(name for name, _, _ in wheels(directory).values())]
+    )
 
 
 def versions(directory: Path = VENDOR) -> dict[str, str]:
     """The version of every package of PACKAGES, as the lock file in *directory* says."""
-    return {package: version for package, (_, _, version) in wheels(directory).items()}
+    return {
+        package: version
+        for package, (_, _, version) in wheels(directory).items()
+    }
 
 
 def installed(directory: Path = VENDOR) -> bool:
@@ -140,7 +167,10 @@ def install(source: Path, target: Path = VENDOR) -> list[str]:
     Pyodide's and comes with pack_shim()."""
     found = [line for line in problems(source) if not line.startswith(SHIM)]
     if found:
-        raise SystemExit(f"pyodide_files.py: {source} is not Pyodide {VERSION} as pinned:\n  " + "\n  ".join(found))
+        raise SystemExit(
+            f"pyodide_files.py: {source} is not Pyodide {VERSION} as pinned:\n  "
+            + "\n  ".join(found)
+        )
     target.mkdir(parents=True, exist_ok=True)
     names = [name for name in files(source) if name != SHIM]
     for name in names:
@@ -159,14 +189,20 @@ def shim_archive(repo: Path) -> bytes:
             raise SystemExit(f"pyodide_files.py: {root} is missing")
         for path in root.rglob("*"):
             name = f"{package}/{path.relative_to(root).as_posix()}"
-            if path.is_file() and "__pycache__" not in name and not name.startswith(TINYGRAD_SKIP):
+            if (
+                path.is_file()
+                and "__pycache__" not in name
+                and not name.startswith(TINYGRAD_SKIP)
+            ):
                 members[name] = path
     patch = repo / SHIM_PATCH
     if not patch.is_file():
         raise SystemExit(f"pyodide_files.py: {patch} is missing")
     members[patch.name] = patch
     packed = io.BytesIO()
-    with tarfile.open(fileobj=packed, mode="w", format=tarfile.USTAR_FORMAT) as tar:
+    with tarfile.open(
+        fileobj=packed, mode="w", format=tarfile.USTAR_FORMAT
+    ) as tar:
         for name in sorted(members):
             content = members[name].read_bytes()
             entry = tarfile.TarInfo(name)
@@ -194,25 +230,45 @@ def pack_shim(repo: Path, target: Path = VENDOR) -> Path:
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     group = p.add_mutually_exclusive_group(required=True)
-    group.add_argument("--install", type=Path, metavar="DIR", help="copy the pinned files from DIR to vendor/pyodide/")
-    group.add_argument("--shim", type=Path, metavar="REPO", help="pack torch over tinygrad from a futurecoder checkout")
-    group.add_argument("--check", action="store_true", help="say whether vendor/pyodide/ is the pinned distribution")
+    group.add_argument(
+        "--install",
+        type=Path,
+        metavar="DIR",
+        help="copy the pinned files from DIR to vendor/pyodide/",
+    )
+    group.add_argument(
+        "--shim",
+        type=Path,
+        metavar="REPO",
+        help="pack torch over tinygrad from a futurecoder checkout",
+    )
+    group.add_argument(
+        "--check",
+        action="store_true",
+        help="say whether vendor/pyodide/ is the pinned distribution",
+    )
     args = p.parse_args(argv)
     if args.shim:
         written = pack_shim(args.shim)
-        print(f"pyodide_files.py: {written.stat().st_size / 1e6:.1f} MB -> {written.relative_to(ROOT)}")
+        print(
+            f"pyodide_files.py: {written.stat().st_size / 1e6:.1f} MB -> {written.relative_to(ROOT)}"
+        )
         return 0
     if args.install:
         names = install(args.install)
         size = sum((VENDOR / name).stat().st_size for name in names)
-        print(f"pyodide_files.py: {len(names)} files, {size / 1e6:.1f} MB -> {VENDOR.relative_to(ROOT)}")
+        print(
+            f"pyodide_files.py: {len(names)} files, {size / 1e6:.1f} MB -> {VENDOR.relative_to(ROOT)}"
+        )
         return 0
     found = problems()
     for line in found:
         print(f"pyodide_files.py: {line}", file=sys.stderr)
     if not found:
         with_what = f"{', '.join(PACKAGES)} and torch over tinygrad {TINYGRAD}"
-        print(f"pyodide_files.py: Pyodide {VERSION} with {with_what} lies in {VENDOR.relative_to(ROOT)}")
+        print(
+            f"pyodide_files.py: Pyodide {VERSION} with {with_what} lies in {VENDOR.relative_to(ROOT)}"
+        )
     return 1 if found else 0
 
 

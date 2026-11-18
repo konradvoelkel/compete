@@ -27,10 +27,19 @@ import pytest
 from conftest import IN_PYODIDE, ROOT, csv_bytes, run_model
 
 SHIM = pyodide_files.VENDOR / pyodide_files.SHIM
-pytestmark = pytest.mark.skipif(not SHIM.is_file(), reason="needs the pinned torch shim in vendor/pyodide/")
+pytestmark = pytest.mark.skipif(
+    not SHIM.is_file(), reason="needs the pinned torch shim in vendor/pyodide/"
+)
 
 # Cases in which no kernel sums floats: there the two results are the same bytes.
-EXACT = ("comparisons", "whole_numbers", "positions", "movements", "indexing", "assigning")
+EXACT = (
+    "comparisons",
+    "whole_numbers",
+    "positions",
+    "movements",
+    "indexing",
+    "assigning",
+)
 
 
 @pytest.fixture(scope="session")
@@ -51,7 +60,11 @@ def report(tmp_path_factory: pytest.TempPathFactory) -> dict[str, dict]:
         "CACHEDB": str(home / "cache.db"),
     }
     done = subprocess.run(
-        [sys.executable, str(ROOT / "tests" / "kernel_cases.py")], env=env, capture_output=True, text=True, timeout=900
+        [sys.executable, str(ROOT / "tests" / "kernel_cases.py")],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=900,
     )
     assert done.returncode == 0, done.stderr[-3000:]
     return json.loads(done.stdout.splitlines()[-1])
@@ -65,7 +78,9 @@ def test_no_case_breaks_and_no_result_is_wrong(report: dict[str, dict]) -> None:
         assert found["numpy"] > 0 and found["equal"] > 0, name
 
 
-def test_no_kernel_of_the_cases_is_left_to_the_emulator(report: dict[str, dict]) -> None:
+def test_no_kernel_of_the_cases_is_left_to_the_emulator(
+    report: dict[str, dict],
+) -> None:
     """Arithmetic, sums, matrix products, convolutions, pooling, random numbers, SGD and Adam
     through the shim: all of it is run here. A kernel that falls back is not wrong, but it is
     as slow as before, and a model that meets one in every step is back where it started."""
@@ -73,14 +88,20 @@ def test_no_kernel_of_the_cases_is_left_to_the_emulator(report: dict[str, dict])
         assert (found["emulator"], found["why"]) == (0, {}), name
 
 
-def test_without_a_sum_of_floats_the_result_is_the_emulators_bit_for_bit(report: dict[str, dict]) -> None:
+def test_without_a_sum_of_floats_the_result_is_the_emulators_bit_for_bit(
+    report: dict[str, dict],
+) -> None:
     for name in EXACT:
         assert report[name]["close"] == 0, name
     # And where sums of floats are, most buffers are still the same bytes: only the sums differ.
-    assert sum(found["equal"] for found in report.values()) > 10 * sum(found["close"] for found in report.values())
+    assert sum(found["equal"] for found in report.values()) > 10 * sum(
+        found["close"] for found in report.values()
+    )
 
 
-def test_with_little_room_the_same_kernels_run_in_slices(report: dict[str, dict]) -> None:
+def test_with_little_room_the_same_kernels_run_in_slices(
+    report: dict[str, dict],
+) -> None:
     """A hundred numbers per array: matrix products, convolutions and a training run still come
     out right, cut along the global indices and, where that does not do, loop pass by loop pass."""
     found = report["tight_memory"]
@@ -116,19 +137,31 @@ def predict(x):
 
 
 @IN_PYODIDE
-def test_a_model_learns_in_pyodide_and_no_kernel_goes_to_the_emulator(tmp_path: Path) -> None:
+def test_a_model_learns_in_pyodide_and_no_kernel_goes_to_the_emulator(
+    tmp_path: Path,
+) -> None:
     """The whole way as on the page "Develop": the harness puts npkernels in the emulator's
     place, a model trains with batches from a DataLoader, and what it predicts is right. Dark
     pictures are class 0 and bright ones class 1, which a linear layer learns in a few steps."""
     rng = np.random.default_rng(0)
     classes = np.arange(40) % 2
-    train = (rng.integers(0, 60, (40, 4, 4)) + 190 * classes[:, None, None]).astype(np.uint8)
+    train = (
+        rng.integers(0, 60, (40, 4, 4)) + 190 * classes[:, None, None]
+    ).astype(np.uint8)
     wanted = np.array([0, 1, 1, 0, 1, 0, 0, 1, 1, 0])
-    test = (rng.integers(0, 60, (10, 4, 4)) + 190 * wanted[:, None, None]).astype(np.uint8)
+    test = (
+        rng.integers(0, 60, (10, 4, 4)) + 190 * wanted[:, None, None]
+    ).astype(np.uint8)
     pictures = tmp_path / "tiny.npz"
-    np.savez_compressed(pictures, x_train=train, y_train=classes.astype(np.uint8), x_test=test)
+    np.savez_compressed(
+        pictures, x_train=train, y_train=classes.astype(np.uint8), x_test=test
+    )
     done = run_model(MODEL.encode("utf-8"), tmp_path / "work", pictures)
     assert done.returncode == 0, done.stderr
     said = done.stdout.splitlines()[-1].split()
-    assert said[0] == "kernels" and int(said[1]) > 50 and said[2:] == ["0", "[]"], done.stdout
-    assert (tmp_path / "work" / "submission.csv").read_bytes() == csv_bytes(enumerate(wanted.tolist()))
+    assert (
+        said[0] == "kernels" and int(said[1]) > 50 and said[2:] == ["0", "[]"]
+    ), done.stdout
+    assert (tmp_path / "work" / "submission.csv").read_bytes() == csv_bytes(
+        enumerate(wanted.tolist())
+    )

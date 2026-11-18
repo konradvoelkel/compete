@@ -45,7 +45,9 @@ TEAM_MAX_LEN = 40
 TEAM_EXTRA_CHARS = " -_"
 
 # File names inside code/: a positive list, flat.
-CODE_NAME_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-"
+CODE_NAME_CHARS = (
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-"
+)
 CODE_NAME_MAX_LEN = 80
 
 # Not accepted (§3): archives, and weights by their usual endings.

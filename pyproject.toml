@@ -40,7 +40,7 @@ testpaths = ["tests"]
 # difference that is still open: their line length is 80, and this repository is written at 120.
 # Changing it reformats every file, which is a commit of its own (TODO.md).
 [tool.ruff]
-line-length = 120
+line-length = 80
 target-version = "py313"
 
 [tool.ruff.lint]
@@ -52,6 +52,9 @@ ignore = ["E501"]  # the formatter keeps the line length, not the linter
 
 [tool.ruff.format]
 quote-style = "double"
+# Frozen while a data set is installed (CLAUDE.md, "Was beißt" 21): a reformatted generator
+# would no longer be the file whose hash the manifest names.
+exclude = ["geomforms1/generator.py"]
 
 # Not strict, but every function says what it takes and gives (since 2026-11-18, on the owner's
 # word): a function without annotations is one whose body mypy would not check.

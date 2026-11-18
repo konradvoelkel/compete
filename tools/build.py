@@ -64,23 +64,31 @@ LEGAL = {
     "datenschutz": ("Datenschutz", "Welche Daten diese Website verarbeitet."),
 }
 # The terms belong to submitting and exist only with the form (the same switch, SUBMIT).
-TERMS = {"nutzungsbedingungen": ("Nutzungsbedingungen", "Was für eine Abgabe gilt.")}
+TERMS = {
+    "nutzungsbedingungen": ("Nutzungsbedingungen", "Was für eine Abgabe gilt.")
+}
 
 # Scanned in the *built* pages. The legal texts are HTML fragments, so a marker survives until here.
 PLACEHOLDER = re.compile(r"__[A-Z][A-Z0-9_]*__")
 HTML_LANG = re.compile(r'<html lang="([^"]*)">')
-HEAD_LINK = re.compile(r'<link rel="(canonical|alternate)"(?: hreflang="([^"]*)")? href="([^"]*)">')
+HEAD_LINK = re.compile(
+    r'<link rel="(canonical|alternate)"(?: hreflang="([^"]*)")? href="([^"]*)">'
+)
 
 
 @functools.cache
 def load_competition(slug: str) -> ModuleType:
     """The competition's evaluate.py as a module, loaded once. Requires the directory *slug*
     with that file; raises ImportError where there is none to load."""
-    spec = importlib.util.spec_from_file_location(f"compete_{slug}", ROOT / slug / "evaluate.py")
+    spec = importlib.util.spec_from_file_location(
+        f"compete_{slug}", ROOT / slug / "evaluate.py"
+    )
     if spec is None or spec.loader is None:
         raise ImportError(f"no evaluate.py to load for {slug}")
     module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module  # dataclasses look their module up while it is being executed
+    sys.modules[spec.name] = (
+        module  # dataclasses look their module up while it is being executed
+    )
     spec.loader.exec_module(module)
     return module
 
@@ -93,14 +101,24 @@ def landing(site: Site, lang: str, competitions: list[Competition]) -> str:
         shown = lang if lang in paths else c.languages[0]
         foreign = shown != lang
         attrs = f' hreflang="{shown}" lang="{shown}"' if foreign else ""
-        note = f' <span class="only" lang="{lang}">({esc(t(lang, f"only.{shown}"))})</span>' if foreign else ""
-        actions = [f'<a href="{paths[shown]}#data"{attrs}>{esc(t(lang, "option.data"))}</a>']
+        note = (
+            f' <span class="only" lang="{lang}">({esc(t(lang, f"only.{shown}"))})</span>'
+            if foreign
+            else ""
+        )
+        actions = [
+            f'<a href="{paths[shown]}#data"{attrs}>{esc(t(lang, "option.data"))}</a>'
+        ]
         if develops(site, c):
             editor = develop_paths(c.slug, c.languages)[shown]
-            actions.append(f'<a href="{editor}"{attrs}>{esc(t(lang, "option.develop"))}</a>')
+            actions.append(
+                f'<a href="{editor}"{attrs}>{esc(t(lang, "option.develop"))}</a>'
+            )
         if site.submit:
             go = submit_paths(c.slug, c.languages)[shown]
-            actions.append(f'<a class="button" href="{go}"{attrs}>{esc(t(lang, "option.submit"))}</a>')
+            actions.append(
+                f'<a class="button" href="{go}"{attrs}>{esc(t(lang, "option.submit"))}</a>'
+            )
         cards.append(
             f'<div class="comp"><a href="{paths[shown]}"{attrs}>'
             f"<strong>{esc(c.slug)} · {esc(c.title[shown])}</strong></a>{note}"
@@ -127,7 +145,10 @@ def brand_files() -> dict[str, bytes]:
     process: drawing them takes a moment, and they cannot change in between."""
     stale = brand.problems()
     if stale:
-        raise SystemExit("build.py: the brand files are not the generator's output:\n  " + "\n  ".join(stale))
+        raise SystemExit(
+            "build.py: the brand files are not the generator's output:\n  "
+            + "\n  ".join(stale)
+        )
     return {name: (brand.OUT / name).read_bytes() for name in brand.files()}
 
 
@@ -138,17 +159,36 @@ def legal_page(site: Site, name: str) -> str:
     text = text.replace("__FASSUNG__", f"{day.day}.{day.month}.{day.year}")
     # What the privacy text says about submitting hangs on the same switch as the form itself:
     # the form and the paragraphs about what it stores go online together or not at all.
-    part = ROOT / "texte" / f"datenschutz-abgabe-{'an' if site.submit else 'aus'}.html"
-    text = text.replace("__ABGABE__", part.read_text(encoding="utf-8").rstrip("\n"))
+    part = (
+        ROOT
+        / "texte"
+        / f"datenschutz-abgabe-{'an' if site.submit else 'aus'}.html"
+    )
+    text = text.replace(
+        "__ABGABE__", part.read_text(encoding="utf-8").rstrip("\n")
+    )
     # Where submissions are scored, and with it whether anybody looks before a team name is
     # public, hangs on the switch that hands the leaderboard to the server (§24).
-    where = ROOT / "texte" / f"datenschutz-auswertung-{'server' if site.board_on_server else 'rechner'}.html"
-    text = text.replace("__AUSWERTUNG__", where.read_text(encoding="utf-8").rstrip("\n"))
+    where = (
+        ROOT
+        / "texte"
+        / f"datenschutz-auswertung-{'server' if site.board_on_server else 'rechner'}.html"
+    )
+    text = text.replace(
+        "__AUSWERTUNG__", where.read_text(encoding="utf-8").rstrip("\n")
+    )
     text = text.replace("__BEHALTEN__", str(rules.KEEP_PER_TEAM))
     text = text.replace("__KONTAKT__", esc(site.kontakt))
-    text = text.replace("__ANSCHRIFT__", "".join(f"<br>{esc(line)}" for line in site.anschrift))
+    text = text.replace(
+        "__ANSCHRIFT__", "".join(f"<br>{esc(line)}" for line in site.anschrift)
+    )
     return page(
-        site, lang=LEGAL_LANG, path=f"/{name}/", title=f"{title} · {site.host}", description=description, body=text
+        site,
+        lang=LEGAL_LANG,
+        path=f"/{name}/",
+        title=f"{title} · {site.host}",
+        description=description,
+        body=text,
     )
 
 
@@ -173,7 +213,9 @@ def assemble(
     def write(rel: str, data: str | bytes) -> None:
         target = out / rel
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(data.encode("utf-8") if isinstance(data, str) else data)
+        target.write_bytes(
+            data.encode("utf-8") if isinstance(data, str) else data
+        )
         written.append(rel)
 
     write("assets/style.css", (ROOT / "web" / "style.css").read_bytes())
@@ -194,11 +236,21 @@ def assemble(
             )
         write("assets/develop.js", (ROOT / "web" / "develop.js").read_bytes())
         write("assets/handover.js", (ROOT / "web" / "handover.js").read_bytes())
-        write(RUNNER_PATH.lstrip("/"), (ROOT / "web" / "runner.js").read_bytes())
-        write(HARNESS_PATH.lstrip("/"), (ROOT / "web" / "harness.py").read_bytes())
-        write(KERNELS_PATH.lstrip("/"), (ROOT / "web" / "npkernels.py").read_bytes())
+        write(
+            RUNNER_PATH.lstrip("/"), (ROOT / "web" / "runner.js").read_bytes()
+        )
+        write(
+            HARNESS_PATH.lstrip("/"), (ROOT / "web" / "harness.py").read_bytes()
+        )
+        write(
+            KERNELS_PATH.lstrip("/"),
+            (ROOT / "web" / "npkernels.py").read_bytes(),
+        )
         for name in pyodide_files.files(source):
-            write(f"{PYODIDE_PATH.strip('/')}/{name}", (source / name).read_bytes())
+            write(
+                f"{PYODIDE_PATH.strip('/')}/{name}",
+                (source / name).read_bytes(),
+            )
     # The mark, where sitelib.ICON_LINKS points. /favicon.ico is the one address a browser asks
     # for unprompted, so it lies at the root.
     icons = brand_files()
@@ -223,19 +275,33 @@ def assemble(
         written.extend(f.relative_to(out).as_posix() for f in files)
 
     for lang in SITE_LANGS:
-        write(f"{home_path(lang).lstrip('/')}index.html", landing(site, lang, meta))
+        write(
+            f"{home_path(lang).lstrip('/')}index.html",
+            landing(site, lang, meta),
+        )
     for name in LEGAL | (TERMS if site.submit else {}):
         write(f"{name}/index.html", legal_page(site, name))
-    write("robots.txt", "User-agent: *\nDisallow: /\n" if site.staging else "User-agent: *\nAllow: /\n")
+    write(
+        "robots.txt",
+        "User-agent: *\nDisallow: /\n"
+        if site.staging
+        else "User-agent: *\nAllow: /\n",
+    )
     return written, results
 
 
-def check_tree(tree: Path, site: Site, written: list[str], secrets: list[Path]) -> None:
+def check_tree(
+    tree: Path, site: Site, written: list[str], secrets: list[Path]
+) -> None:
     """The gates between a build and a deploy. Each one is proven by a failing case in tests/test_build.py."""
     problems: list[str] = []
-    on_disk = sorted(p.relative_to(tree).as_posix() for p in tree.rglob("*") if p.is_file())
+    on_disk = sorted(
+        p.relative_to(tree).as_posix() for p in tree.rglob("*") if p.is_file()
+    )
     if on_disk != sorted(written):
-        problems.append(f"files nobody wrote by name: {sorted(set(on_disk) ^ set(written))}")
+        problems.append(
+            f"files nobody wrote by name: {sorted(set(on_disk) ^ set(written))}"
+        )
 
     needles = [(s, s.read_bytes().strip()) for s in secrets if s.is_file()]
     for rel in on_disk:
@@ -255,16 +321,25 @@ def check_tree(tree: Path, site: Site, written: list[str], secrets: list[Path]) 
         if site.staging and not all(marked):
             problems.append(f"{rel}: preview page without noindex or banner")
         if not site.staging and any(marked):
-            problems.append(f"{rel}: public page still carries a preview marker")
+            problems.append(
+                f"{rel}: public page still carries a preview marker"
+            )
 
     problems += check_languages(tree, site, on_disk)
 
-    robots = (tree / "robots.txt").read_text(encoding="utf-8") if (tree / "robots.txt").is_file() else ""
+    robots = (
+        (tree / "robots.txt").read_text(encoding="utf-8")
+        if (tree / "robots.txt").is_file()
+        else ""
+    )
     if ("Disallow: /\n" in robots) != site.staging:
         problems.append("robots.txt does not match the preview switch")
 
     if problems:
-        raise SystemExit("build.py: the built tree failed its checks:\n  " + "\n  ".join(problems))
+        raise SystemExit(
+            "build.py: the built tree failed its checks:\n  "
+            + "\n  ".join(problems)
+        )
 
 
 def check_languages(tree: Path, site: Site, on_disk: list[str]) -> list[str]:
@@ -292,31 +367,49 @@ def check_languages(tree: Path, site: Site, on_disk: list[str]) -> list[str]:
         links = HEAD_LINK.findall(text)
         canonical = [href for kind, _, href in links if kind == "canonical"]
         if canonical != [url]:
-            problems.append(f"{rel}: canonical must be {url}, found {canonical}")
-        sets[url] = {code: href for kind, code, href in links if kind == "alternate"}
+            problems.append(
+                f"{rel}: canonical must be {url}, found {canonical}"
+            )
+        sets[url] = {
+            code: href for kind, code, href in links if kind == "alternate"
+        }
 
     for url, alternates in sets.items():
         rel = pages[url]
         if not alternates:
             continue
         if alternates.get(langs[url]) != url:
-            problems.append(f"{rel}: its hreflang set does not name the page itself as {langs[url]!r}")
+            problems.append(
+                f"{rel}: its hreflang set does not name the page itself as {langs[url]!r}"
+            )
         if "x-default" not in alternates:
             problems.append(f"{rel}: hreflang set without x-default")
         for code, href in alternates.items():
             if href not in pages:
-                problems.append(f"{rel}: hreflang {code} points to {href}, which this build did not produce")
+                problems.append(
+                    f"{rel}: hreflang {code} points to {href}, which this build did not produce"
+                )
             elif code != "x-default" and langs[href] != code:
-                problems.append(f"{rel}: hreflang {code} points to a page written in {langs[href]!r}")
+                problems.append(
+                    f"{rel}: hreflang {code} points to a page written in {langs[href]!r}"
+                )
             elif sets[href] != alternates:
-                problems.append(f"{rel}: {pages[href]} does not carry the same hreflang set")
+                problems.append(
+                    f"{rel}: {pages[href]} does not carry the same hreflang set"
+                )
     return problems
 
 
 def build(dest: Path, site: Site, **sources: Any) -> dict[str, list]:
     dest = dest.resolve()
-    if dest.exists() and any(dest.iterdir()) and not (dest / "robots.txt").is_file():
-        raise SystemExit(f"build.py: {dest} is not empty and not a previous build; refusing to replace it")
+    if (
+        dest.exists()
+        and any(dest.iterdir())
+        and not (dest / "robots.txt").is_file()
+    ):
+        raise SystemExit(
+            f"build.py: {dest} is not empty and not a previous build; refusing to replace it"
+        )
     dest.parent.mkdir(parents=True, exist_ok=True)
 
     tmp = Path(tempfile.mkdtemp(prefix=".build-", dir=dest.parent))
@@ -324,7 +417,8 @@ def build(dest: Path, site: Site, **sources: Any) -> dict[str, list]:
         tmp.chmod(0o755)
         written, results = assemble(tmp, site, **sources)
         truths = [
-            (sources.get("ground_truth") or {}).get(slug) or load_competition(slug).default_ground_truth()
+            (sources.get("ground_truth") or {}).get(slug)
+            or load_competition(slug).default_ground_truth()
             for slug in COMPETITIONS
         ]
         check_tree(tmp, site, written, truths)
@@ -341,7 +435,11 @@ def board_paths() -> list[str]:
     """Every competition's board files, by their paths in the built tree: what the scorer on
     the server writes again after every submission, and so what the web server takes from the
     scorer's tree where it lies there (DEVELOPMENT_PLAN.md §24)."""
-    return [f"{slug}/{name}" for slug in COMPETITIONS for name in load_competition(slug).board_names()]
+    return [
+        f"{slug}/{name}"
+        for slug in COMPETITIONS
+        for name in load_competition(slug).board_names()
+    ]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -364,7 +462,9 @@ def main(argv: list[str] | None = None) -> int:
     for slug in COMPETITIONS:
         load_competition(slug).report(results[slug])
     n_files = sum(1 for f in args.out.rglob("*") if f.is_file())
-    print(f"build.py: {args.out} ready, {n_files} files{' (preview, noindex)' if site.staging else ' (PUBLIC)'}")
+    print(
+        f"build.py: {args.out} ready, {n_files} files{' (preview, noindex)' if site.staging else ' (PUBLIC)'}"
+    )
     return 0
 
 

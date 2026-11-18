@@ -59,20 +59,38 @@ def good(ids: list[int]) -> bytes:
 
 
 def post(
-    app: App, team: str, files: list[tuple[str, str, bytes]], lang: str | None = None, slug: str = "geomforms1"
+    app: App,
+    team: str,
+    files: list[tuple[str, str, bytes]],
+    lang: str | None = None,
+    slug: str = "geomforms1",
 ) -> Any:
-    fields = {"team": team, "terms": rules.TERMS_VERSION} | ({"lang": lang} if lang else {})
+    fields = {"team": team, "terms": rules.TERMS_VERSION} | (
+        {"lang": lang} if lang else {}
+    )
     return app.submit(slug, *form(fields, files))
 
 
 def queued(store: Store) -> list[dict]:
-    return [json.loads((d / "meta.json").read_text(encoding="utf-8")) for d in sorted(store.queue.iterdir())]
+    return [
+        json.loads((d / "meta.json").read_text(encoding="utf-8"))
+        for d in sorted(store.queue.iterdir())
+    ]
 
 
 # ------------------------------------------------------------------------- team names
 
 
-@pytest.mark.parametrize("raw", ["Team Alpha", "  team   alpha ", "TEAM ALPHA", "Team\tAlpha", "team alpha"])
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "Team Alpha",
+        "  team   alpha ",
+        "TEAM ALPHA",
+        "Team\tAlpha",
+        "team alpha",
+    ],
+)
 def test_spellings_of_one_team_are_one_team(raw: Any) -> None:
     shown, key, problems = teams.normalise(raw)
     assert (key, problems) == ("team alpha", [])
@@ -80,9 +98,16 @@ def test_spellings_of_one_team_are_one_team(raw: Any) -> None:
 
 
 def test_composed_and_decomposed_letters_are_one_team() -> None:
-    composed, decomposed = "Café Müller", unicodedata.normalize("NFD", "Café Müller")
+    composed, decomposed = (
+        "Café Müller",
+        unicodedata.normalize("NFD", "Café Müller"),
+    )
     assert composed != decomposed
-    assert teams.normalise(composed)[:2] == teams.normalise(decomposed)[:2] == ("Café Müller", "café müller")
+    assert (
+        teams.normalise(composed)[:2]
+        == teams.normalise(decomposed)[:2]
+        == ("Café Müller", "café müller")
+    )
 
 
 @pytest.mark.parametrize(
@@ -100,7 +125,9 @@ def test_composed_and_decomposed_letters_are_one_team() -> None:
         ("team 🙂", "sub.team.chars"),
     ],
 )
-def test_a_name_that_could_be_a_path_or_markup_is_refused(raw: Any, why: Any) -> None:
+def test_a_name_that_could_be_a_path_or_markup_is_refused(
+    raw: Any, why: Any
+) -> None:
     shown, key, problems = teams.normalise(raw)
     assert (shown, key) == ("", "")
     assert [p.key for p in problems] == [why]
@@ -108,7 +135,10 @@ def test_a_name_that_could_be_a_path_or_markup_is_refused(raw: Any, why: Any) ->
 
 def test_the_longest_allowed_name_is_allowed() -> None:
     assert teams.normalise("x" * rules.TEAM_MAX_LEN)[2] == []
-    assert teams.normalise("Müller-Team_2")[:2] == ("Müller-Team_2", "müller-team_2")
+    assert teams.normalise("Müller-Team_2")[:2] == (
+        "Müller-Team_2",
+        "müller-team_2",
+    )
 
 
 # -------------------------------------------------------------------------- the form reader
@@ -118,17 +148,26 @@ def test_parts_come_back_byte_for_byte() -> None:
     binary = bytes(range(256)) + b"\r\n--not-the-boundary\r\n"
     crlf = b"index,class\r\n0,1\r\n"
     content_type, body = form(
-        {"team": "Ünïcode Team", "lang": "de"}, [("submission", "s.csv", crlf), ("code", "a.bin", binary)]
+        {"team": "Ünïcode Team", "lang": "de"},
+        [("submission", "s.csv", crlf), ("code", "a.bin", binary)],
     )
     parts = {p.name: p for p in multipart.parse(content_type, body)}
-    assert parts["team"].data.decode() == "Ünïcode Team" and parts["team"].filename is None
-    assert (parts["submission"].filename, parts["submission"].data) == ("s.csv", crlf)
+    assert (
+        parts["team"].data.decode() == "Ünïcode Team"
+        and parts["team"].filename is None
+    )
+    assert (parts["submission"].filename, parts["submission"].data) == (
+        "s.csv",
+        crlf,
+    )
     assert parts["code"].data == binary
 
 
 def test_an_empty_file_input_is_a_part_with_an_empty_name() -> None:
     parts = multipart.parse(*form({}, [("environment", "", b"")]))
-    assert [(p.name, p.filename, p.data) for p in parts] == [("environment", "", b"")]
+    assert [(p.name, p.filename, p.data) for p in parts] == [
+        ("environment", "", b"")
+    ]
 
 
 @pytest.mark.parametrize(
@@ -136,13 +175,33 @@ def test_an_empty_file_input_is_a_part_with_an_empty_name() -> None:
     [
         lambda ct, body: ("text/plain", body),
         lambda ct, body: ("multipart/form-data", body),
-        lambda ct, body: (ct, body.replace(b"--\r\n", b"")),  # no closing boundary
+        lambda ct, body: (
+            ct,
+            body.replace(b"--\r\n", b""),
+        ),  # no closing boundary
         lambda ct, body: (ct, b"preamble\r\n" + body),
         lambda ct, body: (ct, body.replace(b'name="team"', b"")),
-        lambda ct, body: (ct, body.replace(b"Content-Disposition: form-data", b"Content-Disposition: attachment")),
-        lambda ct, body: (ct, body.replace(b"\r\n\r\nx", b"\r\nContent-Transfer-Encoding: base64\r\n\r\nx")),
-        lambda ct, body: (ct, body.replace(b"Content-Disposition", b" Content-Disposition")),
-        lambda ct, body: (ct, body.replace(b"form-data; name", b"form-data; \xff name")),
+        lambda ct, body: (
+            ct,
+            body.replace(
+                b"Content-Disposition: form-data",
+                b"Content-Disposition: attachment",
+            ),
+        ),
+        lambda ct, body: (
+            ct,
+            body.replace(
+                b"\r\n\r\nx", b"\r\nContent-Transfer-Encoding: base64\r\n\r\nx"
+            ),
+        ),
+        lambda ct, body: (
+            ct,
+            body.replace(b"Content-Disposition", b" Content-Disposition"),
+        ),
+        lambda ct, body: (
+            ct,
+            body.replace(b"form-data; name", b"form-data; \xff name"),
+        ),
     ],
 )
 def test_a_body_that_is_not_a_form_is_refused(damage: Any) -> None:
@@ -153,7 +212,9 @@ def test_a_body_that_is_not_a_form_is_refused(damage: Any) -> None:
 
 
 def test_more_parts_than_any_form_has_are_refused() -> None:
-    content_type, body = form({}, [("code", f"f{n}.py", b"x") for n in range(multipart.MAX_PARTS + 1)])
+    content_type, body = form(
+        {}, [("code", f"f{n}.py", b"x") for n in range(multipart.MAX_PARTS + 1)]
+    )
     with pytest.raises(multipart.BadRequest):
         multipart.parse(content_type, body)
 
@@ -161,10 +222,16 @@ def test_more_parts_than_any_form_has_are_refused() -> None:
 # ------------------------------------------------------------------ accepting and refusing
 
 
-def test_a_file_of_model_outputs_is_a_field_the_form_does_not_have(app: App, store: Store, good: bytes) -> None:
+def test_a_file_of_model_outputs_is_a_field_the_form_does_not_have(
+    app: App, store: Store, good: bytes
+) -> None:
     """margins.csv was dropped on the owner's word of 2026-11-18. A request that still brings the
     field is one this service does not know, like any other made-up field: refused, nothing kept."""
-    response = post(app, "Team Alpha", [("submission", "s.csv", good), ("margins", "m.csv", b"index,score\n")])
+    response = post(
+        app,
+        "Team Alpha",
+        [("submission", "s.csv", good), ("margins", "m.csv", b"index,score\n")],
+    )
     assert response.status == 400
     assert queued(store) == [] and store.totals("geomforms1") == (0, 0)
 
@@ -183,9 +250,17 @@ def test_a_good_submission_is_queued_whole_and_answered_in_the_page_language(
         ],
     )
     assert response.status == 200
-    assert "Angekommen" in response.html and "Team Alpha" in response.html and 'lang="de"' in response.html
+    assert (
+        "Angekommen" in response.html
+        and "Team Alpha" in response.html
+        and 'lang="de"' in response.html
+    )
     (meta,) = queued(store)
-    assert (meta["team"], meta["key"], meta["competition"]) == ("Team Alpha", "team alpha", "geomforms1")
+    assert (meta["team"], meta["key"], meta["competition"]) == (
+        "Team Alpha",
+        "team alpha",
+        "geomforms1",
+    )
     assert meta["files"] == ["UMGEBUNG.md", "code/predict.py", "submission.csv"]
     assert meta["received"] == "2026-11-17T10:00:01+00:00"
     directory = store.queue / meta["id"]
@@ -195,26 +270,46 @@ def test_a_good_submission_is_queued_whole_and_answered_in_the_page_language(
     assert store.totals("geomforms1") == (1, meta["bytes"])
     assert list(store.incoming.iterdir()) == []
 
-    english = post(app, "team alpha", [("submission", "s.csv", good)], lang="en")
-    assert english.status == 200 and "Received" in english.html and 'lang="en"' in english.html
+    english = post(
+        app, "team alpha", [("submission", "s.csv", good)], lang="en"
+    )
+    assert (
+        english.status == 200
+        and "Received" in english.html
+        and 'lang="en"' in english.html
+    )
     # Shown is what this request wrote; the key is the same team.
     assert [m["key"] for m in queued(store)] == ["team alpha", "team alpha"]
 
 
 def test_the_answer_escapes_what_it_repeats(app: App, good: bytes) -> None:
-    response = post(app, "Team Alpha", [("submission", "s.csv", good), ("code", "<img src=x>.py", b"x")])
+    response = post(
+        app,
+        "Team Alpha",
+        [("submission", "s.csv", good), ("code", "<img src=x>.py", b"x")],
+    )
     assert response.status == 422
-    assert "<img" not in response.html and "&lt;img src=x&gt;.py" in response.html
+    assert (
+        "<img" not in response.html and "&lt;img src=x&gt;.py" in response.html
+    )
 
 
 def test_a_file_the_evaluator_would_reject_is_refused_at_the_door_with_its_reason(
     app: App, store: Store, ids: list[int]
 ) -> None:
     short = csv_bytes((i, 0) for i in ids[:-3])
-    response = post(app, "Team Beta", [("submission", "s.csv", short)], lang="en")
+    response = post(
+        app, "Team Beta", [("submission", "s.csv", short)], lang="en"
+    )
     assert response.status == 422
-    assert f"{len(ids) - 3} lines after the header instead of exactly {len(ids)}" in response.html
-    assert f"3 indices missing (the smallest: {len(ids) - 3})" in response.html and "Not accepted" in response.html
+    assert (
+        f"{len(ids) - 3} lines after the header instead of exactly {len(ids)}"
+        in response.html
+    )
+    assert (
+        f"3 indices missing (the smallest: {len(ids) - 3})" in response.html
+        and "Not accepted" in response.html
+    )
     assert queued(store) == [] and list(store.incoming.iterdir()) == []
     assert store.totals("geomforms1") == (0, 0)
 
@@ -223,21 +318,47 @@ def test_a_file_the_evaluator_would_reject_is_refused_at_the_door_with_its_reaso
     ("files", "why"),
     [
         ([], "Die Datei submission.csv fehlt."),
-        ([("submission", "s.csv", b"x" * (rules.CSV_MAX + 1))], "submission.csv ist größer als 100 kB."),
-        ([("environment", "e.md", b"x" * (rules.ENVIRONMENT_MAX + 1))], "UMGEBUNG.md ist größer als 16 kB."),
-        ([("environment", "e.md", b"\x00\x01")], "UMGEBUNG.md ist keine Textdatei."),
-        ([("code", f"f{n}.py", b"x") for n in range(rules.CODE_FILES_MAX + 1)], "Mehr als 20 Code-Dateien."),
-        ([("code", "a.py", b"x" * 200_000), ("code", "b.py", b"x" * 60_000)], "größer als 256 kB"),
+        (
+            [("submission", "s.csv", b"x" * (rules.CSV_MAX + 1))],
+            "submission.csv ist größer als 100 kB.",
+        ),
+        (
+            [("environment", "e.md", b"x" * (rules.ENVIRONMENT_MAX + 1))],
+            "UMGEBUNG.md ist größer als 16 kB.",
+        ),
+        (
+            [("environment", "e.md", b"\x00\x01")],
+            "UMGEBUNG.md ist keine Textdatei.",
+        ),
+        (
+            [
+                ("code", f"f{n}.py", b"x")
+                for n in range(rules.CODE_FILES_MAX + 1)
+            ],
+            "Mehr als 20 Code-Dateien.",
+        ),
+        (
+            [("code", "a.py", b"x" * 200_000), ("code", "b.py", b"x" * 60_000)],
+            "größer als 256 kB",
+        ),
         ([("code", "sub/a.py", b"x")], "Dateiname nicht erlaubt: sub/a.py"),
         ([("code", "..\\a.py", b"x")], "Dateiname nicht erlaubt"),
         ([("code", ".env", b"x")], "Dateiname nicht erlaubt: .env"),
         ([("code", "weights.pt", b"x")], "weights.pt: Archive und Gewichte"),
         ([("code", "code.ZIP", b"x")], "code.ZIP: Archive und Gewichte"),
-        ([("code", "model.py", b"PK\x03\x04\x00\x00")], "model.py ist keine Textdatei."),
-        ([("code", "a.py", b"x"), ("code", "A.py", b"y")], "A.py kommt zweimal vor."),
+        (
+            [("code", "model.py", b"PK\x03\x04\x00\x00")],
+            "model.py ist keine Textdatei.",
+        ),
+        (
+            [("code", "a.py", b"x"), ("code", "A.py", b"y")],
+            "A.py kommt zweimal vor.",
+        ),
     ],
 )
-def test_caps_and_what_is_not_accepted(app: App, store: Store, good: bytes, files: Any, why: Any) -> None:
+def test_caps_and_what_is_not_accepted(
+    app: App, store: Store, good: bytes, files: Any, why: Any
+) -> None:
     given = (
         files
         if any(name == "submission" for name, _, _ in files) or not files
@@ -252,11 +373,20 @@ def test_caps_and_what_is_not_accepted(app: App, store: Store, good: bytes, file
 @pytest.mark.parametrize(
     "request_of",
     [
-        lambda good: form({"team": "a", "admin": "1"}, [("submission", "s.csv", good)]),
+        lambda good: form(
+            {"team": "a", "admin": "1"}, [("submission", "s.csv", good)]
+        ),
         lambda good: form({}, [("submission", "s.csv", good)]),
-        lambda good: form({"team": "a"}, [("submission", "s.csv", good), ("submission", "t.csv", good)]),
-        lambda good: form({}, [("team", "name.txt", b"a"), ("submission", "s.csv", good)]),
-        lambda good: form({"team": "a", "code": "print(1)"}, [("submission", "s.csv", good)]),
+        lambda good: form(
+            {"team": "a"},
+            [("submission", "s.csv", good), ("submission", "t.csv", good)],
+        ),
+        lambda good: form(
+            {}, [("team", "name.txt", b"a"), ("submission", "s.csv", good)]
+        ),
+        lambda good: form(
+            {"team": "a", "code": "print(1)"}, [("submission", "s.csv", good)]
+        ),
         lambda good: ("multipart/form-data; boundary=x", b"not a form"),
     ],
 )
@@ -265,38 +395,68 @@ def test_a_request_that_is_not_the_form_counts_against_nobody(
 ) -> None:
     response = app.submit("geomforms1", *request_of(good))
     assert response is not None
-    assert response.status == 400 and "kein ausgefülltes Abgabeformular" in response.html
+    assert (
+        response.status == 400
+        and "kein ausgefülltes Abgabeformular" in response.html
+    )
     assert queued(store) == []
-    assert store.reserve("geomforms1", "a", "2026-11-17") == rules.TEAM_PER_DAY - 1
+    assert (
+        store.reserve("geomforms1", "a", "2026-11-17") == rules.TEAM_PER_DAY - 1
+    )
 
 
-def test_everything_that_is_wrong_is_said_at_once(app: App, store: Store, ids: list[int]) -> None:
+def test_everything_that_is_wrong_is_said_at_once(
+    app: App, store: Store, ids: list[int]
+) -> None:
     """A file of weights among the code must not hide what is wrong with the CSV."""
     short = csv_bytes([(ids[0], "square"), *((i, 1) for i in ids[1:-3])])
-    response = post(app, "Team Delta", [("submission", "s.csv", short), ("code", "weights.pt", b"x")], lang="en")
+    response = post(
+        app,
+        "Team Delta",
+        [("submission", "s.csv", short), ("code", "weights.pt", b"x")],
+        lang="en",
+    )
     assert response.status == 422
     wrong_class = "1 line(s) with a class that is not a whole number from 0 to 1 (first: line 2)"
-    for sentence in ("weights.pt: we do not accept", "3 indices missing", wrong_class):
+    for sentence in (
+        "weights.pt: we do not accept",
+        "3 indices missing",
+        wrong_class,
+    ):
         assert sentence in response.html
     # First what is wrong, then what it costs.
-    assert response.html.index("3 indices missing") < response.html.index("It counts towards")
+    assert response.html.index("3 indices missing") < response.html.index(
+        "It counts towards"
+    )
     assert queued(store) == [] and list(store.incoming.iterdir()) == []
 
 
-@pytest.mark.parametrize("terms", [None, "", "on", "1", "2020-01-01", rules.TERMS_VERSION + " "])
+@pytest.mark.parametrize(
+    "terms", [None, "", "on", "1", "2020-01-01", rules.TERMS_VERSION + " "]
+)
 def test_without_the_consent_to_the_terms_nothing_is_read_and_nothing_counts(
     app: App, store: Store, good: bytes, terms: Any
 ) -> None:
     """The checkbox of the form carries the wording of the terms it stands under. No consent, or
     consent to another wording: refused before the team name is even looked at."""
-    fields = {"team": "Team Alpha", "lang": "en"} | ({} if terms is None else {"terms": terms})
-    response = app.submit("geomforms1", *form(fields, [("submission", "s.csv", good)]))
+    fields = {"team": "Team Alpha", "lang": "en"} | (
+        {} if terms is None else {"terms": terms}
+    )
+    response = app.submit(
+        "geomforms1", *form(fields, [("submission", "s.csv", good)])
+    )
     assert response is not None
     assert response.status == 422
-    assert f"The terms of use in the version of {rules.TERMS_VERSION} have to be accepted" in response.html
+    assert (
+        f"The terms of use in the version of {rules.TERMS_VERSION} have to be accepted"
+        in response.html
+    )
     assert "counts towards" not in response.html
     assert queued(store) == [] and list(store.incoming.iterdir()) == []
-    assert store.reserve("geomforms1", "team alpha", "2026-11-17") == rules.TEAM_PER_DAY - 1
+    assert (
+        store.reserve("geomforms1", "team alpha", "2026-11-17")
+        == rules.TEAM_PER_DAY - 1
+    )
 
 
 def test_the_accepted_wording_goes_into_the_record(
@@ -306,12 +466,20 @@ def test_the_accepted_wording_goes_into_the_record(
     (meta,) = queued(store)
     assert meta["terms"] == rules.TERMS_VERSION
     (sid,) = worker.run(store.queue, tmp_path / "worker-clone", str(remote))
-    stored = json.loads(git(remote, "show", f"submissions:geomforms1/submissions/team alpha/{sid}/meta.json"))
+    stored = json.loads(
+        git(
+            remote,
+            "show",
+            f"submissions:geomforms1/submissions/team alpha/{sid}/meta.json",
+        )
+    )
     assert stored["terms"] == rules.TERMS_VERSION
 
 
 def test_an_unknown_competition_has_no_answer(app: App, good: bytes) -> None:
-    assert post(app, "a", [("submission", "s.csv", good)], slug="nothere") is None
+    assert (
+        post(app, "a", [("submission", "s.csv", good)], slug="nothere") is None
+    )
 
 
 # ----------------------------------------------------------------------------- the quotas
@@ -321,10 +489,18 @@ def test_ten_a_day_per_team_and_a_rejected_file_counts(
     app: App, store: Store, good: bytes, ids: list[int], clock: Any
 ) -> None:
     broken = csv_bytes([(ids[0], "square")])
-    assert post(app, "Team Alpha", [("submission", "s.csv", broken)]).status == 422
-    answers = [post(app, "Team Alpha", [("submission", "s.csv", good)]) for _ in range(rules.TEAM_PER_DAY - 1)]
+    assert (
+        post(app, "Team Alpha", [("submission", "s.csv", broken)]).status == 422
+    )
+    answers = [
+        post(app, "Team Alpha", [("submission", "s.csv", good)])
+        for _ in range(rules.TEAM_PER_DAY - 1)
+    ]
     assert [a.status for a in answers] == [200] * (rules.TEAM_PER_DAY - 1)
-    assert "noch 8 Abgabe(n)" in answers[0].html and "noch 0 Abgabe(n)" in answers[-1].html
+    assert (
+        "noch 8 Abgabe(n)" in answers[0].html
+        and "noch 0 Abgabe(n)" in answers[-1].html
+    )
 
     eleventh = post(app, "TEAM  alpha", [("submission", "s.csv", good)])
     assert eleventh.status == 429 and "heute schon 10 Abgaben" in eleventh.html
@@ -334,9 +510,13 @@ def test_ten_a_day_per_team_and_a_rejected_file_counts(
 
     # The day is Berlin's: 22:59 UTC is still the 17th there, 23:00 UTC is the 18th.
     clock.moment = dt.datetime.fromisoformat("2026-11-17T22:58:00+00:00")
-    assert post(app, "Team Alpha", [("submission", "s.csv", good)]).status == 429
+    assert (
+        post(app, "Team Alpha", [("submission", "s.csv", good)]).status == 429
+    )
     clock.moment = dt.datetime.fromisoformat("2026-11-17T23:00:00+00:00")
-    assert post(app, "Team Alpha", [("submission", "s.csv", good)]).status == 200
+    assert (
+        post(app, "Team Alpha", [("submission", "s.csv", good)]).status == 200
+    )
 
 
 def test_counters_of_past_days_are_not_kept(store: Store) -> None:
@@ -347,42 +527,73 @@ def test_counters_of_past_days_are_not_kept(store: Store) -> None:
     store.reserve("other", "a", "2026-11-17")
     store.reserve("geomforms1", "a", "2026-11-18")
     with sqlite3.connect(store.db) as conn:
-        rows = conn.execute("SELECT slug, day, team, n FROM attempts ORDER BY slug, day, team").fetchall()
-    assert rows == [("geomforms1", "2026-11-18", "a", 1), ("other", "2026-11-17", "a", 1)]
+        rows = conn.execute(
+            "SELECT slug, day, team, n FROM attempts ORDER BY slug, day, team"
+        ).fetchall()
+    assert rows == [
+        ("geomforms1", "2026-11-18", "a", 1),
+        ("other", "2026-11-17", "a", 1),
+    ]
 
 
-def test_an_invalid_team_name_counts_against_nobody(app: App, store: Store, good: bytes) -> None:
+def test_an_invalid_team_name_counts_against_nobody(
+    app: App, store: Store, good: bytes
+) -> None:
     assert post(app, "a/b", [("submission", "s.csv", good)]).status == 422
     assert post(app, "", [("submission", "s.csv", good)]).status == 422
-    assert store.reserve("geomforms1", "a/b", "2026-11-17") == rules.TEAM_PER_DAY - 1
+    assert (
+        store.reserve("geomforms1", "a/b", "2026-11-17")
+        == rules.TEAM_PER_DAY - 1
+    )
 
 
 def test_the_day_of_the_competition_is_full_and_that_is_not_the_teams_fault(
     app: App, store: Store, good: bytes, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(rules, "ALL_PER_DAY", 2)
-    assert [post(app, f"Team {n}", [("submission", "s.csv", good)]).status for n in range(2)] == [200, 200]
+    assert [
+        post(app, f"Team {n}", [("submission", "s.csv", good)]).status
+        for n in range(2)
+    ] == [200, 200]
     third = post(app, "Team 2", [("submission", "s.csv", good)], lang="en")
-    assert third.status == 429 and "already accepted 2 submissions today" in third.html
+    assert (
+        third.status == 429
+        and "already accepted 2 submissions today" in third.html
+    )
     assert "counts towards" not in third.html
     assert len(queued(store)) == 2 and list(store.incoming.iterdir()) == []
     # The attempt was given back: the team still has all ten.
-    assert store.reserve("geomforms1", "team 2", "2026-11-17") == rules.TEAM_PER_DAY - 1
+    assert (
+        store.reserve("geomforms1", "team 2", "2026-11-17")
+        == rules.TEAM_PER_DAY - 1
+    )
 
 
 @pytest.mark.parametrize("limit", ["STORED_MAX", "BYTES_MAX"])
 def test_a_full_competition_says_so_and_takes_nothing(
-    app: App, store: Store, good: bytes, monkeypatch: pytest.MonkeyPatch, limit: Any
+    app: App,
+    store: Store,
+    good: bytes,
+    monkeypatch: pytest.MonkeyPatch,
+    limit: Any,
 ) -> None:
     """§4.10: the error state. It is not about the file, it counts against no quota, and nothing
     that is stored is touched."""
     monkeypatch.setattr(rules, limit, 1)
-    assert post(app, "Team Alpha", [("submission", "s.csv", good)]).status == 200
+    assert (
+        post(app, "Team Alpha", [("submission", "s.csv", good)]).status == 200
+    )
     refused = post(app, "Team Beta", [("submission", "s.csv", good)])
     assert refused.status == 507
-    assert "Nicht genug Speicherplatz" in refused.html and "nicht an deiner Datei" in refused.html
+    assert (
+        "Nicht genug Speicherplatz" in refused.html
+        and "nicht an deiner Datei" in refused.html
+    )
     assert [m["key"] for m in queued(store)] == ["team alpha"]
-    assert store.reserve("geomforms1", "team beta", "2026-11-17") == rules.TEAM_PER_DAY - 1
+    assert (
+        store.reserve("geomforms1", "team beta", "2026-11-17")
+        == rules.TEAM_PER_DAY - 1
+    )
     # What the moderation discards makes room again.
     assert store.forget([queued(store)[0]["id"]]) == 1
     assert post(app, "Team Beta", [("submission", "s.csv", good)]).status == 200
@@ -393,11 +604,23 @@ def test_the_reserve_lets_a_submission_in_flight_finish_but_is_a_ceiling(
 ) -> None:
     monkeypatch.setattr(rules, "BYTES_MAX", 1000)
     monkeypatch.setattr(rules, "BYTES_RESERVE", 1100)
-    entry = {"slug": "c", "team": "t", "shown": "T", "received": "2026-11-17T10:00:00+00:00", "day": "2026-11-17"}
+    entry = {
+        "slug": "c",
+        "team": "t",
+        "shown": "T",
+        "received": "2026-11-17T10:00:00+00:00",
+        "day": "2026-11-17",
+    }
     assert store.accept(sid="a", size=990, **entry) is None
-    assert store.accept(sid="b", size=200, **entry) == "sub.full"  # would pass the reserve
-    assert store.accept(sid="c", size=100, **entry) is None  # below the limit when asked, within the reserve
-    assert store.accept(sid="d", size=1, **entry) == "sub.full"  # at the limit: nothing new
+    assert (
+        store.accept(sid="b", size=200, **entry) == "sub.full"
+    )  # would pass the reserve
+    assert (
+        store.accept(sid="c", size=100, **entry) is None
+    )  # below the limit when asked, within the reserve
+    assert (
+        store.accept(sid="d", size=1, **entry) == "sub.full"
+    )  # at the limit: nothing new
     assert store.totals("c") == (2, 1090)
 
 
@@ -412,7 +635,9 @@ def test_limits_hold_when_everybody_asks_at_once(
     def one(team: str) -> None:
         statuses.append(post(app, team, [("submission", "s.csv", good)]).status)
 
-    same = [threading.Thread(target=one, args=("Team Alpha",)) for _ in range(25)]
+    same = [
+        threading.Thread(target=one, args=("Team Alpha",)) for _ in range(25)
+    ]
     for thread in same:
         thread.start()
     for thread in same:
@@ -422,15 +647,22 @@ def test_limits_hold_when_everybody_asks_at_once(
 
     monkeypatch.setattr(rules, "ALL_PER_DAY", 500)
     statuses.clear()
-    more = [threading.Thread(target=one, args=("Team Beta",)) for _ in range(25)]
+    more = [
+        threading.Thread(target=one, args=("Team Beta",)) for _ in range(25)
+    ]
     for thread in more:
         thread.start()
     for thread in more:
         thread.join()
-    assert statuses.count(200) == rules.TEAM_PER_DAY and statuses.count(429) == 25 - rules.TEAM_PER_DAY
+    assert (
+        statuses.count(200) == rules.TEAM_PER_DAY
+        and statuses.count(429) == 25 - rules.TEAM_PER_DAY
+    )
 
 
-def test_the_service_never_looks_at_the_senders_address_and_writes_no_log() -> None:
+def test_the_service_never_looks_at_the_senders_address_and_writes_no_log() -> (
+    None
+):
     """The privacy text says the service does not store an IP address. It cannot store what it
     never reads: no module of it touches the client's address, and the request log is silent."""
     from conftest import ROOT
@@ -439,18 +671,33 @@ def test_the_service_never_looks_at_the_senders_address_and_writes_no_log() -> N
 
     for module in sorted((ROOT / "service").glob("*.py")):
         source = module.read_text(encoding="utf-8")
-        for word in ("client_address", "X-Forwarded-For", "X-Real-IP", "REMOTE_ADDR", "getpeername"):
+        for word in (
+            "client_address",
+            "X-Forwarded-For",
+            "X-Real-IP",
+            "REMOTE_ADDR",
+            "getpeername",
+        ):
             assert word not in source, (module.name, word)
-    handler = web.make_handler(app=cast(App, None))  # only looked at: no request reaches an app
+    handler = web.make_handler(
+        app=cast(App, None)
+    )  # only looked at: no request reaches an app
     assert handler.log_message(None, "%s", "anything") is None
-    assert "def log_message" in (ROOT / "service" / "web.py").read_text(encoding="utf-8")
+    assert "def log_message" in (ROOT / "service" / "web.py").read_text(
+        encoding="utf-8"
+    )
 
 
 # ------------------------------------------------------------------------------ the worker
 
 
 def git(repo: Any, *args: str) -> str:
-    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True).stdout.strip()
+    return subprocess.run(
+        ["git", "-C", str(repo), *args],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
 
 
 @pytest.fixture
@@ -463,28 +710,42 @@ def remote(tmp_path: Path) -> Path:
 def test_the_worker_writes_one_commit_per_submission_with_the_time_of_receipt(
     app: App, store: Store, good: bytes, tmp_path: Path, remote: Any
 ) -> None:
-    post(app, "Team Alpha", [("submission", "s.csv", good), ("code", "predict.py", b"print(1)\n")])
+    post(
+        app,
+        "Team Alpha",
+        [("submission", "s.csv", good), ("code", "predict.py", b"print(1)\n")],
+    )
     post(app, "Team Beta", [("submission", "s.csv", good)])
     first, second = queued(store)
     clone = tmp_path / "worker-clone"
 
-    assert worker.run(store.queue, clone, str(remote)) == [first["id"], second["id"]]
+    assert worker.run(store.queue, clone, str(remote)) == [
+        first["id"],
+        second["id"],
+    ]
     assert list(store.queue.iterdir()) == []
     # Dates as seconds: how git writes an ISO date differs between its versions (2.43 prints
     # +00:00 for UTC, 2.56 prints Z), and the CI runner has another git than this machine.
-    log = git(remote, "log", "--format=%s|%ct|%at|%an", "submissions").splitlines()
+    log = git(
+        remote, "log", "--format=%s|%ct|%at|%an", "submissions"
+    ).splitlines()
 
     def seconds(iso: str) -> int:
         return int(dt.datetime.fromisoformat(iso).timestamp())
 
-    assert (first["received"], second["received"]) == ("2026-11-17T10:00:01+00:00", "2026-11-17T10:00:02+00:00")
+    assert (first["received"], second["received"]) == (
+        "2026-11-17T10:00:01+00:00",
+        "2026-11-17T10:00:02+00:00",
+    )
     assert log == [
         f"geomforms1: team beta {second['id']}|{seconds(second['received'])}|{seconds(second['received'])}|compete",
         f"geomforms1: team alpha {first['id']}|{seconds(first['received'])}|{seconds(first['received'])}|compete",
         log[2],
     ]
     assert "Abgabe-Depot angelegt" in log[2]
-    tree = git(remote, "ls-tree", "-r", "--name-only", "submissions").splitlines()
+    tree = git(
+        remote, "ls-tree", "-r", "--name-only", "submissions"
+    ).splitlines()
     assert tree == [
         ".gitignore",
         f"geomforms1/submissions/team alpha/{first['id']}/code/predict.py",
@@ -509,7 +770,9 @@ def test_the_worker_writes_one_commit_per_submission_with_the_time_of_receipt(
 
     # Nothing queued: nothing happens, and nothing is committed twice.
     assert worker.run(store.queue, clone, str(remote)) == []
-    assert len(git(remote, "log", "--format=%H", "submissions").splitlines()) == 3
+    assert (
+        len(git(remote, "log", "--format=%H", "submissions").splitlines()) == 3
+    )
 
 
 def test_a_push_that_fails_loses_nothing_and_commits_nothing_twice(
@@ -525,7 +788,9 @@ def test_a_push_that_fails_loses_nothing_and_commits_nothing_twice(
 
     git(clone, "remote", "set-url", "origin", str(remote))
     assert len(worker.run(store.queue, clone, str(remote))) == 1
-    assert len(git(remote, "log", "--format=%H", "submissions").splitlines()) == 2
+    assert (
+        len(git(remote, "log", "--format=%H", "submissions").splitlines()) == 2
+    )
     assert queued(store) == []
 
 
@@ -545,7 +810,9 @@ def rewrite(item: Any, **changes: Any) -> None:
 def spoil_target_into_git(item: Any, secret: Any) -> None:
     """The case from the server side's review: the target resolves to the clone's .git."""
     rewrite(item, competition=".git/a", key="..", id="..")
-    (item / "config").write_text("[core]\n\tsshCommand = touch /tmp/evil\n", encoding="utf-8")
+    (item / "config").write_text(
+        "[core]\n\tsshCommand = touch /tmp/evil\n", encoding="utf-8"
+    )
 
 
 def spoil_link_as_file(item: Any, secret: Any) -> None:
@@ -606,12 +873,22 @@ def spoil_too_big(item: Any, secret: Any) -> None:
 
 SPOILS = {
     "target_inside_dot_git": spoil_target_into_git,
-    "key_climbs_out": lambda item, secret: rewrite(item, key="../../outside", team="../../outside"),
-    "key_with_a_slash": lambda item, secret: rewrite(item, key="a/b", team="a/b"),
-    "key_that_is_not_folded": lambda item, secret: rewrite(item, key="Team Alpha"),
+    "key_climbs_out": lambda item, secret: rewrite(
+        item, key="../../outside", team="../../outside"
+    ),
+    "key_with_a_slash": lambda item, secret: rewrite(
+        item, key="a/b", team="a/b"
+    ),
+    "key_that_is_not_folded": lambda item, secret: rewrite(
+        item, key="Team Alpha"
+    ),
     "key_of_another_team": lambda item, secret: rewrite(item, key="team beta"),
-    "slug_with_a_dot": lambda item, secret: rewrite(item, competition="geomforms1/../x"),
-    "id_of_another_directory": lambda item, secret: rewrite(item, id="20261117T100001Z-000000"),
+    "slug_with_a_dot": lambda item, secret: rewrite(
+        item, competition="geomforms1/../x"
+    ),
+    "id_of_another_directory": lambda item, secret: rewrite(
+        item, id="20261117T100001Z-000000"
+    ),
     "link_as_file": spoil_link_as_file,
     "link_in_code": spoil_link_in_code,
     "code_is_a_link": spoil_code_is_a_link,
@@ -630,14 +907,28 @@ SPOILS = {
     "too_big": spoil_too_big,
     "sizes_do_not_add_up": lambda item, secret: rewrite(item, bytes=1),
     "size_is_a_boolean": lambda item, secret: rewrite(item, bytes=True),
-    "no_time": lambda item, secret: rewrite(item, received="yesterday; rm -rf /"),
+    "no_time": lambda item, secret: rewrite(
+        item, received="yesterday; rm -rf /"
+    ),
     "no_terms": lambda item, secret: rewrite(item, terms=None),
-    "terms_that_are_no_date": lambda item, secret: rewrite(item, terms="yes; of course"),
-    "time_without_zone": lambda item, secret: rewrite(item, received="2026-11-17T10:00:01"),
-    "files_is_not_a_list": lambda item, secret: rewrite(item, files="submission.csv"),
-    "no_submission_listed": lambda item, secret: rewrite(item, files=["code/predict.py"]),
-    "meta_is_a_list": lambda item, secret: (item / "meta.json").write_text("[1, 2]", encoding="utf-8"),
-    "meta_is_not_json": lambda item, secret: (item / "meta.json").write_text("{", encoding="utf-8"),
+    "terms_that_are_no_date": lambda item, secret: rewrite(
+        item, terms="yes; of course"
+    ),
+    "time_without_zone": lambda item, secret: rewrite(
+        item, received="2026-11-17T10:00:01"
+    ),
+    "files_is_not_a_list": lambda item, secret: rewrite(
+        item, files="submission.csv"
+    ),
+    "no_submission_listed": lambda item, secret: rewrite(
+        item, files=["code/predict.py"]
+    ),
+    "meta_is_a_list": lambda item, secret: (item / "meta.json").write_text(
+        "[1, 2]", encoding="utf-8"
+    ),
+    "meta_is_not_json": lambda item, secret: (item / "meta.json").write_text(
+        "{", encoding="utf-8"
+    ),
 }
 
 
@@ -647,8 +938,15 @@ def test_the_worker_refuses_what_a_healthy_web_process_never_writes(
 ) -> None:
     secret = tmp_path / "secrets" / "deploy_key"
     secret.parent.mkdir()
-    secret.write_text("-----BEGIN OPENSSH PRIVATE KEY-----\nTOP-SECRET-0815\n", encoding="utf-8")
-    post(app, "Team Alpha", [("submission", "s.csv", good), ("code", "predict.py", b"print(1)\n")])
+    secret.write_text(
+        "-----BEGIN OPENSSH PRIVATE KEY-----\nTOP-SECRET-0815\n",
+        encoding="utf-8",
+    )
+    post(
+        app,
+        "Team Alpha",
+        [("submission", "s.csv", good), ("code", "predict.py", b"print(1)\n")],
+    )
     post(app, "Team Beta", [("submission", "s.csv", good)])
     spoiled, healthy = sorted(store.queue.iterdir())
     clone = tmp_path / "worker-clone"
@@ -661,20 +959,41 @@ def test_the_worker_refuses_what_a_healthy_web_process_never_writes(
     # The healthy one goes through; the spoiled one is set aside and writes nothing anywhere.
     assert worker.run(store.queue, clone, str(remote)) == [healthy.name]
     assert worker.refused(store.queue) == [f".refused-{spoiled.name}"]
-    assert [p.name for p in store.queue.iterdir()] == [f".refused-{spoiled.name}"]
+    assert [p.name for p in store.queue.iterdir()] == [
+        f".refused-{spoiled.name}"
+    ]
     assert (clone / ".git" / "config").read_bytes() == config_before
-    assert sorted(p.name for p in tmp_path.iterdir() if p.name != "elsewhere.json") == outside_before
-    tree = git(remote, "ls-tree", "-r", "--name-only", "submissions").splitlines()
+    assert (
+        sorted(p.name for p in tmp_path.iterdir() if p.name != "elsewhere.json")
+        == outside_before
+    )
+    tree = git(
+        remote, "ls-tree", "-r", "--name-only", "submissions"
+    ).splitlines()
     assert tree == [
         ".gitignore",
         f"geomforms1/submissions/team beta/{healthy.name}/meta.json",
         f"geomforms1/submissions/team beta/{healthy.name}/submission.csv",
     ]
     everything = subprocess.run(
-        ["git", "-C", str(remote), "grep", "-c", "TOP-SECRET-0815", "submissions"], capture_output=True, text=True
+        [
+            "git",
+            "-C",
+            str(remote),
+            "grep",
+            "-c",
+            "TOP-SECRET-0815",
+            "submissions",
+        ],
+        capture_output=True,
+        text=True,
     )
-    assert everything.returncode == 1 and everything.stdout == ""  # nowhere in the repository
-    assert not any(p.is_symlink() for p in clone.rglob("*") if ".git" not in p.parts)
+    assert (
+        everything.returncode == 1 and everything.stdout == ""
+    )  # nowhere in the repository
+    assert not any(
+        p.is_symlink() for p in clone.rglob("*") if ".git" not in p.parts
+    )
     # A later run leaves it aside and has nothing else to do.
     assert worker.run(store.queue, clone, str(remote)) == []
 
@@ -685,34 +1004,79 @@ def test_the_worker_refuses_what_a_healthy_web_process_never_writes(
 
 
 @pytest.fixture
-def raced(app: App, store: Store, good: bytes, tmp_path: Path, remote: Any) -> Any:
+def raced(
+    app: App, store: Store, good: bytes, tmp_path: Path, remote: Any
+) -> Any:
     """One queued submission with a code file, and a place outside that holds a secret under the
     very names the submission lists -- and of the very size of the code file, so that the check of
     the sizes cannot be what saves the day (a key has a handful of possible lengths)."""
-    post(app, "Team Alpha", [("submission", "s.csv", good), ("code", "predict.py", b"print(12345678)\n")])
+    post(
+        app,
+        "Team Alpha",
+        [
+            ("submission", "s.csv", good),
+            ("code", "predict.py", b"print(12345678)\n"),
+        ],
+    )
     assert len(b"print(12345678)\n") == len(b"TOP-SECRET-0815\n")
     (item,) = store.queue.iterdir()
     outside = tmp_path / "credentials"
     (outside / "code").mkdir(parents=True)
-    for name in ("submission.csv", "meta.json", "code/predict.py", "predict.py"):
+    for name in (
+        "submission.csv",
+        "meta.json",
+        "code/predict.py",
+        "predict.py",
+    ):
         (outside / name).write_text("TOP-SECRET-0815\n", encoding="utf-8")
     return item, outside
 
 
 def nothing_secret_arrived(remote: Any, outside: Any) -> None:
-    branch = subprocess.run(["git", "-C", str(remote), "rev-parse", "--verify", "--quiet", "refs/heads/submissions"])
+    branch = subprocess.run(
+        [
+            "git",
+            "-C",
+            str(remote),
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            "refs/heads/submissions",
+        ]
+    )
     if branch.returncode == 0:  # without a branch nothing arrived at all
         found = subprocess.run(
-            ["git", "-C", str(remote), "grep", "-c", "TOP-SECRET-0815", "submissions"], capture_output=True, text=True
+            [
+                "git",
+                "-C",
+                str(remote),
+                "grep",
+                "-c",
+                "TOP-SECRET-0815",
+                "submissions",
+            ],
+            capture_output=True,
+            text=True,
         )
         assert found.returncode == 1 and found.stdout == ""
     # And what lies outside was neither removed nor changed.
-    assert sorted(p.name for p in outside.iterdir()) == ["code", "meta.json", "predict.py", "submission.csv"]
-    assert (outside / "predict.py").read_text(encoding="utf-8") == "TOP-SECRET-0815\n"
+    assert sorted(p.name for p in outside.iterdir()) == [
+        "code",
+        "meta.json",
+        "predict.py",
+        "submission.csv",
+    ]
+    assert (outside / "predict.py").read_text(
+        encoding="utf-8"
+    ) == "TOP-SECRET-0815\n"
 
 
 def test_code_swapped_for_a_link_after_it_was_looked_through(
-    store: Store, tmp_path: Path, remote: Any, raced: Any, monkeypatch: pytest.MonkeyPatch
+    store: Store,
+    tmp_path: Path,
+    remote: Any,
+    raced: Any,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     item, outside = raced
     looked = worker.lying_there
@@ -727,12 +1091,20 @@ def test_code_swapped_for_a_link_after_it_was_looked_through(
     worker.run(store.queue, tmp_path / "worker-clone", str(remote))
     nothing_secret_arrived(remote, outside)
     # What was read is the file that was looked at: the directory was held open, not its name.
-    stored = git(remote, "show", f"submissions:geomforms1/submissions/team alpha/{item.name}/code/predict.py")
+    stored = git(
+        remote,
+        "show",
+        f"submissions:geomforms1/submissions/team alpha/{item.name}/code/predict.py",
+    )
     assert stored == "print(12345678)"
 
 
 def test_code_swapped_for_a_link_before_it_is_opened(
-    store: Store, tmp_path: Path, remote: Any, raced: Any, monkeypatch: pytest.MonkeyPatch
+    store: Store,
+    tmp_path: Path,
+    remote: Any,
+    raced: Any,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     item, outside = raced
     opened = worker.open_directory
@@ -750,7 +1122,11 @@ def test_code_swapped_for_a_link_before_it_is_opened(
 
 
 def test_the_submission_itself_swapped_for_a_link_after_it_was_opened(
-    store: Store, tmp_path: Path, remote: Any, raced: Any, monkeypatch: pytest.MonkeyPatch
+    store: Store,
+    tmp_path: Path,
+    remote: Any,
+    raced: Any,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     item, outside = raced
     reading = worker.read_open_item
@@ -761,16 +1137,24 @@ def test_the_submission_itself_swapped_for_a_link_after_it_was_opened(
         return reading(sid, root)
 
     monkeypatch.setattr(worker, "read_open_item", swap_first)
-    assert worker.run(store.queue, tmp_path / "worker-clone", str(remote)) == [item.name]
+    assert worker.run(store.queue, tmp_path / "worker-clone", str(remote)) == [
+        item.name
+    ]
     nothing_secret_arrived(remote, outside)
-    stored = git(remote, "show", f"submissions:geomforms1/submissions/team alpha/{item.name}/code/predict.py")
+    stored = git(
+        remote,
+        "show",
+        f"submissions:geomforms1/submissions/team alpha/{item.name}/code/predict.py",
+    )
     assert stored == "print(12345678)"
     # The link that now stands in the queue was not followed when clearing up, but set aside.
     assert worker.refused(store.queue) == [f".refused-{item.name}"]
     assert (store.queue / f".refused-{item.name}").is_symlink()
 
 
-def test_a_queue_that_is_a_link_is_not_read(store: Store, tmp_path: Path, remote: Any, raced: Any) -> None:
+def test_a_queue_that_is_a_link_is_not_read(
+    store: Store, tmp_path: Path, remote: Any, raced: Any
+) -> None:
     item, outside = raced
     fake = tmp_path / "fake-queue"
     fake.mkdir()
@@ -789,9 +1173,16 @@ def test_a_directory_that_is_no_submission_is_refused_too(
     (healthy,) = store.queue.iterdir()
     (store.queue / "not-an-id").mkdir()
     (tmp_path / "elsewhere").mkdir()
-    (store.queue / "20261117T100009Z-abcdef").symlink_to(tmp_path / "elsewhere", target_is_directory=True)
-    assert worker.run(store.queue, tmp_path / "worker-clone", str(remote)) == [healthy.name]
-    assert worker.refused(store.queue) == [".refused-20261117T100009Z-abcdef", ".refused-not-an-id"]
+    (store.queue / "20261117T100009Z-abcdef").symlink_to(
+        tmp_path / "elsewhere", target_is_directory=True
+    )
+    assert worker.run(store.queue, tmp_path / "worker-clone", str(remote)) == [
+        healthy.name
+    ]
+    assert worker.refused(store.queue) == [
+        ".refused-20261117T100009Z-abcdef",
+        ".refused-not-an-id",
+    ]
     assert list((tmp_path / "elsewhere").iterdir()) == []
 
 
@@ -803,9 +1194,18 @@ def test_a_link_checked_out_from_the_repository_does_not_lead_the_writing_away(
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
     planter = tmp_path / "planter"
-    subprocess.run(["git", "clone", "--quiet", str(remote), str(planter)], check=True, capture_output=True)
+    subprocess.run(
+        ["git", "clone", "--quiet", str(remote), str(planter)],
+        check=True,
+        capture_output=True,
+    )
     (planter / "geomforms1").symlink_to(elsewhere, target_is_directory=True)
-    identity = ["-c", "user.name=planter", "-c", "user.email=planter@example.invalid"]
+    identity = [
+        "-c",
+        "user.name=planter",
+        "-c",
+        "user.email=planter@example.invalid",
+    ]
     git(planter, "checkout", "--quiet", "-b", "submissions")
     git(planter, "add", "geomforms1")
     git(planter, *identity, "commit", "--quiet", "-m", "a link")
@@ -813,7 +1213,10 @@ def test_a_link_checked_out_from_the_repository_does_not_lead_the_writing_away(
 
     post(app, "Team Alpha", [("submission", "s.csv", good)])
     assert worker.run(store.queue, tmp_path / "worker-clone", str(remote)) == []
-    assert len(worker.refused(store.queue)) == 1 and list(elsewhere.iterdir()) == []
+    assert (
+        len(worker.refused(store.queue)) == 1
+        and list(elsewhere.iterdir()) == []
+    )
 
 
 def test_what_the_worker_stores_is_the_checked_record_not_the_file_it_was_given(
@@ -821,48 +1224,103 @@ def test_what_the_worker_stores_is_the_checked_record_not_the_file_it_was_given(
 ) -> None:
     post(app, "Team Alpha", [("submission", "s.csv", good)])
     (item,) = store.queue.iterdir()
-    rewrite(item, smuggled="TOP-SECRET-0815", received="2026-11-17T11:00:01+01:00")
-    assert worker.run(store.queue, tmp_path / "worker-clone", str(remote)) == [item.name]
-    stored = json.loads(git(remote, "show", f"submissions:geomforms1/submissions/team alpha/{item.name}/meta.json"))
-    assert sorted(stored) == ["bytes", "competition", "files", "id", "key", "received", "team", "terms"]
+    rewrite(
+        item, smuggled="TOP-SECRET-0815", received="2026-11-17T11:00:01+01:00"
+    )
+    assert worker.run(store.queue, tmp_path / "worker-clone", str(remote)) == [
+        item.name
+    ]
+    stored = json.loads(
+        git(
+            remote,
+            "show",
+            f"submissions:geomforms1/submissions/team alpha/{item.name}/meta.json",
+        )
+    )
+    assert sorted(stored) == [
+        "bytes",
+        "competition",
+        "files",
+        "id",
+        "key",
+        "received",
+        "team",
+        "terms",
+    ]
     assert stored["received"] == "2026-11-17T11:00:01+01:00"
-    assert git(remote, "log", "-1", "--format=%ct", "submissions") == "1794909601"
+    assert (
+        git(remote, "log", "-1", "--format=%ct", "submissions") == "1794909601"
+    )
 
 
 # ------------------------------------------------- nothing of a submission in the journal
 
 
 def test_a_failed_push_is_reported_without_the_teams_name(
-    app: App, store: Store, good: bytes, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    app: App,
+    store: Store,
+    good: bytes,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     post(app, "Team Geheimname", [("submission", "s.csv", good)])
     (item,) = store.queue.iterdir()
     status = worker.main(
-        ["--state", str(store.dir), "--clone", str(tmp_path / "clone"), "--remote", str(tmp_path / "nowhere.git")]
+        [
+            "--state",
+            str(store.dir),
+            "--clone",
+            str(tmp_path / "clone"),
+            "--remote",
+            str(tmp_path / "nowhere.git"),
+        ]
     )
     printed = capsys.readouterr()
     assert status == 1 and printed.out == ""
-    assert printed.err == "service.worker: git fetch failed with status 128; what is queued stays queued\n"
+    assert (
+        printed.err
+        == "service.worker: git fetch failed with status 128; what is queued stays queued\n"
+    )
     assert [p.name for p in store.queue.iterdir()] == [item.name]
 
 
 def test_the_worker_says_how_many_it_set_aside_and_fails_so_that_somebody_looks(
-    app: App, store: Store, good: bytes, tmp_path: Path, remote: Any, capsys: pytest.CaptureFixture[str]
+    app: App,
+    store: Store,
+    good: bytes,
+    tmp_path: Path,
+    remote: Any,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     post(app, "Team Alpha", [("submission", "s.csv", good)])
     post(app, "Team Geheimname", [("submission", "s.csv", good)])
     first, second = sorted(store.queue.iterdir())
     rewrite(second, key="../x")
-    arguments = ["--state", str(store.dir), "--clone", str(tmp_path / "clone"), "--remote", str(remote)]
+    arguments = [
+        "--state",
+        str(store.dir),
+        "--clone",
+        str(tmp_path / "clone"),
+        "--remote",
+        str(remote),
+    ]
     assert worker.main(arguments) == 1
     printed = capsys.readouterr()
-    assert printed.out == "service.worker: 1 submission(s) pushed, 1 set aside as refused\n"
+    assert (
+        printed.out
+        == "service.worker: 1 submission(s) pushed, 1 set aside as refused\n"
+    )
     assert "geheimname" not in (printed.out + printed.err).casefold()
-    assert worker.main(arguments) == 1  # and it keeps failing until somebody has looked
+    assert (
+        worker.main(arguments) == 1
+    )  # and it keeps failing until somebody has looked
 
 
 def test_an_error_in_the_web_process_is_named_by_its_kind_only(
-    store: Store, staging_site: Site, good: bytes, capfd: pytest.CaptureFixture[str]
+    store: Store,
+    staging_site: Site,
+    good: bytes,
+    capfd: pytest.CaptureFixture[str],
 ) -> None:
     """A parser likes to quote the value it failed on. Whatever is printed stays in the journal for
     months, so what is printed is the kind of the error and not a word of it."""
@@ -874,14 +1332,22 @@ def test_an_error_in_the_web_process_is_named_by_its_kind_only(
 
     class Broken(App):
         def submit(self, slug: Any, content_type: Any, body: Any) -> None:
-            raise ValueError("could not convert 'Team Geheimname' from the submitted file")
+            raise ValueError(
+                "could not convert 'Team Geheimname' from the submitted file"
+            )
 
     server = web.serve(Broken(store, staging_site), "127.0.0.1", 0)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
-        content_type, body = form({"team": "Team Geheimname"}, [("submission", "s.csv", good)])
-        url = f"http://127.0.0.1:{server.server_address[1]}/api/geomforms1/submit"
-        request = urllib.request.Request(url, data=body, headers={"Content-Type": content_type})
+        content_type, body = form(
+            {"team": "Team Geheimname"}, [("submission", "s.csv", good)]
+        )
+        url = (
+            f"http://127.0.0.1:{server.server_address[1]}/api/geomforms1/submit"
+        )
+        request = urllib.request.Request(
+            url, data=body, headers={"Content-Type": content_type}
+        )
         with pytest.raises(urllib.error.HTTPError) as answer:
             urllib.request.urlopen(request, timeout=10)
         assert answer.value.code == 500 and answer.value.read() == b""
@@ -889,13 +1355,20 @@ def test_an_error_in_the_web_process_is_named_by_its_kind_only(
         server.shutdown()
         server.server_close()
     printed = capfd.readouterr()
-    assert printed.err == "service.web: ValueError while answering a submission\n" and printed.out == ""
+    assert (
+        printed.err == "service.web: ValueError while answering a submission\n"
+        and printed.out == ""
+    )
 
 
-def test_the_server_reports_a_broken_handler_without_traceback_or_address(capsys: pytest.CaptureFixture[str]) -> None:
+def test_the_server_reports_a_broken_handler_without_traceback_or_address(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     from service import web
 
-    server = web.QuietServer(("127.0.0.1", 0), web.make_handler(app=cast(App, None)))  # as above
+    server = web.QuietServer(
+        ("127.0.0.1", 0), web.make_handler(app=cast(App, None))
+    )  # as above
     try:
         try:
             raise KeyError("Team Geheimname")
@@ -904,10 +1377,15 @@ def test_the_server_reports_a_broken_handler_without_traceback_or_address(capsys
     finally:
         server.server_close()
     printed = capsys.readouterr()
-    assert printed.err == "service.web: KeyError in a request\n" and printed.out == ""
+    assert (
+        printed.err == "service.web: KeyError in a request\n"
+        and printed.out == ""
+    )
 
 
-def test_the_server_answers_only_so_many_requests_at_once_and_the_next_one_waits(app: App) -> None:
+def test_the_server_answers_only_so_many_requests_at_once_and_the_next_one_waits(
+    app: App,
+) -> None:
     """Every handler is a thread, and the unit on the server has a limit on tasks that the
     process must never reach (DEVELOPMENT_PLAN.md §24.10). So a full house makes the next
     request wait; it is not turned away, and it is answered as soon as a place is free."""
@@ -926,7 +1404,9 @@ def test_the_server_answers_only_so_many_requests_at_once_and_the_next_one_waits
         # Two uploads that announce a body and do not send it: each one holds a handler.
         for _ in range(Small.at_once):
             upload = socket.create_connection(address, timeout=10)
-            upload.sendall(b"POST /api/nothing HTTP/1.1\r\nHost: x\r\nContent-Length: 5\r\n\r\n")
+            upload.sendall(
+                b"POST /api/nothing HTTP/1.1\r\nHost: x\r\nContent-Length: 5\r\n\r\n"
+            )
             held.append(upload)
         with socket.create_connection(address, timeout=10) as third:
             third.sendall(b"GET /api/health HTTP/1.1\r\nHost: x\r\n\r\n")
@@ -945,7 +1425,9 @@ def test_the_server_answers_only_so_many_requests_at_once_and_the_next_one_waits
         server.server_close()
 
 
-def test_a_thread_that_cannot_start_gives_its_place_back(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_thread_that_cannot_start_gives_its_place_back(
+    app: App, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """At the limit on tasks the library cannot start a handler. The place it had taken must
     not stay taken, or after `at_once` such moments the server would answer nobody."""
     import socket
@@ -973,7 +1455,9 @@ def test_a_thread_that_cannot_start_gives_its_place_back(app: App, monkeypatch: 
 # ------------------------------------------------------------------- what a team keeps (§4.9)
 
 
-def row(team: str, n: int, accuracy: float | None, f1: float | None = None) -> dict:
+def row(
+    team: str, n: int, accuracy: float | None, f1: float | None = None
+) -> dict:
     valid = accuracy is not None
     return {
         "team": team,
@@ -993,13 +1477,19 @@ def dropped_ids(rows: list[dict]) -> list[str]:
 
 
 def test_a_team_keeps_its_four_best_and_its_newest() -> None:
-    rows = [row("A", n, acc) for n, acc in enumerate([0.9, 0.5, 0.8, 0.7, 0.6, 0.95, 0.1])]
+    rows = [
+        row("A", n, acc)
+        for n, acc in enumerate([0.9, 0.5, 0.8, 0.7, 0.6, 0.95, 0.1])
+    ]
     # best four: 0.95 (5), 0.9 (0), 0.8 (2), 0.7 (3); newest: 6 -> five stay, 1 and 4 go.
     assert dropped_ids(rows) == ["20261111", "20261114"]
 
 
 def test_four_stay_when_the_newest_is_among_the_best() -> None:
-    rows = [row("A", n, acc) for n, acc in enumerate([0.9, 0.5, 0.8, 0.7, 0.6, 0.95])]
+    rows = [
+        row("A", n, acc)
+        for n, acc in enumerate([0.9, 0.5, 0.8, 0.7, 0.6, 0.95])
+    ]
     assert dropped_ids(rows) == ["20261111", "20261114"]
     assert len(rows) - len(dropped_ids(rows)) == rules.KEEP_BEST
 
@@ -1010,16 +1500,26 @@ def test_rejected_ones_go_first_except_the_newest() -> None:
 
 
 def test_ties_are_broken_by_f1_and_then_by_the_earlier_one() -> None:
-    rows = [row("A", 0, 0.9, 0.80), row("A", 1, 0.9, 0.85), row("A", 2, 0.9, 0.85), row("A", 3, 0.9, 0.90)]
+    rows = [
+        row("A", 0, 0.9, 0.80),
+        row("A", 1, 0.9, 0.85),
+        row("A", 2, 0.9, 0.85),
+        row("A", 3, 0.9, 0.90),
+    ]
     rows += [row("A", 4, 0.9, 0.80), row("A", 5, 0.1)]
     # rank: 3, 1, 2, 0, then 4 (same scores as 0, later) -> 4 goes; 5 is the newest and stays.
     assert dropped_ids(rows) == ["20261114"]
 
 
 def test_the_rule_is_per_team_and_a_small_team_loses_nothing() -> None:
-    rows = [row("A", n, 0.5) for n in range(7)] + [row("B", n, 0.1) for n in range(rules.KEEP_PER_TEAM)]
+    rows = [row("A", n, 0.5) for n in range(7)] + [
+        row("B", n, 0.1) for n in range(rules.KEEP_PER_TEAM)
+    ]
     assert {r["key"] for r in moderation.to_drop(rows)} == {"a"}
-    assert moderation.to_drop([row("B", n, 0.1) for n in range(rules.KEEP_BEST)]) == []
+    assert (
+        moderation.to_drop([row("B", n, 0.1) for n in range(rules.KEEP_BEST)])
+        == []
+    )
 
 
 # ------------------------------------------- two users write the ledger: the mode of its file
@@ -1029,7 +1529,9 @@ def mode_of(path: Any) -> int:
     return stat.S_IMODE(path.stat().st_mode)
 
 
-def test_the_ledger_is_writable_for_the_group_whatever_the_umask(tmp_path: Path) -> None:
+def test_the_ledger_is_writable_for_the_group_whatever_the_umask(
+    tmp_path: Path,
+) -> None:
     """The worker takes rows off the ledger and is another user of the same group. SQLite creates
     the file under the umask; under the service's 0007 that was 0640, and the worker could read
     it and not write it (found in the server repository's VM, 2026-11-18)."""
@@ -1045,13 +1547,20 @@ def test_the_ledger_is_writable_for_the_group_whatever_the_umask(tmp_path: Path)
     assert mode_of(Store(made.dir).db) == 0o660
 
 
-def test_another_process_does_not_open_a_ledger_it_cannot_write(tmp_path: Path) -> None:
+def test_another_process_does_not_open_a_ledger_it_cannot_write(
+    tmp_path: Path,
+) -> None:
     """Opening a WAL database creates files next to it. Done without the right to write the
     database, that left -wal and -shm behind as the worker's own, and the web process was locked
     out of its own database: every submission failed after that."""
     made = Store(tmp_path / "state")
     for sid in ("20261117T100000Z-aaaaaa", "20261117T100001Z-bbbbbb"):
-        row: dict[str, Any] = {"sid": sid, "slug": "geomforms1", "team": "ada", "shown": "Ada"}
+        row: dict[str, Any] = {
+            "sid": sid,
+            "slug": "geomforms1",
+            "team": "ada",
+            "shown": "Ada",
+        }
         row |= {"day": "2026-11-17", "size": 10}
         assert made.accept(received="2026-11-17T10:00:00+00:00", **row) is None
     lying = sorted(p.name for p in made.dir.iterdir())
@@ -1059,7 +1568,9 @@ def test_another_process_does_not_open_a_ledger_it_cannot_write(tmp_path: Path) 
     os.chmod(made.db, 0o440)
     with pytest.raises(ledger_store.LedgerClosed):
         ledger_store.forget(made.dir, ["20261117T100000Z-aaaaaa"])
-    assert sorted(p.name for p in made.dir.iterdir()) == lying  # nothing was created next to it
+    assert (
+        sorted(p.name for p in made.dir.iterdir()) == lying
+    )  # nothing was created next to it
     os.chmod(made.db, 0o660)
     os.chmod(made.dir, 0o550)
     try:
@@ -1071,14 +1582,25 @@ def test_another_process_does_not_open_a_ledger_it_cannot_write(tmp_path: Path) 
         ledger_store.forget(tmp_path / "nowhere", ["20261117T100000Z-aaaaaa"])
     assert made.totals("geomforms1")[0] == 2
 
-    assert ledger_store.forget(made.dir, ["20261117T100000Z-aaaaaa", "20260101T000000Z-cccccc"]) == 1
+    assert (
+        ledger_store.forget(
+            made.dir, ["20261117T100000Z-aaaaaa", "20260101T000000Z-cccccc"]
+        )
+        == 1
+    )
     assert made.totals("geomforms1")[0] == 1
     # What SQLite puts next to the database carries the database's mode, so the other user of the
     # group can write it too.
-    assert all(mode_of(p) == 0o660 for p in made.dir.iterdir() if p.name.startswith("state.sqlite"))
+    assert all(
+        mode_of(p) == 0o660
+        for p in made.dir.iterdir()
+        if p.name.startswith("state.sqlite")
+    )
 
 
-def test_a_request_to_erase_is_readable_for_the_group_whatever_the_umask(tmp_path: Path) -> None:
+def test_a_request_to_erase_is_readable_for_the_group_whatever_the_umask(
+    tmp_path: Path,
+) -> None:
     old = os.umask(0o077)
     try:
         assert erasure.ask(tmp_path, "geomforms1", "ada", None)

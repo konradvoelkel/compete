@@ -266,7 +266,9 @@ def submission_time(path: Path) -> dt.datetime:
 
 
 def default_ground_truth() -> Path:
-    return Path(os.environ.get("GROUND_TRUTH_PATH", HERE / "data" / "ground_truth.csv"))
+    return Path(
+        os.environ.get("GROUND_TRUTH_PATH", HERE / "data" / "ground_truth.csv")
+    )
 
 
 # --------------------------------------------------------------------- scoring
@@ -302,7 +304,9 @@ def load_ground_truth(path: Path, contract: Contract = CONTRACT) -> pl.Series:
     return contract.values(data)
 
 
-def check_public_sample(sample_path: Path, contract: Contract = CONTRACT) -> None:
+def check_public_sample(
+    sample_path: Path, contract: Contract = CONTRACT
+) -> None:
     """The sample submission is published as the example of the format.
 
     Two gates, both about the one file that sits next to the hidden labels:
@@ -317,7 +321,10 @@ def check_public_sample(sample_path: Path, contract: Contract = CONTRACT) -> Non
     data = sample_path.read_bytes()
     problems = contract.check(data)
     if problems:
-        sys.exit(f"[evaluate] {sample_path.name} is no valid submission: " + "; ".join(p.text("en") for p in problems))
+        sys.exit(
+            f"[evaluate] {sample_path.name} is no valid submission: "
+            + "; ".join(p.text("en") for p in problems)
+        )
     if contract.values(data).n_unique() != 1:
         sys.exit(
             f"[evaluate] {sample_path.name} must carry one constant prediction.\n"
@@ -336,20 +343,36 @@ def check_public_data(path: Path, truth: pl.Series) -> int:
       A seed is a recipe, the generated file is the truth.
     """
     if not path.is_file():
-        sys.exit(f"[evaluate] the file of pictures is missing: {path}\n  uv run python tools/make_data.py --help")
+        sys.exit(
+            f"[evaluate] the file of pictures is missing: {path}\n  uv run python tools/make_data.py --help"
+        )
     with np.load(path, allow_pickle=False) as archive:
         if tuple(sorted(archive.files)) != tuple(sorted(DATA_ARRAYS)):
-            sys.exit(f"[evaluate] {path.name}: holds {sorted(archive.files)}, published are only {list(DATA_ARRAYS)}")
-        n_train, n_labels, n_test = (archive[name].shape[0] for name in DATA_ARRAYS)
+            sys.exit(
+                f"[evaluate] {path.name}: holds {sorted(archive.files)}, published are only {list(DATA_ARRAYS)}"
+            )
+        n_train, n_labels, n_test = (
+            archive[name].shape[0] for name in DATA_ARRAYS
+        )
     if n_train != n_labels:
-        sys.exit(f"[evaluate] {path.name}: {n_train} training pictures, {n_labels} labels")
+        sys.exit(
+            f"[evaluate] {path.name}: {n_train} training pictures, {n_labels} labels"
+        )
     if n_test != len(truth):
-        sys.exit(f"[evaluate] {path.name}: {n_test} test pictures, but the ground truth has {len(truth)} labels")
+        sys.exit(
+            f"[evaluate] {path.name}: {n_test} test pictures, but the ground truth has {len(truth)} labels"
+        )
     manifest = path.with_name("manifest.json")
     if manifest.is_file():
-        named = json.loads(manifest.read_text(encoding="utf-8"))["files"].get(path.name, {}).get("sha256")
+        named = (
+            json.loads(manifest.read_text(encoding="utf-8"))["files"]
+            .get(path.name, {})
+            .get("sha256")
+        )
         if hashlib.sha256(path.read_bytes()).hexdigest() != named:
-            sys.exit(f"[evaluate] {path.name} is not the file {manifest.name} names")
+            sys.exit(
+                f"[evaluate] {path.name} is not the file {manifest.name} names"
+            )
     return n_train
 
 
@@ -364,7 +387,9 @@ def check_submission(data: bytes) -> list[Problem]:
     return CONTRACT.check(data)
 
 
-def macro_f1(truth: pl.Series, pred: pl.Series, classes: int = CONTRACT.classes) -> float:
+def macro_f1(
+    truth: pl.Series, pred: pl.Series, classes: int = CONTRACT.classes
+) -> float:
     """The mean of the classes' F1, for predictions and labels by index.
 
     A class that is never predicted and never true scores 0, as scikit-learn's
@@ -395,21 +420,32 @@ def scored(res: Result, data: bytes, truth: pl.Series) -> Result:
     return res
 
 
-def score_submission(path: Path, truth: pl.Series, participant: str = "", submitted: str = "") -> Result:
+def score_submission(
+    path: Path, truth: pl.Series, participant: str = "", submitted: str = ""
+) -> Result:
     """Score one file. *participant* and *submitted* come from the submission's own record where
     there is one (tools/moderate.py); a flat file is named by its stem and timed by its commit."""
     res = Result(
         participant=participant or path.stem,
         file=path.name,
-        submitted=submitted or submission_time(path).isoformat(timespec="seconds"),
+        submitted=submitted
+        or submission_time(path).isoformat(timespec="seconds"),
     )
     return scored(res, path.read_bytes(), truth)
 
 
-def score_bytes(data: bytes, truth: pl.Series, participant: str, submitted: str) -> Result:
+def score_bytes(
+    data: bytes, truth: pl.Series, participant: str, submitted: str
+) -> Result:
     """Score a submission's CSV as it was read: from its bytes, never from a path a second time
     (the reader of the clone has checked the bytes, not what a path leads to later)."""
-    return scored(Result(participant=participant, file="submission.csv", submitted=submitted), data, truth)
+    return scored(
+        Result(
+            participant=participant, file="submission.csv", submitted=submitted
+        ),
+        data,
+        truth,
+    )
 
 
 def rank(results: list[Result]) -> list[Result]:
@@ -424,7 +460,9 @@ def rank(results: list[Result]) -> list[Result]:
         key = tuple(round(score, 12) for score in r.scores)
         r.rank = prev_rank if key == prev else i
         prev, prev_rank = key, r.rank
-    invalid = sorted((r for r in results if not r.valid), key=lambda r: r.participant)
+    invalid = sorted(
+        (r for r in results if not r.valid), key=lambda r: r.participant
+    )
     return valid + invalid
 
 
@@ -454,7 +492,11 @@ def load_scores(path: Path, n_test: int) -> list[Result]:
         return []
     table = json.loads(path.read_text(encoding="utf-8"))
     ours = (COMPETITION.slug, n_test, CONTRACT.as_json())
-    if (table.get("competition"), table.get("n_test"), table.get("contract")) != ours:
+    if (
+        table.get("competition"),
+        table.get("n_test"),
+        table.get("contract"),
+    ) != ours:
         sys.exit(
             f"[evaluate] {path.name} was scored for {table.get('competition')!r} with {table.get('n_test')} test "
             f"cases under the contract {table.get('contract')}; this is {COMPETITION.slug!r} with {n_test} "
@@ -485,7 +527,9 @@ def fmt_time(iso: str, lang: str = "en") -> str:
     return moment.strftime(t(lang, "time"))
 
 
-def render_page(results: list[Result], n_test: int, site: Site, lang: str, n_train: int = 0) -> str:
+def render_page(
+    results: list[Result], n_test: int, site: Site, lang: str, n_train: int = 0
+) -> str:
     valid = [r for r in results if r.valid]
     invalid = [r for r in results if not r.valid]
     c = COMPETITION
@@ -505,7 +549,12 @@ def render_page(results: list[Result], n_test: int, site: Site, lang: str, n_tra
             "</tr>"
             for r in valid
         )
-        head = "<th>#</th>" + th("col.name") + th("col.accuracy", "num") + th("col.f1", "num")
+        head = (
+            "<th>#</th>"
+            + th("col.name")
+            + th("col.accuracy", "num")
+            + th("col.f1", "num")
+        )
         head += th("col.submitted", "when")
         board = f'<div class="card"><table><thead><tr>{head}</tr></thead><tbody>\n{rows}\n</tbody></table></div>'
     else:
@@ -525,7 +574,9 @@ def render_page(results: list[Result], n_test: int, site: Site, lang: str, n_tra
         )
 
     last = max((r.submitted for r in results), default=None)
-    updated = esc(t(lang, "last", time=fmt_time(last, lang)) if last else t(lang, "none"))
+    updated = esc(
+        t(lang, "last", time=fmt_time(last, lang)) if last else t(lang, "none")
+    )
 
     body = f"""<header>
 <p><a href="{home_path(lang)}">{esc(site.host)}</a> / {esc(c.slug)}</p>
@@ -547,7 +598,9 @@ def render_page(results: list[Result], n_test: int, site: Site, lang: str, n_tra
         path=paths[lang],
         alternates=paths,
         title=t(lang, "board.title", title=c.title[lang]),
-        description=t(lang, "board.description", title=c.title[lang], course=c.course),
+        description=t(
+            lang, "board.description", title=c.title[lang], course=c.course
+        ),
         body=body,
         footer=updated,
     )
@@ -561,10 +614,14 @@ def board_names() -> list[str]:
     each language and leaderboard.json."""
     slug = COMPETITION.slug
     pages = competition_paths(slug, COMPETITION.languages).values()
-    return [f"{path.removeprefix(f'/{slug}/')}index.html" for path in pages] + ["leaderboard.json"]
+    return [f"{path.removeprefix(f'/{slug}/')}index.html" for path in pages] + [
+        "leaderboard.json"
+    ]
 
 
-def board_files(results: list[Result], n_test: int, site: Site, n_train: int = 0) -> dict[str, bytes]:
+def board_files(
+    results: list[Result], n_test: int, site: Site, n_train: int = 0
+) -> dict[str, bytes]:
     """What changes when a score changes: the competition's page in each language and
     leaderboard.json, by their paths below the competition's directory.
 
@@ -576,9 +633,17 @@ def board_files(results: list[Result], n_test: int, site: Site, n_train: int = 0
     files = {}
     for lang, path in competition_paths(slug, COMPETITION.languages).items():
         rel = f"{path.removeprefix(f'/{slug}/')}index.html"
-        files[rel] = render_page(results, n_test, site, lang, n_train).encode("utf-8")
-    payload = {"competition": slug, "n_test": n_test, "results": [r.as_json() for r in results]}
-    files["leaderboard.json"] = (json.dumps(payload, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+        files[rel] = render_page(results, n_test, site, lang, n_train).encode(
+            "utf-8"
+        )
+    payload = {
+        "competition": slug,
+        "n_test": n_test,
+        "results": [r.as_json() for r in results],
+    }
+    files["leaderboard.json"] = (
+        json.dumps(payload, indent=2, ensure_ascii=False) + "\n"
+    ).encode("utf-8")
     return files
 
 
@@ -601,11 +666,15 @@ def build(
     check_public_sample(sample)
     pictures = COMPETITION.training
     if training and not pictures:
-        raise ValueError("build(): pictures were given, but the competition names no place for them")
+        raise ValueError(
+            "build(): pictures were given, but the competition names no place for them"
+        )
     training = training or (HERE / pictures if pictures else None)
     n_train = check_public_data(training, truth) if training else 0
     files = sorted((submissions or HERE / "submissions").glob("*.csv"))
-    scored = [score_submission(f, truth) for f in files] + load_scores(scores or SCORES, len(truth))
+    scored = [score_submission(f, truth) for f in files] + load_scores(
+        scores or SCORES, len(truth)
+    )
     results = rank(for_the_board(scored))
 
     written = []
@@ -619,13 +688,21 @@ def build(
     for lang, path in check_paths(slug, COMPETITION.languages).items():
         target = out_dir / path.removeprefix(f"/{slug}/") / "index.html"
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(check_page(site, competition=COMPETITION, lang=lang), encoding="utf-8")
+        target.write_text(
+            check_page(site, competition=COMPETITION, lang=lang),
+            encoding="utf-8",
+        )
         written.append(target)
 
-    for lang, path in submit_paths(slug, COMPETITION.languages).items() if site.submit else ():
+    for lang, path in (
+        submit_paths(slug, COMPETITION.languages).items() if site.submit else ()
+    ):
         target = out_dir / path.removeprefix(f"/{slug}/") / "index.html"
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(submit_page(site, competition=COMPETITION, lang=lang), encoding="utf-8")
+        target.write_text(
+            submit_page(site, competition=COMPETITION, lang=lang),
+            encoding="utf-8",
+        )
         written.append(target)
 
     examples = COMPETITION.example
@@ -634,7 +711,12 @@ def build(
             source = (HERE / examples[lang]).read_text(encoding="utf-8")
             target = out_dir / path.removeprefix(f"/{slug}/") / "index.html"
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(develop_page(site, competition=COMPETITION, lang=lang, example=source), encoding="utf-8")
+            target.write_text(
+                develop_page(
+                    site, competition=COMPETITION, lang=lang, example=source
+                ),
+                encoding="utf-8",
+            )
             written.append(target)
 
     public_sample = out_dir / "data" / "sample_submission.csv"
@@ -651,10 +733,14 @@ def build(
 
 def report(results: list[Result]) -> None:
     n_valid = sum(r.valid for r in results)
-    print(f"[evaluate] {COMPETITION.slug}: {len(results)} submission(s), {n_valid} valid")
+    print(
+        f"[evaluate] {COMPETITION.slug}: {len(results)} submission(s), {n_valid} valid"
+    )
     for r in results:
         if r.valid:
-            print(f"  #{r.rank:<3} {r.participant:<30} acc={r.accuracy:.4f} f1={r.macro_f1:.4f}")
+            print(
+                f"  #{r.rank:<3} {r.participant:<30} acc={r.accuracy:.4f} f1={r.macro_f1:.4f}"
+            )
         else:
             print(f"  ---  {r.participant:<30} REJECTED: {'; '.join(r.errors)}")
 
@@ -666,10 +752,17 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--ground-truth", type=Path, default=default_ground_truth())
     p.add_argument("--submissions", type=Path, default=HERE / "submissions")
-    p.add_argument("--out", type=Path, default=ROOT / "dist" / COMPETITION.slug, help="output directory")
+    p.add_argument(
+        "--out",
+        type=Path,
+        default=ROOT / "dist" / COMPETITION.slug,
+        help="output directory",
+    )
     args = p.parse_args(argv)
 
-    results, _ = build(args.out, load_site(), args.ground_truth, args.submissions)
+    results, _ = build(
+        args.out, load_site(), args.ground_truth, args.submissions
+    )
     report(results)
     print(f"[evaluate] -> {args.out}")
     return 0

@@ -29,14 +29,21 @@ SEED = 20261117
 def main(data: Path = DATA) -> int:
     truth = data / "ground_truth.csv"
     if truth.exists():
-        print(f"placeholder_data.py: {truth.name} is there already, nothing written", file=sys.stderr)
+        print(
+            f"placeholder_data.py: {truth.name} is there already, nothing written",
+            file=sys.stderr,
+        )
         return 1
     contract = load_competition(SLUG).CONTRACT
     rng = random.Random(SEED)
-    content = contract.write(rng.randrange(contract.classes) for _ in range(contract.rows))
+    content = contract.write(
+        rng.randrange(contract.classes) for _ in range(contract.rows)
+    )
     with truth.open("xb") as out:
         out.write(content)
-    print(f"placeholder_data.py: wrote {truth.name} with random classes for {contract.rows} test cases (seed {SEED})")
+    print(
+        f"placeholder_data.py: wrote {truth.name} with random classes for {contract.rows} test cases (seed {SEED})"
+    )
     return 0
 
 

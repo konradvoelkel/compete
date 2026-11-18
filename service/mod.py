@@ -80,7 +80,9 @@ FORM_MAX = 4_000
 READING = {**web.HEADERS, "X-Robots-Tag": "noindex, nofollow"}
 ACTING = {
     **READING,
-    "Content-Security-Policy": READING["Content-Security-Policy"].replace("form-action 'none'", "form-action 'self'"),
+    "Content-Security-Policy": READING["Content-Security-Policy"].replace(
+        "form-action 'none'", "form-action 'self'"
+    ),
 }
 
 # What changes how a line reads without being seen: control codes except tab and line ends, the
@@ -95,7 +97,10 @@ ASSETS = {
     "/assets/style.css": ("web/style.css", "text/css; charset=utf-8"),
     "/favicon.ico": ("web/brand/favicon.ico", "image/x-icon"),
     "/assets/favicon.svg": ("web/brand/favicon.svg", "image/svg+xml"),
-    "/assets/apple-touch-icon.png": ("web/brand/apple-touch-icon.png", "image/png"),
+    "/assets/apple-touch-icon.png": (
+        "web/brand/apple-touch-icon.png",
+        "image/png",
+    ),
 }
 
 SAYS = {
@@ -312,7 +317,9 @@ def read_clone(clone: Path, slug: str) -> list[Entry]:
         key=lambda e: (e.submission["received"], e.submission["id"]),
         reverse=True,
     )
-    return good + sorted((e for e in found if not e.record), key=lambda e: e.where)
+    return good + sorted(
+        (e for e in found if not e.record), key=lambda e: e.where
+    )
 
 
 def read_one(slug: str, team: str, name: str, team_fd: int) -> Entry:
@@ -320,7 +327,9 @@ def read_one(slug: str, team: str, name: str, team_fd: int) -> Entry:
     try:
         record, files = worker.read_item(name, team_fd)
         if record["key"] != team or record["competition"] != slug:
-            raise worker.Refused("the record does not describe the directory it lies in")
+            raise worker.Refused(
+                "the record does not describe the directory it lies in"
+            )
     except worker.Refused as refusal:
         return Entry(where, refused=str(refusal))
     except Exception as error:  # noqa: BLE001  (whatever a hostile meta.json can raise; its kind, not its text)
@@ -343,12 +352,18 @@ def shown(data: bytes) -> tuple[str, int, bool]:
         text, clean = data.decode("utf-8"), True
     except UnicodeDecodeError:
         text, clean = data.decode("utf-8", "replace"), False
-    text, marked = HIDDEN.subn(lambda found: f"⟦U+{ord(found.group()):04X}⟧", text)
+    text, marked = HIDDEN.subn(
+        lambda found: f"⟦U+{ord(found.group()):04X}⟧", text
+    )
     return esc(text), marked, clean
 
 
 def kb(size: object) -> str:
-    return f"{fmt_number(LANG, size / 1000, 1)} kB" if isinstance(size, int) else "–"
+    return (
+        f"{fmt_number(LANG, size / 1000, 1)} kB"
+        if isinstance(size, int)
+        else "–"
+    )
 
 
 def number(value: object) -> str:
@@ -361,7 +376,9 @@ def when(module: ModuleType, iso: str) -> str:
 
 
 def th(key: str, css: str = "") -> str:
-    return f'<th class="{css}">{say(key)}</th>' if css else f"<th>{say(key)}</th>"
+    return (
+        f'<th class="{css}">{say(key)}</th>' if css else f"<th>{say(key)}</th>"
+    )
 
 
 @dataclass(frozen=True)
@@ -386,7 +403,9 @@ class Mod:
         slugs: tuple[str, ...] = site_build.COMPETITIONS,
     ) -> None:
         if desk is not None and requests is not None:
-            raise ValueError("Mod(): a desk erases itself; requests are for the page without one")
+            raise ValueError(
+                "Mod(): a desk erases itself; requests are for the page without one"
+            )
         self.clone = clone
         # Where a request to erase is left for the worker (service/erasure.py). Without a desk
         # and without this the page only reads.
@@ -400,8 +419,13 @@ class Mod:
         self.desk = desk
         # Each competition brings its contract: the form of a file is checked against it,
         # without a label.
-        self.competitions = {slug: site_build.load_competition(slug) for slug in slugs}
-        self.scores = {slug: (scores or {}).get(slug) or module.SCORES for slug, module in self.competitions.items()}
+        self.competitions = {
+            slug: site_build.load_competition(slug) for slug in slugs
+        }
+        self.scores = {
+            slug: (scores or {}).get(slug) or module.SCORES
+            for slug, module in self.competitions.items()
+        }
         self.token = secrets.token_urlsafe(24)
         self.busy = threading.Lock()
         # What the check said, by the digest of the bytes it was said about: a submission does
@@ -421,7 +445,11 @@ class Mod:
         if self.requests is None:
             return set()
         waiting = erasure.asked(self.requests)
-        return {(record["key"], record["id"]) for record in waiting if record["competition"] == slug}
+        return {
+            (record["key"], record["id"])
+            for record in waiting
+            if record["competition"] == slug
+        }
 
     # ------------------------------------------------------------------ reading
 
@@ -439,7 +467,9 @@ class Mod:
 
     # -------------------------------------------------------------------- pages
 
-    def shell(self, slug: str, title: str, body: str, status: int = 200) -> Answer:
+    def shell(
+        self, slug: str, title: str, body: str, status: int = 200
+    ) -> Answer:
         html = sitelib.page(
             self.site,
             lang=LANG,
@@ -453,7 +483,11 @@ class Mod:
     def crumbs(self, slug: str, leaf: bool) -> str:
         home = f'<a href="{sitelib.home_path(LANG)}">{esc(self.site.host)}</a>'
         competition = f'<a href="/{slug}/">{esc(slug)}</a>'
-        here = say("crumb") if leaf else f'<a href="/{slug}/mod/">{say("crumb")}</a>'
+        here = (
+            say("crumb")
+            if leaf
+            else f'<a href="/{slug}/mod/">{say("crumb")}</a>'
+        )
         return f"<p>{home} / {competition} / {here}</p>"
 
     def token_field(self) -> str:
@@ -472,7 +506,9 @@ class Mod:
             return f"<td>{say('shape.ok')}</td>"
         return f'<td class="err">{esc(" ".join(p.text(LANG) for p in problems))}</td>'
 
-    def list_page(self, slug: str, note: tuple[bool, list[str]] | None = None) -> Answer:
+    def list_page(
+        self, slug: str, note: tuple[bool, list[str]] | None = None
+    ) -> Answer:
         module = self.competitions[slug]
         entries = read_clone(self.clone, slug)
         good = [entry for entry in entries if entry.record]
@@ -486,13 +522,22 @@ class Mod:
         for entry in good:
             record = entry.submission
             scored = table.get((record["key"], record["id"]), {})
-            code = sum(1 for name in entry.files if name.startswith(f"{shape.CODE_DIR}/"))
+            code = sum(
+                1
+                for name in entry.files
+                if name.startswith(f"{shape.CODE_DIR}/")
+            )
             # What the rule would take is said under the name: one column less, and the scores
             # stay in view without scrolling the table sideways.
             going = (
-                f'<br><span class="hint">{say("rule.drop")}</span>' if (record["key"], record["id"]) in marked else ""
+                f'<br><span class="hint">{say("rule.drop")}</span>'
+                if (record["key"], record["id"]) in marked
+                else ""
             )
-            if (record["key"], record["id"]) in asked or (record["key"], None) in asked:
+            if (record["key"], record["id"]) in asked or (
+                record["key"],
+                None,
+            ) in asked:
                 going += f'<br><span class="hint">{say("asked")}</span>'
             link = f'<a href="/{slug}/mod/?id={esc(record["id"])}">{esc(record["team"])}</a>'
             cells = [
@@ -506,7 +551,9 @@ class Mod:
                 f'<td class="num">{esc(number(scored.get("macro_f1")))}</td>',
             ]
             if self.can_erase:
-                cells.append(f'<td class="act">{self.bin_link(slug, record)}</td>')
+                cells.append(
+                    f'<td class="act">{self.bin_link(slug, record)}</td>'
+                )
             rows.append(f"<tr>{''.join(cells)}</tr>")
 
         heads = [
@@ -530,26 +577,42 @@ class Mod:
                 + "\n</tbody>\n</table>\n</div>"
             )
         else:
-            listing = f'<div class="card"><p class="empty">{say("empty")}</p></div>'
+            listing = (
+                f'<div class="card"><p class="empty">{say("empty")}</p></div>'
+            )
 
-        scored_here = sum(1 for entry in good if (entry.submission["key"], entry.submission["id"]) in table)
-        count = say("count", n=len(good), teams=len({entry.submission["key"] for entry in good}), scored=scored_here)
+        scored_here = sum(
+            1
+            for entry in good
+            if (entry.submission["key"], entry.submission["id"]) in table
+        )
+        count = say(
+            "count",
+            n=len(good),
+            teams=len({entry.submission["key"] for entry in good}),
+            scored=scored_here,
+        )
         body = [
             f"<header>\n{self.crumbs(slug, leaf=True)}\n"
             f"<h1>{sitelib.mark()}{say('title', slug=slug)}</h1>\n<p>{count}</p>\n</header>"
         ]
         if note:
             body.append(self.note(*note))
-        body.append(self.controls(slug, dropped) if self.desk else self.reading_note())
+        body.append(
+            self.controls(slug, dropped) if self.desk else self.reading_note()
+        )
         body.append(listing)
         if odd:
             items = "\n".join(
-                f"<li><code>{esc(entry.where)}</code>: <code>{esc(entry.refused)}</code></li>" for entry in odd
+                f"<li><code>{esc(entry.where)}</code>: <code>{esc(entry.refused)}</code></li>"
+                for entry in odd
             )
             body.append(
                 f'<h2>{say("odd.heading")}</h2>\n<p>{say("odd.intro")}</p>\n<ul class="msgs errors">\n{items}\n</ul>'
             )
-        return self.shell(slug, SAYS["title"].format(slug=slug), "\n\n".join(body))
+        return self.shell(
+            slug, SAYS["title"].format(slug=slug), "\n\n".join(body)
+        )
 
     def what_next(self) -> str:
         """After the table was written: what it takes until the leaderboard shows it."""
@@ -567,12 +630,18 @@ class Mod:
     def reading_note(self) -> str:
         command = f"<code>{say('reading.command')}</code>"
         reading = say("reading.erasing" if self.can_erase else "reading")
-        scored = f'\n<p class="note">{say("reading.scored")}</p>' if self.scored_here else ""
+        scored = (
+            f'\n<p class="note">{say("reading.scored")}</p>'
+            if self.scored_here
+            else ""
+        )
         return f'<p class="note">{reading} {command}</p>{scored}\n<p class="note">{say("reading.stale")}</p>'
 
     def controls(self, slug: str, dropped: list[dict]) -> str:
         after = (
-            f'<p><a href="/{slug}/mod/?step=discard">{say("link.discard", n=len(dropped))}</a></p>' if dropped else ""
+            f'<p><a href="/{slug}/mod/?step=discard">{say("link.discard", n=len(dropped))}</a></p>'
+            if dropped
+            else ""
         )
         return (
             f'<form class="submit" method="post" action="/{slug}/mod/">\n{self.token_field()}\n'
@@ -583,7 +652,11 @@ class Mod:
 
     def one_page(self, slug: str, sid: str) -> Answer:
         module = self.competitions[slug]
-        entries = [e for e in read_clone(self.clone, slug) if e.record and e.record["id"] == sid]
+        entries = [
+            e
+            for e in read_clone(self.clone, slug)
+            if e.record and e.record["id"] == sid
+        ]
         if not entries:
             body = (
                 f"<header>\n{self.crumbs(slug, leaf=False)}\n<h1>{say('one.missing.title')}</h1>\n</header>\n"
@@ -606,7 +679,12 @@ class Mod:
                 ("dt.received", esc(when(module, record["received"]))),
                 ("dt.size", esc(kb(record["bytes"]))),
                 ("dt.terms", esc(record["terms"])),
-                ("dt.shape", say("shape.ok") if not problems else esc(" ".join(p.text(LANG) for p in problems))),
+                (
+                    "dt.shape",
+                    say("shape.ok")
+                    if not problems
+                    else esc(" ".join(p.text(LANG) for p in problems)),
+                ),
                 (
                     "dt.scores",
                     f"{esc(number(scored.get('accuracy')))} / {esc(number(scored.get('macro_f1')))}"
@@ -615,11 +693,19 @@ class Mod:
                 ),
             ]
             if scored.get("commit"):
-                facts.append(("dt.commit", f"<code>{esc(scored['commit'])}</code>"))
+                facts.append(
+                    ("dt.commit", f"<code>{esc(scored['commit'])}</code>")
+                )
             if (record["key"], record["id"]) in marked:
                 facts.append(("dt.rule", say("rule.drop")))
-            listed = "\n".join(f'<tr><th>{say(key)}</th><td class="name">{value}</td></tr>' for key, value in facts)
-            files = "\n".join(self.file_block(name, entry.files[name]) for name in self.reading_order(entry.files))
+            listed = "\n".join(
+                f'<tr><th>{say(key)}</th><td class="name">{value}</td></tr>'
+                for key, value in facts
+            )
+            files = "\n".join(
+                self.file_block(name, entry.files[name])
+                for name in self.reading_order(entry.files)
+            )
             parts.append(
                 f"<h1>{esc(record['team'])}</h1>\n"
                 f'<div class="card">\n<table>\n<tbody>\n{listed}\n</tbody>\n</table>\n</div>\n'
@@ -627,21 +713,34 @@ class Mod:
                 f'<div class="files">\n{files}\n</div>'
             )
         if self.can_erase:
-            parts.extend(f"<p>{self.bin_link(slug, entry.submission, words=True)}</p>" for entry in entries)
+            parts.extend(
+                f"<p>{self.bin_link(slug, entry.submission, words=True)}</p>"
+                for entry in entries
+            )
         parts.append(f'<p><a href="/{slug}/mod/">{say("back")}</a></p>')
         first = entries[0].submission
-        return self.shell(slug, SAYS["one.title"].format(team=first["team"], sid=sid), "\n\n".join(parts))
+        return self.shell(
+            slug,
+            SAYS["one.title"].format(team=first["team"], sid=sid),
+            "\n\n".join(parts),
+        )
 
     @staticmethod
     def reading_order(files: dict[str, bytes]) -> list[str]:
         """What one comes to read first: the code, then the note on the environment, then the table."""
-        code = sorted(name for name in files if name.startswith(f"{shape.CODE_DIR}/"))
-        rest = [name for name in ("UMGEBUNG.md", "submission.csv") if name in files]
+        code = sorted(
+            name for name in files if name.startswith(f"{shape.CODE_DIR}/")
+        )
+        rest = [
+            name for name in ("UMGEBUNG.md", "submission.csv") if name in files
+        ]
         return code + rest
 
     def file_block(self, name: str, data: bytes) -> str:
         text, marked, clean = shown(data)
-        lines = data.count(b"\n") + (1 if data and not data.endswith(b"\n") else 0)
+        lines = data.count(b"\n") + (
+            1 if data and not data.endswith(b"\n") else 0
+        )
         notes = []
         if marked:
             notes.append(say("file.hidden", n=marked))
@@ -665,8 +764,12 @@ class Mod:
         """What will go, what that means, what it does not reach, and a box to tick. *whole*:
         everything of the team this submission belongs to."""
         module = self.competitions[slug]
-        everything = [entry for entry in read_clone(self.clone, slug) if entry.record]
-        entries = [entry for entry in everything if entry.submission["id"] == sid]
+        everything = [
+            entry for entry in read_clone(self.clone, slug) if entry.record
+        ]
+        entries = [
+            entry for entry in everything if entry.submission["id"] == sid
+        ]
         back = f'<p><a href="/{slug}/mod/">{say("back")}</a></p>'
         if not entries:
             body = (
@@ -679,18 +782,32 @@ class Mod:
         parts = [f"<header>\n{self.crumbs(slug, leaf=False)}\n</header>"]
         for number_, entry in enumerate(entries):
             record = entry.submission
-            team = [other.submission for other in everything if other.submission["key"] == record["key"]]
+            team = [
+                other.submission
+                for other in everything
+                if other.submission["key"] == record["key"]
+            ]
             past = self.desk.past(slug, record["key"]) if acting else None
-            facts = [("dt.team", esc(record["team"])), ("dt.key", f"<code>{esc(record['key'])}</code>")]
+            facts = [
+                ("dt.team", esc(record["team"])),
+                ("dt.key", f"<code>{esc(record['key'])}</code>"),
+            ]
             if whole:
                 listed = "\n".join(
                     f'<li><a href="/{slug}/mod/?id={esc(one["id"])}"><code>{esc(one["id"])}</code></a>, '
                     f"{esc(when(module, one['received']))}</li>"
-                    for one in sorted(team, key=lambda one: (one["received"], one["id"]))
+                    for one in sorted(
+                        team, key=lambda one: (one["received"], one["id"])
+                    )
                 )
-                more = say("erase.team.past", past=past) if past else ("" if acting else say("erase.team.past.unknown"))
-                what_goes = f"<p>{say('erase.team.listed', n=len(team))}</p>\n<ul>\n{listed}\n</ul>\n" + (
-                    f"<p>{more}</p>\n" if more else ""
+                more = (
+                    say("erase.team.past", past=past)
+                    if past
+                    else ("" if acting else say("erase.team.past.unknown"))
+                )
+                what_goes = (
+                    f"<p>{say('erase.team.listed', n=len(team))}</p>\n<ul>\n{listed}\n</ul>\n"
+                    + (f"<p>{more}</p>\n" if more else "")
                 )
                 mark = self.team_print(slug, record["key"], team)
             else:
@@ -700,10 +817,15 @@ class Mod:
                 ]
                 names = [*self.reading_order(entry.files), shape.META]
                 weight = sum(len(data) for data in entry.files.values())
-                files = "\n".join(f"<li><code>{esc(name)}</code></li>" for name in names)
+                files = "\n".join(
+                    f"<li><code>{esc(name)}</code></li>" for name in names
+                )
                 what_goes = f"<p>{say('erase.files', n=len(names), size=kb(weight))}</p>\n<ul>\n{files}\n</ul>\n"
                 mark = erasure.fingerprint([record])
-            table = "\n".join(f'<tr><th>{say(key)}</th><td class="name">{value}</td></tr>' for key, value in facts)
+            table = "\n".join(
+                f'<tr><th>{say(key)}</th><td class="name">{value}</td></tr>'
+                for key, value in facts
+            )
             others = ""
             if not whole and (len(team) > 1 or past or not acting):
                 counted = (
@@ -715,10 +837,17 @@ class Mod:
                 others = f"<p>{counted} {link}</p>\n"
             beyond = "\n".join(
                 f"<li>{say(f'erase.beyond.{what}')}</li>"
-                for what in ("server" if acting else "home", "host", "board", "copies")
+                for what in (
+                    "server" if acting else "home",
+                    "host",
+                    "board",
+                    "copies",
+                )
             )
             box = f"confirm-{number_}"
-            all_field = '<input type="hidden" name="all" value="1">\n' if whole else ""
+            all_field = (
+                '<input type="hidden" name="all" value="1">\n' if whole else ""
+            )
             parts.append(
                 f"<h1>{say(f'{kind}.title', team=record['team'])}</h1>\n<p>{say(f'{kind}.intro')}</p>\n"
                 f'<div class="card">\n<table>\n<tbody>\n{table}\n</tbody>\n</table>\n</div>\n'
@@ -744,7 +873,9 @@ class Mod:
         back = f'<p><a href="/{slug}/mod/">{say("back")}</a></p>'
         if not dropped:
             body = f"{head}\n<p>{say('nothing.to.drop', best=rules.KEEP_BEST)}</p>\n{back}"
-            return self.shell(slug, SAYS["discard.title"].format(slug=slug), body)
+            return self.shell(
+                slug, SAYS["discard.title"].format(slug=slug), body
+            )
         rows = "\n".join(
             "<tr>"
             f'<td class="name"><a href="/{slug}/mod/?id={esc(row["id"])}">{esc(row["team"])}</a></td>'
@@ -754,7 +885,12 @@ class Mod:
             "</tr>"
             for row in dropped
         )
-        head_row = th("th.team") + th("th.received") + th("th.accuracy", "num") + th("th.f1", "num")
+        head_row = (
+            th("th.team")
+            + th("th.received")
+            + th("th.accuracy", "num")
+            + th("th.f1", "num")
+        )
         body = (
             f"{head}\n<p>{say('discard.intro', n=len(dropped), best=rules.KEEP_BEST)}</p>\n"
             f'<div class="card">\n<table>\n<thead><tr>{head_row}</tr></thead>\n'
@@ -777,13 +913,25 @@ class Mod:
             return None
         if not query:
             return self.list_page(slug)
-        if set(query) == {"id"} and len(query["id"]) == 1 and shape.SID.fullmatch(query["id"][0]):
+        if (
+            set(query) == {"id"}
+            and len(query["id"]) == 1
+            and shape.SID.fullmatch(query["id"][0])
+        ):
             return self.one_page(slug, query["id"][0])
         if self.desk and query == {"step": ["discard"]}:
             return self.discard_page(slug)
-        if self.can_erase and query.get("step") == ["erase"] and set(query) in ({"step", "id"}, {"step", "id", "all"}):
+        if (
+            self.can_erase
+            and query.get("step") == ["erase"]
+            and set(query) in ({"step", "id"}, {"step", "id", "all"})
+        ):
             whole = "all" in query
-            if len(query["id"]) == 1 and shape.SID.fullmatch(query["id"][0]) and (not whole or query["all"] == ["1"]):
+            if (
+                len(query["id"]) == 1
+                and shape.SID.fullmatch(query["id"][0])
+                and (not whole or query["all"] == ["1"])
+            ):
                 return self.erase_page(slug, query["id"][0], whole)
         return None
 
@@ -793,8 +941,14 @@ class Mod:
         token)."""
         if not self.can_erase or slug not in self.competitions:
             return None
-        one = {name: values[0] for name, values in fields.items() if len(values) == 1}
-        if len(one) != len(fields) or not hmac.compare_digest(one.get("token", "").encode(), self.token.encode()):
+        one = {
+            name: values[0]
+            for name, values in fields.items()
+            if len(values) == 1
+        }
+        if len(one) != len(fields) or not hmac.compare_digest(
+            one.get("token", "").encode(), self.token.encode()
+        ):
             return Answer(403, "")
         action = one.get("action")
         fields_of = {
@@ -802,7 +956,11 @@ class Mod:
             "discard": {"token", "action", "set", "confirm"},
             "erase": {"token", "action", "set", "confirm", "id", "key", "all"},
         }
-        if action not in fields_of or set(one) - fields_of[action] or one.get("all", "1") != "1":
+        if (
+            action not in fields_of
+            or set(one) - fields_of[action]
+            or one.get("all", "1") != "1"
+        ):
             return None
         # Scoring and discarding need the labels: only with a desk.
         if action != "erase" and self.desk is None:
@@ -811,70 +969,166 @@ class Mod:
             return self.list_page(slug, (False, [say("done.unconfirmed")]))
         if action == "erase":
             if one.get("confirm") != "1":
-                return self.list_page(slug, (False, [say("done.erase.unconfirmed")]))
+                return self.list_page(
+                    slug, (False, [say("done.erase.unconfirmed")])
+                )
             # The key becomes a path. It is taken from what the reader found in the clone, never
             # from the form: the form only says which of them is meant.
-            records = [entry.submission for entry in read_clone(self.clone, slug) if entry.record]
-            meant = [r for r in records if (r["key"], r["id"]) == (one.get("key"), one.get("id"))]
+            records = [
+                entry.submission
+                for entry in read_clone(self.clone, slug)
+                if entry.record
+            ]
+            meant = [
+                r
+                for r in records
+                if (r["key"], r["id"]) == (one.get("key"), one.get("id"))
+            ]
             if len(meant) != 1:
-                return self.list_page(slug, (False, [say("done.erase.changed")]))
+                return self.list_page(
+                    slug, (False, [say("done.erase.changed")])
+                )
             record, whole = meant[0], "all" in one
             if self.desk is None:
-                return self.ask(slug, record, whole, [r for r in records if r["key"] == record["key"]], one)
+                return self.ask(
+                    slug,
+                    record,
+                    whole,
+                    [r for r in records if r["key"] == record["key"]],
+                    one,
+                )
         with self.busy:
             try:
                 if action == "erase":
-                    result = self.desk.erase(slug, record["key"], None if whole else record["id"], one.get("set", ""))
+                    result = self.desk.erase(
+                        slug,
+                        record["key"],
+                        None if whole else record["id"],
+                        one.get("set", ""),
+                    )
                     if result is None:
-                        return self.list_page(slug, (False, [say("done.erase.changed")]))
-                    counts = {"left_out": result["left_out"], "written": result["written"]}
+                        return self.list_page(
+                            slug, (False, [say("done.erase.changed")])
+                        )
+                    counts = {
+                        "left_out": result["left_out"],
+                        "written": result["written"],
+                    }
                     if whole:
-                        done = say("done.erased.team", team=record["team"], n=len(result["ids"]), **counts)
+                        done = say(
+                            "done.erased.team",
+                            team=record["team"],
+                            n=len(result["ids"]),
+                            **counts,
+                        )
                     else:
-                        done = say("done.erased", sid=record["id"], team=record["team"], **counts)
-                    return self.list_page(slug, (True, [done, say("done.erased.beyond"), self.what_next()]))
+                        done = say(
+                            "done.erased",
+                            sid=record["id"],
+                            team=record["team"],
+                            **counts,
+                        )
+                    return self.list_page(
+                        slug,
+                        (
+                            True,
+                            [done, say("done.erased.beyond"), self.what_next()],
+                        ),
+                    )
                 if action == "evaluate":
                     rows, dropped = self.desk.evaluate(slug)
-                    lines = [say("done.evaluated", n=len(rows), teams=len({row["key"] for row in rows}))]
+                    lines = [
+                        say(
+                            "done.evaluated",
+                            n=len(rows),
+                            teams=len({row["key"] for row in rows}),
+                        )
+                    ]
                     if dropped:
                         lines.append(say("done.would", n=len(dropped)))
-                    return self.list_page(slug, (True, [*lines, self.what_next()]))
+                    return self.list_page(
+                        slug, (True, [*lines, self.what_next()])
+                    )
                 gone = self.desk.discard(slug, one.get("set", ""))
                 if gone is None:
                     return self.list_page(slug, (False, [say("done.changed")]))
                 left = len(read_table(self.scores[slug]))
-                return self.list_page(slug, (True, [say("done.discarded", n=len(gone), left=left), self.what_next()]))
+                return self.list_page(
+                    slug,
+                    (
+                        True,
+                        [
+                            say("done.discarded", n=len(gone), left=left),
+                            self.what_next(),
+                        ],
+                    ),
+                )
             except (Exception, SystemExit) as error:  # noqa: BLE001
                 # The kind and nothing of it, here and on the page: the desk has said the rest
                 # where the owner started it, and what it says may quote a file.
-                print(f"service.mod: {type(error).__name__} while {action}", file=sys.stderr, flush=True)
-                lines = [say("failed", step=SAYS[f"step.{action}"], kind=type(error).__name__)]
-                if any(not entry.record for entry in read_clone(self.clone, slug)):
+                print(
+                    f"service.mod: {type(error).__name__} while {action}",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                lines = [
+                    say(
+                        "failed",
+                        step=SAYS[f"step.{action}"],
+                        kind=type(error).__name__,
+                    )
+                ]
+                if any(
+                    not entry.record for entry in read_clone(self.clone, slug)
+                ):
                     lines.append(say("failed.odd"))
                 return self.list_page(slug, (False, lines))
 
-    def ask(self, slug: str, record: dict, whole: bool, team: list[dict], one: dict) -> Answer:
+    def ask(
+        self, slug: str, record: dict, whole: bool, team: list[dict], one: dict
+    ) -> Answer:
         """Without a desk: leave the request for the worker, if what was confirmed is what is
         there. The worker has the key; this process has none."""
         if self.requests is None:
-            raise RuntimeError("ask(): this page was started without a place for requests")
-        shown = self.team_print(slug, record["key"], team) if whole else erasure.fingerprint([record])
+            raise RuntimeError(
+                "ask(): this page was started without a place for requests"
+            )
+        shown = (
+            self.team_print(slug, record["key"], team)
+            if whole
+            else erasure.fingerprint([record])
+        )
         if not hmac.compare_digest(one.get("set", "").encode(), shown.encode()):
             return self.list_page(slug, (False, [say("done.erase.changed")]))
         try:
-            fresh = erasure.ask(self.requests, slug, record["key"], None if whole else record["id"])
+            fresh = erasure.ask(
+                self.requests,
+                slug,
+                record["key"],
+                None if whole else record["id"],
+            )
         except OSError as error:
-            print(f"service.mod: {type(error).__name__} while asking to erase", file=sys.stderr, flush=True)
-            failed = say("failed", step=SAYS["step.erase"], kind=type(error).__name__)
+            print(
+                f"service.mod: {type(error).__name__} while asking to erase",
+                file=sys.stderr,
+                flush=True,
+            )
+            failed = say(
+                "failed", step=SAYS["step.erase"], kind=type(error).__name__
+            )
             return self.list_page(slug, (False, [failed]))
         if not fresh:
             return self.list_page(slug, (True, [say("done.asked.again")]))
-        what = SAYS["asked.team" if whole else "asked.one"].format(team=record["team"], sid=record["id"])
+        what = SAYS["asked.team" if whole else "asked.one"].format(
+            team=record["team"], sid=record["id"]
+        )
         return self.list_page(slug, (True, [say("done.asked", what=what)]))
 
 
 def make_handler(
-    mod: Mod, base: type[BaseHTTPRequestHandler] = BaseHTTPRequestHandler, assets: Path | None = None
+    mod: Mod,
+    base: type[BaseHTTPRequestHandler] = BaseHTTPRequestHandler,
+    assets: Path | None = None,
 ) -> type:
     """The handler for /<slug>/mod/. Everything else goes to *base* where it answers (tools/dev.py
     puts the site and the submit service there); *assets* is the repository, for a start that has
@@ -889,9 +1143,15 @@ def make_handler(
         def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
             pass
 
-        def bare(self, status: int, extra: dict[str, str] | None = None) -> None:
+        def bare(
+            self, status: int, extra: dict[str, str] | None = None
+        ) -> None:
             self.send_response(status)
-            for name, value in {"Content-Length": "0", "Cache-Control": "no-store", **(extra or {})}.items():
+            for name, value in {
+                "Content-Length": "0",
+                "Cache-Control": "no-store",
+                **(extra or {}),
+            }.items():
                 self.send_header(name, value)
             self.end_headers()
 
@@ -900,7 +1160,10 @@ def make_handler(
                 return self.bare(404 if answer is None else answer.status)
             data = answer.html.encode("utf-8")
             self.send_response(answer.status)
-            for name, value in {**mod.headers, "Content-Length": str(len(data))}.items():
+            for name, value in {
+                **mod.headers,
+                "Content-Length": str(len(data)),
+            }.items():
                 self.send_header(name, value)
             self.end_headers()
             self.wfile.write(data)
@@ -911,9 +1174,14 @@ def make_handler(
             127.0.0.1; it cannot make the browser say so. On the server, where the page can only
             ask for an erasure, a POST must name the site's own host."""
             if mod.desk is None:
-                return not posting or self.headers.get("Host", "") == mod.site.host
+                return (
+                    not posting or self.headers.get("Host", "") == mod.site.host
+                )
             port = self.server.server_address[1]
-            return self.headers.get("Host", "") in (f"127.0.0.1:{port}", f"localhost:{port}")
+            return self.headers.get("Host", "") in (
+                f"127.0.0.1:{port}",
+                f"localhost:{port}",
+            )
 
         def from_here(self) -> bool:
             """A POST that this page's own form sent; a form on another page is refused before
@@ -930,7 +1198,10 @@ def make_handler(
                 return site == "same-origin"
             origin = self.headers.get("Origin")
             host = self.headers.get("Host", "")
-            return origin is None or origin in (f"http://{host}", f"https://{host}")
+            return origin is None or origin in (
+                f"http://{host}",
+                f"https://{host}",
+            )
 
         def do_GET(self) -> Any:  # noqa: N802
             url = urllib.parse.urlsplit(self.path)
@@ -946,13 +1217,21 @@ def make_handler(
             if not self.local():
                 return self.bare(403)
             try:
-                query = urllib.parse.parse_qs(url.query, keep_blank_values=True, strict_parsing=bool(url.query))
+                query = urllib.parse.parse_qs(
+                    url.query,
+                    keep_blank_values=True,
+                    strict_parsing=bool(url.query),
+                )
             except ValueError:
                 return self.bare(404)
             try:
                 answer = mod.get(found.group(1), query)
             except Exception as error:  # noqa: BLE001  (a traceback would quote what was submitted)
-                print(f"service.mod: {type(error).__name__} while reading", file=sys.stderr, flush=True)
+                print(
+                    f"service.mod: {type(error).__name__} while reading",
+                    file=sys.stderr,
+                    flush=True,
+                )
                 return self.bare(500)
             self.page(answer)
 
@@ -968,15 +1247,22 @@ def make_handler(
             # Where the page can do nothing there is nothing to post to: not answered, whatever
             # was sent.
             if not mod.can_erase or url.query:
-                return self.bare(405 if not mod.can_erase else 404, {"Allow": "GET", "Connection": "close"})
+                return self.bare(
+                    405 if not mod.can_erase else 404,
+                    {"Allow": "GET", "Connection": "close"},
+                )
             if not self.local(posting=True) or not self.from_here():
                 return self.bare(403, {"Connection": "close"})
             length = self.headers.get("Content-Length", "")
             if not length.isdigit() or int(length) > FORM_MAX:
-                return self.bare(413 if length.isdigit() else 411, {"Connection": "close"})
+                return self.bare(
+                    413 if length.isdigit() else 411, {"Connection": "close"}
+                )
             try:
                 body = self.rfile.read(int(length)).decode("ascii")
-                fields = urllib.parse.parse_qs(body, keep_blank_values=True, strict_parsing=True)
+                fields = urllib.parse.parse_qs(
+                    body, keep_blank_values=True, strict_parsing=True
+                )
             except ValueError:
                 return self.bare(400, {"Connection": "close"})
             self.page(mod.post(found.group(1), fields))
@@ -1006,7 +1292,11 @@ class Server(web.QuietServer):
     at_once = 8
 
     def handle_error(self, *_: Any) -> None:
-        print(f"service.mod: {type(sys.exception()).__name__} in a request", file=sys.stderr, flush=True)
+        print(
+            f"service.mod: {type(sys.exception()).__name__} in a request",
+            file=sys.stderr,
+            flush=True,
+        )
 
 
 class SocketServer(Server):
@@ -1030,33 +1320,67 @@ class SocketServer(Server):
         self.server_name, self.server_port = "localhost", 0
 
 
-def serve(mod: Mod, port: int = PORT, socket_path: Path | None = None, assets: Path | None = None) -> Server:
+def serve(
+    mod: Mod,
+    port: int = PORT,
+    socket_path: Path | None = None,
+    assets: Path | None = None,
+) -> Server:
     """The page behind 127.0.0.1 and nothing else, or behind a socket file. There is no way to
     ask for another address."""
     handler = make_handler(mod, assets=assets)
     if socket_path is not None:
         if mod.desk is not None:
-            raise ValueError("serve(): the buttons are for this machine's own address, not for a socket")
+            raise ValueError(
+                "serve(): the buttons are for this machine's own address, not for a socket"
+            )
         return SocketServer(str(socket_path), handler)
     return Server(("127.0.0.1", port), handler)
 
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    p.add_argument("--clone", type=Path, required=True, help="clone of the submissions repository, read only")
+    p.add_argument(
+        "--clone",
+        type=Path,
+        required=True,
+        help="clone of the submissions repository, read only",
+    )
     where = p.add_mutually_exclusive_group()
     where.add_argument("--port", type=int, default=PORT, help="on 127.0.0.1")
-    where.add_argument("--socket", type=Path, help="a socket file instead of a port")
-    p.add_argument("--requests", type=Path, help="where to leave requests to erase, for the worker to carry out")
-    p.add_argument("--tables", type=Path, help="where the scorer writes its tables, <slug>.json (service/score.py)")
+    where.add_argument(
+        "--socket", type=Path, help="a socket file instead of a port"
+    )
+    p.add_argument(
+        "--requests",
+        type=Path,
+        help="where to leave requests to erase, for the worker to carry out",
+    )
+    p.add_argument(
+        "--tables",
+        type=Path,
+        help="where the scorer writes its tables, <slug>.json (service/score.py)",
+    )
     args = p.parse_args(argv)
     # No desk: started like this, the page reads, and with --requests it can ask for an erasure.
     # With --tables it shows the numbers the scorer on this server counted.
-    scores = {slug: args.tables / f"{slug}.json" for slug in site_build.COMPETITIONS} if args.tables else None
-    page = Mod(args.clone, sitelib.load_site(), requests=args.requests, scores=scores, scored_here=bool(args.tables))
+    scores = (
+        {slug: args.tables / f"{slug}.json" for slug in site_build.COMPETITIONS}
+        if args.tables
+        else None
+    )
+    page = Mod(
+        args.clone,
+        sitelib.load_site(),
+        requests=args.requests,
+        scores=scores,
+        scored_here=bool(args.tables),
+    )
     server = serve(page, args.port, args.socket)
     place = args.socket or f"127.0.0.1:{args.port}"
-    asking = f", requests to erase go to {args.requests}" if args.requests else ""
+    asking = (
+        f", requests to erase go to {args.requests}" if args.requests else ""
+    )
     print(f"service.mod: {place}, reading {args.clone}{asking}", flush=True)
     try:
         server.serve_forever()

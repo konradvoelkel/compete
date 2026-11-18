@@ -63,7 +63,10 @@ def labels(ids: list[int]) -> dict[int, int]:
 
 
 def write_csv(path: Path, rows: Any, header: str = "index,class") -> Path:
-    path.write_text(header + "\n" + "".join(f"{i},{value}\n" for i, value in rows), encoding="utf-8")
+    path.write_text(
+        header + "\n" + "".join(f"{i},{value}\n" for i, value in rows),
+        encoding="utf-8",
+    )
     return path
 
 
@@ -73,7 +76,9 @@ def truth_file(tmp_path: Path, labels: dict[int, int]) -> Path:
 
 
 @pytest.fixture(scope="session")
-def small_data(tmp_path_factory: pytest.TempPathFactory, ids: list[int]) -> Path:
+def small_data(
+    tmp_path_factory: pytest.TempPathFactory, ids: list[int]
+) -> Path:
     """A stand-in for the published file of pictures. The real one weighs megabytes and every
     build copies it; this one has the same arrays, one test picture for each id, and no content."""
     path = tmp_path_factory.mktemp("pictures") / "geomforms1.npz"
@@ -90,7 +95,11 @@ def small_data(tmp_path_factory: pytest.TempPathFactory, ids: list[int]) -> Path
 def staging_site() -> Site:
     """A preview with the submit form switched on: the whole site, as it will be."""
     return Site(
-        "https://compete.example", "mail [at] compete [punkt] example", ("Musterstr. 1", "12345 Ort"), True, submit=True
+        "https://compete.example",
+        "mail [at] compete [punkt] example",
+        ("Musterstr. 1", "12345 Ort"),
+        True,
+        submit=True,
     )
 
 
@@ -108,22 +117,33 @@ def first(pattern: str, text: str) -> str:
 
 
 def form(
-    fields: dict[str, str], files: list[tuple[str, str, bytes]], boundary: str = "----testboundary7MA4YWxk"
+    fields: dict[str, str],
+    files: list[tuple[str, str, bytes]],
+    boundary: str = "----testboundary7MA4YWxk",
 ) -> tuple[str, bytes]:
     """A multipart/form-data body the way a browser writes it: (Content-Type, body)."""
     out = []
     for name, value in fields.items():
         out.append(
-            f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n'.encode() + value.encode("utf-8")
+            f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n'.encode()
+            + value.encode("utf-8")
         )
     for name, filename, data in files:
         head = f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"; filename="{filename}"\r\n'
-        out.append(head.encode("utf-8") + b"Content-Type: application/octet-stream\r\n\r\n" + data)
-    return f"multipart/form-data; boundary={boundary}", b"\r\n".join(out) + f"\r\n--{boundary}--\r\n".encode()
+        out.append(
+            head.encode("utf-8")
+            + b"Content-Type: application/octet-stream\r\n\r\n"
+            + data
+        )
+    return f"multipart/form-data; boundary={boundary}", b"\r\n".join(
+        out
+    ) + f"\r\n--{boundary}--\r\n".encode()
 
 
 def csv_bytes(rows: Any, header: str = "index,class") -> bytes:
-    return (header + "\n" + "".join(f"{i},{value}\n" for i, value in rows)).encode("utf-8")
+    return (
+        header + "\n" + "".join(f"{i},{value}\n" for i, value in rows)
+    ).encode("utf-8")
 
 
 def guess_source(seed: int) -> bytes:
@@ -150,11 +170,32 @@ def run_model(
     model = work / "model.py"
     model.write_bytes(source)
     vendor = pyodide_files.VENDOR
-    command = ["node", str(RUNNER), "--pyodide", str(vendor), "--harness", str(HARNESS), "--kernels", str(KERNELS)]
-    command += ["--shim", str(vendor / pyodide_files.SHIM), "--data", str(pictures), "--header", header]
+    command = [
+        "node",
+        str(RUNNER),
+        "--pyodide",
+        str(vendor),
+        "--harness",
+        str(HARNESS),
+        "--kernels",
+        str(KERNELS),
+    ]
+    command += [
+        "--shim",
+        str(vendor / pyodide_files.SHIM),
+        "--data",
+        str(pictures),
+        "--header",
+        header,
+    ]
     for package in pyodide_files.PACKAGES:
         command += ["--package", package]
-    return subprocess.run([*command, "--out", str(work), str(model)], capture_output=True, text=True, timeout=300)
+    return subprocess.run(
+        [*command, "--out", str(work), str(model)],
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
 
 
 def ended(done: subprocess.CompletedProcess[str]) -> dict:
@@ -169,10 +210,17 @@ def fake_distribution(directory: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     turned to name exactly them: what tools/pyodide_files.py does with a distribution, without
     its megabytes."""
     directory.mkdir(parents=True)
-    packages = {name: (f"{name}-0.bin", f"not {name}".encode()) for name in pyodide_files.PACKAGES}
+    packages = {
+        name: (f"{name}-0.bin", f"not {name}".encode())
+        for name in pyodide_files.PACKAGES
+    }
     lock = {
         "packages": {
-            name: {"file_name": file, "sha256": hashlib.sha256(data).hexdigest(), "version": "0"}
+            name: {
+                "file_name": file,
+                "sha256": hashlib.sha256(data).hexdigest(),
+                "version": "0",
+            }
             for name, (file, data) in packages.items()
         }
     }
@@ -182,8 +230,15 @@ def fake_distribution(directory: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     contents.update(dict(packages.values()))
     for name, data in contents.items():
         (directory / name).write_bytes(data)
-    pins = {name: hashlib.sha256(contents[name]).hexdigest() for name in pyodide_files.PINS}
+    pins = {
+        name: hashlib.sha256(contents[name]).hexdigest()
+        for name in pyodide_files.PINS
+    }
     monkeypatch.setattr(pyodide_files, "PINS", pins)
-    monkeypatch.setattr(pyodide_files, "SHIM_PIN", hashlib.sha256(contents[pyodide_files.SHIM]).hexdigest())
+    monkeypatch.setattr(
+        pyodide_files,
+        "SHIM_PIN",
+        hashlib.sha256(contents[pyodide_files.SHIM]).hexdigest(),
+    )
     monkeypatch.setattr(pyodide_files, "DOWNLOAD_MB", 0)
     return directory

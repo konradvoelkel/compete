@@ -549,22 +549,34 @@ def home_path(lang: str) -> str:
 
 def competition_paths(slug: str, languages: tuple[str, ...]) -> dict[str, str]:
     """language -> path of the competition page; the first language owns the bare path."""
-    return {lang: f"/{slug}/" if i == 0 else f"/{slug}/{lang}/" for i, lang in enumerate(languages)}
+    return {
+        lang: f"/{slug}/" if i == 0 else f"/{slug}/{lang}/"
+        for i, lang in enumerate(languages)
+    }
 
 
 def check_paths(slug: str, languages: tuple[str, ...]) -> dict[str, str]:
     """language -> path of the competition's check page, one level under the competition page."""
-    return {lang: f"{path}check/" for lang, path in competition_paths(slug, languages).items()}
+    return {
+        lang: f"{path}check/"
+        for lang, path in competition_paths(slug, languages).items()
+    }
 
 
 def submit_paths(slug: str, languages: tuple[str, ...]) -> dict[str, str]:
     """language -> path of the competition's submit page, one level under the competition page."""
-    return {lang: f"{path}submit/" for lang, path in competition_paths(slug, languages).items()}
+    return {
+        lang: f"{path}submit/"
+        for lang, path in competition_paths(slug, languages).items()
+    }
 
 
 def develop_paths(slug: str, languages: tuple[str, ...]) -> dict[str, str]:
     """language -> path of the competition's page to develop on, one level under its page."""
-    return {lang: f"{path}develop/" for lang, path in competition_paths(slug, languages).items()}
+    return {
+        lang: f"{path}develop/"
+        for lang, path in competition_paths(slug, languages).items()
+    }
 
 
 def api_path(slug: str) -> str:
@@ -574,7 +586,11 @@ def api_path(slug: str) -> str:
 
 def in_language(text: str, text_lang: str, page_lang: str) -> str:
     """Escaped *text*, marked with its own language where the page around it speaks another."""
-    return esc(text) if text_lang == page_lang else f'<span lang="{text_lang}">{esc(text)}</span>'
+    return (
+        esc(text)
+        if text_lang == page_lang
+        else f'<span lang="{text_lang}">{esc(text)}</span>'
+    )
 
 
 @dataclass(frozen=True)
@@ -634,7 +650,9 @@ def load_site(path: Path = SITE_ENV) -> Site:
     return Site(
         origin=env["SITE_ORIGIN"].rstrip("/"),
         kontakt=env["SITE_KONTAKT"],
-        anschrift=tuple(part.strip() for part in env["SITE_ANSCHRIFT"].split("|")),
+        anschrift=tuple(
+            part.strip() for part in env["SITE_ANSCHRIFT"].split("|")
+        ),
         staging=staging,
         submit=env.get("SUBMIT", "0") == "1",
         board_on_server=env.get("BOARD", "") == "server",
@@ -656,7 +674,9 @@ def head_links(site: Site, path: str, alternates: dict[str, str]) -> str:
             if code in alternates
         ]
         fallback = alternates.get(X_DEFAULT, next(iter(alternates.values())))
-        links.append(f'<link rel="alternate" hreflang="x-default" href="{esc(site.origin + fallback)}">')
+        links.append(
+            f'<link rel="alternate" hreflang="x-default" href="{esc(site.origin + fallback)}">'
+        )
     return "\n".join(links)
 
 
@@ -721,20 +741,34 @@ def page(
     """
     for src in scripts:
         if not src.startswith("/") or src.startswith("//"):
-            raise ValueError(f"page(): script must be an own absolute path, got {src!r}")
+            raise ValueError(
+                f"page(): script must be an own absolute path, got {src!r}"
+            )
     alternates = alternates or {lang: path}
     robots = f"\n{ROBOTS_META}" if site.staging else ""
-    banner = f"\n<div {BANNER_CLASS}>{esc(t(lang, 'banner'))}</div>" if site.staging else ""
+    banner = (
+        f"\n<div {BANNER_CLASS}>{esc(t(lang, 'banner'))}</div>"
+        if site.staging
+        else ""
+    )
     note = f"<p>{footer}</p>\n" if footer else ""
     legal = "" if lang == LEGAL_LANG else f' hreflang="{LEGAL_LANG}"'
-    script_tags = "".join(f'\n<script src="{esc(src)}" defer></script>' for src in scripts)
+    script_tags = "".join(
+        f'\n<script src="{esc(src)}" defer></script>' for src in scripts
+    )
     nav = " · ".join(
         [
             f'<a href="{home_path(lang)}">{esc(site.host)}</a>',
             f'<a href="/impressum/"{legal}>{esc(t(lang, "nav.imprint"))}</a>',
             f'<a href="/datenschutz/"{legal}>{esc(t(lang, "nav.privacy"))}</a>',
             # The terms exist only together with the form (tools/build.py, TERMS).
-            *([f'<a href="{TERMS_PATH}"{legal}>{esc(t(lang, "nav.terms"))}</a>'] if site.submit else []),
+            *(
+                [
+                    f'<a href="{TERMS_PATH}"{legal}>{esc(t(lang, "nav.terms"))}</a>'
+                ]
+                if site.submit
+                else []
+            ),
         ]
     )
     return f"""<!doctype html>
@@ -772,16 +806,30 @@ def format_section(contract: Contract, lang: str) -> str:
 
     def say(key: str, **shown: object) -> str:
         """A sentence of the catalogue, with what it names set as code."""
-        code = {name: f"<code>{esc(value)}</code>" for name, value in shown.items()}
+        code = {
+            name: f"<code>{esc(value)}</code>" for name, value in shown.items()
+        }
         return esc(STRINGS[lang][key]).format(**code)
 
     last = contract.rows - 1
     if contract.column == "class":
-        key = "format.rule.binary" if contract.classes == 2 else "format.rule.class"
-        value = say(key, column=contract.column, first=0, top=contract.classes - 1)
+        key = (
+            "format.rule.binary"
+            if contract.classes == 2
+            else "format.rule.class"
+        )
+        value = say(
+            key, column=contract.column, first=0, top=contract.classes - 1
+        )
         sample: list[object] = [1, 0, contract.classes - 1, 1]
     else:
-        value = say("format.rule.target", column=contract.column, a="-1.5", b="3", c="2.5e-3")
+        value = say(
+            "format.rule.target",
+            column=contract.column,
+            a="-1.5",
+            b="3",
+            c="2.5e-3",
+        )
         sample = ["0.25", "-1.5", "3", "2.5e-3"]
     rules_list = [
         say("format.rule.header", header=contract.header),
@@ -791,7 +839,14 @@ def format_section(contract: Contract, lang: str) -> str:
         say("format.rule.whole", good="7", padded="07", float="7.0"),
         say("format.rule.ends"),
     ]
-    example = [contract.header, f"0,{sample[0]}", f"1,{sample[1]}", f"2,{sample[2]}", "…", f"{last},{sample[3]}"]
+    example = [
+        contract.header,
+        f"0,{sample[0]}",
+        f"1,{sample[1]}",
+        f"2,{sample[2]}",
+        "…",
+        f"{last},{sample[3]}",
+    ]
     items = "\n".join(f"<li>{item}</li>" for item in rules_list)
     return f"""<h2>{esc(t(lang, "format.heading"))}</h2>
 <p>{say("format.intro", lines=contract.lines, rows=contract.rows)}</p>
@@ -882,7 +937,14 @@ X_DTYPE = "float32"
 Y_DTYPE = "int64"
 X_SCALE = 255
 # The parts of PyTorch the shim over tinygrad has (futurecoder, eidl/shim/torch).
-TORCH_PARTS = ("nn", "nn.functional", "optim", "autograd", "linalg", "utils.data")
+TORCH_PARTS = (
+    "nn",
+    "nn.functional",
+    "optim",
+    "autograd",
+    "linalg",
+    "utils.data",
+)
 # What web/develop.js says about a run, and what it fills in itself, per run.
 RUN_STATES = {
     "empty": (),
@@ -915,7 +977,9 @@ def coded(lang: str, key: str, **shown: object) -> str:
     return esc(STRINGS[lang][key]).format(**code)
 
 
-def develop_page(site: Site, *, competition: Competition, lang: str, example: str) -> str:
+def develop_page(
+    site: Site, *, competition: Competition, lang: str, example: str
+) -> str:
     """The page to develop a model on, for one competition, in one language (DEVELOPMENT_PLAN.md
     §27): what a model has to provide, an editor with *example* to start from, and a button
     that trains and predicts in the browser, in Pyodide. Nothing is uploaded here; the code
@@ -928,7 +992,9 @@ def develop_page(site: Site, *, competition: Competition, lang: str, example: st
     """
     pictures = competition.training
     if not pictures:
-        raise ValueError("develop_page(): the competition has no pictures to train on")
+        raise ValueError(
+            "develop_page(): the competition has no pictures to train on"
+        )
     slug = competition.slug
     title = competition.title[lang]
     comp = competition_paths(slug, competition.languages)[lang]
@@ -956,12 +1022,16 @@ def develop_page(site: Site, *, competition: Competition, lang: str, example: st
         "code-max": rules.CODE_MAX,
         "mb": mb,
         **{
-            key: t(lang, f"run.{key}", **{name: "{" + name + "}" for name in names})
+            key: t(
+                lang, f"run.{key}", **{name: "{" + name + "}" for name in names}
+            )
             for key, names in RUN_STATES.items()
         },
         **{f"editor-{key}": t(lang, f"develop.{key}") for key in EDITOR_STATES},
     }
-    attrs = " ".join(f'data-{key}="{esc(value)}"' for key, value in data.items())
+    attrs = " ".join(
+        f'data-{key}="{esc(value)}"' for key, value in data.items()
+    )
 
     train, predict = "train(x, y)", "predict(x)"
     how = [
@@ -979,7 +1049,9 @@ def develop_page(site: Site, *, competition: Competition, lang: str, example: st
             low=0,
             high=1,
         ),
-        coded(lang, "develop.how.output", predict=predict, csv=PREDICTIONS_NAME),
+        coded(
+            lang, "develop.how.output", predict=predict, csv=PREDICTIONS_NAME
+        ),
         coded(
             lang,
             "develop.how.packages",
@@ -1047,7 +1119,11 @@ def develop_page(site: Site, *, competition: Competition, lang: str, example: st
         title=t(lang, "develop.title", title=title),
         description=t(lang, "develop.description", title=title),
         body=body,
-        scripts=("/tools/validate.js", "/assets/check.js", "/assets/develop.js"),
+        scripts=(
+            "/tools/validate.js",
+            "/assets/check.js",
+            "/assets/develop.js",
+        ),
     )
 
 
@@ -1064,7 +1140,9 @@ def handover_block(site: Site, *, competition: Competition, lang: str) -> str:
         "note": t(lang, "handover.note", files="{files}"),
         "drop": t(lang, "handover.drop"),
     }
-    attrs = " ".join(f'data-{key}="{esc(value)}"' for key, value in data.items())
+    attrs = " ".join(
+        f'data-{key}="{esc(value)}"' for key, value in data.items()
+    )
     return f'<div id="handover" hidden {attrs}></div>\n'
 
 
@@ -1078,9 +1156,15 @@ def options(site: Site, *, competition: Competition, lang: str) -> str:
         name = pictures.rsplit("/", 1)[-1]
         label = esc(t(lang, "option.data.training", name=name))
         links.append(f'<a href="/{slug}/{esc(pictures)}" download>{label}</a>')
-    links.append(f'<a href="/{slug}/data/sample_submission.csv" download>{esc(t(lang, "option.data.sample"))}</a>')
+    links.append(
+        f'<a href="/{slug}/data/sample_submission.csv" download>{esc(t(lang, "option.data.sample"))}</a>'
+    )
     items = "\n".join(f"<li>{link}</li>" for link in links)
-    pending = "" if pictures else f'\n<p class="hint">{esc(t(lang, "option.data.pending"))}</p>'
+    pending = (
+        ""
+        if pictures
+        else f'\n<p class="hint">{esc(t(lang, "option.data.pending"))}</p>'
+    )
     if site.submit:
         go = submit_paths(slug, competition.languages)[lang]
         handing_in = (
@@ -1146,7 +1230,11 @@ def submit_page(site: Site, *, competition: Competition, lang: str) -> str:
     optional = "\n".join(
         [
             field_row(
-                "code", "submit.code", 'type="file" multiple', files=rules.CODE_FILES_MAX, kb=rules.kb(rules.CODE_MAX)
+                "code",
+                "submit.code",
+                'type="file" multiple',
+                files=rules.CODE_FILES_MAX,
+                kb=rules.kb(rules.CODE_MAX),
             ),
             field_row(
                 "environment",
@@ -1170,7 +1258,10 @@ def submit_page(site: Site, *, competition: Competition, lang: str) -> str:
         "rule.nopersonal": {},
         "rule.nowarranty": {},
     }
-    rule_items = "\n".join(f"<li>{esc(t(lang, key, **params))}</li>" for key, params in rule_params.items())
+    rule_items = "\n".join(
+        f"<li>{esc(t(lang, key, **params))}</li>"
+        for key, params in rule_params.items()
+    )
     contract = competition.contract
     attrs = check_attributes(lang, contract, bad_note=t(lang, "submit.badnote"))
     terms_lang = "" if lang == LEGAL_LANG else f' hreflang="{LEGAL_LANG}"'
@@ -1219,7 +1310,11 @@ def submit_page(site: Site, *, competition: Competition, lang: str) -> str:
         title=t(lang, "submit.title", title=title),
         description=t(lang, "submit.description", title=title),
         body=body,
-        scripts=("/tools/validate.js", "/assets/check.js", *(("/assets/handover.js",) if taken else ())),
+        scripts=(
+            "/tools/validate.js",
+            "/assets/check.js",
+            *(("/assets/handover.js",) if taken else ()),
+        ),
     )
 
 
@@ -1241,13 +1336,19 @@ def result_page(
     title = competition.title[lang]
     comp = competition_paths(slug, competition.languages)[lang]
     back = submit_paths(slug, competition.languages)[lang]
-    heading = t(lang, "result.accepted.heading" if accepted else "result.rejected.heading")
+    heading = t(
+        lang,
+        "result.accepted.heading" if accepted else "result.rejected.heading",
+    )
     listed = ""
     if problems:
         items = "\n".join(f"<li>{esc(p.text(lang))}</li>" for p in problems)
         listed = f'<ul class="msgs errors">\n{items}\n</ul>\n'
     # The first sentence introduces the list; what follows comes after it.
-    first, rest = (f"<p>{esc(line)}</p>" for line in lines[:1]), (f"<p>{esc(line)}</p>" for line in lines[1:])
+    first, rest = (
+        (f"<p>{esc(line)}</p>" for line in lines[:1]),
+        (f"<p>{esc(line)}</p>" for line in lines[1:]),
+    )
     crumb = esc(t(lang, "submit.crumb"))
     body = f"""<header>
 <p><a href="{home_path(lang)}">{esc(site.host)}</a> / <a href="{comp}">{esc(slug)}</a> / {crumb}</p>

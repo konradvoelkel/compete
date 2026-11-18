@@ -52,7 +52,9 @@ def as_text(data: bytes) -> bool:
     return True
 
 
-def read_code(parts: list[multipart.Part]) -> tuple[dict[str, bytes], list[Problem]]:
+def read_code(
+    parts: list[multipart.Part],
+) -> tuple[dict[str, bytes], list[Problem]]:
     """The files of code/: flat, a positive list of names, text only, no archives, no weights."""
     files: dict[str, bytes] = {}
     problems: list[Problem] = []
@@ -75,20 +77,28 @@ def read_code(parts: list[multipart.Part]) -> tuple[dict[str, bytes], list[Probl
     if len(parts) > rules.CODE_FILES_MAX:
         problems.append(Problem("sub.code.count", {"n": rules.CODE_FILES_MAX}))
     if sum(len(part.data) for part in parts) > rules.CODE_MAX:
-        problems.append(Problem("sub.code.big", {"kb": rules.kb(rules.CODE_MAX)}))
+        problems.append(
+            Problem("sub.code.big", {"kb": rules.kb(rules.CODE_MAX)})
+        )
     return files, problems
 
 
 class App:
     def __init__(
-        self, store: Store, site: Site, slugs: tuple[str, ...] = site_build.COMPETITIONS, now: Any = utc_now
+        self,
+        store: Store,
+        site: Site,
+        slugs: tuple[str, ...] = site_build.COMPETITIONS,
+        now: Any = utc_now,
     ) -> None:
         self.store = store
         self.site = site
         self.now = now
         # Each competition brings its contract; the service checks a file's form against it and
         # never holds a label.
-        self.competitions = {slug: site_build.load_competition(slug) for slug in slugs}
+        self.competitions = {
+            slug: site_build.load_competition(slug) for slug in slugs
+        }
         self.zone = zoneinfo.ZoneInfo(rules.DAY_ZONE)
 
     def too_large(self, slug: str) -> Response | None:
@@ -105,11 +115,15 @@ class App:
             lang=lang,
             accepted=False,
             lines=[t(lang, "result.rejected")],
-            problems=[Problem("sub.toolarge", {"kb": rules.kb(rules.BODY_MAX)})],
+            problems=[
+                Problem("sub.toolarge", {"kb": rules.kb(rules.BODY_MAX)})
+            ],
         )
         return Response(413, html)
 
-    def submit(self, slug: str, content_type: str, body: bytes) -> Response | None:
+    def submit(
+        self, slug: str, content_type: str, body: bytes
+    ) -> Response | None:
         """Answer one POST. None for a competition that does not exist."""
         module = self.competitions.get(slug)
         if module is None:
@@ -117,17 +131,34 @@ class App:
         competition = module.COMPETITION
         lang = competition.languages[0]
 
-        def answer(status: int, lines: list[str], problems: Sequence[Problem] = (), accepted: bool = False) -> Response:
+        def answer(
+            status: int,
+            lines: list[str],
+            problems: Sequence[Problem] = (),
+            accepted: bool = False,
+        ) -> Response:
             html = sitelib.result_page(
-                self.site, competition=competition, lang=lang, accepted=accepted, lines=lines, problems=problems
+                self.site,
+                competition=competition,
+                lang=lang,
+                accepted=accepted,
+                lines=lines,
+                problems=problems,
             )
             return Response(status, html)
 
-        def refuse(status: int, problems: list[Problem], counted: bool = False) -> Response:
+        def refuse(
+            status: int, problems: list[Problem], counted: bool = False
+        ) -> Response:
             lines = [t(lang, "result.rejected")]
             return answer(
                 status,
-                lines + ([t(lang, "result.counted", n=rules.TEAM_PER_DAY)] if counted else []),
+                lines
+                + (
+                    [t(lang, "result.counted", n=rules.TEAM_PER_DAY)]
+                    if counted
+                    else []
+                ),
                 problems,
             )
 
@@ -142,12 +173,21 @@ class App:
             if part.filename != "":
                 fields.setdefault(part.name, []).append(part)
         asked = [p for p in fields.get("lang", []) if p.filename is None]
-        if asked and asked[-1].data.decode("ascii", "replace") in competition.languages:
+        if (
+            asked
+            and asked[-1].data.decode("ascii", "replace")
+            in competition.languages
+        ):
             lang = asked[-1].data.decode("ascii")
 
         known = {"lang", "team", "terms", "submission", "code", "environment"}
-        single = {name: fields.get(name, []) for name in ("team", "terms", "submission", "environment")}
-        if set(fields) - known or any(len(found) > 1 for found in single.values()):
+        single = {
+            name: fields.get(name, [])
+            for name in ("team", "terms", "submission", "environment")
+        }
+        if set(fields) - known or any(
+            len(found) > 1 for found in single.values()
+        ):
             return refuse(400, [Problem("sub.request")])
         team_field = single["team"][0] if single["team"] else None
         if (
@@ -161,7 +201,9 @@ class App:
         # or with the wording of another day, nothing further is read.
         agreed = [p.data for p in single["terms"] if p.filename is None]
         if agreed != [rules.TERMS_VERSION.encode("ascii")]:
-            return refuse(422, [Problem("sub.terms", {"version": rules.TERMS_VERSION})])
+            return refuse(
+                422, [Problem("sub.terms", {"version": rules.TERMS_VERSION})]
+            )
 
         # 2. the team
         try:
@@ -177,7 +219,9 @@ class App:
         day = received.astimezone(self.zone).date().isoformat()
         left = self.store.reserve(slug, team, day)
         if left is None:
-            return refuse(429, [Problem("sub.quota.team", {"n": rules.TEAM_PER_DAY})])
+            return refuse(
+                429, [Problem("sub.quota.team", {"n": rules.TEAM_PER_DAY})]
+            )
 
         # 4. caps and shape
         files: dict[str, bytes] = {}
@@ -190,9 +234,15 @@ class App:
                 if part.filename is None:
                     problems.append(Problem("sub.request"))
                 elif len(part.data) > cap:
-                    problems.append(Problem("sub.big", {"name": stored_as, "kb": rules.kb(cap)}))
+                    problems.append(
+                        Problem(
+                            "sub.big", {"name": stored_as, "kb": rules.kb(cap)}
+                        )
+                    )
                 elif name != "submission" and not as_text(part.data):
-                    problems.append(Problem("sub.code.binary", {"name": stored_as}))
+                    problems.append(
+                        Problem("sub.code.binary", {"name": stored_as})
+                    )
                 else:
                     files[stored_as] = part.data
         if not single["submission"]:
@@ -214,13 +264,24 @@ class App:
         # 5. room in the competition
         size = sum(len(data) for data in files.values())
         refusal = self.store.accept(
-            sid=sid, slug=slug, team=team, shown=shown, received=received.isoformat(), day=day, size=size
+            sid=sid,
+            slug=slug,
+            team=team,
+            shown=shown,
+            received=received.isoformat(),
+            day=day,
+            size=size,
         )
         if refusal:
             self.store.discard(sid)
             self.store.release(slug, team, day)
-            number = {"n": rules.ALL_PER_DAY} if refusal == "sub.quota.day" else {}
-            return refuse(507 if refusal == "sub.full" else 429, [Problem(refusal, number)])
+            number = (
+                {"n": rules.ALL_PER_DAY} if refusal == "sub.quota.day" else {}
+            )
+            return refuse(
+                507 if refusal == "sub.full" else 429,
+                [Problem(refusal, number)],
+            )
 
         # 6. the queue
         self.store.enqueue(
@@ -237,7 +298,12 @@ class App:
             },
         )
         lines = [
-            t(lang, "result.accepted", team=shown, time=module.fmt_time(received.isoformat(), lang)),
+            t(
+                lang,
+                "result.accepted",
+                team=shown,
+                time=module.fmt_time(received.isoformat(), lang),
+            ),
             t(lang, "result.left", n=left),
         ]
         return answer(200, lines, accepted=True)

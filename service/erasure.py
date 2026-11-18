@@ -37,7 +37,11 @@ def fingerprint(rows: list[dict]) -> str:
 
 
 def valid(record: object) -> bool:
-    if not isinstance(record, dict) or set(record) != {"competition", "key", "id"}:
+    if not isinstance(record, dict) or set(record) != {
+        "competition",
+        "key",
+        "id",
+    }:
         return False
     slug, key, sid = record["competition"], record["key"], record["id"]
     return (
@@ -46,7 +50,10 @@ def valid(record: object) -> bool:
         # A key is a team name that is its own normal form: no dot and no slash, a safe path part.
         and isinstance(key, str)
         and teams.normalise(key)[:2] == (key, key)
-        and (sid is None or (isinstance(sid, str) and bool(shape.SID.fullmatch(sid))))
+        and (
+            sid is None
+            or (isinstance(sid, str) and bool(shape.SID.fullmatch(sid)))
+        )
     )
 
 
@@ -77,7 +84,9 @@ def ask(directory: Path, slug: str, key: str, sid: str | None) -> bool:
         return False
     name = secrets.token_hex(16) + ".json"
     hidden = directory / f".{name}"
-    handle = os.open(hidden, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o660)
+    handle = os.open(
+        hidden, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o660
+    )
     with os.fdopen(handle, "wb") as out:
         # The worker is another user of the same group and has to read this. The mode asked for
         # above is cut by the umask; this one is not.
@@ -99,13 +108,19 @@ def asked(directory: Path) -> list[dict]:
         if not NAME.fullmatch(name):
             continue
         try:
-            handle = os.open(directory / name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            handle = os.open(
+                directory / name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+            )
         except OSError:
             continue
         try:
             # A directory or a pipe under a request's name is not a request, and must not stop
             # the page that lists them.
-            data = os.read(handle, MAX + 1) if stat.S_ISREG(os.fstat(handle).st_mode) else b""
+            data = (
+                os.read(handle, MAX + 1)
+                if stat.S_ISREG(os.fstat(handle).st_mode)
+                else b""
+            )
         except OSError:
             data = b""
         finally:

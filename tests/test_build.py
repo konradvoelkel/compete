@@ -63,15 +63,22 @@ WITH_THE_FORM = (*FORM_PAGES, "nutzungsbedingungen/index.html")
 
 
 def files(tree: Any) -> list[str]:
-    return sorted(p.relative_to(tree).as_posix() for p in tree.rglob("*") if p.is_file())
+    return sorted(
+        p.relative_to(tree).as_posix() for p in tree.rglob("*") if p.is_file()
+    )
 
 
 def digest(tree: Any) -> dict[str, str]:
-    return {rel: hashlib.sha256((tree / rel).read_bytes()).hexdigest() for rel in files(tree)}
+    return {
+        rel: hashlib.sha256((tree / rel).read_bytes()).hexdigest()
+        for rel in files(tree)
+    }
 
 
 @pytest.fixture
-def sources(tmp_path: Path, truth_file: Path, labels: dict[int, int], small_data: Path) -> dict[str, dict[str, Path]]:
+def sources(
+    tmp_path: Path, truth_file: Path, labels: dict[int, int], small_data: Path
+) -> dict[str, dict[str, Path]]:
     """One perfect, one constant and one broken submission, with their own ground truth."""
     subs = tmp_path / "submissions"
     subs.mkdir()
@@ -93,9 +100,15 @@ def test_the_tree_is_exactly_the_allowlist(
     out = tmp_path / "dist"
     results = build_module.build(out, staging_site, **sources)
     assert files(out) == EXPECTED_FILES
-    assert [(r.participant, r.rank) for r in results["geomforms1"]] == [("ada", 1), ("baseline", 2), ("broken", None)]
+    assert [(r.participant, r.rank) for r in results["geomforms1"]] == [
+        ("ada", 1),
+        ("baseline", 2),
+        ("broken", None),
+    ]
     german = (out / "geomforms1" / "index.html").read_text(encoding="utf-8")
-    english = (out / "geomforms1" / "en" / "index.html").read_text(encoding="utf-8")
+    english = (out / "geomforms1" / "en" / "index.html").read_text(
+        encoding="utf-8"
+    )
     assert "ada" in german and "Abgelehnte Abgaben" in german
     assert "ada" in english and "Rejected submissions" in english
 
@@ -110,24 +123,42 @@ def test_without_the_switch_no_form_ships(
 
     out = tmp_path / "dist"
     build_module.build(out, replace(staging_site, submit=False), **sources)
-    assert files(out) == [rel for rel in EXPECTED_FILES if rel not in WITH_THE_FORM]
+    assert files(out) == [
+        rel for rel in EXPECTED_FILES if rel not in WITH_THE_FORM
+    ]
     for rel in files(out):
         if rel.endswith(".html"):
             text = (out / rel).read_text(encoding="utf-8")
-            assert "<form" not in text and "submit/" not in text and "/api/" not in text, rel
+            assert (
+                "<form" not in text
+                and "submit/" not in text
+                and "/api/" not in text
+            ), rel
             assert "nutzungsbedingungen" not in text, rel
-    assert "noch nicht freigeschaltet" in (out / "geomforms1/index.html").read_text(encoding="utf-8")
-    assert "not open yet" in (out / "geomforms1/en/index.html").read_text(encoding="utf-8")
-    assert "freigeschaltet" not in build_page(tmp_path / "open", staging_site, sources)
+    assert "noch nicht freigeschaltet" in (
+        out / "geomforms1/index.html"
+    ).read_text(encoding="utf-8")
+    assert "not open yet" in (out / "geomforms1/en/index.html").read_text(
+        encoding="utf-8"
+    )
+    assert "freigeschaltet" not in build_page(
+        tmp_path / "open", staging_site, sources
+    )
 
 
-def build_page(out: Any, site: Site, sources: dict[str, dict[str, Path]]) -> str:
+def build_page(
+    out: Any, site: Site, sources: dict[str, dict[str, Path]]
+) -> str:
     build_module.build(out, site, **sources)
     return (out / "geomforms1/index.html").read_text(encoding="utf-8")
 
 
 def test_no_labels_and_no_submissions_in_the_tree(
-    tmp_path: Path, staging_site: Site, sources: dict[str, dict[str, Path]], truth_file: Path, labels: dict[int, int]
+    tmp_path: Path,
+    staging_site: Site,
+    sources: dict[str, dict[str, Path]],
+    truth_file: Path,
+    labels: dict[int, int],
 ) -> None:
     out = tmp_path / "dist"
     build_module.build(out, staging_site, **sources)
@@ -137,16 +168,22 @@ def test_no_labels_and_no_submissions_in_the_tree(
         data = (out / rel).read_bytes()
         assert truth_bytes not in data, rel
         assert column not in data, rel
-    assert (out / "geomforms1/data/sample_submission.csv").read_bytes() == SAMPLE.read_bytes()
+    assert (
+        out / "geomforms1/data/sample_submission.csv"
+    ).read_bytes() == SAMPLE.read_bytes()
 
 
-def test_a_rebuild_is_byte_identical(tmp_path: Path, staging_site: Site, sources: dict[str, dict[str, Path]]) -> None:
+def test_a_rebuild_is_byte_identical(
+    tmp_path: Path, staging_site: Site, sources: dict[str, dict[str, Path]]
+) -> None:
     build_module.build(tmp_path / "a", staging_site, **sources)
     build_module.build(tmp_path / "b", staging_site, **sources)
     assert digest(tmp_path / "a") == digest(tmp_path / "b")
 
 
-def test_preview_marks_every_page(tmp_path: Path, staging_site: Site, sources: dict[str, dict[str, Path]]) -> None:
+def test_preview_marks_every_page(
+    tmp_path: Path, staging_site: Site, sources: dict[str, dict[str, Path]]
+) -> None:
     out = tmp_path / "dist"
     build_module.build(out, staging_site, **sources)
     pages = [rel for rel in files(out) if rel.endswith(".html")]
@@ -188,12 +225,17 @@ def test_pages_load_nothing_but_the_own_stylesheet(
             continue
         text = (out / rel).read_text(encoding="utf-8")
         # Forbidden on every page, check page included.
-        assert not re.search(r"<style|\sstyle=|<img|<iframe|\son\w+=", text), rel
+        assert not re.search(r"<style|\sstyle=|<img|<iframe|\son\w+=", text), (
+            rel
+        )
         forms = re.findall(r"<form\b[^>]*>", text)
         if rel in FORM_PAGES:
             seen_forms.append(rel)
             assert len(forms) == 1, rel
-            assert f'action="{FORM_ACTION}"' in forms[0] and 'method="post"' in forms[0], rel
+            assert (
+                f'action="{FORM_ACTION}"' in forms[0]
+                and 'method="post"' in forms[0]
+            ), rel
             assert 'enctype="multipart/form-data"' in forms[0], rel
             assert "formaction" not in text, rel
         else:
@@ -202,22 +244,34 @@ def test_pages_load_nothing_but_the_own_stylesheet(
             seen_scripted.append(rel)
             bodies = re.findall(r"<script[^>]*>(.*?)</script>", text, re.S)
             assert [body for body in bodies if body.strip()] == [], rel
-            assert set(re.findall(r'<script[^>]*\ssrc="([^"]*)"', text)) == ALLOWED_SCRIPTS, rel
+            assert (
+                set(re.findall(r'<script[^>]*\ssrc="([^"]*)"', text))
+                == ALLOWED_SCRIPTS
+            ), rel
         else:
             assert "<script" not in text, rel
         # hreflang and canonical know no relative form. They are the one exception, cut out here
         # and re-read by build.check_languages; the count keeps the cut from passing on nothing.
         links = build_module.HEAD_LINK.findall(text)
         assert [kind for kind, _, _ in links].count("canonical") == 1, rel
-        assert all(href.startswith(staging_site.origin + "/") for _, _, href in links), rel
+        assert all(
+            href.startswith(staging_site.origin + "/") for _, _, href in links
+        ), rel
         rest = build_module.HEAD_LINK.sub("", text)
         # The stylesheet, and the three pictures of the mark (img-src 'self'). Nothing else.
-        own = ["/assets/style.css", "/favicon.ico", "/assets/favicon.svg", "/assets/apple-touch-icon.png"]
+        own = [
+            "/assets/style.css",
+            "/favicon.ico",
+            "/assets/favicon.svg",
+            "/assets/apple-touch-icon.png",
+        ]
         assert re.findall(r'<link[^>]*href="([^"]*)"', rest) == own, rel
         assert not re.search(r"https?://", rest), rel
     assert sorted(seen_scripted) == sorted(SCRIPTED_PAGES)
     assert sorted(seen_forms) == sorted(FORM_PAGES)
-    assert not re.search(r"url\(|@import", (out / "assets/style.css").read_text(encoding="utf-8"))
+    assert not re.search(
+        r"url\(|@import", (out / "assets/style.css").read_text(encoding="utf-8")
+    )
 
 
 def test_legal_pages_carry_contact_and_address(
@@ -230,8 +284,13 @@ def test_legal_pages_carry_contact_and_address(
     assert "<br>Musterstr. 1<br>12345 Ort" in impressum
     assert 'lang="de"' in impressum
     # The sentence of the sibling sites, on the owner's word of 2026-11-18.
-    assert "Die Nutzung ist freiwillig und hat keinen Einfluss auf\nPrüfungen oder Bewertungen." in impressum
-    assert "Zugriffsprotokolle werden nicht geführt" in (out / "datenschutz/index.html").read_text(encoding="utf-8")
+    assert (
+        "Die Nutzung ist freiwillig und hat keinen Einfluss auf\nPrüfungen oder Bewertungen."
+        in impressum
+    )
+    assert "Zugriffsprotokolle werden nicht geführt" in (
+        out / "datenschutz/index.html"
+    ).read_text(encoding="utf-8")
 
 
 # ------------------------------------------------------------------ the gates
@@ -245,42 +304,70 @@ def built(tmp_path: Path, site: Site, sources: Any) -> Any:
 
 
 def test_gate_passes_on_a_clean_tree(
-    tmp_path: Path, staging_site: Site, sources: dict[str, dict[str, Path]], truth_file: Path
+    tmp_path: Path,
+    staging_site: Site,
+    sources: dict[str, dict[str, Path]],
+    truth_file: Path,
 ) -> None:
     tree, written = built(tmp_path, staging_site, sources)
     build_module.check_tree(tree, staging_site, written, [truth_file])
 
 
 def test_gate_unfilled_placeholder(
-    tmp_path: Path, staging_site: Site, sources: dict[str, dict[str, Path]], truth_file: Path
+    tmp_path: Path,
+    staging_site: Site,
+    sources: dict[str, dict[str, Path]],
+    truth_file: Path,
 ) -> None:
     tree, written = built(tmp_path, staging_site, sources)
     page = tree / "impressum/index.html"
-    page.write_text(page.read_text(encoding="utf-8").replace("Musterstr. 1", "__ANSCHRIFT__"), encoding="utf-8")
+    page.write_text(
+        page.read_text(encoding="utf-8").replace(
+            "Musterstr. 1", "__ANSCHRIFT__"
+        ),
+        encoding="utf-8",
+    )
     with pytest.raises(SystemExit, match="unfilled placeholder __ANSCHRIFT__"):
         build_module.check_tree(tree, staging_site, written, [truth_file])
 
 
 def test_gate_page_without_preview_marker(
-    tmp_path: Path, staging_site: Site, sources: dict[str, dict[str, Path]], truth_file: Path
+    tmp_path: Path,
+    staging_site: Site,
+    sources: dict[str, dict[str, Path]],
+    truth_file: Path,
 ) -> None:
     tree, written = built(tmp_path, staging_site, sources)
     page = tree / "index.html"
-    page.write_text(page.read_text(encoding="utf-8").replace(sitelib.ROBOTS_META, ""), encoding="utf-8")
-    with pytest.raises(SystemExit, match="index.html: preview page without noindex or banner"):
+    page.write_text(
+        page.read_text(encoding="utf-8").replace(sitelib.ROBOTS_META, ""),
+        encoding="utf-8",
+    )
+    with pytest.raises(
+        SystemExit, match="index.html: preview page without noindex or banner"
+    ):
         build_module.check_tree(tree, staging_site, written, [truth_file])
 
 
 def test_gate_preview_marker_in_a_public_tree(
-    tmp_path: Path, staging_site: Site, public_site: Site, sources: dict[str, dict[str, Path]], truth_file: Path
+    tmp_path: Path,
+    staging_site: Site,
+    public_site: Site,
+    sources: dict[str, dict[str, Path]],
+    truth_file: Path,
 ) -> None:
     tree, written = built(tmp_path, staging_site, sources)
-    with pytest.raises(SystemExit, match="public page still carries a preview marker"):
+    with pytest.raises(
+        SystemExit, match="public page still carries a preview marker"
+    ):
         build_module.check_tree(tree, public_site, written, [truth_file])
 
 
 def test_gate_stray_file(
-    tmp_path: Path, staging_site: Site, sources: dict[str, dict[str, Path]], truth_file: Path
+    tmp_path: Path,
+    staging_site: Site,
+    sources: dict[str, dict[str, Path]],
+    truth_file: Path,
 ) -> None:
     tree, written = built(tmp_path, staging_site, sources)
     (tree / "geomforms1" / "notes.md").write_text("working document")
@@ -289,27 +376,54 @@ def test_gate_stray_file(
 
 
 def test_gate_hidden_labels_by_content_and_by_name(
-    tmp_path: Path, staging_site: Site, sources: dict[str, dict[str, Path]], truth_file: Path
+    tmp_path: Path,
+    staging_site: Site,
+    sources: dict[str, dict[str, Path]],
+    truth_file: Path,
 ) -> None:
     tree, written = built(tmp_path, staging_site, sources)
-    (tree / "geomforms1" / "data" / "answers.csv").write_bytes(truth_file.read_bytes())
-    with pytest.raises(SystemExit, match="answers.csv: contains the content of ground_truth.csv"):
-        build_module.check_tree(tree, staging_site, [*written, "geomforms1/data/answers.csv"], [truth_file])
-    (tree / "geomforms1" / "data" / "answers.csv").rename(tree / "geomforms1" / "data" / "ground_truth.csv")
+    (tree / "geomforms1" / "data" / "answers.csv").write_bytes(
+        truth_file.read_bytes()
+    )
+    with pytest.raises(
+        SystemExit,
+        match="answers.csv: contains the content of ground_truth.csv",
+    ):
+        build_module.check_tree(
+            tree,
+            staging_site,
+            [*written, "geomforms1/data/answers.csv"],
+            [truth_file],
+        )
+    (tree / "geomforms1" / "data" / "answers.csv").rename(
+        tree / "geomforms1" / "data" / "ground_truth.csv"
+    )
     with pytest.raises(SystemExit, match="the hidden labels must not ship"):
-        build_module.check_tree(tree, staging_site, [*written, "geomforms1/data/ground_truth.csv"], [])
+        build_module.check_tree(
+            tree,
+            staging_site,
+            [*written, "geomforms1/data/ground_truth.csv"],
+            [],
+        )
 
 
 def test_a_failed_build_leaves_the_previous_tree(
-    tmp_path: Path, staging_site: Site, sources: dict[str, dict[str, Path]], truth_file: Path
+    tmp_path: Path,
+    staging_site: Site,
+    sources: dict[str, dict[str, Path]],
+    truth_file: Path,
 ) -> None:
     out = tmp_path / "dist"
     build_module.build(out, staging_site, **sources)
     before = digest(out)
-    truth_rows = [line.split(",") for line in truth_file.read_text().split()[1:]]
+    truth_rows = [
+        line.split(",") for line in truth_file.read_text().split()[1:]
+    ]
     leaking_sample = write_csv(tmp_path / "sample.csv", truth_rows)
     with pytest.raises(SystemExit, match="one constant"):
-        build_module.build(out, staging_site, **sources, samples={"geomforms1": leaking_sample})
+        build_module.build(
+            out, staging_site, **sources, samples={"geomforms1": leaking_sample}
+        )
     assert digest(out) == before
     assert not list(tmp_path.glob(".build-*"))
 
@@ -329,26 +443,39 @@ def test_build_refuses_a_directory_that_is_not_a_build(
 
 
 def env_file(tmp_path: Path, **overrides: Any) -> Path:
-    values = {"SITE_ORIGIN": "https://compete.example", "SITE_KONTAKT": "a [at] b", "SITE_ANSCHRIFT": "X 1|Y"}
+    values = {
+        "SITE_ORIGIN": "https://compete.example",
+        "SITE_KONTAKT": "a [at] b",
+        "SITE_ANSCHRIFT": "X 1|Y",
+    }
     values.update(overrides)
     path = tmp_path / "site.env"
-    path.write_text("# comment\n" + "".join(f"{k}={v}\n" for k, v in values.items() if v is not None))
+    path.write_text(
+        "# comment\n"
+        + "".join(f"{k}={v}\n" for k, v in values.items() if v is not None)
+    )
     return path
 
 
 @pytest.mark.parametrize("staging", [None, "1", "", "yes", "false"])
 def test_only_an_explicit_zero_is_public(tmp_path: Path, staging: Any) -> None:
-    assert sitelib.load_site(env_file(tmp_path, STAGING=staging)).staging is True
+    assert (
+        sitelib.load_site(env_file(tmp_path, STAGING=staging)).staging is True
+    )
 
 
 def test_public_needs_released_legal_texts(tmp_path: Path) -> None:
     with pytest.raises(SystemExit, match="RECHTSTEXTE_FREIGEGEBEN"):
         sitelib.load_site(env_file(tmp_path, STAGING="0"))
-    site = sitelib.load_site(env_file(tmp_path, STAGING="0", RECHTSTEXTE_FREIGEGEBEN="2026-12-01"))
+    site = sitelib.load_site(
+        env_file(tmp_path, STAGING="0", RECHTSTEXTE_FREIGEGEBEN="2026-12-01")
+    )
     assert site.staging is False and site.anschrift == ("X 1", "Y")
 
 
-@pytest.mark.parametrize("key", ["SITE_ORIGIN", "SITE_KONTAKT", "SITE_ANSCHRIFT"])
+@pytest.mark.parametrize(
+    "key", ["SITE_ORIGIN", "SITE_KONTAKT", "SITE_ANSCHRIFT"]
+)
 def test_site_env_must_be_complete(tmp_path: Path, key: str) -> None:
     with pytest.raises(SystemExit, match=f"{key} is missing"):
         sitelib.load_site(env_file(tmp_path, **{key: None}))
@@ -363,7 +490,9 @@ def test_the_repo_site_env_is_a_preview() -> None:
     assert site.submit is True
 
 
-def test_the_develop_pages_are_linked_and_built_like_the_other_special_pages(running: Any) -> None:
+def test_the_develop_pages_are_linked_and_built_like_the_other_special_pages(
+    running: Any,
+) -> None:
     """The role grants script by a path pattern, as for the check pages: /*/develop/ and
     /*/*/develop/. So the same two rules hold: only ever linked with the slash at the end
     (a fragment may follow it), and never built deeper than two levels."""
@@ -375,8 +504,15 @@ def test_the_develop_pages_are_linked_and_built_like_the_other_special_pages(run
         text = (out / rel).read_text(encoding="utf-8")
         links = re.findall(r'(?:href|src)="([^"]*)"', text)
         assert [url for url in links if url.endswith("index.html")] == [], rel
-        linked += [url for url in links if re.search(r"(^|/)develop/?$", url.split("#")[0].split("?")[0])]
-    assert linked and [url for url in linked if not url.split("#")[0].endswith("/")] == []
+        linked += [
+            url
+            for url in links
+            if re.search(r"(^|/)develop/?$", url.split("#")[0].split("?")[0])
+        ]
+    assert (
+        linked
+        and [url for url in linked if not url.split("#")[0].endswith("/")] == []
+    )
     pages = [rel for rel in files(out) if rel.endswith("develop/index.html")]
     assert sorted(pages) == sorted(DEVELOP_PAGES)
     for rel in pages:
@@ -385,7 +521,10 @@ def test_the_develop_pages_are_linked_and_built_like_the_other_special_pages(run
 
 @pytest.mark.parametrize("special", ["check", "submit"])
 def test_special_pages_are_only_ever_linked_with_a_trailing_slash(
-    tmp_path: Path, staging_site: Site, sources: dict[str, dict[str, Path]], special: str
+    tmp_path: Path,
+    staging_site: Site,
+    sources: dict[str, dict[str, Path]],
+    special: str,
 ) -> None:
     """The Caddy matcher that grants the check page its script is a path pattern ending in
     "check/" (role compete, 2026-11-17). /geomforms1/check/index.html does not match it, falls
@@ -402,14 +541,21 @@ def test_special_pages_are_only_ever_linked_with_a_trailing_slash(
         text = (out / rel).read_text(encoding="utf-8")
         links = re.findall(r'(?:href|src)="([^"]*)"', text)
         assert [url for url in links if url.endswith("index.html")] == [], rel
-        to_check += [url for url in links if re.search(rf"(^|/){special}/?$", url.split("#")[0].split("?")[0])]
+        to_check += [
+            url
+            for url in links
+            if re.search(rf"(^|/){special}/?$", url.split("#")[0].split("?")[0])
+        ]
     assert to_check, f"no page links to a {special} page at all"
     assert [url for url in to_check if not url.endswith("/")] == []
 
 
 @pytest.mark.parametrize("special", ["check", "submit"])
 def test_every_special_page_lies_where_the_role_grants_it(
-    tmp_path: Path, staging_site: Site, sources: dict[str, dict[str, Path]], special: str
+    tmp_path: Path,
+    staging_site: Site,
+    sources: dict[str, dict[str, Path]],
+    special: str,
 ) -> None:
     """The role's matcher is a pattern, not a list: /*/check/ and /*/*/check/ get the wide CSP,
     and a star does not reach across a slash. Measured against the live role on 2026-11-17:
@@ -434,7 +580,10 @@ def test_every_page_carries_the_mark_and_the_tree_carries_its_files(
     out = tmp_path / "dist"
     build_module.build(out, staging_site, **sources)
     generated = brand.files()
-    shipped = {"favicon.ico": "favicon.ico", "assets/favicon.svg": "favicon.svg"}
+    shipped = {
+        "favicon.ico": "favicon.ico",
+        "assets/favicon.svg": "favicon.svg",
+    }
     shipped["assets/apple-touch-icon.png"] = "apple-touch-icon.png"
     for rel, name in shipped.items():
         assert (out / rel).read_bytes() == generated[name], rel
@@ -442,14 +591,30 @@ def test_every_page_carries_the_mark_and_the_tree_carries_its_files(
         if rel.endswith(".html"):
             text = (out / rel).read_text(encoding="utf-8")
             assert text.count(sitelib.ICON_LINKS) == 1, rel
-            assert set(re.findall(r'<link rel="(?:icon|apple-touch-icon)" href="/([^"]*)"', text)) == set(shipped), rel
-    for rel in ("index.html", "en/index.html", "geomforms1/index.html", "geomforms1/en/index.html"):
+            assert set(
+                re.findall(
+                    r'<link rel="(?:icon|apple-touch-icon)" href="/([^"]*)"',
+                    text,
+                )
+            ) == set(shipped), rel
+    for rel in (
+        "index.html",
+        "en/index.html",
+        "geomforms1/index.html",
+        "geomforms1/en/index.html",
+    ):
         text = (out / rel).read_text(encoding="utf-8")
-        assert text.count('<svg class="mark"') == 1 and 'aria-hidden="true"' in text, rel
+        assert (
+            text.count('<svg class="mark"') == 1
+            and 'aria-hidden="true"' in text
+        ), rel
 
 
 def test_gate_brand_files_that_are_not_the_generators(
-    tmp_path: Path, staging_site: Site, sources: dict[str, dict[str, Path]], monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
+    staging_site: Site,
+    sources: dict[str, dict[str, Path]],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import brand
 
@@ -457,11 +622,15 @@ def test_gate_brand_files_that_are_not_the_generators(
     copy.mkdir()
     for name, content in brand.files().items():
         (copy / name).write_bytes(content)
-    (copy / "favicon.svg").write_bytes(b"<svg xmlns='http://www.w3.org/2000/svg'/>")
+    (copy / "favicon.svg").write_bytes(
+        b"<svg xmlns='http://www.w3.org/2000/svg'/>"
+    )
     monkeypatch.setattr(brand, "OUT", copy)
     build_module.brand_files.cache_clear()
     try:
-        with pytest.raises(SystemExit, match="brand files are not the generator's output"):
+        with pytest.raises(
+            SystemExit, match="brand files are not the generator's output"
+        ):
             build_module.build(tmp_path / "dist", staging_site, **sources)
     finally:
         build_module.brand_files.cache_clear()
@@ -479,35 +648,76 @@ def test_the_privacy_text_speaks_of_submitting_exactly_when_the_form_is_built(
 
     def privacy(name: str, site: Site) -> str:
         build_module.build(tmp_path / name, site, **sources)
-        return (tmp_path / name / "datenschutz/index.html").read_text(encoding="utf-8")
+        return (tmp_path / name / "datenschutz/index.html").read_text(
+            encoding="utf-8"
+        )
 
-    with_form, without = privacy("open", staging_site), privacy("closed", replace(staging_site, submit=False))
-    for words in ("GitHub, Inc.", "USA", "Teamnamen, den Zeitpunkt und die Größe", "Zahl der Versuche"):
+    with_form, without = (
+        privacy("open", staging_site),
+        privacy("closed", replace(staging_site, submit=False)),
+    )
+    for words in (
+        "GitHub, Inc.",
+        "USA",
+        "Teamnamen, den Zeitpunkt und die Größe",
+        "Zahl der Versuche",
+    ):
         assert words in with_form and words not in without, words
     # Decided on 2026-11-17: the repository is never published; the winner's code may be, and
     # uploaded code is released into the public domain by the terms the form makes one accept.
     assert "das Depot mit den Abgaben wird nicht veröffentlicht" in with_form
     assert "Code der Gewinnerlösung" in with_form and "gemeinfrei" in with_form
-    assert 'href="/nutzungsbedingungen/"' in with_form and "später zu veröffentlichen" not in with_form
-    assert f"höchstens {rules.KEEP_PER_TEAM} Abgaben" in with_form and "Versionsgeschichte" in with_form
+    assert (
+        'href="/nutzungsbedingungen/"' in with_form
+        and "später zu veröffentlichen" not in with_form
+    )
+    assert (
+        f"höchstens {rules.KEEP_PER_TEAM} Abgaben" in with_form
+        and "Versionsgeschichte" in with_form
+    )
     # The sentence about the address says what was measured on 2026-11-17, and says when: the
     # service does not get to see it (Caddy strips it, measured), and Caddy's journal did not
     # record it for a submission, also not for one that broke off (measured as root). The date
     # stands in the text because the second half holds only as long as the server's filter does.
-    assert "bekommt Ihre IP-Adresse\nnicht zu sehen und speichert sie nicht" in with_form
-    assert "nicht in\nseinem Systemprotokoll fest (gemessen am 17.11.2026)" in with_form
-    assert "speichert Ihre\nIP-Adresse nicht" not in with_form and "Systemprotokoll" not in without
-    assert "Namen der\nAbgabedatei" in without and "Abgabedatei" not in with_form
+    assert (
+        "bekommt Ihre IP-Adresse\nnicht zu sehen und speichert sie nicht"
+        in with_form
+    )
+    assert (
+        "nicht in\nseinem Systemprotokoll fest (gemessen am 17.11.2026)"
+        in with_form
+    )
+    assert (
+        "speichert Ihre\nIP-Adresse nicht" not in with_form
+        and "Systemprotokoll" not in without
+    )
+    assert (
+        "Namen der\nAbgabedatei" in without and "Abgabedatei" not in with_form
+    )
     # Where it is scored hangs on the switch that hands the board to the server (§24): on the
     # owner's machine, or here and by itself, and then the text says that nobody looks first.
-    by_itself = privacy("by-itself", replace(staging_site, board_on_server=True))
-    assert "auf einem Rechner des\nVerantwortlichen" in with_form and "von selbst" not in with_form
-    assert "Ausgewertet wird auf diesem Server, und zwar von selbst" in by_itself
-    assert "auch der Teamname\nerscheint ungeprüft" in by_itself and "In eine Sicherung kommt sie nicht" in by_itself
+    by_itself = privacy(
+        "by-itself", replace(staging_site, board_on_server=True)
+    )
+    assert (
+        "auf einem Rechner des\nVerantwortlichen" in with_form
+        and "von selbst" not in with_form
+    )
+    assert (
+        "Ausgewertet wird auf diesem Server, und zwar von selbst" in by_itself
+    )
+    assert (
+        "auch der Teamname\nerscheint ungeprüft" in by_itself
+        and "In eine Sicherung kommt sie nicht" in by_itself
+    )
     assert "Wo ausgewertet wird" not in without and "__" not in by_itself
     hoster = "Zugriffsprotokolle werden nicht geführt."
     for text in (with_form, without):
-        assert text.count(hoster) == 1 and "setzt keine Cookies" in text and "__" not in text
+        assert (
+            text.count(hoster) == 1
+            and "setzt keine Cookies" in text
+            and "__" not in text
+        )
         assert text.count("<h2>Ihre Rechte</h2>") == 1
 
 
@@ -526,7 +736,10 @@ def test_the_terms_say_what_the_owner_decided_and_every_page_leads_to_them(
     build_module.build(out, staging_site, **sources)
     terms = (out / "nutzungsbedingungen/index.html").read_text(encoding="utf-8")
     day = dt.date.fromisoformat(rules.TERMS_VERSION)
-    assert f"Fassung vom {day.day}.{day.month}.{day.year}" in terms and "__" not in terms
+    assert (
+        f"Fassung vom {day.day}.{day.month}.{day.year}" in terms
+        and "__" not in terms
+    )
     for words in (
         # The owner, 2026-11-18: an extra offer for practice, not expected, no influence on exams.
         "Er ist ein freiwilliges Zusatzangebot, um das\nProgrammieren zu üben",
@@ -546,9 +759,16 @@ def test_the_terms_say_what_the_owner_decided_and_every_page_leads_to_them(
             text = (out / rel).read_text(encoding="utf-8")
             assert text.count('<a href="/nutzungsbedingungen/"') >= 1, rel
     for rel in FORM_PAGES:
-        form = (out / rel).read_text(encoding="utf-8").split("<form")[1].split("</form>")[0]
+        form = (
+            (out / rel)
+            .read_text(encoding="utf-8")
+            .split("<form")[1]
+            .split("</form>")[0]
+        )
         box = f'<input id="terms" name="terms" type="checkbox" value="{rules.TERMS_VERSION}" required>'
-        assert box in form and form.index("<details>") < form.index(box) < form.index("<button"), rel
+        assert box in form and form.index("<details>") < form.index(
+            box
+        ) < form.index("<button"), rel
 
 
 # ------------------------------------------------------------------ the published pictures
@@ -566,44 +786,82 @@ def pictures(path: Any, n_test: Any, **more: Any) -> Path:
 
 
 def test_the_page_says_how_many_pictures_the_file_holds(
-    tmp_path: Path, staging_site: Site, sources: dict[str, dict[str, Path]], ids: list[int]
+    tmp_path: Path,
+    staging_site: Site,
+    sources: dict[str, dict[str, Path]],
+    ids: list[int],
 ) -> None:
     out = tmp_path / "dist"
     build_module.build(out, staging_site, **sources)
     for rel in ("geomforms1/index.html", "geomforms1/en/index.html"):
         text = (out / rel).read_text(encoding="utf-8")
-        assert "<code>geomforms1.npz</code>" in text and f" {len(ids)} " in text and " 6 " in text, rel
+        assert (
+            "<code>geomforms1.npz</code>" in text
+            and f" {len(ids)} " in text
+            and " 6 " in text
+        ), rel
     shipped = out / "geomforms1" / "data" / "geomforms1.npz"
-    assert shipped.read_bytes() == sources["training"]["geomforms1"].read_bytes()
+    assert (
+        shipped.read_bytes() == sources["training"]["geomforms1"].read_bytes()
+    )
 
 
 def test_gate_a_fourth_array_in_the_pictures(
-    tmp_path: Path, staging_site: Site, sources: dict[str, dict[str, Path]], ids: list[int]
+    tmp_path: Path,
+    staging_site: Site,
+    sources: dict[str, dict[str, Path]],
+    ids: list[int],
 ) -> None:
     """The file is public. Whatever else is in it could be the answers."""
-    leaking = pictures(tmp_path / "geomforms1.npz", len(ids), y_test=np.zeros(len(ids), np.uint8))
+    leaking = pictures(
+        tmp_path / "geomforms1.npz",
+        len(ids),
+        y_test=np.zeros(len(ids), np.uint8),
+    )
     with pytest.raises(SystemExit, match="published are only"):
-        build_module.build(tmp_path / "dist", staging_site, **{**sources, "training": {"geomforms1": leaking}})
+        build_module.build(
+            tmp_path / "dist",
+            staging_site,
+            **{**sources, "training": {"geomforms1": leaking}},
+        )
     assert not (tmp_path / "dist").exists()
 
 
 def test_gate_pictures_that_do_not_match_the_ids(
-    tmp_path: Path, staging_site: Site, sources: dict[str, dict[str, Path]], ids: list[int]
+    tmp_path: Path,
+    staging_site: Site,
+    sources: dict[str, dict[str, Path]],
+    ids: list[int],
 ) -> None:
     """Row i of x_test is the picture with index i. One picture short, and nobody can answer."""
     short = pictures(tmp_path / "geomforms1.npz", len(ids) - 1)
-    with pytest.raises(SystemExit, match="test pictures, but the ground truth has"):
-        build_module.build(tmp_path / "dist", staging_site, **{**sources, "training": {"geomforms1": short}})
+    with pytest.raises(
+        SystemExit, match="test pictures, but the ground truth has"
+    ):
+        build_module.build(
+            tmp_path / "dist",
+            staging_site,
+            **{**sources, "training": {"geomforms1": short}},
+        )
 
 
 def test_gate_pictures_that_are_not_the_file_their_manifest_names(
-    tmp_path: Path, staging_site: Site, sources: dict[str, dict[str, Path]], ids: list[int]
+    tmp_path: Path,
+    staging_site: Site,
+    sources: dict[str, dict[str, Path]],
+    ids: list[int],
 ) -> None:
     """The generated file is the truth: next to its manifest, it has to be that file."""
     changed = pictures(tmp_path / "geomforms1.npz", len(ids))
-    (tmp_path / "manifest.json").write_text('{"files": {"geomforms1.npz": {"sha256": "00"}}}', encoding="utf-8")
+    (tmp_path / "manifest.json").write_text(
+        '{"files": {"geomforms1.npz": {"sha256": "00"}}}', encoding="utf-8"
+    )
     with pytest.raises(SystemExit, match="is not the file manifest.json names"):
-        build_module.build(tmp_path / "dist", staging_site, **{**sources, "training": {"geomforms1": changed}})
+        build_module.build(
+            tmp_path / "dist",
+            staging_site,
+            **{**sources, "training": {"geomforms1": changed}},
+        )
 
 
 def test_gate_a_competition_that_names_pictures_and_has_none(
@@ -611,27 +869,49 @@ def test_gate_a_competition_that_names_pictures_and_has_none(
 ) -> None:
     with pytest.raises(SystemExit, match="the file of pictures is missing"):
         build_module.build(
-            tmp_path / "dist", staging_site, **{**sources, "training": {"geomforms1": tmp_path / "no.npz"}}
+            tmp_path / "dist",
+            staging_site,
+            **{**sources, "training": {"geomforms1": tmp_path / "no.npz"}},
         )
 
 
-DEVELOP_PAGES = ("geomforms1/develop/index.html", "geomforms1/en/develop/index.html")
+DEVELOP_PAGES = (
+    "geomforms1/develop/index.html",
+    "geomforms1/en/develop/index.html",
+)
 # What ships only where the site runs code (PYODIDE): the page to develop on with its script,
 # the worker and the harness behind its button, and the submit page's taking over.
-ASSETS_WITH_PYODIDE = ("develop.js", "handover.js", "harness.py", "npkernels.py", "runner.js")
-WITH_PYODIDE = (*(f"assets/{name}" for name in ASSETS_WITH_PYODIDE), *DEVELOP_PAGES)
+ASSETS_WITH_PYODIDE = (
+    "develop.js",
+    "handover.js",
+    "harness.py",
+    "npkernels.py",
+    "runner.js",
+)
+WITH_PYODIDE = (
+    *(f"assets/{name}" for name in ASSETS_WITH_PYODIDE),
+    *DEVELOP_PAGES,
+)
 
 
 @pytest.fixture
 def running(
-    tmp_path: Path, staging_site: Site, sources: dict[str, dict[str, Path]], monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
+    staging_site: Site,
+    sources: dict[str, dict[str, Path]],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> tuple[Path, Path]:
     """The site built with PYODIDE on, over a stand-in for the distribution: (tree, source)."""
     from dataclasses import replace
 
     distribution = fake_distribution(tmp_path / "pyodide", monkeypatch)
     out = tmp_path / "dist"
-    build_module.build(out, replace(staging_site, pyodide=True), **sources, pyodide=distribution)
+    build_module.build(
+        out,
+        replace(staging_site, pyodide=True),
+        **sources,
+        pyodide=distribution,
+    )
     return out, distribution
 
 
@@ -639,7 +919,9 @@ def scripts_of(text: str) -> list[str]:
     return re.findall(r'<script src="([^"]*)" defer></script>', text)
 
 
-def test_with_pyodide_the_tree_gets_the_page_to_develop_on_and_the_distribution(running: Any) -> None:
+def test_with_pyodide_the_tree_gets_the_page_to_develop_on_and_the_distribution(
+    running: Any,
+) -> None:
     """PYODIDE is off unless site.env turns it on (the allowlist above is the proof: no file of
     it). On, the tree has the develop pages, their script, the worker and its harness, and the
     pinned files by name."""
@@ -650,28 +932,55 @@ def test_with_pyodide_the_tree_gets_the_page_to_develop_on_and_the_distribution(
     assert f"pyodide/{pyodide_files.SHIM}" in shipped
     assert files(out) == sorted([*EXPECTED_FILES, *WITH_PYODIDE, *shipped])
     for rel in shipped:
-        assert (out / rel).read_bytes() == (distribution / rel.removeprefix("pyodide/")).read_bytes()
+        assert (out / rel).read_bytes() == (
+            distribution / rel.removeprefix("pyodide/")
+        ).read_bytes()
     for name in ASSETS_WITH_PYODIDE:
-        assert (out / "assets" / name).read_bytes() == (sitelib.ROOT / "web" / name).read_bytes()
+        assert (out / "assets" / name).read_bytes() == (
+            sitelib.ROOT / "web" / name
+        ).read_bytes()
 
 
-def test_with_pyodide_every_page_loads_exactly_its_scripts(running: Any) -> None:
+def test_with_pyodide_every_page_loads_exactly_its_scripts(
+    running: Any,
+) -> None:
     """Script on the check pages, the develop pages and the submit pages, each with its own
     files and nothing inline; a form only on the submit pages. The develop page sends nothing:
     the role gives it the check pages' line, with form-action 'none'."""
     out, _ = running
     wanted = {
-        **{rel: [*sorted(ALLOWED_SCRIPTS, reverse=True)] for rel in SCRIPTED_PAGES},
-        **{rel: ["/tools/validate.js", "/assets/check.js", "/assets/develop.js"] for rel in DEVELOP_PAGES},
-        **{rel: ["/tools/validate.js", "/assets/check.js", "/assets/handover.js"] for rel in FORM_PAGES},
+        **{
+            rel: [*sorted(ALLOWED_SCRIPTS, reverse=True)]
+            for rel in SCRIPTED_PAGES
+        },
+        **{
+            rel: [
+                "/tools/validate.js",
+                "/assets/check.js",
+                "/assets/develop.js",
+            ]
+            for rel in DEVELOP_PAGES
+        },
+        **{
+            rel: [
+                "/tools/validate.js",
+                "/assets/check.js",
+                "/assets/handover.js",
+            ]
+            for rel in FORM_PAGES
+        },
     }
     seen = {}
     for rel in files(out):
         if not rel.endswith(".html"):
             continue
         text = (out / rel).read_text(encoding="utf-8")
-        assert not re.search(r"<style|\sstyle=|<img|<iframe|\son\w+=", text), rel
-        assert (len(re.findall(r"<form\b", text)) == 1) == (rel in FORM_PAGES), rel
+        assert not re.search(r"<style|\sstyle=|<img|<iframe|\son\w+=", text), (
+            rel
+        )
+        assert (len(re.findall(r"<form\b", text)) == 1) == (
+            rel in FORM_PAGES
+        ), rel
         bodies = re.findall(r"<script[^>]*>(.*?)</script>", text, re.S)
         assert [body for body in bodies if body.strip()] == [], rel
         if scripts_of(text):
@@ -680,7 +989,9 @@ def test_with_pyodide_every_page_loads_exactly_its_scripts(running: Any) -> None
     assert seen == wanted
 
 
-def test_the_develop_page_carries_everything_its_script_needs(running: Any) -> None:
+def test_the_develop_page_carries_everything_its_script_needs(
+    running: Any,
+) -> None:
     """Hidden until the script shows it: without script nothing runs, and there is no dead
     button. Every address, name, number and sentence the script uses came with the page."""
     import pyodide_files
@@ -690,53 +1001,130 @@ def test_the_develop_page_carries_everything_its_script_needs(running: Any) -> N
     contract = build_module.load_competition("geomforms1").CONTRACT
     examples = build_module.load_competition("geomforms1").COMPETITION.example
     for rel, lang, go in zip(
-        DEVELOP_PAGES, ("de", "en"), ("/geomforms1/submit/", "/geomforms1/en/submit/"), strict=True
+        DEVELOP_PAGES,
+        ("de", "en"),
+        ("/geomforms1/submit/", "/geomforms1/en/submit/"),
+        strict=True,
     ):
         text = (out / rel).read_text(encoding="utf-8")
-        (block,) = re.findall(r'<div id="develop" class="develop" hidden ([^>]*)>', text)
+        (block,) = re.findall(
+            r'<div id="develop" class="develop" hidden ([^>]*)>', text
+        )
         given = dict(re.findall(r'data-([a-z-]+)="([^"]*)"', block))
-        assert (given["worker"], given["pyodide"]) == ("/assets/runner.js", "/pyodide/")
-        assert (given["harness"], given["shim"]) == ("/assets/harness.py", f"/pyodide/{pyodide_files.SHIM}")
+        assert (given["worker"], given["pyodide"]) == (
+            "/assets/runner.js",
+            "/pyodide/",
+        )
+        assert (given["harness"], given["shim"]) == (
+            "/assets/harness.py",
+            f"/pyodide/{pyodide_files.SHIM}",
+        )
         assert given["kernels"] == "/assets/npkernels.py"
-        assert (given["data-name"], given["data-url"]) == ("geomforms1.npz", "/geomforms1/data/geomforms1.npz")
-        assert given["packages"] == " ".join(pyodide_files.PACKAGES) == "numpy sqlite3"
-        assert (given["model"], given["csv"], given["header"]) == ("model.py", "submission.csv", contract.header)
-        assert given["slug"] == "geomforms1" and given["tinygrad"] == pyodide_files.TINYGRAD
+        assert (given["data-name"], given["data-url"]) == (
+            "geomforms1.npz",
+            "/geomforms1/data/geomforms1.npz",
+        )
+        assert (
+            given["packages"]
+            == " ".join(pyodide_files.PACKAGES)
+            == "numpy sqlite3"
+        )
+        assert (given["model"], given["csv"], given["header"]) == (
+            "model.py",
+            "submission.csv",
+            contract.header,
+        )
+        assert (
+            given["slug"] == "geomforms1"
+            and given["tinygrad"] == pyodide_files.TINYGRAD
+        )
         assert given["seconds"] == str(rules.RUN_SECONDS_MAX)
-        assert (given["csv-max"], given["code-max"]) == (str(rules.CSV_MAX), str(rules.CODE_MAX))
+        assert (given["csv-max"], given["code-max"]) == (
+            str(rules.CSV_MAX),
+            str(rules.CODE_MAX),
+        )
         # Every sentence the script can say came with the page, in the page's language.
         for key, names in sitelib.RUN_STATES.items():
-            assert given[key] and all("{" + name + "}" in given[key] for name in names), (rel, key)
-            said = sitelib.t(lang, f"run.{key}", **{name: "{" + name + "}" for name in names})
+            assert given[key] and all(
+                "{" + name + "}" in given[key] for name in names
+            ), (rel, key)
+            said = sitelib.t(
+                lang, f"run.{key}", **{name: "{" + name + "}" for name in names}
+            )
             assert html.unescape(given[key]) == said, (rel, key)
         for key in sitelib.EDITOR_STATES:
-            assert html.unescape(given[f"editor-{key}"]) == sitelib.t(lang, f"develop.{key}"), (rel, key)
+            assert html.unescape(given[f"editor-{key}"]) == sitelib.t(
+                lang, f"develop.{key}"
+            ), (rel, key)
         # The editor, the example it starts from, and the folded text on what a model has to do.
-        assert '<textarea id="editor"' in text and '<button type="button" id="run-go">' in text
-        example = (sitelib.ROOT / "geomforms1" / examples[lang]).read_text(encoding="utf-8")
+        assert (
+            '<textarea id="editor"' in text
+            and '<button type="button" id="run-go">' in text
+        )
+        example = (sitelib.ROOT / "geomforms1" / examples[lang]).read_text(
+            encoding="utf-8"
+        )
         assert f'<pre id="example">{sitelib.esc(example)}</pre>' in text, rel
         how = text.split('<details class="how">')[1].split("</details>")[0]
-        assert sitelib.esc(sitelib.STRINGS[lang]["develop.how"]) in how and '<pre id="example">' in how
-        for word in ("train(x, y)", "predict(x)", sitelib.X_DTYPE, sitelib.Y_DTYPE, "import torch", "numpy"):
+        assert (
+            sitelib.esc(sitelib.STRINGS[lang]["develop.how"]) in how
+            and '<pre id="example">' in how
+        )
+        for word in (
+            "train(x, y)",
+            "predict(x)",
+            sitelib.X_DTYPE,
+            sitelib.Y_DTYPE,
+            "import torch",
+            "numpy",
+        ):
             assert f"<code>{word}</code>" in how, (rel, word)
-        assert sitelib.esc(sitelib.STRINGS[lang]["develop.how.speed"]) in how, rel
+        assert sitelib.esc(sitelib.STRINGS[lang]["develop.how.speed"]) in how, (
+            rel
+        )
         # The written file is checked by the check page's script, against the same contract.
-        check = dict(re.findall(r'data-([a-z]+)="([^"]*)"', text.split('<div id="check" ')[1].split(">")[0]))
-        assert (check["rows"], check["column"], check["classes"]) == (str(contract.rows), "class", "2"), rel
-        assert '<input id="csv" type="file" hidden>' in text and '<div id="result"' in text
+        check = dict(
+            re.findall(
+                r'data-([a-z]+)="([^"]*)"',
+                text.split('<div id="check" ')[1].split(">")[0],
+            )
+        )
+        assert (check["rows"], check["column"], check["classes"]) == (
+            str(contract.rows),
+            "class",
+            "2",
+        ), rel
+        assert (
+            '<input id="csv" type="file" hidden>' in text
+            and '<div id="result"' in text
+        )
         # Going on leads to the submit page, hidden until a run made a file worth taking along.
-        assert f'<p id="next" hidden><a class="button" id="next-go" href="{go}">' in text, rel
+        assert (
+            f'<p id="next" hidden><a class="button" id="next-go" href="{go}">'
+            in text
+        ), rel
 
 
-def test_with_pyodide_the_submit_page_takes_over_and_runs_nothing_itself(running: Any) -> None:
+def test_with_pyodide_the_submit_page_takes_over_and_runs_nothing_itself(
+    running: Any,
+) -> None:
     out, _ = running
     for rel, lang in zip(FORM_PAGES, ("en", "de"), strict=True):
         text = (out / rel).read_text(encoding="utf-8")
         (block,) = re.findall(r'<div id="handover" hidden ([^>]*)></div>', text)
         given = dict(re.findall(r'data-([a-z-]+)="([^"]*)"', block))
-        assert (given["slug"], given["model"], given["csv"]) == ("geomforms1", "model.py", "submission.csv")
-        assert html.unescape(given["note"]) == sitelib.t(lang, "handover.note", files="{files}")
-        assert html.unescape(given["drop"]) == sitelib.STRINGS[lang]["handover.drop"]
+        assert (given["slug"], given["model"], given["csv"]) == (
+            "geomforms1",
+            "model.py",
+            "submission.csv",
+        )
+        assert html.unescape(given["note"]) == sitelib.t(
+            lang, "handover.note", files="{files}"
+        )
+        assert (
+            html.unescape(given["drop"])
+            == sitelib.STRINGS[lang]["handover.drop"]
+        )
         assert 'id="run' not in text and "runner.js" not in text
         # The fields the script fills are the ones the form sends.
         for name in ("code", "environment"):
@@ -744,7 +1132,9 @@ def test_with_pyodide_the_submit_page_takes_over_and_runs_nothing_itself(running
         assert '<input id="csv" name="submission"' in text, rel
 
 
-def test_with_pyodide_the_competition_page_has_three_panels_and_the_landing_page_a_third_link(running: Any) -> None:
+def test_with_pyodide_the_competition_page_has_three_panels_and_the_landing_page_a_third_link(
+    running: Any,
+) -> None:
     """Data, develop, submit: in this order, the develop panel with the way into the empty
     editor, to a file of one's own and to the example."""
     out, _ = running
@@ -754,14 +1144,34 @@ def test_with_pyodide_the_competition_page_has_three_panels_and_the_landing_page
     ):
         text = (out / rel).read_text(encoding="utf-8")
         block = text.split('<div class="options">')[1].split("</div>")[0]
-        assert re.findall(r'<section id="([a-z]+)">', block) == ["data", "develop", "submit"], rel
+        assert re.findall(r'<section id="([a-z]+)">', block) == [
+            "data",
+            "develop",
+            "submit",
+        ], rel
         panel = block.split('<section id="develop">')[1].split("</section>")[0]
-        assert f'<a class="button" href="{comp}develop/">{sitelib.STRINGS[lang]["option.develop.go"]}</a>' in panel
-        assert f'<a href="{comp}develop/#file">{sitelib.STRINGS[lang]["option.develop.file"]}</a>' in panel
-        assert f'<a href="{comp}develop/#example">{sitelib.STRINGS[lang]["option.develop.example"]}</a>' in panel
-        assert sitelib.esc(sitelib.STRINGS[lang]["option.develop.text"]) in panel, rel
-        home = (out / ("index.html" if lang == "de" else "en/index.html")).read_text(encoding="utf-8")
-        assert f'<a href="{comp}develop/">{sitelib.STRINGS[lang]["option.develop"]}</a>' in home, rel
+        assert (
+            f'<a class="button" href="{comp}develop/">{sitelib.STRINGS[lang]["option.develop.go"]}</a>'
+            in panel
+        )
+        assert (
+            f'<a href="{comp}develop/#file">{sitelib.STRINGS[lang]["option.develop.file"]}</a>'
+            in panel
+        )
+        assert (
+            f'<a href="{comp}develop/#example">{sitelib.STRINGS[lang]["option.develop.example"]}</a>'
+            in panel
+        )
+        assert (
+            sitelib.esc(sitelib.STRINGS[lang]["option.develop.text"]) in panel
+        ), rel
+        home = (
+            out / ("index.html" if lang == "de" else "en/index.html")
+        ).read_text(encoding="utf-8")
+        assert (
+            f'<a href="{comp}develop/">{sitelib.STRINGS[lang]["option.develop"]}</a>'
+            in home
+        ), rel
 
 
 def test_without_pyodide_nothing_points_at_a_page_to_develop_on(
@@ -776,7 +1186,10 @@ def test_without_pyodide_nothing_points_at_a_page_to_develop_on(
 
 
 def test_gate_a_distribution_that_is_not_the_pinned_one(
-    tmp_path: Path, staging_site: Site, sources: dict[str, dict[str, Path]], monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
+    staging_site: Site,
+    sources: dict[str, dict[str, Path]],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Pyodide would run on our page. A directory in which one file is something else stops
     the build, and the tree that was there stays."""
@@ -788,9 +1201,19 @@ def test_gate_a_distribution_that_is_not_the_pinned_one(
     before = digest(out)
     (distribution / "pyodide.js").write_bytes(b"alert(1)")
     with pytest.raises(SystemExit, match="pyodide.js: not the pinned content"):
-        build_module.build(out, replace(staging_site, pyodide=True), **sources, pyodide=distribution)
+        build_module.build(
+            out,
+            replace(staging_site, pyodide=True),
+            **sources,
+            pyodide=distribution,
+        )
     with pytest.raises(SystemExit, match="is not the pinned distribution"):
-        build_module.build(out, replace(staging_site, pyodide=True), **sources, pyodide=tmp_path / "nowhere")
+        build_module.build(
+            out,
+            replace(staging_site, pyodide=True),
+            **sources,
+            pyodide=tmp_path / "nowhere",
+        )
     assert digest(out) == before
 
 

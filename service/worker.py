@@ -75,9 +75,7 @@ IDENTITY = {
 # No hook and no file-system monitor: both are ways to make git run a program.
 HARDENED = ("-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false")
 # The submissions repository is another repository: the one of the code does not protect it.
-GITIGNORE = (
-    "# The hidden labels never belong here, not even for a moment (DEVELOPMENT_PLAN.md §15.5.2).\nground_truth.csv\n"
-)
+GITIGNORE = "# The hidden labels never belong here, not even for a moment (DEVELOPMENT_PLAN.md §15.5.2).\nground_truth.csv\n"
 REFUSED = ".refused-"
 # Inside the clone's .git, where git keeps nothing of its own under this name: the ids the ledger
 # has not been told about yet.
@@ -96,11 +94,18 @@ class Refused(Exception):
     """A queued submission that is not what the web process writes."""
 
 
-def git(clone: Path, *args: str, date: str = "", check: bool = True) -> subprocess.CompletedProcess:
+def git(
+    clone: Path, *args: str, date: str = "", check: bool = True
+) -> subprocess.CompletedProcess:
     env = {**os.environ, **IDENTITY}
     if date:
         env |= {"GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date}
-    done = subprocess.run(["git", *HARDENED, "-C", str(clone), *args], env=env, capture_output=True, text=True)
+    done = subprocess.run(
+        ["git", *HARDENED, "-C", str(clone), *args],
+        env=env,
+        capture_output=True,
+        text=True,
+    )
     if check and done.returncode:
         raise GitFailed(args[0], done.returncode)
     return done
@@ -110,7 +115,9 @@ def plumbing(clone: Path) -> Callable[..., Any]:
     """How service/history.py calls git in this clone: hardened like git() above, output as
     bytes, and a failure named by its step only."""
 
-    def run(*args: str, env: dict | None = None, data: bytes | None = None) -> bytes:
+    def run(
+        *args: str, env: dict | None = None, data: bytes | None = None
+    ) -> bytes:
         done = subprocess.run(
             ["git", *HARDENED, "-C", str(clone), *args],
             env={**os.environ, **IDENTITY, **(env or {})},
@@ -125,7 +132,12 @@ def plumbing(clone: Path) -> Callable[..., Any]:
 
 
 def has(clone: Path, ref: str) -> bool:
-    return git(clone, "rev-parse", "--verify", "--quiet", ref, check=False).returncode == 0
+    return (
+        git(
+            clone, "rev-parse", "--verify", "--quiet", ref, check=False
+        ).returncode
+        == 0
+    )
 
 
 def prepare(clone: Path, remote: str, branch: str) -> None:
@@ -136,7 +148,9 @@ def prepare(clone: Path, remote: str, branch: str) -> None:
         git(clone, "remote", "add", "origin", remote)
     tracking = f"refs/remotes/origin/{branch}"
     # Where the remote stood when this clone last looked: everything up to there has been pushed.
-    before = git(clone, "rev-parse", "--verify", "--quiet", tracking, check=False).stdout.strip()
+    before = git(
+        clone, "rev-parse", "--verify", "--quiet", tracking, check=False
+    ).stdout.strip()
     git(clone, "fetch", "--quiet", "origin")
     if has(clone, tracking):
         if has(clone, "HEAD") and before:
@@ -144,7 +158,9 @@ def prepare(clone: Path, remote: str, branch: str) -> None:
             # only what was committed here since the last look, never the whole old history:
             # if a submission was erased from the branch, a plain rebase would find its commit
             # missing over there and bring it back.
-            git(clone, "rebase", "--quiet", "--onto", f"origin/{branch}", before)
+            git(
+                clone, "rebase", "--quiet", "--onto", f"origin/{branch}", before
+            )
         elif has(clone, "HEAD"):
             git(clone, "rebase", "--quiet", f"origin/{branch}")
         else:
@@ -170,7 +186,9 @@ def carry_out(clone: Path, branch: str, requests: int) -> int:
     A request for something that is not in the history (any more) is done by being removed.
     """
     done = 0
-    for name in sorted(entry for entry in os.listdir(requests) if not entry.startswith(".")):
+    for name in sorted(
+        entry for entry in os.listdir(requests) if not entry.startswith(".")
+    ):
         try:
             if not erasure.NAME.fullmatch(name):
                 raise Refused("not a request's name")
@@ -180,7 +198,9 @@ def carry_out(clone: Path, branch: str, requests: int) -> int:
         except Refused:
             set_aside(name, requests)
             continue
-        history.erase_path(plumbing(clone), clone / ".git", branch, erasure.path_of(record))
+        history.erase_path(
+            plumbing(clone), clone / ".git", branch, erasure.path_of(record)
+        )
         os.unlink(name, dir_fd=requests)
         done += 1
     return done
@@ -249,7 +269,9 @@ def lying_there(root: int) -> tuple[set[str], int | None]:
     try:
         with os.scandir(code) as entries:
             for entry in entries:
-                if entry.is_symlink() or not entry.is_file(follow_symlinks=False):
+                if entry.is_symlink() or not entry.is_file(
+                    follow_symlinks=False
+                ):
                     raise Refused("something in code/ that is not a plain file")
                 found.add(f"{shape.CODE_DIR}/{entry.name}")
     except BaseException:
@@ -272,15 +294,23 @@ def read_item(name: str, queue: int) -> tuple[dict, dict[str, bytes]]:
         os.close(root)
 
 
-def read_open_item(sid_of_directory: str, root: int) -> tuple[dict, dict[str, bytes]]:
+def read_open_item(
+    sid_of_directory: str, root: int
+) -> tuple[dict, dict[str, bytes]]:
     try:
         meta = json.loads(plain_file(shape.META, shape.META_MAX, root))
     except ValueError:
         raise Refused("meta.json is not JSON") from None
     if not isinstance(meta, dict):
         raise Refused("meta.json is not a record")
-    slug, sid, team, key = (meta.get(name) for name in ("competition", "id", "team", "key"))
-    received, size, names = meta.get("received"), meta.get("bytes"), meta.get("files")
+    slug, sid, team, key = (
+        meta.get(name) for name in ("competition", "id", "team", "key")
+    )
+    received, size, names = (
+        meta.get("received"),
+        meta.get("bytes"),
+        meta.get("files"),
+    )
     terms = meta.get("terms")
 
     if not isinstance(slug, str) or not shape.SLUG.fullmatch(slug):
@@ -303,7 +333,9 @@ def read_open_item(sid_of_directory: str, root: int) -> tuple[dict, dict[str, by
     # Which wording of the terms was accepted goes into the repository with the submission.
     if not isinstance(terms, str) or not shape.TERMS.fullmatch(terms):
         raise Refused("no accepted terms")
-    if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
+    if not isinstance(names, list) or not all(
+        isinstance(name, str) for name in names
+    ):
         raise Refused("no proper list of files")
     if len(set(names)) != len(names) or "submission.csv" not in names:
         raise Refused("no proper list of files")
@@ -329,13 +361,21 @@ def read_open_item(sid_of_directory: str, root: int) -> tuple[dict, dict[str, by
                 # Cannot be, after the comparison above: a listed file of code/ without code/.
                 raise Refused("what lies there is not what is listed")
             else:
-                files[name] = plain_file(name.partition("/")[2], caps[name], code)
+                files[name] = plain_file(
+                    name.partition("/")[2], caps[name], code
+                )
     finally:
         if code is not None:
             os.close(code)
 
-    in_code = sum(len(data) for name, data in files.items() if name not in shape.STORED)
-    if in_code > rules.CODE_MAX or isinstance(size, bool) or size != sum(len(data) for data in files.values()):
+    in_code = sum(
+        len(data) for name, data in files.items() if name not in shape.STORED
+    )
+    if (
+        in_code > rules.CODE_MAX
+        or isinstance(size, bool)
+        or size != sum(len(data) for data in files.values())
+    ):
         raise Refused("the sizes do not add up")
     record = {
         "competition": slug,
@@ -374,7 +414,8 @@ def place(clone: Path, record: dict, files: dict[str, bytes]) -> str:
     for name, data in files.items():
         (target / name).write_bytes(data)
     (target / shape.META).write_text(
-        json.dumps(record, indent=2, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8"
+        json.dumps(record, indent=2, ensure_ascii=False, sort_keys=True) + "\n",
+        encoding="utf-8",
     )
     return "/".join(parts)
 
@@ -393,7 +434,9 @@ def set_aside(name: str, queue: int) -> None:
 
 
 def refused(queue: Path) -> list[str]:
-    return sorted(name for name in os.listdir(queue) if name.startswith(REFUSED))
+    return sorted(
+        name for name in os.listdir(queue) if name.startswith(REFUSED)
+    )
 
 
 def owed(clone: Path) -> set[str]:
@@ -412,7 +455,9 @@ def owe(clone: Path, sids: set[str]) -> None:
         note.unlink(missing_ok=True)
         return
     fresh = note.with_name(f".{OWED}.new")
-    fresh.write_text("".join(f"{sid}\n" for sid in sorted(sids)), encoding="ascii")
+    fresh.write_text(
+        "".join(f"{sid}\n" for sid in sorted(sids)), encoding="ascii"
+    )
     os.replace(fresh, note)
 
 
@@ -440,10 +485,18 @@ def run(
     # The queue itself must be a directory and not a link to one: it lies in a directory the web
     # process owns. The same goes for the requests, which the moderation page owns.
     handle = open_directory(queue)
-    asking = open_directory(requests) if requests is not None and requests.exists() else None
+    asking = (
+        open_directory(requests)
+        if requests is not None and requests.exists()
+        else None
+    )
     try:
-        waiting = sorted(name for name in os.listdir(handle) if not name.startswith("."))
-        asked = asking is not None and any(not name.startswith(".") for name in os.listdir(asking))
+        waiting = sorted(
+            name for name in os.listdir(handle) if not name.startswith(".")
+        )
+        asked = asking is not None and any(
+            not name.startswith(".") for name in os.listdir(asking)
+        )
         if not waiting and not asked and not (clone / ".git").is_dir():
             return []
         # Also with nothing to commit the clone follows the repository: what was erased or
@@ -459,9 +512,20 @@ def run(
                 set_aside(name, handle)
                 continue
             git(clone, "add", "--", relative)
-            if git(clone, "diff", "--cached", "--quiet", check=False).returncode:
-                message = f"{record['competition']}: {record['key']} {record['id']}"
-                git(clone, "commit", "--quiet", "-m", message, date=record["received"])
+            if git(
+                clone, "diff", "--cached", "--quiet", check=False
+            ).returncode:
+                message = (
+                    f"{record['competition']}: {record['key']} {record['id']}"
+                )
+                git(
+                    clone,
+                    "commit",
+                    "--quiet",
+                    "-m",
+                    message,
+                    date=record["received"],
+                )
             pushed.append(name)
         if pushed:
             git(clone, "push", "--quiet", "origin", f"HEAD:refs/heads/{branch}")
@@ -491,11 +555,25 @@ def run(
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    p.add_argument("--state", type=Path, required=True, help="the web process's state directory (its queue/)")
-    p.add_argument("--clone", type=Path, required=True, help="working clone of the submissions repository")
+    p.add_argument(
+        "--state",
+        type=Path,
+        required=True,
+        help="the web process's state directory (its queue/)",
+    )
+    p.add_argument(
+        "--clone",
+        type=Path,
+        required=True,
+        help="working clone of the submissions repository",
+    )
     p.add_argument("--remote", required=True, help="where to push")
     p.add_argument("--branch", default="submissions")
-    p.add_argument("--requests", type=Path, help="the moderation page's requests to erase (service/erasure.py)")
+    p.add_argument(
+        "--requests",
+        type=Path,
+        help="the moderation page's requests to erase (service/erasure.py)",
+    )
     args = p.parse_args(argv)
     queue = args.state / "queue"
 
@@ -507,15 +585,37 @@ def main(argv: list[str] | None = None) -> int:
         store.forget(args.state, sids)
 
     try:
-        done = run(queue, args.clone, args.remote, args.branch, requests=args.requests, ledger=ledger)
+        done = run(
+            queue,
+            args.clone,
+            args.remote,
+            args.branch,
+            requests=args.requests,
+            ledger=ledger,
+        )
     except GitFailed as failure:
-        print(f"service.worker: {failure}; what is queued stays queued", file=sys.stderr, flush=True)
+        print(
+            f"service.worker: {failure}; what is queued stays queued",
+            file=sys.stderr,
+            flush=True,
+        )
         return 1
     except Exception as error:  # noqa: BLE001  (a traceback would quote what was submitted)
-        print(f"service.worker: {type(error).__name__}; what is queued stays queued", file=sys.stderr, flush=True)
+        print(
+            f"service.worker: {type(error).__name__}; what is queued stays queued",
+            file=sys.stderr,
+            flush=True,
+        )
         return 1
-    aside = refused(queue) + (refused(args.requests) if args.requests and args.requests.is_dir() else [])
-    print(f"service.worker: {len(done)} submission(s) pushed, {len(aside)} set aside as refused", flush=True)
+    aside = refused(queue) + (
+        refused(args.requests)
+        if args.requests and args.requests.is_dir()
+        else []
+    )
+    print(
+        f"service.worker: {len(done)} submission(s) pushed, {len(aside)} set aside as refused",
+        flush=True,
+    )
     return 1 if aside else 0
 
 

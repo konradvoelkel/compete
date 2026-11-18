@@ -39,7 +39,9 @@ def is_ancestor(git: Any, older: str, newer: str) -> bool:
 def ids_in_tree(git: Any, rev: str = "HEAD") -> set[tuple[str, str, str]]:
     """(competition, team key, id) of every submission in the tree of *rev*."""
     found = set()
-    for line in git("ls-tree", "-r", "-d", "-z", "--name-only", rev).split(b"\0"):
+    for line in git("ls-tree", "-r", "-d", "-z", "--name-only", rev).split(
+        b"\0"
+    ):
         parts = line.decode("utf-8", "surrogateescape").split("/")
         if len(parts) == 4 and parts[1] == "submissions":
             found.add((parts[0], parts[2], parts[3]))
@@ -51,7 +53,16 @@ def ids_ever(git: Any, tip: str, path: str) -> set[str]:
     submission's) in the history of *tip*: also the discarded ones."""
     depth = path.count("/")  # <slug>/submissions/<key> is 2, with the id 3
     found = set()
-    listed = git("log", "--diff-filter=A", "--name-only", "--format=", "-z", tip, "--", path)
+    listed = git(
+        "log",
+        "--diff-filter=A",
+        "--name-only",
+        "--format=",
+        "-z",
+        tip,
+        "--",
+        path,
+    )
     for line in listed.split(b"\0"):
         parts = line.decode("utf-8", "surrogateescape").split("/")
         if len(parts) > 3 and "/".join(parts[: depth + 1]) == path:
@@ -59,7 +70,9 @@ def ids_ever(git: Any, tip: str, path: str) -> set[str]:
     return found
 
 
-def rewrite_without(git: Any, git_dir: Path, tip: str, path: str) -> tuple[str, int, int]:
+def rewrite_without(
+    git: Any, git_dir: Path, tip: str, path: str
+) -> tuple[str, int, int]:
     """The history up to *tip* once more, without anything under *path*.
 
     Returns (new tip, commits left out, commits written anew). A commit that did nothing but
@@ -67,7 +80,12 @@ def rewrite_without(git: Any, git_dir: Path, tip: str, path: str) -> tuple[str, 
     dates and its message byte for byte; only its tree and its parent are new, and so is its
     name. Commits before the path first appeared stay the very same objects.
     """
-    listed = [line.split() for line in text(git, "rev-list", "--reverse", "--parents", tip).splitlines()]
+    listed = [
+        line.split()
+        for line in text(
+            git, "rev-list", "--reverse", "--parents", tip
+        ).splitlines()
+    ]
     if any(len(entry) > 2 for entry in listed):
         raise NotErased("the history has a merge in it")
     touching = set(text(git, "rev-list", tip, "--", path).split())
@@ -90,18 +108,46 @@ def rewrite_without(git: Any, git_dir: Path, tip: str, path: str) -> tuple[str, 
                 continue
             parent = new_of[parents[0]] if parents else None
             git("read-tree", commit, env=index)
-            git("rm", "-r", "--cached", "--quiet", "--ignore-unmatch", "--", path, env=index)
+            git(
+                "rm",
+                "-r",
+                "--cached",
+                "--quiet",
+                "--ignore-unmatch",
+                "--",
+                path,
+                env=index,
+            )
             cleaned = git("write-tree", env=index).decode().strip()
             if parent is not None and cleaned == tree(parent):
                 new_of[commit] = parent
                 left_out += 1
                 continue
-            header, _, message = git("cat-file", "commit", commit).partition(b"\n\n")
-            kept = [line for line in header.split(b"\n") if not line.startswith((b"tree ", b"parent "))]
-            if any(line.startswith((b"gpgsig", b"mergetag", b" ")) for line in kept):
+            header, _, message = git("cat-file", "commit", commit).partition(
+                b"\n\n"
+            )
+            kept = [
+                line
+                for line in header.split(b"\n")
+                if not line.startswith((b"tree ", b"parent "))
+            ]
+            if any(
+                line.startswith((b"gpgsig", b"mergetag", b" ")) for line in kept
+            ):
                 raise NotErased("a commit carries a signature")
-            lines = [b"tree " + cleaned.encode()] + ([b"parent " + parent.encode()] if parent else []) + kept
-            fresh = git("hash-object", "-t", "commit", "-w", "--stdin", data=b"\n".join(lines) + b"\n\n" + message)
+            lines = (
+                [b"tree " + cleaned.encode()]
+                + ([b"parent " + parent.encode()] if parent else [])
+                + kept
+            )
+            fresh = git(
+                "hash-object",
+                "-t",
+                "commit",
+                "-w",
+                "--stdin",
+                data=b"\n".join(lines) + b"\n\n" + message,
+            )
             new_of[commit] = fresh.decode().strip()
             tree_of[new_of[commit]] = cleaned
             written += 1
@@ -117,7 +163,9 @@ def purge(git: Any, git_dir: Path) -> None:
     git("gc", "--quiet", "--prune=now")
 
 
-def erase_path(git: Any, git_dir: Path, branch: str, path: str, push: bool = True) -> dict | None:
+def erase_path(
+    git: Any, git_dir: Path, branch: str, path: str, push: bool = True
+) -> dict | None:
     """Take everything under *path* out of the branch and its history, push that with force, and
     forget the old commits here. None if nothing of the path is in the history.
 
@@ -141,7 +189,13 @@ def erase_path(git: Any, git_dir: Path, branch: str, path: str, push: bool = Tru
     git("reset", "--hard", "--quiet", new)
     if push:
         try:
-            git("push", "--quiet", f"--force-with-lease={branch}:{old}", "origin", f"{new}:refs/heads/{branch}")
+            git(
+                "push",
+                "--quiet",
+                f"--force-with-lease={branch}:{old}",
+                "origin",
+                f"{new}:refs/heads/{branch}",
+            )
         except BaseException:
             git("update-ref", f"refs/heads/{branch}", old, new)
             git("reset", "--hard", "--quiet", old)
@@ -150,11 +204,25 @@ def erase_path(git: Any, git_dir: Path, branch: str, path: str, push: bool = Tru
         # Held against the clone itself: no commit of any branch knows the path, and no file
         # that only this path had is still an object.
         if text(git, "rev-list", "--all", "--", path):
-            raise NotErased("pushed, but the clone still has a commit with what was erased")
-        alive = set(text(git, "rev-list", "--all", "--objects", "--no-object-names").split())
+            raise NotErased(
+                "pushed, but the clone still has a commit with what was erased"
+            )
+        alive = set(
+            text(
+                git, "rev-list", "--all", "--objects", "--no-object-names"
+            ).split()
+        )
         if any(known(git, blob) for blob in doomed - alive):
-            raise NotErased("pushed, but files of what was erased are still objects in the clone")
-    return {"ids": sorted(ids), "left_out": left_out, "written": written, "old": old, "new": new}
+            raise NotErased(
+                "pushed, but files of what was erased are still objects in the clone"
+            )
+    return {
+        "ids": sorted(ids),
+        "left_out": left_out,
+        "written": written,
+        "old": old,
+        "new": new,
+    }
 
 
 def known(git: Any, name: str) -> bool:

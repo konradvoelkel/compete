@@ -28,7 +28,11 @@ BOARD = ("index.html", "en/index.html", "leaderboard.json")
 
 @pytest.fixture
 def stack(
-    tmp_path: Path, staging_site: Site, truth_file: Path, small_data: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
+    staging_site: Site,
+    truth_file: Path,
+    small_data: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> dev.Stack:
     """The whole path under one directory, with the built site as the place that is served."""
     for who in ("AUTHOR", "COMMITTER"):
@@ -36,39 +40,63 @@ def stack(
         monkeypatch.setenv(f"GIT_{who}_EMAIL", "moderation@example.invalid")
     empty = tmp_path / "no-flat-files"
     empty.mkdir()
-    sources = {"ground_truth": {SLUG: truth_file}, "submissions": {SLUG: empty}, "training": {SLUG: small_data}}
-    made = dev.Stack(tmp_path / "stack", staging_site, sources=sources, now=Clock())
+    sources = {
+        "ground_truth": {SLUG: truth_file},
+        "submissions": {SLUG: empty},
+        "training": {SLUG: small_data},
+    }
+    made = dev.Stack(
+        tmp_path / "stack", staging_site, sources=sources, now=Clock()
+    )
     made.rebuild()
     return made
 
 
 def table(stack: dev.Stack) -> dict:
-    return json.loads((stack.base / "tables" / f"{SLUG}.json").read_text(encoding="utf-8"))
+    return json.loads(
+        (stack.base / "tables" / f"{SLUG}.json").read_text(encoding="utf-8")
+    )
 
 
 def ranked(stack: dev.Stack) -> list[tuple[str, int | None, float | None]]:
     """(team, rank, accuracy) as leaderboard.json in the served tree has them."""
-    published = json.loads((stack.dist / SLUG / "leaderboard.json").read_text(encoding="utf-8"))
-    return [(r["participant"], r["rank"], r["accuracy"]) for r in published["results"]]
+    published = json.loads(
+        (stack.dist / SLUG / "leaderboard.json").read_text(encoding="utf-8")
+    )
+    return [
+        (r["participant"], r["rank"], r["accuracy"])
+        for r in published["results"]
+    ]
 
 
-def test_what_arrives_is_scored_and_stands_on_the_board(stack: dev.Stack, labels: dict[int, int]) -> None:
+def test_what_arrives_is_scored_and_stands_on_the_board(
+    stack: dev.Stack, labels: dict[int, int]
+) -> None:
     submit(stack, "Ada", predictions(labels, 10))
     submit(stack, "Bob", predictions(labels, 40))
     assert ranked(stack) == []
 
-    assert stack.score() == {SLUG: (2, 4)}  # the table and the three files of the board
+    assert stack.score() == {
+        SLUG: (2, 4)
+    }  # the table and the three files of the board
 
     rows = table(stack)
     assert rows["competition"] == SLUG and rows["n_test"] == len(labels)
-    assert [(r["key"], r["valid"], r["accuracy"]) for r in rows["scored"]] == [("ada", True, 0.95), ("bob", True, 0.8)]
+    assert [(r["key"], r["valid"], r["accuracy"]) for r in rows["scored"]] == [
+        ("ada", True, 0.95),
+        ("bob", True, 0.8),
+    ]
     assert ranked(stack) == [("Ada", 1, 0.95), ("Bob", 2, 0.8)]
     german = (stack.dist / SLUG / "index.html").read_text(encoding="utf-8")
-    english = (stack.dist / SLUG / "en" / "index.html").read_text(encoding="utf-8")
+    english = (stack.dist / SLUG / "en" / "index.html").read_text(
+        encoding="utf-8"
+    )
     assert "0,9500" in german and "0,8000" in german and "0.9500" in english
 
 
-def test_a_teams_best_submission_is_the_one_on_the_board(stack: dev.Stack, labels: dict[int, int]) -> None:
+def test_a_teams_best_submission_is_the_one_on_the_board(
+    stack: dev.Stack, labels: dict[int, int]
+) -> None:
     for wrong in (40, 10, 30):
         submit(stack, "Ada", predictions(labels, wrong))
     stack.score()
@@ -76,17 +104,27 @@ def test_a_teams_best_submission_is_the_one_on_the_board(stack: dev.Stack, label
     assert ranked(stack) == [("Ada", 1, 0.95)]
 
 
-def test_a_second_run_changes_nothing(stack: dev.Stack, labels: dict[int, int]) -> None:
+def test_a_second_run_changes_nothing(
+    stack: dev.Stack, labels: dict[int, int]
+) -> None:
     submit(stack, "Ada", predictions(labels, 10))
     stack.score()
-    stamps = {name: (stack.dist / SLUG / name).stat().st_mtime_ns for name in BOARD}
+    stamps = {
+        name: (stack.dist / SLUG / name).stat().st_mtime_ns for name in BOARD
+    }
 
     assert stack.score() == {SLUG: (1, 0)}
-    assert {name: (stack.dist / SLUG / name).stat().st_mtime_ns for name in BOARD} == stamps
+    assert {
+        name: (stack.dist / SLUG / name).stat().st_mtime_ns for name in BOARD
+    } == stamps
 
 
 def test_the_scorer_writes_the_board_the_build_writes(
-    stack: dev.Stack, labels: dict[int, int], tmp_path: Path, truth_file: Path, small_data: Path
+    stack: dev.Stack,
+    labels: dict[int, int],
+    tmp_path: Path,
+    truth_file: Path,
+    small_data: Path,
 ) -> None:
     """One definition of the board: the owner's build from the same table gives the same bytes."""
     submit(stack, "Ada", predictions(labels, 10))
@@ -104,34 +142,46 @@ def test_the_scorer_writes_the_board_the_build_writes(
         training={SLUG: small_data},
     )
     for name in BOARD:
-        assert (stack.dist / SLUG / name).read_bytes() == (tmp_path / "built" / SLUG / name).read_bytes(), name
+        assert (stack.dist / SLUG / name).read_bytes() == (
+            tmp_path / "built" / SLUG / name
+        ).read_bytes(), name
     assert build_module.load_competition(SLUG).board_names() == list(BOARD)
     # The list the server's role gets for its web server (tools/build.py --board-files).
     assert build_module.board_paths() == [f"{SLUG}/{name}" for name in BOARD]
 
 
-def test_an_erased_submission_leaves_table_and_board(stack: dev.Stack, labels: dict[int, int]) -> None:
+def test_an_erased_submission_leaves_table_and_board(
+    stack: dev.Stack, labels: dict[int, int]
+) -> None:
     ids = three_teams(stack, labels)
     stack.score()
     assert [team for team, _, _ in ranked(stack)] == ["Ada", "Cyd", "Bob"]
 
     (stack.requests / ("0" * 32 + ".json")).write_text(
-        json.dumps({"competition": SLUG, "key": "bob", "id": ids["bob"]}), encoding="utf-8"
+        json.dumps({"competition": SLUG, "key": "bob", "id": ids["bob"]}),
+        encoding="utf-8",
     )
     assert stack.work() == [] and len(history(stack.remote)) == 3
     stack.score()
 
     assert [row["key"] for row in table(stack)["scored"]] == ["ada", "cyd"]
     assert [team for team, _, _ in ranked(stack)] == ["Ada", "Cyd"]
-    assert "Bob" not in (stack.dist / SLUG / "index.html").read_text(encoding="utf-8")
+    assert "Bob" not in (stack.dist / SLUG / "index.html").read_text(
+        encoding="utf-8"
+    )
 
 
-def test_no_label_is_in_anything_the_scorer_writes(stack: dev.Stack, labels: dict[int, int], truth_file: Path) -> None:
+def test_no_label_is_in_anything_the_scorer_writes(
+    stack: dev.Stack, labels: dict[int, int], truth_file: Path
+) -> None:
     """What leaves the one process that reads the labels: two numbers per team and a rank."""
     submit(stack, "Ada", predictions(labels, 10))
     stack.score()
     needle = truth_file.read_bytes().strip()
-    written = [stack.base / "tables" / f"{SLUG}.json", *(stack.dist / SLUG / name for name in BOARD)]
+    written = [
+        stack.base / "tables" / f"{SLUG}.json",
+        *(stack.dist / SLUG / name for name in BOARD),
+    ]
     for path in written:
         assert needle not in path.read_bytes(), path.name
     row = table(stack)["scored"][0]
@@ -152,18 +202,35 @@ def test_the_table_is_readable_for_the_group_and_the_pages_for_everybody(
     board.mkdir(mode=0o750)  # the role's directory, with the role's mode
     old = os.umask(0o077)
     try:
-        score.run(stack.base / "worker-clone", stack.base / "labels", tables, stack.dist, board, site=stack.site)
+        score.run(
+            stack.base / "worker-clone",
+            stack.base / "labels",
+            tables,
+            stack.dist,
+            board,
+            site=stack.site,
+        )
     finally:
         os.umask(old)
 
     assert (tables / f"{SLUG}.json").stat().st_mode & 0o777 == score.TABLE_MODE
-    assert all((board / SLUG / name).stat().st_mode & 0o777 == score.PAGE_MODE for name in BOARD)
-    assert {(board / SLUG / name).parent.stat().st_mode & 0o777 for name in BOARD} == {score.DIR_MODE}
-    assert board.stat().st_mode & 0o777 == 0o750  # and the role's own is left alone
+    assert all(
+        (board / SLUG / name).stat().st_mode & 0o777 == score.PAGE_MODE
+        for name in BOARD
+    )
+    assert {
+        (board / SLUG / name).parent.stat().st_mode & 0o777 for name in BOARD
+    } == {score.DIR_MODE}
+    assert (
+        board.stat().st_mode & 0o777 == 0o750
+    )  # and the role's own is left alone
 
 
 def test_a_clone_with_something_strange_in_it_is_not_scored(
-    stack: dev.Stack, labels: dict[int, int], truth_file: Path, monkeypatch: pytest.MonkeyPatch
+    stack: dev.Stack,
+    labels: dict[int, int],
+    truth_file: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A link where a submission should lie could lead to the labels themselves, which would
     then be scored as somebody's flawless file."""
@@ -173,20 +240,33 @@ def test_a_clone_with_something_strange_in_it_is_not_scored(
     before = table(stack)
     team = stack.base / "worker-clone" / SLUG / "submissions" / "mallory"
     team.mkdir()
-    (team / "20261117T100900Z-abcdef").symlink_to(truth_file.parent, target_is_directory=True)
+    (team / "20261117T100900Z-abcdef").symlink_to(
+        truth_file.parent, target_is_directory=True
+    )
 
     outcome = stack.score()
 
-    assert outcome == {SLUG: f"1 place(s) under {SLUG}/submissions/ are not submissions as the service writes them"}
+    assert outcome == {
+        SLUG: f"1 place(s) under {SLUG}/submissions/ are not submissions as the service writes them"
+    }
     assert table(stack) == before and ranked(stack) == [("Ada", 1, 0.95)]
 
 
-def test_without_labels_nothing_is_written(stack: dev.Stack, labels: dict[int, int], tmp_path: Path) -> None:
+def test_without_labels_nothing_is_written(
+    stack: dev.Stack, labels: dict[int, int], tmp_path: Path
+) -> None:
     submit(stack, "Ada", predictions(labels, 10))
     clone, tables = stack.base / "worker-clone", tmp_path / "tables"
     (tmp_path / "no-labels").mkdir()
 
-    outcome = score.run(clone, tmp_path / "no-labels", tables, stack.dist, tmp_path / "board", site=stack.site)
+    outcome = score.run(
+        clone,
+        tmp_path / "no-labels",
+        tables,
+        stack.dist,
+        tmp_path / "board",
+        site=stack.site,
+    )
 
     assert outcome == {SLUG: f"no labels for {SLUG}"} and ranked(stack) == []
     assert not tables.exists() and not (tmp_path / "board").exists()
@@ -201,15 +281,31 @@ def test_labels_for_another_test_set_stop_the_scorer(
     short = tmp_path / "labels"
     short.mkdir()
     lines = truth_file.read_text(encoding="utf-8").splitlines()
-    (short / f"{SLUG}.csv").write_text("\n".join(lines[:-1]) + "\n", encoding="utf-8")
+    (short / f"{SLUG}.csv").write_text(
+        "\n".join(lines[:-1]) + "\n", encoding="utf-8"
+    )
 
     tables, board = tmp_path / "tables", tmp_path / "board"
     tables.mkdir()
     board.mkdir()
-    outcome = score.run(stack.base / "worker-clone", short, tables, stack.dist, board, site=stack.site)
+    outcome = score.run(
+        stack.base / "worker-clone",
+        short,
+        tables,
+        stack.dist,
+        board,
+        site=stack.site,
+    )
 
-    assert isinstance(outcome[SLUG], str) and "is no file under the contract" in outcome[SLUG]
-    assert ranked(stack) == [] and list(tables.iterdir()) == [] and list(board.iterdir()) == []
+    assert (
+        isinstance(outcome[SLUG], str)
+        and "is no file under the contract" in outcome[SLUG]
+    )
+    assert (
+        ranked(stack) == []
+        and list(tables.iterdir()) == []
+        and list(board.iterdir()) == []
+    )
 
 
 def test_a_missing_place_to_write_to_is_refused_by_its_name(
@@ -222,9 +318,13 @@ def test_a_missing_place_to_write_to_is_refused_by_its_name(
     clone, hidden = stack.base / "worker-clone", stack.base / "labels"
     tables, board = tmp_path / "tables", tmp_path / "board"
 
-    assert score.run(clone, hidden, tables, stack.dist, board, site=stack.site) == {SLUG: "no directory for the tables"}
+    assert score.run(
+        clone, hidden, tables, stack.dist, board, site=stack.site
+    ) == {SLUG: "no directory for the tables"}
     tables.mkdir()
-    assert score.run(clone, hidden, tables, stack.dist, board, site=stack.site) == {SLUG: "no directory for the board"}
+    assert score.run(
+        clone, hidden, tables, stack.dist, board, site=stack.site
+    ) == {SLUG: "no directory for the board"}
     assert list(tables.iterdir()) == [] and not board.exists()
 
 
@@ -241,17 +341,33 @@ def test_the_command_fails_by_kind_and_names_no_team(
     clone = stack.base / "worker-clone"
     for name in ("t", "board"):
         (tmp_path / name).mkdir()
-    arguments = ["--clone", str(clone), "--tables", str(tmp_path / "t"), "--www", str(stack.dist)]
+    arguments = [
+        "--clone",
+        str(clone),
+        "--tables",
+        str(tmp_path / "t"),
+        "--www",
+        str(stack.dist),
+    ]
     arguments += ["--board", str(tmp_path / "board")]
 
-    assert score.main([*arguments, "--labels", str(tmp_path / "no-labels")]) == 1
+    assert (
+        score.main([*arguments, "--labels", str(tmp_path / "no-labels")]) == 1
+    )
     printed = capfd.readouterr()
-    assert printed.err == f"service.score: {SLUG}: not scored (no labels for {SLUG})\n" and printed.out == ""
+    assert (
+        printed.err
+        == f"service.score: {SLUG}: not scored (no labels for {SLUG})\n"
+        and printed.out == ""
+    )
 
     stack.score()  # puts the labels where the stack keeps them
     assert score.main([*arguments, "--labels", str(stack.base / "labels")]) == 0
     printed = capfd.readouterr()
-    assert printed.out == f"service.score: {SLUG}: 1 submission(s) scored, 4 file(s) changed\n"
+    assert (
+        printed.out
+        == f"service.score: {SLUG}: 1 submission(s) scored, 4 file(s) changed\n"
+    )
     assert "geheimes" not in (printed.out + printed.err).lower()
 
 
@@ -277,13 +393,33 @@ def test_the_scorer_runs_from_the_shipped_files_with_polars_and_numpy_alone(
     board = tmp_path / "board"
     for place in (board, tmp_path / "tables"):
         place.mkdir()
-    served = {path: path.read_bytes() for path in stack.dist.rglob("*") if path.is_file()}
+    served = {
+        path: path.read_bytes()
+        for path in stack.dist.rglob("*")
+        if path.is_file()
+    }
     shipped = tmp_path / "app"
     app_files.copy(shipped)
     (tmp_path / "runner.py").write_text(RUNNER, encoding="utf-8")
-    arguments = ["--clone", stack.base / "worker-clone", "--labels", stack.base / "labels"]
-    arguments += ["--tables", tmp_path / "tables", "--www", stack.dist, "--board", board]
-    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "GROUND_TRUTH_PATH")}
+    arguments = [
+        "--clone",
+        stack.base / "worker-clone",
+        "--labels",
+        stack.base / "labels",
+    ]
+    arguments += [
+        "--tables",
+        tmp_path / "tables",
+        "--www",
+        stack.dist,
+        "--board",
+        board,
+    ]
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k not in ("PYTHONPATH", "GROUND_TRUTH_PATH")
+    }
 
     run = subprocess.run(
         [sys.executable, str(tmp_path / "runner.py"), *map(str, arguments)],
@@ -295,22 +431,42 @@ def test_the_scorer_runs_from_the_shipped_files_with_polars_and_numpy_alone(
     )
 
     assert run.returncode == 0, run.stderr
-    assert f"service.score: {SLUG}: 1 submission(s) scored, 4 file(s) changed" in run.stdout
-    assert "loaded: ['pandas', 'scipy', 'sklearn']" in run.stdout  # there only as the None that blocks them
-    assert sorted(path.relative_to(board).as_posix() for path in board.rglob("*") if path.is_file()) == sorted(
-        f"{SLUG}/{name}" for name in BOARD
+    assert (
+        f"service.score: {SLUG}: 1 submission(s) scored, 4 file(s) changed"
+        in run.stdout
     )
-    published = json.loads((board / SLUG / "leaderboard.json").read_text(encoding="utf-8"))
-    assert [(r["participant"], r["rank"], r["accuracy"]) for r in published["results"]] == [("Ada", 1, 0.95)]
-    assert {path: path.read_bytes() for path in stack.dist.rglob("*") if path.is_file()} == served
+    assert (
+        "loaded: ['pandas', 'scipy', 'sklearn']" in run.stdout
+    )  # there only as the None that blocks them
+    assert sorted(
+        path.relative_to(board).as_posix()
+        for path in board.rglob("*")
+        if path.is_file()
+    ) == sorted(f"{SLUG}/{name}" for name in BOARD)
+    published = json.loads(
+        (board / SLUG / "leaderboard.json").read_text(encoding="utf-8")
+    )
+    assert [
+        (r["participant"], r["rank"], r["accuracy"])
+        for r in published["results"]
+    ] == [("Ada", 1, 0.95)]
+    assert {
+        path: path.read_bytes()
+        for path in stack.dist.rglob("*")
+        if path.is_file()
+    } == served
 
 
-def test_the_worker_and_the_scorer_keep_their_hands_off_each_other(stack: dev.Stack, labels: dict[int, int]) -> None:
+def test_the_worker_and_the_scorer_keep_their_hands_off_each_other(
+    stack: dev.Stack, labels: dict[int, int]
+) -> None:
     """The scorer reads the clone and writes elsewhere: after it ran, the clone is as git left it."""
     submit(stack, "Ada", predictions(labels, 10))
     clone = stack.base / "worker-clone"
     stack.score()
     assert git(clone, "status", "--porcelain") == ""
-    assert worker.in_tree(clone) == {row["id"] for row in table(stack)["scored"]}
+    assert worker.in_tree(clone) == {
+        row["id"] for row in table(stack)["scored"]
+    }
     shutil.rmtree(stack.base / "tables")
     assert stack.score() == {SLUG: (1, 1)}

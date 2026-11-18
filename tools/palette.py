@@ -23,7 +23,10 @@ STYLE = ROOT / "web" / "style.css"
 HUE = 295  # the hue of the EiDL course (Skript, hAInrich2, assess)
 GOLD, RED = 85, 25  # signal hues
 
-BRAND_L, BRAND_C = 0.52, 0.12  # where white text just reaches AA, and what sRGB affords every hue
+BRAND_L, BRAND_C = (
+    0.52,
+    0.12,
+)  # where white text just reaches AA, and what sRGB affords every hue
 BRAND_L_DARK = 0.75
 GROUND_L, GROUND_C = 0.95, 0.03
 
@@ -39,7 +42,11 @@ LIGHT: dict[str, Colour] = {
     "row": (0.97, 0.008, HUE),
     "tint": (GROUND_L, GROUND_C, HUE),
     "accent": (BRAND_L, BRAND_C, HUE),
-    "soft": (BRAND_L_DARK, BRAND_C, HUE),  # the brand's other tone: the triangle behind the podium
+    "soft": (
+        BRAND_L_DARK,
+        BRAND_C,
+        HUE,
+    ),  # the brand's other tone: the triangle behind the podium
     "gold": (0.5, 0.11, GOLD),
     "err": (0.5, 0.16, RED),
 }
@@ -68,7 +75,11 @@ PAIRS = [
     ("muted", "bg", "header lines, footer, language switcher"),
     ("muted", "card", "table headings, empty board, notes on the check page"),
     ("accent", "bg", "links"),
-    ("accent", "card", "competition title on its card, verdict on the check page"),
+    (
+        "accent",
+        "card",
+        "competition title on its card, verdict on the check page",
+    ),
     ("gold", "card", "rank of first place, warnings on the check page"),
     ("gold", "row", "rank of a shared first place in an even row"),
     ("err", "card", "rejected submissions, errors on the check page"),
@@ -82,8 +93,14 @@ GAMUT_SLACK = 1e-4
 # computed from the clipped bytes. A colour outside sRGB that is not named here fails the check,
 # and so does a name here whose colour is inside: an exception that outlived its cause.
 CLIPPED = {
-    ("light", "tint"): "the family's light ground at this hue; blue runs 2 % over, the bytes stay the same",
-    ("light", "gold"): "blue runs 0.6 % under zero; the nearest colour inside differs by two steps of 255",
+    (
+        "light",
+        "tint",
+    ): "the family's light ground at this hue; blue runs 2 % over, the bytes stay the same",
+    (
+        "light",
+        "gold",
+    ): "blue runs 0.6 % under zero; the nearest colour inside differs by two steps of 255",
 }
 
 
@@ -93,10 +110,15 @@ def linear_rgb(colour: Any) -> tuple[float, float, float]:
         digits = colour.lstrip("#")
         if len(digits) == 3:
             digits = "".join(d * 2 for d in digits)
-        red, green, blue = (decode(int(digits[n : n + 2], 16) / 255) for n in (0, 2, 4))
+        red, green, blue = (
+            decode(int(digits[n : n + 2], 16) / 255) for n in (0, 2, 4)
+        )
         return red, green, blue
     lightness, chroma, hue = colour
-    a, b = chroma * math.cos(math.radians(hue)), chroma * math.sin(math.radians(hue))
+    a, b = (
+        chroma * math.cos(math.radians(hue)),
+        chroma * math.sin(math.radians(hue)),
+    )
     long = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3
     medium = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3
     short = (lightness - 0.0894841775 * a - 1.2914855480 * b) ** 3
@@ -117,7 +139,9 @@ def decode(x: float) -> float:
 
 def rgb8(colour: Any) -> tuple[int, int, int]:
     """The three bytes a screen gets: clipped to sRGB and rounded."""
-    red, green, blue = (round(encode(min(1.0, max(0.0, c))) * 255) for c in linear_rgb(colour))
+    red, green, blue = (
+        round(encode(min(1.0, max(0.0, c))) * 255) for c in linear_rgb(colour)
+    )
     return red, green, blue
 
 
@@ -149,8 +173,12 @@ def css_value(colour: Any) -> str:
 
 def css_block() -> str:
     """The two rule sets at the top of web/style.css, exactly as they stand in the file."""
-    light = "".join(f"  --{name}: {css_value(colour)};\n" for name, colour in LIGHT.items())
-    dark = "".join(f"    --{name}: {css_value(colour)};\n" for name, colour in DARK.items())
+    light = "".join(
+        f"  --{name}: {css_value(colour)};\n" for name, colour in LIGHT.items()
+    )
+    dark = "".join(
+        f"    --{name}: {css_value(colour)};\n" for name, colour in DARK.items()
+    )
     return f":root {{\n  --h: {HUE};\n{light}}}\n@media (prefers-color-scheme: dark) {{\n  :root {{\n{dark}  }}\n}}\n"
 
 
@@ -165,29 +193,46 @@ def problems(css: str) -> list[str]:
     try:
         start, end = block_span(css)
     except ValueError:
-        return ["web/style.css: the colour blocks (:root and its dark twin) are not where they belong"]
+        return [
+            "web/style.css: the colour blocks (:root and its dark twin) are not where they belong"
+        ]
     if css[start:end] != css_block():
-        found.append("web/style.css: the colour blocks differ from tools/palette.py; run the tool without --check")
+        found.append(
+            "web/style.css: the colour blocks differ from tools/palette.py; run the tool without --check"
+        )
     for mode, colours in MODES.items():
         for name, colour in colours.items():
             if not in_gamut(colour) and (mode, name) not in CLIPPED:
-                found.append(f"{mode} --{name}: {css_value(colour)} lies outside sRGB, a screen shows {to_hex(colour)}")
+                found.append(
+                    f"{mode} --{name}: {css_value(colour)} lies outside sRGB, a screen shows {to_hex(colour)}"
+                )
             if in_gamut(colour) and (mode, name) in CLIPPED:
-                found.append(f"{mode} --{name}: named in CLIPPED, but the colour lies inside sRGB")
+                found.append(
+                    f"{mode} --{name}: named in CLIPPED, but the colour lies inside sRGB"
+                )
         for text, ground, where in PAIRS:
             ratio = contrast(colours[text], colours[ground])
             if ratio < AA:
-                found.append(f"{mode} --{text} on --{ground}: {ratio:.2f} is below {AA} ({where})")
+                found.append(
+                    f"{mode} --{text} on --{ground}: {ratio:.2f} is below {AA} ({where})"
+                )
     return found
 
 
 def report() -> str:
-    lines = [f"hue {HUE}; brand {to_hex(LIGHT['accent'])} on light, {to_hex(DARK['accent'])} on dark"]
+    lines = [
+        f"hue {HUE}; brand {to_hex(LIGHT['accent'])} on light, {to_hex(DARK['accent'])} on dark"
+    ]
     for text, ground, where in PAIRS:
-        ratios = "   ".join(f"{mode} {contrast(c[text], c[ground]):5.2f}" for mode, c in MODES.items())
+        ratios = "   ".join(
+            f"{mode} {contrast(c[text], c[ground]):5.2f}"
+            for mode, c in MODES.items()
+        )
         lines.append(f"  {text + ' on ' + ground:16} {ratios}   {where}")
     for (mode, name), why in CLIPPED.items():
-        lines.append(f"  clipped to sRGB: {mode} --{name}, shown as {to_hex(MODES[mode][name])} ({why})")
+        lines.append(
+            f"  clipped to sRGB: {mode} --{name}, shown as {to_hex(MODES[mode][name])} ({why})"
+        )
     return "\n".join(lines)
 
 

@@ -50,7 +50,9 @@ HEADERS = {
 }
 
 
-def make_handler(app: App, base: type[BaseHTTPRequestHandler] = BaseHTTPRequestHandler) -> type[Any]:
+def make_handler(
+    app: App, base: type[BaseHTTPRequestHandler] = BaseHTTPRequestHandler
+) -> type[Any]:
     class Handler(base):  # type: ignore[valid-type,misc]  # the base class is the caller's choice
         def version_string(self) -> str:
             # Not the library's name and version: a visitor has no use for them.
@@ -62,9 +64,15 @@ def make_handler(app: App, base: type[BaseHTTPRequestHandler] = BaseHTTPRequestH
         def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
             pass
 
-        def plain(self, status: int, extra: dict[str, str] | None = None) -> None:
+        def plain(
+            self, status: int, extra: dict[str, str] | None = None
+        ) -> None:
             self.send_response(status)
-            for name, value in {"Content-Length": "0", "Cache-Control": "no-store", **(extra or {})}.items():
+            for name, value in {
+                "Content-Length": "0",
+                "Cache-Control": "no-store",
+                **(extra or {}),
+            }.items():
                 self.send_header(name, value)
             self.end_headers()
 
@@ -93,29 +101,45 @@ def make_handler(app: App, base: type[BaseHTTPRequestHandler] = BaseHTTPRequestH
                 return self.plain(404, {"Connection": "close"})
             try:
                 if keep:
-                    response = app.submit(found.group(1), self.headers.get("Content-Type", ""), b"".join(chunks))
+                    response = app.submit(
+                        found.group(1),
+                        self.headers.get("Content-Type", ""),
+                        b"".join(chunks),
+                    )
                 else:
                     response = app.too_large(found.group(1))
             except Exception as error:  # noqa: BLE001
                 # The kind of error and nothing of it: a traceback quotes values, and the values
                 # here are what somebody submitted. The journal keeps what is printed for months.
-                print(f"service.web: {type(error).__name__} while answering a submission", file=sys.stderr, flush=True)
+                print(
+                    f"service.web: {type(error).__name__} while answering a submission",
+                    file=sys.stderr,
+                    flush=True,
+                )
                 return self.plain(500, {"Connection": "close"})
             if response is None:
                 return self.plain(404, {"Connection": "close"})
             data = response.html.encode("utf-8")
             self.send_response(response.status)
-            for name, value in {**HEADERS, "Content-Length": str(len(data)), "Connection": "close"}.items():
+            for name, value in {
+                **HEADERS,
+                "Content-Length": str(len(data)),
+                "Connection": "close",
+            }.items():
                 self.send_header(name, value)
             self.end_headers()
             self.wfile.write(data)
 
         def do_GET(self) -> Any:  # noqa: N802
-            if base is not BaseHTTPRequestHandler and not self.path.startswith("/api/"):
+            if base is not BaseHTTPRequestHandler and not self.path.startswith(
+                "/api/"
+            ):
                 return super().do_GET()
             if self.path == HEALTH:
                 return self.plain(204)
-            return self.plain(405 if SUBMIT.fullmatch(self.path) else 404, {"Allow": "POST"})
+            return self.plain(
+                405 if SUBMIT.fullmatch(self.path) else 404, {"Allow": "POST"}
+            )
 
     return Handler
 
@@ -159,7 +183,11 @@ class QuietServer(ThreadingHTTPServer):
             self.places.release()
 
     def handle_error(self, *_: Any) -> None:
-        print(f"service.web: {type(sys.exception()).__name__} in a request", file=sys.stderr, flush=True)
+        print(
+            f"service.web: {type(sys.exception()).__name__} in a request",
+            file=sys.stderr,
+            flush=True,
+        )
 
 
 def serve(app: App, host: str, port: int) -> QuietServer:
@@ -168,12 +196,19 @@ def serve(app: App, host: str, port: int) -> QuietServer:
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    p.add_argument("--state", type=Path, required=True, help="directory for counters, ledger and queue")
+    p.add_argument(
+        "--state",
+        type=Path,
+        required=True,
+        help="directory for counters, ledger and queue",
+    )
     p.add_argument("--port", type=int, default=8772)
     args = p.parse_args(argv)
     app = App(Store(args.state), sitelib.load_site())
     server = serve(app, "127.0.0.1", args.port)
-    print(f"service.web: 127.0.0.1:{args.port}, state in {args.state}", flush=True)
+    print(
+        f"service.web: 127.0.0.1:{args.port}, state in {args.state}", flush=True
+    )
     try:
         server.serve_forever()
     except KeyboardInterrupt:

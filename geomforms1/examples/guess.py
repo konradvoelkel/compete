@@ -25,4 +25,6 @@ def train(x: torch.Tensor, y: torch.Tensor) -> None:
 def predict(x: torch.Tensor) -> torch.Tensor:
     """One class for each test picture, drawn uniformly with SEED."""
     rng = random.Random(SEED)
-    return torch.tensor([rng.randrange(CLASSES) for _ in range(len(x))], dtype=torch.long)
+    return torch.tensor(
+        [rng.randrange(CLASSES) for _ in range(len(x))], dtype=torch.long
+    )

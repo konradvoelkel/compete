@@ -68,7 +68,11 @@ class Kind(Enum):
 
 def whole_below(text: str, limit: int) -> bool:
     """Whether *text* is a whole number, written the one way, and smaller than *limit*."""
-    return WHOLE.fullmatch(text) is not None and len(text) <= DIGITS_MAX and int(text) < limit
+    return (
+        WHOLE.fullmatch(text) is not None
+        and len(text) <= DIGITS_MAX
+        and int(text) < limit
+    )
 
 
 def finite_float32(text: str) -> bool:
@@ -101,9 +105,16 @@ class Contract:
 
     def __post_init__(self) -> None:
         if not 1 <= self.rows < 10**DIGITS_MAX:
-            raise ValueError(f"a contract needs between 1 and {10**DIGITS_MAX - 1} test cases, not {self.rows}")
-        if self.kind is Kind.CLASSIFICATION and not 2 <= self.classes < 10**DIGITS_MAX:
-            raise ValueError(f"a classification needs at least two classes, not {self.classes}")
+            raise ValueError(
+                f"a contract needs between 1 and {10**DIGITS_MAX - 1} test cases, not {self.rows}"
+            )
+        if (
+            self.kind is Kind.CLASSIFICATION
+            and not 2 <= self.classes < 10**DIGITS_MAX
+        ):
+            raise ValueError(
+                f"a classification needs at least two classes, not {self.classes}"
+            )
         if self.kind is Kind.REGRESSION and self.classes != 0:
             raise ValueError("a regression has no classes")
 
@@ -134,7 +145,11 @@ class Contract:
 
     def as_json(self) -> dict:
         """The contract as tools/validate.js reads it, and as a score table records it."""
-        return {"rows": self.rows, "column": self.column, "classes": self.classes}
+        return {
+            "rows": self.rows,
+            "column": self.column,
+            "classes": self.classes,
+        }
 
     def value_fits(self, text: str) -> bool:
         """Whether *text* is a prediction as this contract writes one."""
@@ -168,10 +183,17 @@ class Contract:
 
         rows = lines[1:]
         if len(rows) != self.rows:
-            problems.append(Problem("err.rows", {"rows": self.rows, "found": len(rows)}))
+            problems.append(
+                Problem("err.rows", {"rows": self.rows, "found": len(rows)})
+            )
         seen: set[int] = set()
         # For each kind of mistake: how many lines make it, and the first of them.
-        found: dict[str, list[int]] = {"err.line": [], f"err.{self.column}": [], "err.index": [], "err.duplicate": []}
+        found: dict[str, list[int]] = {
+            "err.line": [],
+            f"err.{self.column}": [],
+            "err.index": [],
+            "err.duplicate": [],
+        }
         for number, line in enumerate(rows, start=2):
             parts = line.split(",")
             if len(parts) != 2 or WHOLE.fullmatch(parts[0]) is None:
@@ -189,13 +211,27 @@ class Contract:
                 found["err.duplicate"].append(number)
             else:
                 seen.add(index)
-        top = {"err.class": {"max": self.classes - 1}, "err.index": {"max": self.rows - 1}}
+        top = {
+            "err.class": {"max": self.classes - 1},
+            "err.index": {"max": self.rows - 1},
+        }
         for key, numbers in found.items():
             if numbers:
-                problems.append(Problem(key, {"n": len(numbers), "line": numbers[0], **top.get(key, {})}))
+                problems.append(
+                    Problem(
+                        key,
+                        {
+                            "n": len(numbers),
+                            "line": numbers[0],
+                            **top.get(key, {}),
+                        },
+                    )
+                )
         missing = [index for index in range(self.rows) if index not in seen]
         if missing:
-            problems.append(Problem("err.missing", {"n": len(missing), "index": missing[0]}))
+            problems.append(
+                Problem("err.missing", {"n": len(missing), "index": missing[0]})
+            )
         return problems
 
     def table(self, data: bytes) -> pl.DataFrame:
@@ -209,10 +245,14 @@ class Contract:
             raise ValueError("not a file under this contract")
         kind = pl.Int64 if self.kind is Kind.CLASSIFICATION else pl.Float32
         with READING:
-            frame = pl.read_csv(io.BytesIO(data), schema={INDEX: pl.Int64, self.column: kind})
+            frame = pl.read_csv(
+                io.BytesIO(data), schema={INDEX: pl.Int64, self.column: kind}
+            )
         if frame.height != self.rows or frame.null_count().row(0) != (0, 0):
             # check() and polars read the same bytes; where they disagree, nothing is scored.
-            raise ValueError("polars read another table than the contract describes")
+            raise ValueError(
+                "polars read another table than the contract describes"
+            )
         return frame.sort(INDEX)
 
     def values(self, data: bytes) -> pl.Series:
@@ -229,12 +269,19 @@ class Contract:
                 whole = [operator.index(value) for value in values]  # type: ignore[arg-type]  # a float is refused here, at run time
                 series = pl.Series(whole, dtype=pl.Int64)
             else:
-                series = pl.Series([float(value) for value in values], dtype=pl.Float32)
+                series = pl.Series(
+                    [float(value) for value in values], dtype=pl.Float32
+                )
         except (TypeError, OverflowError) as error:
-            raise ValueError(f"these values make no valid file: {type(error).__name__}") from None
+            raise ValueError(
+                f"these values make no valid file: {type(error).__name__}"
+            ) from None
         frame = pl.DataFrame({INDEX: range(len(series)), self.column: series})
         data = frame.write_csv().encode("utf-8")
         problems = self.check(data)
         if problems:
-            raise ValueError("these values make no valid file: " + ", ".join(p.key for p in problems))
+            raise ValueError(
+                "these values make no valid file: "
+                + ", ".join(p.key for p in problems)
+            )
         return data

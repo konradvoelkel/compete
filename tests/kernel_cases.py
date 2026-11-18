@@ -29,28 +29,46 @@ from tinygrad.uop.ops import Ops
 FOUND: dict[str, Any] = {}
 
 
-def compare(program: Any, made: Any, ours: list[bytes], theirs: list[bytes]) -> None:
+def compare(
+    program: Any, made: Any, ours: list[bytes], theirs: list[bytes]
+) -> None:
     """Our buffers against the emulator's, each read as the type the kernel gives it."""
-    params = [u for u in program.uops if u.op is Ops.PARAM and u.addrspace.name != "ALU"]
+    params = [
+        u
+        for u in program.uops
+        if u.op is Ops.PARAM and u.addrspace.name != "ALU"
+    ]
     for param, mine, right in zip(params, ours, theirs, strict=True):
         if mine == right:
             FOUND["equal"] += 1
             continue
         kind = npkernels.number(param.dtype)
         a, b = np.frombuffer(mine, kind), np.frombuffer(right, kind)
-        if np.issubdtype(kind, np.floating) and np.allclose(a, b, rtol=2e-5, atol=1e-6, equal_nan=True):
+        if np.issubdtype(kind, np.floating) and np.allclose(
+            a, b, rtol=2e-5, atol=1e-6, equal_nan=True
+        ):
             FOUND["close"] += 1
         else:
             differ = np.flatnonzero(a != b)[:3]
-            FOUND["wrong"].append([len(program.uops), a[differ].tolist(), b[differ].tolist()])
+            FOUND["wrong"].append(
+                [len(program.uops), a[differ].tolist(), b[differ].tolist()]
+            )
 
 
-def data(*shape: int, low: float = -1.0, high: float = 1.0, seed: int = 0) -> np.ndarray:
-    return np.random.default_rng(seed).uniform(low, high, shape).astype(np.float32)
+def data(
+    *shape: int, low: float = -1.0, high: float = 1.0, seed: int = 0
+) -> np.ndarray:
+    return (
+        np.random.default_rng(seed).uniform(low, high, shape).astype(np.float32)
+    )
 
 
-def whole(*shape: int, low: int = -9, high: int = 9, seed: int = 0) -> np.ndarray:
-    return np.random.default_rng(seed).integers(low, high, shape).astype(np.int32)
+def whole(
+    *shape: int, low: int = -9, high: int = 9, seed: int = 0
+) -> np.ndarray:
+    return (
+        np.random.default_rng(seed).integers(low, high, shape).astype(np.int32)
+    )
 
 
 def t(array: np.ndarray) -> Tensor:
@@ -58,35 +76,93 @@ def t(array: np.ndarray) -> Tensor:
 
 
 def arithmetic() -> Any:
-    a, b, c = t(data(4, 3)), t(data(1, 3, seed=1)), t(data(4, 1, low=0.5, high=2.0, seed=2))
-    return ((a + b) * c - a / c + (-a).abs() + a.maximum(b) + a.minimum(b) + c**2 + a.clip(-0.5, 0.5)).realize()
+    a, b, c = (
+        t(data(4, 3)),
+        t(data(1, 3, seed=1)),
+        t(data(4, 1, low=0.5, high=2.0, seed=2)),
+    )
+    return (
+        (a + b) * c
+        - a / c
+        + (-a).abs()
+        + a.maximum(b)
+        + a.minimum(b)
+        + c**2
+        + a.clip(-0.5, 0.5)
+    ).realize()
 
 
 def comparisons() -> Any:
     a, b = t(data(5, 4)), t(data(5, 4, seed=1))
     mask = (a < b) | (a == b) & (a != 0) | (a >= 0.5) | (a <= -0.5)
-    return [mask.realize(), mask.where(a, b).realize(), (a > 0).sum().realize(), (a > b).all().realize()]
+    return [
+        mask.realize(),
+        mask.where(a, b).realize(),
+        (a > 0).sum().realize(),
+        (a > b).all().realize(),
+    ]
 
 
 def whole_numbers() -> Any:
     a, b = t(whole(6, 5)), t(whole(6, 5, low=1, high=7, seed=1))
-    out = [(a + b * a - b).realize(), (a // b).realize(), (a % b).realize(), (a * 1000003).realize()]
-    out += [(b << 3).realize(), (a >> 1).realize(), (a & b).realize(), (a | b).realize(), (a ^ b).realize()]
-    out += [a.sum().realize(), a.max(axis=0).realize(), a.min().realize(), a.prod(axis=1).realize(), a.abs().realize()]
+    out = [
+        (a + b * a - b).realize(),
+        (a // b).realize(),
+        (a % b).realize(),
+        (a * 1000003).realize(),
+    ]
+    out += [
+        (b << 3).realize(),
+        (a >> 1).realize(),
+        (a & b).realize(),
+        (a | b).realize(),
+        (a ^ b).realize(),
+    ]
+    out += [
+        a.sum().realize(),
+        a.max(axis=0).realize(),
+        a.min().realize(),
+        a.prod(axis=1).realize(),
+        a.abs().realize(),
+    ]
     small = t(np.arange(40, dtype=np.uint8).reshape(8, 5))
     return [*out, (small * 7 + 250).realize(), small.sum(axis=1).realize()]
 
 
 def casts() -> Any:
     a, n = t(data(4, 5, low=-4.0, high=4.0)), t(whole(4, 5))
-    out = [a.cast(dtypes.int32).realize(), n.cast(dtypes.float32).realize(), a.cast(dtypes.bool).realize()]
-    out += [n.cast(dtypes.uint8).realize(), a.cast(dtypes.float64).realize(), (n > 0).cast(dtypes.float32).realize()]
-    return [*out, a.floor().realize(), a.ceil().realize(), a.round().realize(), a.trunc().realize(), a.sign().realize()]
+    out = [
+        a.cast(dtypes.int32).realize(),
+        n.cast(dtypes.float32).realize(),
+        a.cast(dtypes.bool).realize(),
+    ]
+    out += [
+        n.cast(dtypes.uint8).realize(),
+        a.cast(dtypes.float64).realize(),
+        (n > 0).cast(dtypes.float32).realize(),
+    ]
+    return [
+        *out,
+        a.floor().realize(),
+        a.ceil().realize(),
+        a.round().realize(),
+        a.trunc().realize(),
+        a.sign().realize(),
+    ]
 
 
 def functions() -> Any:
-    a, p = t(data(6, 4, low=-2.0, high=2.0)), t(data(6, 4, low=0.1, high=3.0, seed=1))
-    out = [a.exp().realize(), p.log().realize(), p.sqrt().realize(), a.sin().realize(), a.cos().realize()]
+    a, p = (
+        t(data(6, 4, low=-2.0, high=2.0)),
+        t(data(6, 4, low=0.1, high=3.0, seed=1)),
+    )
+    out = [
+        a.exp().realize(),
+        p.log().realize(),
+        p.sqrt().realize(),
+        a.sin().realize(),
+        a.cos().realize(),
+    ]
     out += [
         a.tanh().realize(),
         a.sigmoid().realize(),
@@ -119,7 +195,11 @@ def sums() -> Any:
         a.std().realize(),
         a.var(axis=1).realize(),
     ]
-    return [*out, t(data(3, 4, low=0.5, high=1.5)).prod(axis=1).realize(), a.cumsum(axis=1).realize()]
+    return [
+        *out,
+        t(data(3, 4, low=0.5, high=1.5)).prod(axis=1).realize(),
+        a.cumsum(axis=1).realize(),
+    ]
 
 
 def positions() -> Any:
@@ -134,52 +214,115 @@ def positions() -> Any:
 
 def matrices() -> Any:
     a, b, v = t(data(6, 5)), t(data(5, 4, seed=1)), t(data(5, seed=2))
-    out = [(a @ b).realize(), (a @ v).realize(), (v @ b).realize(), a.T.realize(), (a.T @ a).realize()]
+    out = [
+        (a @ b).realize(),
+        (a @ v).realize(),
+        (v @ b).realize(),
+        a.T.realize(),
+        (a.T @ a).realize(),
+    ]
     batch = t(data(3, 4, 5, seed=3))
-    return [*out, (batch @ b).realize(), (batch @ batch.transpose(1, 2)).realize(), v.dot(v).realize()]
+    return [
+        *out,
+        (batch @ b).realize(),
+        (batch @ batch.transpose(1, 2)).realize(),
+        v.dot(v).realize(),
+    ]
 
 
 def convolutions() -> Any:
     x, k = t(data(2, 3, 8, 8)), t(data(4, 3, 3, 3, seed=1))
-    out = [x.conv2d(k).realize(), x.conv2d(k, padding=1).realize(), x.conv2d(k, stride=2, padding=1).realize()]
-    out += [x.conv2d(t(data(6, 1, 3, 3, seed=2)), groups=3).realize(), x.conv2d(k, bias=t(data(4, seed=3))).realize()]
+    out = [
+        x.conv2d(k).realize(),
+        x.conv2d(k, padding=1).realize(),
+        x.conv2d(k, stride=2, padding=1).realize(),
+    ]
+    out += [
+        x.conv2d(t(data(6, 1, 3, 3, seed=2)), groups=3).realize(),
+        x.conv2d(k, bias=t(data(4, seed=3))).realize(),
+    ]
     line = t(data(2, 3, 12, seed=4))
     return [*out, line.conv2d(t(data(5, 3, 3, seed=5))).realize()]
 
 
 def pools() -> Any:
     x = t(data(2, 3, 8, 8))
-    return [x.max_pool2d().realize(), x.avg_pool2d().realize(), x.max_pool2d(kernel_size=3, stride=1).realize()]
+    return [
+        x.max_pool2d().realize(),
+        x.avg_pool2d().realize(),
+        x.max_pool2d(kernel_size=3, stride=1).realize(),
+    ]
 
 
 def movements() -> Any:
     a = t(data(4, 5, 6))
-    out = [a.permute(2, 0, 1).realize(), a.reshape(10, 12).realize(), a.flip(1).realize(), a[1:3, ::2, -2:].realize()]
-    out += [a.pad(((1, 2), (0, 0), (3, 0))).realize(), a.expand(2, 4, 5, 6).realize(), a.repeat(2, 1, 1).realize()]
-    out += [Tensor.cat(a, a * 2, dim=1).realize(), Tensor.stack(a, a + 1).realize(), a[:, :, None].squeeze().realize()]
-    return [*out, a.tril().realize(), a.triu().realize(), a.transpose(0, 2).contiguous().realize()]
+    out = [
+        a.permute(2, 0, 1).realize(),
+        a.reshape(10, 12).realize(),
+        a.flip(1).realize(),
+        a[1:3, ::2, -2:].realize(),
+    ]
+    out += [
+        a.pad(((1, 2), (0, 0), (3, 0))).realize(),
+        a.expand(2, 4, 5, 6).realize(),
+        a.repeat(2, 1, 1).realize(),
+    ]
+    out += [
+        Tensor.cat(a, a * 2, dim=1).realize(),
+        Tensor.stack(a, a + 1).realize(),
+        a[:, :, None].squeeze().realize(),
+    ]
+    return [
+        *out,
+        a.tril().realize(),
+        a.triu().realize(),
+        a.transpose(0, 2).contiguous().realize(),
+    ]
 
 
 def indexing() -> Any:
     a, at = t(data(6, 5)), t(np.array([4, 0, 2, 2], np.int32))
-    out = [a[at].realize(), a[:, at].realize(), a[2].realize(), a[at, at].realize()]
-    return [*out, at.one_hot(5).realize(), a.gather(1, t(np.array([[0], [1], [2], [3], [4], [0]], np.int32))).realize()]
+    out = [
+        a[at].realize(),
+        a[:, at].realize(),
+        a[2].realize(),
+        a[at, at].realize(),
+    ]
+    return [
+        *out,
+        at.one_hot(5).realize(),
+        a.gather(
+            1, t(np.array([[0], [1], [2], [3], [4], [0]], np.int32))
+        ).realize(),
+    ]
 
 
 def losses() -> Any:
-    logits, target = t(data(8, 5, low=-3.0, high=3.0)), t(np.array([0, 1, 2, 3, 4, 0, 1, 2], np.int32))
+    logits, target = (
+        t(data(8, 5, low=-3.0, high=3.0)),
+        t(np.array([0, 1, 2, 3, 4, 0, 1, 2], np.int32)),
+    )
     out = [
         logits.softmax().realize(),
         logits.log_softmax().realize(),
         logits.sparse_categorical_crossentropy(target).realize(),
     ]
     one = t(data(8, low=-3.0, high=3.0, seed=1))
-    return [*out, one.binary_crossentropy_logits(t((data(8, seed=2) > 0).astype(np.float32))).realize()]
+    return [
+        *out,
+        one.binary_crossentropy_logits(
+            t((data(8, seed=2) > 0).astype(np.float32))
+        ).realize(),
+    ]
 
 
 def made_up() -> Any:
     Tensor.manual_seed(3)
-    out = [Tensor.rand(4, 5).realize(), Tensor.randn(3, 6).realize(), Tensor.randint(5, 4, low=0, high=9).realize()]
+    out = [
+        Tensor.rand(4, 5).realize(),
+        Tensor.randn(3, 6).realize(),
+        Tensor.randint(5, 4, low=0, high=9).realize(),
+    ]
     return [
         *out,
         Tensor.arange(12).realize(),
@@ -197,7 +340,12 @@ def assigning() -> Any:
 
 
 def steps(
-    optimiser: Callable[[Any], Any], model: Any, x: Any, y: Any, loss_of: Callable[[Any, Any], Any], n: int = 2
+    optimiser: Callable[[Any], Any],
+    model: Any,
+    x: Any,
+    y: Any,
+    loss_of: Callable[[Any, Any], Any],
+    n: int = 2,
 ) -> Any:
     seen = []
     opt = optimiser(model.parameters())
@@ -212,24 +360,46 @@ def steps(
 
 def linear_sgd() -> Any:
     torch.manual_seed(1)
-    x, y = torch.tensor(data(12, 10)), torch.tensor((data(12, seed=1) > 0).astype(np.float32))
+    x, y = (
+        torch.tensor(data(12, 10)),
+        torch.tensor((data(12, seed=1) > 0).astype(np.float32)),
+    )
     model = torch.nn.Linear(10, 1)
     loss = torch.nn.BCEWithLogitsLoss()
     return steps(
-        lambda p: torch.optim.SGD(p, lr=0.1, momentum=0.9), model, x, y, lambda out, t_: loss(out.reshape(12), t_)
+        lambda p: torch.optim.SGD(p, lr=0.1, momentum=0.9),
+        model,
+        x,
+        y,
+        lambda out, t_: loss(out.reshape(12), t_),
     )
 
 
 def mlp_adam() -> Any:
     torch.manual_seed(2)
-    x, y = torch.tensor(data(16, 20)), torch.tensor(np.arange(16, dtype=np.int64) % 3)
-    model = torch.nn.Sequential(torch.nn.Linear(20, 8), torch.nn.ReLU(), torch.nn.Linear(8, 3))
-    return steps(lambda p: torch.optim.Adam(p, lr=0.01), model, x, y, torch.nn.CrossEntropyLoss(), n=3)
+    x, y = (
+        torch.tensor(data(16, 20)),
+        torch.tensor(np.arange(16, dtype=np.int64) % 3),
+    )
+    model = torch.nn.Sequential(
+        torch.nn.Linear(20, 8), torch.nn.ReLU(), torch.nn.Linear(8, 3)
+    )
+    return steps(
+        lambda p: torch.optim.Adam(p, lr=0.01),
+        model,
+        x,
+        y,
+        torch.nn.CrossEntropyLoss(),
+        n=3,
+    )
 
 
 def cnn_adam() -> Any:
     torch.manual_seed(3)
-    x, y = torch.tensor(data(4, 8, 8)), torch.tensor(np.array([0, 1, 1, 0], np.int64))
+    x, y = (
+        torch.tensor(data(4, 8, 8)),
+        torch.tensor(np.array([0, 1, 1, 0], np.int64)),
+    )
     layers = [
         torch.nn.Conv2d(1, 3, 3, padding=1),
         torch.nn.ReLU(),
@@ -238,20 +408,35 @@ def cnn_adam() -> Any:
         torch.nn.Linear(48, 2),
     ]
     model = torch.nn.Sequential(*layers)
-    return steps(lambda p: torch.optim.Adam(p, lr=0.01), model, x.reshape(4, 1, 8, 8), y, torch.nn.CrossEntropyLoss())
+    return steps(
+        lambda p: torch.optim.Adam(p, lr=0.01),
+        model,
+        x.reshape(4, 1, 8, 8),
+        y,
+        torch.nn.CrossEntropyLoss(),
+    )
 
 
 def regression() -> Any:
     torch.manual_seed(4)
     x, y = torch.tensor(data(10, 4)), torch.tensor(data(10, 1, seed=1))
-    model = torch.nn.Sequential(torch.nn.Linear(4, 6), torch.nn.Tanh(), torch.nn.Linear(6, 1))
-    return steps(lambda p: torch.optim.SGD(p, lr=0.05), model, x, y, torch.nn.MSELoss())
+    model = torch.nn.Sequential(
+        torch.nn.Linear(4, 6), torch.nn.Tanh(), torch.nn.Linear(6, 1)
+    )
+    return steps(
+        lambda p: torch.optim.SGD(p, lr=0.05), model, x, y, torch.nn.MSELoss()
+    )
 
 
 def batches() -> Any:
     torch.manual_seed(5)
-    x, y = torch.tensor(data(10, 6)), torch.tensor(np.arange(10, dtype=np.int64) % 2)
-    loader = torch.utils.data.DataLoader(torch.utils.data.TensorDataset(x, y), batch_size=4, shuffle=True)
+    x, y = (
+        torch.tensor(data(10, 6)),
+        torch.tensor(np.arange(10, dtype=np.int64) % 2),
+    )
+    loader = torch.utils.data.DataLoader(
+        torch.utils.data.TensorDataset(x, y), batch_size=4, shuffle=True
+    )
     model = torch.nn.Linear(6, 2)
     opt = torch.optim.SGD(model.parameters(), lr=0.1)
     seen = []
@@ -267,14 +452,19 @@ def batches() -> Any:
 def predicting() -> Any:
     torch.manual_seed(6)
     model = torch.nn.Sequential(
-        torch.nn.Flatten(), torch.nn.Linear(16, 5), torch.nn.Dropout(0.5), torch.nn.Linear(5, 2)
+        torch.nn.Flatten(),
+        torch.nn.Linear(16, 5),
+        torch.nn.Dropout(0.5),
+        torch.nn.Linear(5, 2),
     )
     x = torch.tensor(data(9, 4, 4))
     out = [model(x).argmax(dim=1).numpy().tolist()]
     model.eval()
     with torch.no_grad():
         out.append(model(x).argmax(dim=1).long().numpy().tolist())
-        out.append((torch.sigmoid(model(x)[:, 0]) > 0.5).long().numpy().tolist())
+        out.append(
+            (torch.sigmoid(model(x)[:, 0]) > 0.5).long().numpy().tolist()
+        )
     return out
 
 
@@ -284,14 +474,40 @@ def tight_memory() -> Any:
     kept = npkernels.LIMIT
     npkernels.LIMIT = 100
     try:
-        return [matrices(), convolutions(), sums(), pools(), losses(), mlp_adam()]
+        return [
+            matrices(),
+            convolutions(),
+            sums(),
+            pools(),
+            losses(),
+            mlp_adam(),
+        ]
     finally:
         npkernels.LIMIT = kept
 
 
-CASES = [arithmetic, comparisons, whole_numbers, casts, functions, sums, positions, matrices, convolutions, pools]
+CASES = [
+    arithmetic,
+    comparisons,
+    whole_numbers,
+    casts,
+    functions,
+    sums,
+    positions,
+    matrices,
+    convolutions,
+    pools,
+]
 CASES += [movements, indexing, losses, made_up, assigning]
-CASES += [linear_sgd, mlp_adam, cnn_adam, regression, batches, predicting, tight_memory]
+CASES += [
+    linear_sgd,
+    mlp_adam,
+    cnn_adam,
+    regression,
+    batches,
+    predicting,
+    tight_memory,
+]
 
 
 def main() -> int:
@@ -309,7 +525,9 @@ def main() -> int:
         except Exception as problem:  # noqa: BLE001  (the report says which case broke, and how)
             error = f"{type(problem).__name__}: {problem}"[:300]
         why = {
-            k: v - before["why"].get(k, 0) for k, v in npkernels.STATS["why"].items() if v != before["why"].get(k, 0)
+            k: v - before["why"].get(k, 0)
+            for k, v in npkernels.STATS["why"].items()
+            if v != before["why"].get(k, 0)
         }
         report[case.__name__] = {
             "numpy": npkernels.STATS["numpy"] - before["numpy"],

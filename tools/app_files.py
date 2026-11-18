@@ -80,14 +80,24 @@ def files() -> list[str]:
     the contract a file is checked against, and, behind its switch and once there is one, the
     score table."""
     per_competition = [f"{slug}/evaluate.py" for slug in COMPETITIONS]
-    tables = [f"{slug}/{TABLE}" for slug in COMPETITIONS if ship_table() and (ROOT / slug / TABLE).is_file()]
+    tables = [
+        f"{slug}/{TABLE}"
+        for slug in COMPETITIONS
+        if ship_table() and (ROOT / slug / TABLE).is_file()
+    ]
     return sorted([*SERVICE, *TOOLS, *SETTINGS, *per_competition, *tables])
 
 
 def problems() -> list[str]:
     found = []
-    secrets = [load_competition(slug).default_ground_truth() for slug in COMPETITIONS]
-    needles = [(secret, secret.read_bytes().strip()) for secret in secrets if secret.is_file()]
+    secrets = [
+        load_competition(slug).default_ground_truth() for slug in COMPETITIONS
+    ]
+    needles = [
+        (secret, secret.read_bytes().strip())
+        for secret in secrets
+        if secret.is_file()
+    ]
     for rel in files():
         path = ROOT / rel
         if "ground_truth" in rel:
@@ -105,7 +115,9 @@ def problems() -> list[str]:
 def copy(target: Path) -> list[str]:
     found = problems()
     if found:
-        raise SystemExit("app_files.py: refusing this list:\n  " + "\n  ".join(found))
+        raise SystemExit(
+            "app_files.py: refusing this list:\n  " + "\n  ".join(found)
+        )
     if target.exists() and any(target.iterdir()):
         raise SystemExit(f"app_files.py: {target} is not empty")
     for rel in files():

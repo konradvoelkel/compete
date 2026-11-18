@@ -23,7 +23,15 @@ from typing import Any
 import dev
 import pytest
 import rules
-from conftest import IN_PYODIDE, csv_bytes, first, form, guess_source, guessed, run_model
+from conftest import (
+    IN_PYODIDE,
+    csv_bytes,
+    first,
+    form,
+    guess_source,
+    guessed,
+    run_model,
+)
 from sitelib import Site
 
 from service import web
@@ -40,7 +48,11 @@ class Clock:
 
 @pytest.fixture
 def stack(
-    tmp_path: Path, staging_site: Site, truth_file: Path, small_data: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
+    staging_site: Site,
+    truth_file: Path,
+    small_data: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> Iterator[Any]:
     # The moderation's discard commit is the owner's own commit, made with his identity. A CI
     # runner has none.
@@ -54,7 +66,9 @@ def stack(
         "submissions": {"geomforms1": empty},
         "training": {"geomforms1": small_data},
     }
-    stack: Any = dev.Stack(tmp_path / "stack", staging_site, sources=sources, now=Clock())
+    stack: Any = dev.Stack(
+        tmp_path / "stack", staging_site, sources=sources, now=Clock()
+    )
     stack.rebuild()
     server = stack.server(0)
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -67,12 +81,18 @@ def stack(
 def get(stack: Any, path: str) -> Any:
     try:
         with urllib.request.urlopen(stack.url + path, timeout=10) as response:
-            return response.status, dict(response.headers), response.read().decode("utf-8")
+            return (
+                response.status,
+                dict(response.headers),
+                response.read().decode("utf-8"),
+            )
     except urllib.error.HTTPError as error:
         return error.code, dict(error.headers), error.read().decode("utf-8")
 
 
-def send(stack: Any, page_path: str, team: str, files: list[tuple[str, str, bytes]]) -> Any:
+def send(
+    stack: Any, page_path: str, team: str, files: list[tuple[str, str, bytes]]
+) -> Any:
     """What a browser does: read the form off the page, then post exactly that form."""
     status, _, page = get(stack, page_path)
     assert status == 200
@@ -81,14 +101,27 @@ def send(stack: Any, page_path: str, team: str, files: list[tuple[str, str, byte
     assert 'method="post"' in tag and 'enctype="multipart/form-data"' in tag
     names = set(re.findall(r'<input[^>]*\bname="([^"]*)"', page))
     assert {"team", "lang"} | {name for name, _, _ in files} <= names
-    hidden = dict(re.findall(r'<input type="hidden" name="([^"]*)" value="([^"]*)">', page))
+    hidden = dict(
+        re.findall(
+            r'<input type="hidden" name="([^"]*)" value="([^"]*)">', page
+        )
+    )
     # The box somebody ticks: required by the page, and its value is what the browser sends.
-    ticked = first(r'<input id="terms" name="terms" type="checkbox" value="([^"]*)" required>', tag_and_after(page))
+    ticked = first(
+        r'<input id="terms" name="terms" type="checkbox" value="([^"]*)" required>',
+        tag_and_after(page),
+    )
     content_type, body = form({**hidden, "team": team, "terms": ticked}, files)
-    request = urllib.request.Request(stack.url + action, data=body, headers={"Content-Type": content_type})
+    request = urllib.request.Request(
+        stack.url + action, data=body, headers={"Content-Type": content_type}
+    )
     try:
         with urllib.request.urlopen(request, timeout=20) as response:
-            return response.status, dict(response.headers), response.read().decode("utf-8")
+            return (
+                response.status,
+                dict(response.headers),
+                response.read().decode("utf-8"),
+            )
     except urllib.error.HTTPError as error:
         return error.code, dict(error.headers), error.read().decode("utf-8")
 
@@ -103,43 +136,85 @@ def predictions(labels: dict[int, int], wrong: int = 0) -> bytes:
     other = {0: 1, 1: 0}
     assert len(labels) % 200 == 0, len(labels)
     turned = wrong * len(labels) // 200
-    return csv_bytes((i, other[x] if n < turned else x) for n, (i, x) in enumerate(labels.items()))
+    return csv_bytes(
+        (i, other[x] if n < turned else x)
+        for n, (i, x) in enumerate(labels.items())
+    )
 
 
 def git(repo: Any, *args: str) -> str:
-    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True).stdout.strip()
+    return subprocess.run(
+        ["git", "-C", str(repo), *args],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
 
 
 def board(stack: Any, path: str = "/geomforms1/") -> list[tuple[str, str, str]]:
     """(rank, name, accuracy) of every row of the leaderboard, read off the page."""
     _, _, page = get(stack, path)
-    table = page.split("<tbody>")[1].split("</tbody>")[0] if "<tbody>" in page else ""
-    return re.findall(r'<td class="rank">(\d+)</td><td class="name">([^<]*)</td><td class="num">([^<]*)</td>', table)
+    table = (
+        page.split("<tbody>")[1].split("</tbody>")[0]
+        if "<tbody>" in page
+        else ""
+    )
+    return re.findall(
+        r'<td class="rank">(\d+)</td><td class="name">([^<]*)</td><td class="num">([^<]*)</td>',
+        table,
+    )
 
 
-def test_somebody_submits_and_ends_up_on_the_leaderboard(stack: Any, labels: dict[int, int]) -> None:
+def test_somebody_submits_and_ends_up_on_the_leaderboard(
+    stack: Any, labels: dict[int, int]
+) -> None:
     assert board(stack) == []
 
     status, headers, answer = send(
         stack,
         "/geomforms1/submit/",
         "Ada Lovelace",
-        [("submission", "meine.csv", predictions(labels)), ("code", "predict.py", b"print('ada')\n")],
+        [
+            ("submission", "meine.csv", predictions(labels)),
+            ("code", "predict.py", b"print('ada')\n"),
+        ],
     )
     assert status == 200 and "Angekommen" in answer and "Ada Lovelace" in answer
-    assert headers["Cache-Control"] == "no-store" and "form-action 'none'" in headers["Content-Security-Policy"]
+    assert (
+        headers["Cache-Control"] == "no-store"
+        and "form-action 'none'" in headers["Content-Security-Policy"]
+    )
 
-    assert send(stack, "/geomforms1/submit/", "Bob", [("submission", "s.csv", predictions(labels, wrong=40))])[0] == 200
+    assert (
+        send(
+            stack,
+            "/geomforms1/submit/",
+            "Bob",
+            [("submission", "s.csv", predictions(labels, wrong=40))],
+        )[0]
+        == 200
+    )
     # A second, worse file of the same team, under another spelling of its name.
     assert (
-        send(stack, "/geomforms1/submit/", "ada  LOVELACE", [("submission", "s.csv", predictions(labels, 90))])[0]
+        send(
+            stack,
+            "/geomforms1/submit/",
+            "ada  LOVELACE",
+            [("submission", "s.csv", predictions(labels, 90))],
+        )[0]
         == 200
     )
 
     # Received is ranked at once: the scorer runs behind the worker, and nobody has to press
     # anything (DEVELOPMENT_PLAN.md §24; until 2026-11-18 the board waited for the owner).
-    assert board(stack) == [("1", "Ada Lovelace", "1,0000"), ("2", "Bob", "0,8000")]
-    assert len(git(stack.remote, "log", "--format=%H", "submissions").splitlines()) == 4  # three and the first commit
+    assert board(stack) == [
+        ("1", "Ada Lovelace", "1,0000"),
+        ("2", "Bob", "0,8000"),
+    ]
+    assert (
+        len(git(stack.remote, "log", "--format=%H", "submissions").splitlines())
+        == 4
+    )  # three and the first commit
 
     # The owner's desk scores the same submissions the same way, and knows their commits.
     outcome = stack.moderate()
@@ -149,8 +224,14 @@ def test_somebody_submits_and_ends_up_on_the_leaderboard(stack: Any, labels: dic
         (k, True) for k in ("ada lovelace", "bob", "ada lovelace")
     ]
 
-    assert board(stack) == [("1", "Ada Lovelace", "1,0000"), ("2", "Bob", "0,8000")]
-    assert board(stack, "/geomforms1/en/") == [("1", "Ada Lovelace", "1.0000"), ("2", "Bob", "0.8000")]
+    assert board(stack) == [
+        ("1", "Ada Lovelace", "1,0000"),
+        ("2", "Bob", "0,8000"),
+    ]
+    assert board(stack, "/geomforms1/en/") == [
+        ("1", "Ada Lovelace", "1.0000"),
+        ("2", "Bob", "0.8000"),
+    ]
     status, _, published = get(stack, "/geomforms1/leaderboard.json")
     results = json.loads(published)["results"]
     assert [(r["participant"], r["rank"], r["accuracy"]) for r in results] == [
@@ -159,9 +240,14 @@ def test_somebody_submits_and_ends_up_on_the_leaderboard(stack: Any, labels: dic
     ]
     # The commit of the table is the commit that brought exactly these bytes in.
     best = min(rows, key=lambda r: -r["accuracy"])
-    assert git(stack.remote, "log", "-1", "--format=%s", best["commit"]) == f"geomforms1: ada lovelace {best['id']}"
+    assert (
+        git(stack.remote, "log", "-1", "--format=%s", best["commit"])
+        == f"geomforms1: ada lovelace {best['id']}"
+    )
     stored = f"{best['commit']}:geomforms1/submissions/ada lovelace/{best['id']}/submission.csv"
-    assert git(stack.remote, "show", stored).encode() + b"\n" == predictions(labels)
+    assert git(stack.remote, "show", stored).encode() + b"\n" == predictions(
+        labels
+    )
     assert rows[0]["submitted"] == "2026-11-17T10:01:00+00:00"
 
 
@@ -169,17 +255,37 @@ def test_a_broken_file_is_refused_at_the_door_in_the_language_of_the_page(
     stack: Any, labels: dict[int, int], ids: list[int]
 ) -> None:
     broken = csv_bytes([(ids[0], "triangle"), *((i, 0) for i in ids[1:-2])])
-    status, _, answer = send(stack, "/geomforms1/en/submit/", "Eve", [("submission", "s.csv", broken)])
+    status, _, answer = send(
+        stack,
+        "/geomforms1/en/submit/",
+        "Eve",
+        [("submission", "s.csv", broken)],
+    )
     assert status == 422 and 'lang="en"' in answer
-    assert "2 indices missing" in answer and "1 line(s) with a class that is not a whole number" in answer
+    assert (
+        "2 indices missing" in answer
+        and "1 line(s) with a class that is not a whole number" in answer
+    )
     assert "It counts towards this team name" in answer
     # Nothing reached the repository: there is not even a branch yet.
     assert git(stack.remote, "branch", "--list") == ""
-    assert send(stack, "/geomforms1/en/submit/", "a/b", [("submission", "s.csv", predictions(labels))])[0] == 422
+    assert (
+        send(
+            stack,
+            "/geomforms1/en/submit/",
+            "a/b",
+            [("submission", "s.csv", predictions(labels))],
+        )[0]
+        == 422
+    )
 
 
-@pytest.mark.skipif(shutil.which("curl") is None, reason="curl is not installed")
-def test_a_client_we_did_not_write_sends_the_same_form(stack: Any, labels: dict[int, int], tmp_path: Path) -> None:
+@pytest.mark.skipif(
+    shutil.which("curl") is None, reason="curl is not installed"
+)
+def test_a_client_we_did_not_write_sends_the_same_form(
+    stack: Any, labels: dict[int, int], tmp_path: Path
+) -> None:
     """The test's own form writer and service/multipart.py could agree on a mistake. curl's
     multipart writer is nobody's here."""
     csv = tmp_path / "upload.csv"
@@ -187,24 +293,50 @@ def test_a_client_we_did_not_write_sends_the_same_form(stack: Any, labels: dict[
     (tmp_path / "a.py").write_text("print('a')\n", encoding="utf-8")
     (tmp_path / "b.py").write_text("# ümlaut\n", encoding="utf-8")
     run = subprocess.run(
-        ["curl", "--silent", "--output", str(tmp_path / "answer.html"), "--write-out", "%{http_code}"]
-        + ["--form", "team=Team Cürl", "--form", "lang=en", "--form", f"submission=@{csv}"]
+        [
+            "curl",
+            "--silent",
+            "--output",
+            str(tmp_path / "answer.html"),
+            "--write-out",
+            "%{http_code}",
+        ]
+        + [
+            "--form",
+            "team=Team Cürl",
+            "--form",
+            "lang=en",
+            "--form",
+            f"submission=@{csv}",
+        ]
         + ["--form", f"terms={rules.TERMS_VERSION}"]
-        + ["--form", f"code=@{tmp_path / 'a.py'}", "--form", f"code=@{tmp_path / 'b.py'}"]
+        + [
+            "--form",
+            f"code=@{tmp_path / 'a.py'}",
+            "--form",
+            f"code=@{tmp_path / 'b.py'}",
+        ]
         + [f"{stack.url}/api/geomforms1/submit"],
         capture_output=True,
         text=True,
         timeout=30,
     )
-    assert run.stdout == "200", (tmp_path / "answer.html").read_text(encoding="utf-8")
+    assert run.stdout == "200", (tmp_path / "answer.html").read_text(
+        encoding="utf-8"
+    )
     assert "Received" in (tmp_path / "answer.html").read_text(encoding="utf-8")
     stack.moderate()
     assert board(stack) == [("1", "Team Cürl", "0,9500")]
-    tree = git(stack.remote, "ls-tree", "-r", "--name-only", "-z", "submissions").split("\0")
+    tree = git(
+        stack.remote, "ls-tree", "-r", "--name-only", "-z", "submissions"
+    ).split("\0")
     assert sum(name.endswith(("code/a.py", "code/b.py")) for name in tree) == 2
     # CRLF went in, CRLF is stored: the bytes of a submission are not touched.
     path = next(name for name in tree if name.endswith("submission.csv"))
-    stored = subprocess.run(["git", "-C", str(stack.remote), "show", f"submissions:{path}"], capture_output=True).stdout
+    stored = subprocess.run(
+        ["git", "-C", str(stack.remote), "show", f"submissions:{path}"],
+        capture_output=True,
+    ).stdout
     assert stored == csv.read_bytes()
 
 
@@ -215,40 +347,84 @@ def test_discarding_keeps_four_and_the_newest_and_the_next_submission_still_land
     pushes its discard commit to the branch the worker pushes to."""
     for wrong in (60, 10, 50, 20, 40, 30, 70):
         assert (
-            send(stack, "/geomforms1/submit/", "Ada", [("submission", "s.csv", predictions(labels, wrong))])[0] == 200
+            send(
+                stack,
+                "/geomforms1/submit/",
+                "Ada",
+                [("submission", "s.csv", predictions(labels, wrong))],
+            )[0]
+            == 200
         )
     before = stack.store.totals("geomforms1")
     assert before[0] == 7
 
     rows, dropped = stack.moderate(prune=True)["geomforms1"]
-    assert sorted(r["accuracy"] for r in dropped) == [0.7, 0.75]  # 60 and 50 wrong
-    assert sorted(r["accuracy"] for r in rows) == [0.65, 0.8, 0.85, 0.9, 0.95]  # the newest (70 wrong) stays
+    assert sorted(r["accuracy"] for r in dropped) == [
+        0.7,
+        0.75,
+    ]  # 60 and 50 wrong
+    assert sorted(r["accuracy"] for r in rows) == [
+        0.65,
+        0.8,
+        0.85,
+        0.9,
+        0.95,
+    ]  # the newest (70 wrong) stays
     assert len(rows) == rules.KEEP_PER_TEAM
-    kept = git(stack.remote, "ls-tree", "-d", "--name-only", "submissions:geomforms1/submissions/ada").splitlines()
+    kept = git(
+        stack.remote,
+        "ls-tree",
+        "-d",
+        "--name-only",
+        "submissions:geomforms1/submissions/ada",
+    ).splitlines()
     assert sorted(kept) == sorted(r["id"] for r in rows)
-    assert "2 verworfen" in git(stack.remote, "log", "-1", "--format=%s", "submissions")
-    assert stack.store.totals("geomforms1")[0] == 5 and stack.store.totals("geomforms1")[1] < before[1]
+    assert "2 verworfen" in git(
+        stack.remote, "log", "-1", "--format=%s", "submissions"
+    )
+    assert (
+        stack.store.totals("geomforms1")[0] == 5
+        and stack.store.totals("geomforms1")[1] < before[1]
+    )
     assert board(stack) == [("1", "Ada", "0,9500")]
 
     # The worker's clone is now behind the branch. It has to take the discard commit first.
-    assert send(stack, "/geomforms1/submit/", "Ada", [("submission", "s.csv", predictions(labels))])[0] == 200
+    assert (
+        send(
+            stack,
+            "/geomforms1/submit/",
+            "Ada",
+            [("submission", "s.csv", predictions(labels))],
+        )[0]
+        == 200
+    )
     assert list(stack.store.queue.iterdir()) == []
     rows, dropped = stack.moderate(prune=True)["geomforms1"]
     assert board(stack) == [("1", "Ada", "1,0000")]
-    assert len(rows) == rules.KEEP_BEST and len(dropped) == 2  # the newest is the best: four stay
+    assert (
+        len(rows) == rules.KEEP_BEST and len(dropped) == 2
+    )  # the newest is the best: four stay
 
 
-def test_the_addresses_answer_as_the_role_is_meant_to(stack: Any, labels: dict[int, int]) -> None:
+def test_the_addresses_answer_as_the_role_is_meant_to(
+    stack: Any, labels: dict[int, int]
+) -> None:
     def csp(path: str) -> str:
         return get(stack, path)[1]["Content-Security-Policy"]
 
     # The submit pages may send the form and run the check on the spot; no other page may both.
     for page in ("/geomforms1/submit/", "/geomforms1/en/submit/"):
         assert (
-            "form-action 'self'" in csp(page) and "script-src 'self'" in csp(page) and "connect-src 'self'" in csp(page)
+            "form-action 'self'" in csp(page)
+            and "script-src 'self'" in csp(page)
+            and "connect-src 'self'" in csp(page)
         )
-    assert "script-src" not in csp("/geomforms1/") and "form-action 'self'" not in csp("/geomforms1/check/")
-    assert "form-action 'none'" in csp("/geomforms1/") and "form-action 'none'" in csp("/geomforms1/check/")
+    assert "script-src" not in csp(
+        "/geomforms1/"
+    ) and "form-action 'self'" not in csp("/geomforms1/check/")
+    assert "form-action 'none'" in csp(
+        "/geomforms1/"
+    ) and "form-action 'none'" in csp("/geomforms1/check/")
     # The file name does not match the pattern: under it the form would not be sent.
     assert "form-action 'none'" in csp("/geomforms1/submit/index.html")
 
@@ -261,51 +437,104 @@ def test_the_addresses_answer_as_the_role_is_meant_to(stack: Any, labels: dict[i
     status, headers, body = get(stack, "/api/health")
     assert (status, body, headers["Cache-Control"]) == (204, "", "no-store")
     assert sorted(p.name for p in stack.store.dir.rglob("*")) == before
-    assert get(stack, "/api/health/")[0] == 404 and get(stack, "/api/health?x=1")[0] == 404
+    assert (
+        get(stack, "/api/health/")[0] == 404
+        and get(stack, "/api/health?x=1")[0] == 404
+    )
 
     def post(path: str, body: bytes, headers: dict) -> tuple[int, str]:
-        request = urllib.request.Request(stack.url + path, data=body, headers=headers)
+        request = urllib.request.Request(
+            stack.url + path, data=body, headers=headers
+        )
         try:
             with urllib.request.urlopen(request, timeout=10) as response:
                 return response.status, response.read().decode("utf-8")
         except urllib.error.HTTPError as error:
             return error.code, error.read().decode("utf-8")
 
-    content_type, body = form({"team": "x"}, [("submission", "s.csv", predictions(labels))])
-    assert post("/api/nothere/submit", body, {"Content-Type": content_type})[0] == 404
+    content_type, body = form(
+        {"team": "x"}, [("submission", "s.csv", predictions(labels))]
+    )
+    assert (
+        post("/api/nothere/submit", body, {"Content-Type": content_type})[0]
+        == 404
+    )
     assert post("/api/health", body, {"Content-Type": content_type})[0] == 404
-    assert post("/api/health/submit", body, {"Content-Type": content_type})[0] == 404
-    assert post("/geomforms1/submit/", body, {"Content-Type": content_type})[0] == 404
+    assert (
+        post("/api/health/submit", body, {"Content-Type": content_type})[0]
+        == 404
+    )
+    assert (
+        post("/geomforms1/submit/", body, {"Content-Type": content_type})[0]
+        == 404
+    )
 
     # An answer carries each header once. The role leaves /api/ to the service; if both sent
     # them, every answer would have two policies, and the stricter reading of two is a guess.
     import http.client
 
-    connection = http.client.HTTPConnection("127.0.0.1", int(stack.url.rsplit(":", 1)[1]), timeout=10)
-    connection.request("POST", "/api/geomforms1/submit", body=body, headers={"Content-Type": content_type})
+    connection = http.client.HTTPConnection(
+        "127.0.0.1", int(stack.url.rsplit(":", 1)[1]), timeout=10
+    )
+    connection.request(
+        "POST",
+        "/api/geomforms1/submit",
+        body=body,
+        headers={"Content-Type": content_type},
+    )
     answer_headers = connection.getresponse().msg
     connection.close()
-    assert answer_headers.get_all("Content-Security-Policy") == [web.HEADERS["Content-Security-Policy"]]
+    assert answer_headers.get_all("Content-Security-Policy") == [
+        web.HEADERS["Content-Security-Policy"]
+    ]
     assert answer_headers.get_all("Cache-Control") == ["no-store"]
     assert answer_headers.get_all("Server") == ["compete"]
 
     # Too large: nothing is kept, and the sender is told so on a page, not by a dropped line.
-    status, answer = post("/api/geomforms1/submit", b"x" * (rules.BODY_MAX + 1), {"Content-Type": content_type})
-    assert status == 413 and f"größer als {rules.kb(rules.BODY_MAX)} kB" in answer
-    assert post("/api/nothere/submit", b"x" * (rules.BODY_MAX + 1), {"Content-Type": content_type})[0] == 404
-    assert list(stack.store.queue.iterdir()) == [] and list(stack.store.incoming.iterdir()) == []
+    status, answer = post(
+        "/api/geomforms1/submit",
+        b"x" * (rules.BODY_MAX + 1),
+        {"Content-Type": content_type},
+    )
+    assert (
+        status == 413 and f"größer als {rules.kb(rules.BODY_MAX)} kB" in answer
+    )
+    assert (
+        post(
+            "/api/nothere/submit",
+            b"x" * (rules.BODY_MAX + 1),
+            {"Content-Type": content_type},
+        )[0]
+        == 404
+    )
+    assert (
+        list(stack.store.queue.iterdir()) == []
+        and list(stack.store.incoming.iterdir()) == []
+    )
     # Far too large: the line is closed, with or without the sender having seen the 413.
     try:
-        status, _ = post("/api/geomforms1/submit", b"x" * (web.DRAIN_MAX + 1), {"Content-Type": content_type})
+        status, _ = post(
+            "/api/geomforms1/submit",
+            b"x" * (web.DRAIN_MAX + 1),
+            {"Content-Type": content_type},
+        )
     except (urllib.error.URLError, ConnectionError):
         status = 413
     assert status == 413
-    assert get(stack, "/geomforms1/")[0] == 200  # and the service is still there
+    assert (
+        get(stack, "/geomforms1/")[0] == 200
+    )  # and the service is still there
 
 
-@pytest.mark.parametrize("how", ["here", pytest.param("pyodide", marks=IN_PYODIDE)])
+@pytest.mark.parametrize(
+    "how", ["here", pytest.param("pyodide", marks=IN_PYODIDE)]
+)
 def test_a_model_guesses_and_ends_up_on_the_leaderboard_at_about_a_half(
-    how: str, stack: Any, labels: dict[int, int], small_data: Path, tmp_path: Path
+    how: str,
+    stack: Any,
+    labels: dict[int, int],
+    small_data: Path,
+    tmp_path: Path,
 ) -> None:
     """Variant B without its browser (DEVELOPMENT_PLAN.md §26, §27): a model draws a class for
     every test picture, uniformly; the file made from it and the model itself go through the
@@ -325,19 +554,33 @@ def test_a_model_guesses_and_ends_up_on_the_leaderboard_at_about_a_half(
             made = (work / "submission.csv").read_bytes()
         else:
             made = guessed(seed, len(labels))
-        files = [("submission", "submission.csv", made), ("code", "model.py", source)]
-        status, _, answer = send(stack, "/geomforms1/submit/", f"Zufall {seed}", files)
+        files = [
+            ("submission", "submission.csv", made),
+            ("code", "model.py", source),
+        ]
+        status, _, answer = send(
+            stack, "/geomforms1/submit/", f"Zufall {seed}", files
+        )
         assert status == 200 and "Angekommen" in answer, answer
 
     rows = board(stack)
-    assert sorted(name for _, name, _ in rows) == [f"Zufall {seed}" for seed in seeds]
+    assert sorted(name for _, name, _ in rows) == [
+        f"Zufall {seed}" for seed in seeds
+    ]
     shares = [float(share.replace(",", ".")) for _, _, share in rows]
     # Five standard deviations of a guess over this many test cases; and the best one leads.
-    assert all(abs(share - 0.5) < 0.04 for share in shares) and shares == sorted(shares, reverse=True)
+    assert all(
+        abs(share - 0.5) < 0.04 for share in shares
+    ) and shares == sorted(shares, reverse=True)
 
     # What made each file lies next to it in the repository: the program, with its seed.
-    tree = git(stack.remote, "ls-tree", "-r", "--name-only", "submissions").splitlines()
+    tree = git(
+        stack.remote, "ls-tree", "-r", "--name-only", "submissions"
+    ).splitlines()
     programs = [name for name in tree if name.endswith("/code/model.py")]
     assert len(programs) == len(seeds)
-    stored = {git(stack.remote, "show", f"submissions:{name}").encode() + b"\n" for name in programs}
+    stored = {
+        git(stack.remote, "show", f"submissions:{name}").encode() + b"\n"
+        for name in programs
+    }
     assert stored == {guess_source(seed) for seed in seeds}

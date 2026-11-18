@@ -80,7 +80,9 @@ class TooBig(Exception):
 def number(dtype: Any) -> Any:
     """The NumPy type of a tinygrad type, for one number of it. A value of several numbers (what
     a kernel loads at once, or stacks) is a list of arrays here, each of this type."""
-    one = dtype.scalar() if getattr(dtype, "count", 1) not in (1, None) else dtype
+    one = (
+        dtype.scalar() if getattr(dtype, "count", 1) not in (1, None) else dtype
+    )
     found = NUMBERS.get(one.base if hasattr(one, "base") else one)
     if found is None:
         raise Unsupported(f"type {dtype}")
@@ -201,7 +203,10 @@ def constant(u: Any) -> int | None:
 
 def buffer_of(u: Any) -> Any:
     """The buffer an address is in: AFTER only says what has to be done before it is used."""
-    while u.op is Ops.AFTER or (u.op is Ops.BITCAST and u.addrspace in (AddrSpace.GLOBAL, AddrSpace.LOCAL)):
+    while u.op is Ops.AFTER or (
+        u.op is Ops.BITCAST
+        and u.addrspace in (AddrSpace.GLOBAL, AddrSpace.LOCAL)
+    ):
         u = u.src[0]
     return u
 
@@ -217,7 +222,10 @@ def plan(uops: list[Any]) -> Plan:
             raise Unsupported(f"instruction {u.op.name}")
         if u.op is Ops.END and len(u.src) != 2:
             raise Unsupported("a loop that ends by a condition")
-        if u.op in GroupOp.ALU and getattr(u.dtype, "count", 1) not in (1, None):
+        if u.op in GroupOp.ALU and getattr(u.dtype, "count", 1) not in (
+            1,
+            None,
+        ):
             raise Unsupported("arithmetic on several numbers at once")
         if u.dtype is not dtypes.void:
             number(u.dtype)
@@ -227,9 +235,16 @@ def plan(uops: list[Any]) -> Plan:
     # A register (or a buffer of the kernel's own) at a fixed place is a variable: a slot.
     slots: dict[Any, tuple[Any, int] | None] = {}
     written = []
-    params = [u for u in uops if u.op is Ops.PARAM and u.addrspace is not AddrSpace.ALU]
+    params = [
+        u
+        for u in uops
+        if u.op is Ops.PARAM and u.addrspace is not AddrSpace.ALU
+    ]
     for u in uops:
-        if u.op not in (Ops.INDEX, Ops.SHRINK) or u.src[0].addrspace == AddrSpace.ALU:
+        if (
+            u.op not in (Ops.INDEX, Ops.SHRINK)
+            or u.src[0].addrspace == AddrSpace.ALU
+        ):
             continue  # the second is the pick of one number out of several, no address
         base = buffer_of(u.src[0])
         if base.op is Ops.BUFFER:
@@ -242,13 +257,17 @@ def plan(uops: list[Any]) -> Plan:
             if any(use.op is Ops.STORE and use.src[0] is u for use in uses[u]):
                 written.append(params.index(base))
         else:
-            raise Unsupported("an address that is neither a buffer nor a register")
+            raise Unsupported(
+                "an address that is neither a buffer nor a register"
+            )
 
     loops: dict[int, Loop] = {}
     ends = {index[u.src[1]]: i for i, u in enumerate(uops) if u.op is Ops.END}
     for axis, (start, end) in enumerate(sorted(ends.items()), GLOBAL_AXES):
         registers = carried(uops[start + 1 : end], slots, uses)
-        if registers is not None and read_after(uops, start, end, slots, registers):
+        if registers is not None and read_after(
+            uops, start, end, slots, registers
+        ):
             registers = None
         loops[start] = Loop(start, end, axis, registers)
 
@@ -259,13 +278,25 @@ def plan(uops: list[Any]) -> Plan:
             continue
         last = max(index[use] for use in uses[u])
         for loop in loops.values():
-            if not loop.start < index[u] < loop.end and loop.start < last < loop.end:
+            if (
+                not loop.start < index[u] < loop.end
+                and loop.start < last < loop.end
+            ):
                 last = max(last, loop.end)
         free_at.setdefault(last, []).append(u)
-    return Plan(uops, loops, slots, free_at, sorted(set(written)), GLOBAL_AXES + len(loops))
+    return Plan(
+        uops,
+        loops,
+        slots,
+        free_at,
+        sorted(set(written)),
+        GLOBAL_AXES + len(loops),
+    )
 
 
-def carried(body: list[Any], slots: dict[Any, Any], uses: dict[Any, list[Any]]) -> frozenset[tuple[Any, int]] | None:
+def carried(
+    body: list[Any], slots: dict[Any, Any], uses: dict[Any, list[Any]]
+) -> frozenset[tuple[Any, int]] | None:
     """The registers the loop with this *body* carries from pass to pass, if each of them is only
     ever added into (or maximised or multiplied into): then the loop can be walked once. None
     if a register is carried in another way, or if the loop writes a buffer that it also reads."""
@@ -279,7 +310,9 @@ def carried(body: list[Any], slots: dict[Any, Any], uses: dict[Any, list[Any]]) 
             raise Unsupported("an address of another kind")
         slot = slots[u.src[0]]
         if slot is None:
-            (stored_buffers if u.op is Ops.STORE else loaded_buffers).add(buffer_of(u.src[0].src[0]))
+            (stored_buffers if u.op is Ops.STORE else loaded_buffers).add(
+                buffer_of(u.src[0].src[0])
+            )
         else:
             first.setdefault(slot, u.op)
     if stored_buffers & loaded_buffers:
@@ -297,11 +330,18 @@ def carried(body: list[Any], slots: dict[Any, Any], uses: dict[Any, list[Any]]) 
                 return None
             use = uses[value][0]
             if use.op is Ops.STORE:
-                if use.src[1] is not value or slots[use.src[0]] != slots[u.src[0]]:
+                if (
+                    use.src[1] is not value
+                    or slots[use.src[0]] != slots[u.src[0]]
+                ):
                     return None
                 break
             kind = REDUCERS.get(use.op)
-            if kind is None or how not in (None, kind) or (use.op is Ops.MULACC and use.src[2] is not value):
+            if (
+                kind is None
+                or how not in (None, kind)
+                or (use.op is Ops.MULACC and use.src[2] is not value)
+            ):
                 return None
             if sum(s is value for s in use.src) != 1:
                 return None
@@ -309,11 +349,21 @@ def carried(body: list[Any], slots: dict[Any, Any], uses: dict[Any, list[Any]]) 
     return frozenset(slot for slot in found if slot in stored)
 
 
-def read_after(uops: list[Any], start: int, end: int, slots: dict[Any, Any], registers: frozenset) -> bool:
+def read_after(
+    uops: list[Any],
+    start: int,
+    end: int,
+    slots: dict[Any, Any],
+    registers: frozenset,
+) -> bool:
     """Whether a register that the loop from *start* to *end* sets anew in each pass (and so
     does not carry) is read after the loop before it is set again: it then holds what the last
     pass left, which a walk with arrays does not have."""
-    own = {slots[u.src[0]] for u in uops[start + 1 : end] if u.op is Ops.STORE and slots[u.src[0]] is not None}
+    own = {
+        slots[u.src[0]]
+        for u in uops[start + 1 : end]
+        if u.op is Ops.STORE and slots[u.src[0]] is not None
+    }
     waiting = own - registers
     for u in uops[end + 1 :]:
         if u.op not in (Ops.LOAD, Ops.STORE) or slots[u.src[0]] not in waiting:
@@ -328,7 +378,12 @@ class Run:
     """One walk through a kernel, for a slice of its global indices."""
 
     def __init__(
-        self, made: Plan, bufs: tuple, vals: tuple, bounds: list[tuple[int, int]], one_by_one: set[int]
+        self,
+        made: Plan,
+        bufs: tuple,
+        vals: tuple,
+        bounds: list[tuple[int, int]],
+        one_by_one: set[int],
     ) -> None:
         self.plan = made
         self.values: dict[Any, Any] = {}
@@ -398,12 +453,17 @@ class Run:
             self.store(u, src[0], src[1])
         elif op is Ops.LOAD:
             values[u] = self.load(u, src)
-        elif op is Ops.AFTER or (op is Ops.BITCAST and u.addrspace in (AddrSpace.GLOBAL, AddrSpace.LOCAL)):
+        elif op is Ops.AFTER or (
+            op is Ops.BITCAST
+            and u.addrspace in (AddrSpace.GLOBAL, AddrSpace.LOCAL)
+        ):
             values[u] = src[0]
         elif op is Ops.PARAM and u.addrspace is AddrSpace.ALU:
             values[u] = self.vals.pop(0)
         elif op is Ops.PARAM:
-            values[u] = np.frombuffer(self.buffers.pop(0), dtype=number(u.dtype))
+            values[u] = np.frombuffer(
+                self.buffers.pop(0), dtype=number(u.dtype)
+            )
         elif op is Ops.BUFFER:
             values[u] = u
         elif op is Ops.SPECIAL:
@@ -424,14 +484,20 @@ class Run:
             if slot is not None:
                 values[u] = slot
             else:
-                scale = u.src[0].dtype.itemsize // u.src[0].src[0].dtype.itemsize if u.src[0].op is Ops.BITCAST else 1
+                scale = (
+                    u.src[0].dtype.itemsize // u.src[0].src[0].dtype.itemsize
+                    if u.src[0].op is Ops.BITCAST
+                    else 1
+                )
                 values[u] = (src[0], src[1] * scale if scale != 1 else src[1])
         elif op is Ops.CAST:
             with np.errstate(invalid="ignore", over="ignore"):
                 values[u] = np.asarray(src[0]).astype(number(u.dtype))
         elif op is Ops.BITCAST:
             kind, before = number(u.dtype), number(u.src[0].dtype)
-            values[u] = np.ascontiguousarray(np.asarray(src[0]).astype(before)).view(kind)
+            values[u] = np.ascontiguousarray(
+                np.asarray(src[0]).astype(before)
+            ).view(kind)
         elif op in REDUCERS and any(isinstance(x, Carried) for x in src):
             how = REDUCERS[op]
             rest = [x for x in src if not isinstance(x, Carried)]
@@ -446,22 +512,34 @@ class Run:
                     values[u] = (a * src[1] + src[2]).astype(kind)
             else:
                 with np.errstate(over="ignore"):
-                    values[u] = np.asarray(src[0] * src[1] + src[2]).astype(kind)
+                    values[u] = np.asarray(src[0] * src[1] + src[2]).astype(
+                        kind
+                    )
         else:
             if any(isinstance(x, Carried) for x in src):
                 raise Unsupported("a register used half-way through its sum")
             self.fits(*src)
             with np.errstate(all="ignore"):
-                values[u] = np.asarray(ALU[op](*src)).astype(number(u.dtype), copy=False)
+                values[u] = np.asarray(ALU[op](*src)).astype(
+                    number(u.dtype), copy=False
+                )
 
     def load(self, u: Any, src: list[Any]) -> Any:
         where = src[0]
-        if isinstance(where, tuple) and isinstance(where[1], int) and not isinstance(where[0], np.ndarray):
+        if (
+            isinstance(where, tuple)
+            and isinstance(where[1], int)
+            and not isinstance(where[0], np.ndarray)
+        ):
             if any(where in registers for _, _, registers in self.walking):
                 return Carried()
             return self.slots.get(where, number(u.dtype)(0))
         buffer, first = where
-        fallback, gate = (src[1], src[2]) if len(src) >= 3 and u.max_numel() == 1 else (None, None)
+        fallback, gate = (
+            (src[1], src[2])
+            if len(src) >= 3 and u.max_numel() == 1
+            else (None, None)
+        )
         if len(src) >= 3 and gate is None:
             raise Unsupported("several numbers loaded behind a gate")
         self.fits(first, gate) if gate is not None else self.fits(first)
@@ -474,13 +552,19 @@ class Run:
                 raise IndexError("load out of bounds")
             got = buffer[at]
             if gate is not None:
-                got = np.asarray(np.where(gate, got, fallback)).astype(buffer.dtype, copy=False)
+                got = np.asarray(np.where(gate, got, fallback)).astype(
+                    buffer.dtype, copy=False
+                )
             loaded.append(got)
         return loaded if u.max_numel() > 1 else loaded[0]
 
     def store(self, u: Any, where: Any, value: Any) -> None:
         gate = self.masks[-1]
-        if isinstance(where, tuple) and isinstance(where[1], int) and not isinstance(where[0], np.ndarray):
+        if (
+            isinstance(where, tuple)
+            and isinstance(where[1], int)
+            and not isinstance(where[0], np.ndarray)
+        ):
             kind = number(where[0].dtype)
             if isinstance(value, Carried):
                 value = self.reduced(where, value, gate, kind)
@@ -497,16 +581,24 @@ class Run:
             if gate is True:
                 places, numbers = np.broadcast_arrays(at, np.asarray(part))
             else:
-                places, numbers, open_ = np.broadcast_arrays(at, np.asarray(part), np.asarray(gate))
+                places, numbers, open_ = np.broadcast_arrays(
+                    at, np.asarray(part), np.asarray(gate)
+                )
                 places, numbers = places[open_], numbers[open_]
-            if places.size and (places.min() < 0 or places.max() >= len(buffer)):
+            if places.size and (
+                places.min() < 0 or places.max() >= len(buffer)
+            ):
                 raise IndexError("store out of bounds")
             buffer[places] = numbers.astype(buffer.dtype, copy=False)
 
     def reduced(self, where: tuple, into: Carried, gate: Any, kind: Any) -> Any:
         """The register at *where* after the loops that carry it: what it held before, combined
         with what all their passes gave it."""
-        axes = {axis: passes for axis, passes, registers in self.walking if where in registers}
+        axes = {
+            axis: passes
+            for axis, passes, registers in self.walking
+            if where in registers
+        }
         before = self.slots.get(where, kind(0))
         floats = np.issubdtype(kind, np.floating)
         total: Any = None
@@ -521,17 +613,44 @@ class Run:
                     lowest = -np.inf if floats else np.iinfo(kind).min
                     neutral = {"add": 0, "mul": 1, "max": lowest}[str(into.how)]
                     value = np.where(gate, value, neutral)
-                over = tuple(axis for axis in axes if value.ndim and value.shape[axis] != 1)
-                times = int(np.prod([passes for axis, passes in axes.items() if axis not in over], dtype=np.int64))
+                over = tuple(
+                    axis
+                    for axis in axes
+                    if value.ndim and value.shape[axis] != 1
+                )
+                times = int(
+                    np.prod(
+                        [
+                            passes
+                            for axis, passes in axes.items()
+                            if axis not in over
+                        ],
+                        dtype=np.int64,
+                    )
+                )
                 with np.errstate(all="ignore"):
                     if into.how == "add":
                         wide = np.float64 if floats else kind
-                        part = np.add.reduce(value, axis=over, keepdims=True, dtype=wide) if over else value
+                        part = (
+                            np.add.reduce(
+                                value, axis=over, keepdims=True, dtype=wide
+                            )
+                            if over
+                            else value
+                        )
                         part = part * times if times != 1 else part
                     elif into.how == "max":
-                        part = np.maximum.reduce(value, axis=over, keepdims=True) if over else value
+                        part = (
+                            np.maximum.reduce(value, axis=over, keepdims=True)
+                            if over
+                            else value
+                        )
                     else:
-                        part = np.multiply.reduce(value, axis=over, keepdims=True) if over else value
+                        part = (
+                            np.multiply.reduce(value, axis=over, keepdims=True)
+                            if over
+                            else value
+                        )
                         part = part**times if times != 1 else part
             with np.errstate(all="ignore"):
                 if total is None:
@@ -551,7 +670,9 @@ class Run:
                 return np.maximum(before, total)
             return np.asarray(before * total).astype(kind)
 
-    def sum_of_products(self, a: Any, b: Any, gate: Any, axes: dict[int, int]) -> Any:
+    def sum_of_products(
+        self, a: Any, b: Any, gate: Any, axes: dict[int, int]
+    ) -> Any:
         """The sum of a * b along *axes*, without the array of all the products."""
         a, b = np.asarray(a), np.asarray(b)
         if gate is not True:
@@ -572,11 +693,25 @@ class Run:
         for x, labels in ((a_small, a_axes), (b_small, b_axes)):
             for size, axis in zip(x.shape, labels, strict=True):
                 shape[axis] = size
-        if int(np.prod([shape[axis] for axis in out_axes], dtype=np.int64)) > LIMIT:
+        if (
+            int(np.prod([shape[axis] for axis in out_axes], dtype=np.int64))
+            > LIMIT
+        ):
             raise TooBig
         with np.errstate(all="ignore"):
-            summed = np.einsum(a_small, a_axes, b_small, b_axes, out_axes, optimize=True)
-        times = int(np.prod([passes for axis, passes in axes.items() if axis not in present], dtype=np.int64))
+            summed = np.einsum(
+                a_small, a_axes, b_small, b_axes, out_axes, optimize=True
+            )
+        times = int(
+            np.prod(
+                [
+                    passes
+                    for axis, passes in axes.items()
+                    if axis not in present
+                ],
+                dtype=np.int64,
+            )
+        )
         for axis in axes:
             shape[axis] = 1
         summed = np.asarray(summed).reshape(shape)
@@ -589,7 +724,11 @@ def sliced(global_size: tuple, pieces: int) -> list[list[tuple[int, int]]]:
     step = max(1, -(-global_size[axis] // pieces))
     whole = [(0, n) for n in global_size]
     return [
-        [*whole[:axis], (low, min(low + step, global_size[axis])), *whole[axis + 1 :]]
+        [
+            *whole[:axis],
+            (low, min(low + step, global_size[axis])),
+            *whole[axis + 1 :],
+        ]
         for low in range(0, global_size[axis], step)
     ]
 
@@ -604,7 +743,9 @@ def run(made: Plan, bufs: tuple, global_size: tuple, vals: tuple) -> None:
     while True:
         try:
             for bounds in sliced(global_size, pieces):
-                Run(made, bufs, vals, bounds, one_by_one).block(0, len(made.uops))
+                Run(made, bufs, vals, bounds, one_by_one).block(
+                    0, len(made.uops)
+                )
             return
         except TooBig:
             for k, old in zip(made.written, kept, strict=True):
@@ -612,9 +753,15 @@ def run(made: Plan, bufs: tuple, global_size: tuple, vals: tuple) -> None:
             if pieces < max(global_size):
                 pieces *= 4
                 continue
-            rest = [loop for loop in made.loops.values() if loop.carried is not None and loop.start not in one_by_one]
+            rest = [
+                loop
+                for loop in made.loops.values()
+                if loop.carried is not None and loop.start not in one_by_one
+            ]
             if not rest:
-                raise Unsupported("a kernel too big for arrays") from None  # nothing is written at this point
+                raise Unsupported(
+                    "a kernel too big for arrays"
+                ) from None  # nothing is written at this point
             one_by_one.add(min(rest, key=lambda loop: loop.start).start)
             pieces = 1
         except Exception:
@@ -662,13 +809,29 @@ def install(check: Any = None) -> None:
         if isinstance(made, str):
             STATS["emulator"] += 1
             STATS["why"][made] = STATS["why"].get(made, 0) + 1
-            return emulator(self, *bufs, global_size=global_size, local_size=local_size, vals=vals, wait=wait, **kw)
+            return emulator(
+                self,
+                *bufs,
+                global_size=global_size,
+                local_size=local_size,
+                vals=vals,
+                wait=wait,
+                **kw,
+            )
         STATS["numpy"] += 1
         if check:
             ours = [bytes(buf) for buf in bufs]
             for buf, old in zip(bufs, before, strict=True):
                 buf[:] = old
-            emulator(self, *bufs, global_size=global_size, local_size=local_size, vals=vals, wait=wait, **kw)
+            emulator(
+                self,
+                *bufs,
+                global_size=global_size,
+                local_size=local_size,
+                vals=vals,
+                wait=wait,
+                **kw,
+            )
             check(self, made, ours, [bytes(buf) for buf in bufs])
         return time.perf_counter() - started
 

@@ -60,16 +60,26 @@ SAMPLES = 8  # per pixel and axis
 ICO_SIZES = (16, 32, 48)
 
 Point = tuple[int, int]
-Spans = Callable[[int, int], list[tuple[int, int]]]  # (row of samples, samples per axis) -> [first, end)
-Layer = tuple[tuple[int, int, int], list[Spans]]  # the three bytes of a colour, and what it fills
+Spans = Callable[
+    [int, int], list[tuple[int, int]]
+]  # (row of samples, samples per axis) -> [first, end)
+Layer = tuple[
+    tuple[int, int, int], list[Spans]
+]  # the three bytes of a colour, and what it fills
 
 
 def podium_outline() -> list[Point]:
     """The three steps as one staircase, so that no renderer leaves a seam between them."""
     for (_, _, right, bottom), (left, _, _, next_bottom) in pairwise(PODIUM):
         if right != left or bottom != next_bottom:
-            raise ValueError("the steps of the podium must touch and share one base")
-    tops = [point for left, top, right, _ in PODIUM for point in ((left, top), (right, top))]
+            raise ValueError(
+                "the steps of the podium must touch and share one base"
+            )
+    tops = [
+        point
+        for left, top, right, _ in PODIUM
+        for point in ((left, top), (right, top))
+    ]
     return [(PODIUM[0][0], PODIUM[0][3]), *tops, (PODIUM[-1][2], PODIUM[-1][3])]
 
 
@@ -101,12 +111,19 @@ def svg(tile: bool) -> str:
     }
     fills = {role: f'fill="{palette.to_hex(LIGHT[role])}"' for role in shapes}
     if tile:
-        drawn = "".join(f"<{shape} {fills[role]}/>\n" for role, shape in shapes.items())
+        drawn = "".join(
+            f"<{shape} {fills[role]}/>\n" for role, shape in shapes.items()
+        )
         return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {GRID} {GRID}">\n{drawn}</svg>\n'
     del shapes["tile"]
     left, top, width, height = mark_box()
-    dark = "".join(f".{role}{{fill:{palette.to_hex(DARK[role])}}}" for role in shapes)
-    drawn = "".join(f'<{shape} class="{role}" {fills[role]}/>\n' for role, shape in shapes.items())
+    dark = "".join(
+        f".{role}{{fill:{palette.to_hex(DARK[role])}}}" for role in shapes
+    )
+    drawn = "".join(
+        f'<{shape} class="{role}" {fills[role]}/>\n'
+        for role, shape in shapes.items()
+    )
     return (
         # width and height: the size an <img> takes when the page names none
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{left} {top} {width} {height}"'
@@ -126,7 +143,9 @@ def first_sample(numerator: int, denominator: int, n: int) -> int:
     """Index of the first of n samples at or right of numerator / denominator grid units."""
     if denominator < 0:
         numerator, denominator = -numerator, -denominator
-    index = -((GRID * denominator - 2 * n * numerator) // (2 * GRID * denominator))  # rounds up
+    index = -(
+        (GRID * denominator - 2 * n * numerator) // (2 * GRID * denominator)
+    )  # rounds up
     return min(max(index, 0), n)
 
 
@@ -134,12 +153,20 @@ def polygon(points: Any) -> Spans:
     edges = list(pairwise([*points, points[0]]))
 
     def spans(row: int, n: int) -> list[tuple[int, int]]:
-        y = (2 * row + 1) * GRID  # times 2n, like every height in the comparison below
+        y = (
+            2 * row + 1
+        ) * GRID  # times 2n, like every height in the comparison below
         crossings = []
         for (x0, y0), (x1, y1) in edges:
-            if min(y0, y1) * 2 * n <= y < max(y0, y1) * 2 * n:  # a level edge never crosses
+            if (
+                min(y0, y1) * 2 * n <= y < max(y0, y1) * 2 * n
+            ):  # a level edge never crosses
                 rise = (y1 - y0) * 2 * n
-                crossings.append(first_sample(x0 * rise + (y - y0 * 2 * n) * (x1 - x0), rise, n))
+                crossings.append(
+                    first_sample(
+                        x0 * rise + (y - y0 * 2 * n) * (x1 - x0), rise, n
+                    )
+                )
         crossings.sort()
         return list(zip(crossings[::2], crossings[1::2], strict=True))
 
@@ -149,11 +176,18 @@ def polygon(points: Any) -> Spans:
 def disc(cx: int, cy: int, radius: int) -> Spans:
     def spans(row: int, n: int) -> list[tuple[int, int]]:
         # Times 2n, the sample centres are whole numbers: (2i + 1) * GRID.
-        left_over = (radius * 2 * n) ** 2 - ((2 * row + 1) * GRID - cy * 2 * n) ** 2
+        left_over = (radius * 2 * n) ** 2 - (
+            (2 * row + 1) * GRID - cy * 2 * n
+        ) ** 2
         if left_over < 0:
             return []
         half = math.isqrt(left_over)
-        return [(first_sample(cx * 2 * n - half, 2 * n, n), first_sample(cx * 2 * n + half + 1, 2 * n, n))]
+        return [
+            (
+                first_sample(cx * 2 * n - half, 2 * n, n),
+                first_sample(cx * 2 * n + half + 1, 2 * n, n),
+            )
+        ]
 
     return spans
 
@@ -167,7 +201,9 @@ def tile_shapes(rounded: bool) -> list[Spans]:
         return [rectangle(0, 0, GRID, GRID)]
     near, far = RADIUS, GRID - RADIUS
     cross = [rectangle(near, 0, far, GRID), rectangle(0, near, GRID, far)]
-    return cross + [disc(cx, cy, RADIUS) for cx in (near, far) for cy in (near, far)]
+    return cross + [
+        disc(cx, cy, RADIUS) for cx in (near, far) for cy in (near, far)
+    ]
 
 
 def layers(tones: Any, rounded: bool) -> list[Layer]:
@@ -182,7 +218,10 @@ def layers(tones: Any, rounded: bool) -> list[Layer]:
 def rasterise(size: int, stack: list[Layer]) -> list[bytes]:
     """Rows of RGBA bytes. A pixel is the mean of the samples that hit a shape; alpha is their share."""
     n = size * SAMPLES
-    only = [bytes(int(value == k) for value in range(256)) for k in range(1, len(stack) + 1)]
+    only = [
+        bytes(int(value == k) for value in range(256))
+        for k in range(1, len(stack) + 1)
+    ]
     rows = []
     for py in range(size):
         # One line per row of samples: 0 where nothing is, k where layer k lies on top. Adding the
@@ -199,10 +238,16 @@ def rasterise(size: int, stack: list[Layer]) -> list[bytes]:
         columns = [total.to_bytes(n, "big") for total in sums]
         pixels = bytearray()
         for px in range(size):
-            counts = [sum(column[px * SAMPLES : (px + 1) * SAMPLES]) for column in columns]
+            counts = [
+                sum(column[px * SAMPLES : (px + 1) * SAMPLES])
+                for column in columns
+            ]
             hit = sum(counts)
             for channel in range(3):
-                light = sum(count * colour[channel] for count, (colour, _) in zip(counts, stack, strict=True))
+                light = sum(
+                    count * colour[channel]
+                    for count, (colour, _) in zip(counts, stack, strict=True)
+                )
                 pixels.append((2 * light + hit) // (2 * hit) if hit else 0)
             pixels.append((2 * 255 * hit + SAMPLES**2) // (2 * SAMPLES**2))
         rows.append(bytes(pixels))
@@ -215,12 +260,126 @@ def rasterise(size: int, stack: list[Layer]) -> list[bytes]:
 # Declared as of any length: each table is written in two lines.
 LENGTH_BASE: tuple[int, ...]
 DISTANCE_BASE: tuple[int, ...]
-LENGTH_BASE = (3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195)
+LENGTH_BASE = (
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    13,
+    15,
+    17,
+    19,
+    23,
+    27,
+    31,
+    35,
+    43,
+    51,
+    59,
+    67,
+    83,
+    99,
+    115,
+    131,
+    163,
+    195,
+)
 LENGTH_BASE += (227, 258)
-LENGTH_EXTRA = (0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0)
-DISTANCE_BASE = (1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073)
+LENGTH_EXTRA = (
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1,
+    1,
+    1,
+    2,
+    2,
+    2,
+    2,
+    3,
+    3,
+    3,
+    3,
+    4,
+    4,
+    4,
+    4,
+    5,
+    5,
+    5,
+    5,
+    0,
+)
+DISTANCE_BASE = (
+    1,
+    2,
+    3,
+    4,
+    5,
+    7,
+    9,
+    13,
+    17,
+    25,
+    33,
+    49,
+    65,
+    97,
+    129,
+    193,
+    257,
+    385,
+    513,
+    769,
+    1025,
+    1537,
+    2049,
+    3073,
+)
 DISTANCE_BASE += (4097, 6145, 8193, 12289, 16385, 24577)
-DISTANCE_EXTRA = (0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13)
+DISTANCE_EXTRA = (
+    0,
+    0,
+    0,
+    0,
+    1,
+    1,
+    2,
+    2,
+    3,
+    3,
+    4,
+    4,
+    5,
+    5,
+    6,
+    6,
+    7,
+    7,
+    8,
+    8,
+    9,
+    9,
+    10,
+    10,
+    11,
+    11,
+    12,
+    12,
+    13,
+    13,
+)
 
 
 class Bits:
@@ -299,11 +458,21 @@ def png(rows: list[bytes]) -> bytes:
     raw = b"".join(b"\0" + row for row in rows)
 
     def chunk(kind: bytes, data: bytes) -> bytes:
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+        return (
+            struct.pack(">I", len(data))
+            + kind
+            + data
+            + struct.pack(">I", zlib.crc32(kind + data))
+        )
 
     header = struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0)
     body = deflate(raw, (4, 4 * size + 1))
-    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", body) + chunk(b"IEND", b"")
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", header)
+        + chunk(b"IDAT", body)
+        + chunk(b"IEND", b"")
+    )
 
 
 def ico(images: dict[int, bytes]) -> bytes:
@@ -311,7 +480,9 @@ def ico(images: dict[int, bytes]) -> bytes:
     directory = struct.pack("<HHH", 0, 1, len(images))
     offset = len(directory) + 16 * len(images)
     for size, image in images.items():
-        directory += struct.pack("<BBBBHHII", size, size, 0, 0, 1, 32, len(image), offset)
+        directory += struct.pack(
+            "<BBBBHHII", size, size, 0, 0, 1, 32, len(image), offset
+        )
         offset += len(image)
     return directory + b"".join(images.values())
 
@@ -333,7 +504,9 @@ def files() -> dict[str, bytes]:
 
 
 def shown(target: Path) -> str:
-    return str(target.relative_to(ROOT) if target.is_relative_to(ROOT) else target)
+    return str(
+        target.relative_to(ROOT) if target.is_relative_to(ROOT) else target
+    )
 
 
 def problems() -> list[str]:
@@ -341,9 +514,13 @@ def problems() -> list[str]:
     for name, content in files().items():
         target = OUT / name
         if not target.is_file():
-            found.append(f"{shown(target)}: missing; run the tool without --check")
+            found.append(
+                f"{shown(target)}: missing; run the tool without --check"
+            )
         elif target.read_bytes() != content:
-            found.append(f"{shown(target)}: differs from tools/brand.py; run the tool without --check")
+            found.append(
+                f"{shown(target)}: differs from tools/brand.py; run the tool without --check"
+            )
     return found
 
 
@@ -365,7 +542,9 @@ def main(argv: list[str] | None = None) -> int:
         current = target.is_file() and target.read_bytes() == content
         if not current:
             target.write_bytes(content)
-        print(f"brand.py: {shown(target)} {'unchanged' if current else 'written'}, {len(content)} bytes")
+        print(
+            f"brand.py: {shown(target)} {'unchanged' if current else 'written'}, {len(content)} bytes"
+        )
     return 0
 
 

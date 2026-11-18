@@ -42,7 +42,9 @@ from typing import Any
 import polars as pl
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-sys.path.insert(1, str(Path(__file__).resolve().parent.parent))  # the package service/, for --serve
+sys.path.insert(
+    1, str(Path(__file__).resolve().parent.parent)
+)  # the package service/, for --serve
 
 import rules  # noqa: E402
 from build import COMPETITIONS, load_competition  # noqa: E402
@@ -51,17 +53,29 @@ from service import erasure, history, scoring  # noqa: E402
 
 
 def git(repo: Path, *args: str) -> str:
-    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True).stdout.strip()
+    return subprocess.run(
+        ["git", "-C", str(repo), *args],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
 
 
 def read_submissions(repo: Path, slug: str) -> list[tuple[dict, Path]]:
     """(record, directory) of every submission in the clone's working tree, oldest first."""
     found = []
-    for meta_file in sorted((repo / slug / "submissions").glob("*/*/meta.json")):
+    for meta_file in sorted(
+        (repo / slug / "submissions").glob("*/*/meta.json")
+    ):
         meta = json.loads(meta_file.read_text(encoding="utf-8"))
         directory = meta_file.parent
-        if (meta["key"], meta["id"]) != (directory.parent.name, directory.name) or meta["competition"] != slug:
-            raise SystemExit(f"moderate.py: {meta_file} does not describe the directory it lies in")
+        if (meta["key"], meta["id"]) != (
+            directory.parent.name,
+            directory.name,
+        ) or meta["competition"] != slug:
+            raise SystemExit(
+                f"moderate.py: {meta_file} does not describe the directory it lies in"
+            )
         found.append((meta, directory))
     return sorted(found, key=lambda pair: (pair[0]["received"], pair[0]["id"]))
 
@@ -75,7 +89,9 @@ def score(repo: Path, slug: str, truth: pl.Series) -> list[dict]:
     rows = []
     for meta, directory in read_submissions(repo, slug):
         relative = directory.relative_to(repo).as_posix()
-        commit = git(repo, "log", "--diff-filter=A", "--format=%H", "-1", "--", relative)
+        commit = git(
+            repo, "log", "--diff-filter=A", "--format=%H", "-1", "--", relative
+        )
         data = (directory / "submission.csv").read_bytes()
         rows.append(scoring.row(module, meta, data, truth, commit=commit))
     return rows
@@ -94,7 +110,13 @@ def to_drop(rows: list[dict]) -> list[dict]:
     dropped = []
     for group in teams.values():
         ranked = sorted(
-            (r for r in group if r["valid"]), key=lambda r: (-r["accuracy"], -r["macro_f1"], r["submitted"], r["id"])
+            (r for r in group if r["valid"]),
+            key=lambda r: (
+                -r["accuracy"],
+                -r["macro_f1"],
+                r["submitted"],
+                r["id"],
+            ),
         )
         newest = max(group, key=lambda r: (r["submitted"], r["id"]))
         keep = {r["id"] for r in ranked[: rules.KEEP_BEST]} | {newest["id"]}
@@ -127,8 +149,21 @@ def moderate(
     dropped = to_drop(rows)
     if prune and dropped and confirmed in (None, fingerprint(dropped)):
         for row in dropped:
-            git(repo, "rm", "-r", "--quiet", "--", f"{slug}/submissions/{row['key']}/{row['id']}")
-        git(repo, "commit", "--quiet", "-m", f"{slug}: {len(dropped)} verworfen (vier beste und die neuste bleiben)")
+            git(
+                repo,
+                "rm",
+                "-r",
+                "--quiet",
+                "--",
+                f"{slug}/submissions/{row['key']}/{row['id']}",
+            )
+        git(
+            repo,
+            "commit",
+            "--quiet",
+            "-m",
+            f"{slug}: {len(dropped)} verworfen (vier beste und die neuste bleiben)",
+        )
         if push:
             git(repo, "push", "--quiet", "origin", "HEAD")
         gone = {row["id"] for row in dropped}
@@ -141,7 +176,9 @@ def runner(repo: Path) -> Callable[..., Any]:
     """How service/history.py calls git in this clone: with the owner's own configuration and
     access, output as bytes, a failure as CalledProcessError."""
 
-    def run(*args: str, env: dict | None = None, data: bytes | None = None) -> bytes:
+    def run(
+        *args: str, env: dict | None = None, data: bytes | None = None
+    ) -> bytes:
         done = subprocess.run(
             ["git", "-C", str(repo), *args],
             env={**os.environ, **(env or {})},
@@ -158,12 +195,18 @@ def follow(repo: Path) -> bool:
     """Pull, also if the branch was written anew (the server erased something): a clone with
     nothing of its own is put where the repository stands. Returns whether it was written anew."""
     try:
-        return history.follow(runner(repo), repo / ".git", git(repo, "symbolic-ref", "--short", "HEAD"))
+        return history.follow(
+            runner(repo),
+            repo / ".git",
+            git(repo, "symbolic-ref", "--short", "HEAD"),
+        )
     except history.NotErased as refusal:
         raise SystemExit(f"moderate.py: {refusal}; nothing pulled") from None
 
 
-def erase(repo: Path, slug: str, key: str, sid: str | None = None, push: bool = True) -> dict:
+def erase(
+    repo: Path, slug: str, key: str, sid: str | None = None, push: bool = True
+) -> dict:
     """Take one submission out of the repository and out of its history; without *sid*,
     everything this team ever submitted, also what was discarded and lies in the history only.
 
@@ -176,28 +219,46 @@ def erase(repo: Path, slug: str, key: str, sid: str | None = None, push: bool = 
     """
     path = f"{slug}/submissions/{key}" + (f"/{sid}" if sid else "")
     if git(repo, "status", "--porcelain"):
-        raise SystemExit("moderate.py: the clone has changes of its own; nothing erased")
+        raise SystemExit(
+            "moderate.py: the clone has changes of its own; nothing erased"
+        )
     branch = git(repo, "symbolic-ref", "--short", "HEAD")
     try:
-        result = history.erase_path(runner(repo), repo / ".git", branch, path, push=push)
+        result = history.erase_path(
+            runner(repo), repo / ".git", branch, path, push=push
+        )
     except history.NotErased as refusal:
-        raise SystemExit(f"moderate.py: {refusal}. Nothing more was done") from None
+        raise SystemExit(
+            f"moderate.py: {refusal}. Nothing more was done"
+        ) from None
     if result is None:
         what = "this submission" if sid else "this team"
-        raise SystemExit(f"moderate.py: nothing of {what} is in the history; nothing erased")
+        raise SystemExit(
+            f"moderate.py: nothing of {what} is in the history; nothing erased"
+        )
     return {"key": key, "id": sid, **result}
 
 
-def report(slug: str, rows: list[dict], dropped: list[dict], pruned: bool) -> None:
+def report(
+    slug: str, rows: list[dict], dropped: list[dict], pruned: bool
+) -> None:
     teams = {row["key"] for row in rows}
-    print(f"[moderate] {slug}: {len(rows)} submission(s) of {len(teams)} team(s) in the table")
+    print(
+        f"[moderate] {slug}: {len(rows)} submission(s) of {len(teams)} team(s) in the table"
+    )
     for row in rows:
         if row["valid"]:
-            print(f"  {row['team']:<30} {row['id']}  acc={row['accuracy']:.4f} f1={row['macro_f1']:.4f}")
+            print(
+                f"  {row['team']:<30} {row['id']}  acc={row['accuracy']:.4f} f1={row['macro_f1']:.4f}"
+            )
         else:
-            print(f"  {row['team']:<30} {row['id']}  REJECTED ({', '.join(p['key'] for p in row['problems'])})")
+            print(
+                f"  {row['team']:<30} {row['id']}  REJECTED ({', '.join(p['key'] for p in row['problems'])})"
+            )
     if dropped:
-        print(f"[moderate] {'discarded' if pruned else 'would discard with --prune'}: {len(dropped)}")
+        print(
+            f"[moderate] {'discarded' if pruned else 'would discard with --prune'}: {len(dropped)}"
+        )
         for row in dropped:
             print(f"  {row['team']:<30} {row['id']}")
 
@@ -227,7 +288,10 @@ class Desk:
         self.push = push
 
     def truth(self, slug: str) -> Path:
-        return self.truths.get(slug) or load_competition(slug).default_ground_truth()
+        return (
+            self.truths.get(slug)
+            or load_competition(slug).default_ground_truth()
+        )
 
     def table(self, slug: str) -> Path:
         return self.tables.get(slug) or load_competition(slug).SCORES
@@ -250,7 +314,11 @@ class Desk:
         by path; a link there could score the label file itself, as somebody's submission."""
         from service import mod
 
-        odd = [entry.where for entry in mod.read_clone(self.repo, slug) if entry.record is None]
+        odd = [
+            entry.where
+            for entry in mod.read_clone(self.repo, slug)
+            if entry.record is None
+        ]
         if odd:
             raise SystemExit(
                 f"moderate.py: {len(odd)} place(s) under {slug}/submissions/ are not submissions as the service "
@@ -259,7 +327,11 @@ class Desk:
 
     def ever(self, slug: str, key: str) -> list[str]:
         """The id of every submission this team ever had in the repository, discarded ones too."""
-        return sorted(history.ids_ever(runner(self.repo), "HEAD", f"{slug}/submissions/{key}"))
+        return sorted(
+            history.ids_ever(
+                runner(self.repo), "HEAD", f"{slug}/submissions/{key}"
+            )
+        )
 
     def past(self, slug: str, key: str) -> int:
         """How many submissions of this team are no longer in the tree and still in the history:
@@ -271,38 +343,67 @@ class Desk:
     def team_print(self, slug: str, key: str) -> str:
         """A name for everything of one team as it is now, history included: what the page
         showed when "everything of this team" was confirmed."""
-        return fingerprint([{"key": key, "id": sid} for sid in [*self.ever(slug, key), "*"]])
+        return fingerprint(
+            [{"key": key, "id": sid} for sid in [*self.ever(slug, key), "*"]]
+        )
 
     def said(self, step: Any) -> Any:
         """Run one step; what goes wrong in it is said on the terminal before it is passed on."""
         try:
             return step()
         except subprocess.CalledProcessError as failure:
-            name = next((arg for arg in failure.cmd[1:] if not arg.startswith("-") and arg != str(self.repo)), "")
-            print(f"moderate.py: git {name} failed with status {failure.returncode}", file=sys.stderr)
-            stderr = failure.stderr.decode(errors="replace") if isinstance(failure.stderr, bytes) else failure.stderr
+            name = next(
+                (
+                    arg
+                    for arg in failure.cmd[1:]
+                    if not arg.startswith("-") and arg != str(self.repo)
+                ),
+                "",
+            )
+            print(
+                f"moderate.py: git {name} failed with status {failure.returncode}",
+                file=sys.stderr,
+            )
+            stderr = (
+                failure.stderr.decode(errors="replace")
+                if isinstance(failure.stderr, bytes)
+                else failure.stderr
+            )
             print((stderr or "").rstrip(), file=sys.stderr, flush=True)
             raise
         except SystemExit as stop:
             print(stop.code, file=sys.stderr, flush=True)
             raise
 
-    def run(self, slug: str, prune: bool, confirmed: str | None = None) -> tuple[list[dict], list[dict], bool]:
+    def run(
+        self, slug: str, prune: bool, confirmed: str | None = None
+    ) -> tuple[list[dict], list[dict], bool]:
         """(rows in the table, what the rule drops, whether it was dropped)."""
 
         def step() -> Any:
             self.fetch()
             self.sound(slug)
             return moderate(
-                self.repo, slug, self.truth(slug), self.table(slug), prune=prune, push=self.push, confirmed=confirmed
+                self.repo,
+                slug,
+                self.truth(slug),
+                self.table(slug),
+                prune=prune,
+                push=self.push,
+                confirmed=confirmed,
             )
 
         rows, dropped = self.said(step)
-        gone = bool(prune and dropped) and confirmed in (None, fingerprint(dropped))
+        gone = bool(prune and dropped) and confirmed in (
+            None,
+            fingerprint(dropped),
+        )
         self.done(slug, dropped if gone else [])
         return rows, dropped, gone
 
-    def erase(self, slug: str, key: str, sid: str | None, confirmed: str) -> dict | None:
+    def erase(
+        self, slug: str, key: str, sid: str | None, confirmed: str
+    ) -> dict | None:
         """Pull, and if what was confirmed is still what is there, take it out of the repository
         and its history (erase()): one submission, or without *sid* everything of the team. Then
         score again: the commits after it have new names, and the table names commits. Returns
@@ -315,15 +416,22 @@ class Desk:
             if sid is None:
                 if confirmed != self.team_print(slug, key) or not team.is_dir():
                     return None
-            elif confirmed != fingerprint([{"key": key, "id": sid}]) or not (team / sid).is_dir():
+            elif (
+                confirmed != fingerprint([{"key": key, "id": sid}])
+                or not (team / sid).is_dir()
+            ):
                 return None
             result = erase(self.repo, slug, key, sid, push=self.push)
-            moderate(self.repo, slug, self.truth(slug), self.table(slug), prune=False)
+            moderate(
+                self.repo, slug, self.truth(slug), self.table(slug), prune=False
+            )
             return result
 
         result = self.said(step)
         if result:
-            self.done(slug, [{"key": key, "id": gone} for gone in result["ids"]])
+            self.done(
+                slug, [{"key": key, "id": gone} for gone in result["ids"]]
+            )
         return result
 
     def evaluate(self, slug: str) -> tuple[list[dict], list[dict]]:
@@ -346,7 +454,10 @@ def serve(desk: Desk, slug: str, port: int) -> int:
     tables = {name: desk.table(name) for name in COMPETITIONS}
     page = mod.Mod(desk.repo, sitelib.load_site(), scores=tables, desk=desk)
     server = mod.serve(page, port, assets=sitelib.ROOT)
-    print(f"moderate.py: http://127.0.0.1:{port}/{slug}/mod/   (Ctrl-C ends it)", flush=True)
+    print(
+        f"moderate.py: http://127.0.0.1:{port}/{slug}/mod/   (Ctrl-C ends it)",
+        flush=True,
+    )
     try:
         server.serve_forever()
     except KeyboardInterrupt:
@@ -356,24 +467,45 @@ def serve(desk: Desk, slug: str, port: int) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    p.add_argument("--repo", type=Path, required=True, help="clone of the submissions repository")
+    p.add_argument(
+        "--repo",
+        type=Path,
+        required=True,
+        help="clone of the submissions repository",
+    )
     p.add_argument("--slug", default=COMPETITIONS[0], choices=COMPETITIONS)
     p.add_argument("--ground-truth", type=Path)
-    p.add_argument("--table", type=Path, help="default: <slug>/data/scores.json")
-    p.add_argument("--prune", action="store_true", help="discard what §4.9 does not keep, and push that")
-    p.add_argument("--no-pull", action="store_true", help="score the clone as it stands")
-    p.add_argument("--serve", action="store_true", help="the same as a page on 127.0.0.1, with two buttons")
+    p.add_argument(
+        "--table", type=Path, help="default: <slug>/data/scores.json"
+    )
+    p.add_argument(
+        "--prune",
+        action="store_true",
+        help="discard what §4.9 does not keep, and push that",
+    )
+    p.add_argument(
+        "--no-pull", action="store_true", help="score the clone as it stands"
+    )
+    p.add_argument(
+        "--serve",
+        action="store_true",
+        help="the same as a page on 127.0.0.1, with two buttons",
+    )
     p.add_argument("--port", type=int, default=8773, help="with --serve")
     args = p.parse_args(argv)
 
     if args.serve:
         if args.prune:
-            p.error("--serve discards by a button on the page, after a confirmation; leave --prune out")
+            p.error(
+                "--serve discards by a button on the page, after a confirmation; leave --prune out"
+            )
         if not (args.repo / ".git").exists():
             p.error(f"{args.repo} is not a clone")
         desk = Desk(
             args.repo,
-            truths={args.slug: args.ground_truth} if args.ground_truth else None,
+            truths={args.slug: args.ground_truth}
+            if args.ground_truth
+            else None,
             tables={args.slug: args.table} if args.table else None,
             pull=not args.no_pull,
         )

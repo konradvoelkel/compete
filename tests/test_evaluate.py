@@ -27,7 +27,11 @@ def oracle(truth: dict[int, int], pred: dict[int, int]) -> tuple[float, float]:
 
 @pytest.mark.parametrize("seed", range(12))
 def test_scores_match_the_oracle(
-    ev: ModuleType, tmp_path: Path, truth_file: Path, labels: dict[int, int], seed: Any
+    ev: ModuleType,
+    tmp_path: Path,
+    truth_file: Path,
+    labels: dict[int, int],
+    seed: Any,
 ) -> None:
     rng = random.Random(seed)
     # From "always the same class" to "nearly perfect", so the never-predicted-class branch is in.
@@ -39,7 +43,9 @@ def test_scores_match_the_oracle(
         pred[i] = label if (flip and rng.random() < 0.8) else guess
     rows = list(pred.items())
     rng.shuffle(rows)  # row order must not matter
-    res = ev.score_submission(write_csv(tmp_path / "s.csv", rows), ev.load_ground_truth(truth_file))
+    res = ev.score_submission(
+        write_csv(tmp_path / "s.csv", rows), ev.load_ground_truth(truth_file)
+    )
     assert res.valid, res.errors
     accuracy, macro_f1 = oracle(labels, pred)
     assert res.accuracy == pytest.approx(accuracy, abs=1e-12)
@@ -49,12 +55,25 @@ def test_scores_match_the_oracle(
     metrics = pytest.importorskip("sklearn.metrics")
     order = list(labels)
     truth, said = [labels[i] for i in order], [pred[i] for i in order]
-    assert res.accuracy == pytest.approx(metrics.accuracy_score(truth, said), abs=1e-12)
-    wanted = metrics.f1_score(truth, said, average="macro", labels=[0, 1], zero_division=0)
+    assert res.accuracy == pytest.approx(
+        metrics.accuracy_score(truth, said), abs=1e-12
+    )
+    wanted = metrics.f1_score(
+        truth, said, average="macro", labels=[0, 1], zero_division=0
+    )
     assert res.macro_f1 == pytest.approx(wanted, abs=1e-12)
     # Scored from the bytes it gives the same result as from the file.
-    from_bytes = ev.score_bytes((tmp_path / "s.csv").read_bytes(), ev.load_ground_truth(truth_file), "x", "2026-01-01")
-    assert (from_bytes.accuracy, from_bytes.macro_f1, from_bytes.valid) == (res.accuracy, res.macro_f1, True)
+    from_bytes = ev.score_bytes(
+        (tmp_path / "s.csv").read_bytes(),
+        ev.load_ground_truth(truth_file),
+        "x",
+        "2026-01-01",
+    )
+    assert (from_bytes.accuracy, from_bytes.macro_f1, from_bytes.valid) == (
+        res.accuracy,
+        res.macro_f1,
+        True,
+    )
 
 
 def test_the_evaluator_does_not_load_scikit_learn(ev: ModuleType) -> None:
@@ -64,27 +83,47 @@ def test_the_evaluator_does_not_load_scikit_learn(ev: ModuleType) -> None:
     import inspect
 
     tree = ast.parse(inspect.getsource(ev))
-    names = {alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names}
-    names |= {node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.module}
+    names = {
+        alias.name
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Import)
+        for alias in node.names
+    }
+    names |= {
+        node.module
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ImportFrom) and node.module
+    }
     assert not any(name.split(".")[0] in ("sklearn", "scipy") for name in names)
 
 
-def test_perfect_and_inverted(ev: ModuleType, tmp_path: Path, truth_file: Path, labels: dict[int, int]) -> None:
+def test_perfect_and_inverted(
+    ev: ModuleType, tmp_path: Path, truth_file: Path, labels: dict[int, int]
+) -> None:
     truth = ev.load_ground_truth(truth_file)
-    perfect = ev.score_submission(write_csv(tmp_path / "p.csv", labels.items()), truth)
-    inverted = ev.score_submission(write_csv(tmp_path / "i.csv", ((i, 1 - x) for i, x in labels.items())), truth)
+    perfect = ev.score_submission(
+        write_csv(tmp_path / "p.csv", labels.items()), truth
+    )
+    inverted = ev.score_submission(
+        write_csv(tmp_path / "i.csv", ((i, 1 - x) for i, x in labels.items())),
+        truth,
+    )
     assert (perfect.accuracy, perfect.macro_f1) == (1.0, 1.0)
     assert (inverted.accuracy, inverted.macro_f1) == (0.0, 0.0)
 
 
-def test_line_ends_and_order_are_free(ev: ModuleType, tmp_path: Path, truth_file: Path, labels: dict[int, int]) -> None:
+def test_line_ends_and_order_are_free(
+    ev: ModuleType, tmp_path: Path, truth_file: Path, labels: dict[int, int]
+) -> None:
     """The two things the contract leaves open: LF or CRLF, and the order of the lines."""
     truth = ev.load_ground_truth(truth_file)
     rows = list(labels.items())
     random.Random(3).shuffle(rows)
     path = tmp_path / "n.csv"
     path.write_bytes(
-        ("index,class\r\n" + "".join(f"{i},{x}\r\n" for i, x in rows)).encode("utf-8").removesuffix(b"\r\n")
+        ("index,class\r\n" + "".join(f"{i},{x}\r\n" for i, x in rows))
+        .encode("utf-8")
+        .removesuffix(b"\r\n")
     )
     res = ev.score_submission(path, truth)
     assert res.valid, res.errors
@@ -99,57 +138,115 @@ def body(labels: dict[int, int]) -> str:
     ("name", "spoil", "expected"),
     [
         # Each of these was a valid submission before 2026-11-18.
-        ("class_words", lambda t: t.replace(",0\n", ",triangle\n").replace(",1\n", ",square\n"), "err.class"),
-        ("old_header", lambda t: t.replace("index,class", "id,label", 1), "err.header"),
-        ("upper_case_header", lambda t: t.replace("index,class", "Index,Class", 1), "err.header"),
+        (
+            "class_words",
+            lambda t: t.replace(",0\n", ",triangle\n").replace(
+                ",1\n", ",square\n"
+            ),
+            "err.class",
+        ),
+        (
+            "old_header",
+            lambda t: t.replace("index,class", "id,label", 1),
+            "err.header",
+        ),
+        (
+            "upper_case_header",
+            lambda t: t.replace("index,class", "Index,Class", 1),
+            "err.header",
+        ),
         ("byte_order_mark", lambda t: "\ufeff" + t, "err.bom"),
         ("spaces", lambda t: t.replace("\n7,", "\n 7 , ", 1), "err.line"),
         ("quotes", lambda t: t.replace("\n7,", '\n"7",', 1), "err.line"),
-        ("further_column", lambda t: t.replace("\n7,", "\n7,7,", 1), "err.line"),
+        (
+            "further_column",
+            lambda t: t.replace("\n7,", "\n7,7,", 1),
+            "err.line",
+        ),
         ("blank_line_at_the_end", lambda t: t + "\n", "err.rows"),
-        ("float_class", lambda t: t.replace("\n7,0\n", "\n7,0.0\n").replace("\n7,1\n", "\n7,1.0\n"), "err.class"),
+        (
+            "float_class",
+            lambda t: t.replace("\n7,0\n", "\n7,0.0\n").replace(
+                "\n7,1\n", "\n7,1.0\n"
+            ),
+            "err.class",
+        ),
         ("leading_zero", lambda t: t.replace("\n7,", "\n07,", 1), "err.line"),
     ],
 )
 def test_nothing_is_corrected_silently(
-    ev: ModuleType, tmp_path: Path, truth_file: Path, labels: dict[int, int], name: Any, spoil: Any, expected: Any
+    ev: ModuleType,
+    tmp_path: Path,
+    truth_file: Path,
+    labels: dict[int, int],
+    name: Any,
+    spoil: Any,
+    expected: Any,
 ) -> None:
     path = tmp_path / f"{name}.csv"
     path.write_bytes(spoil(body(labels)).encode("utf-8"))
     res = ev.score_submission(path, ev.load_ground_truth(truth_file))
-    assert not res.valid and expected in [p.key for p in res.problems], res.errors
+    assert not res.valid and expected in [p.key for p in res.problems], (
+        res.errors
+    )
     assert res.accuracy is None and res.macro_f1 is None
 
 
 @pytest.mark.parametrize(
     ("name", "content", "expected"),
     [
-        ("no_header", "0,0\n1,1\n", "the first line is not exactly index,class"),
-        ("semicolon", "index;class\n0;0\n", "the first line is not exactly index,class"),
+        (
+            "no_header",
+            "0,0\n1,1\n",
+            "the first line is not exactly index,class",
+        ),
+        (
+            "semicolon",
+            "index;class\n0;0\n",
+            "the first line is not exactly index,class",
+        ),
         ("empty", "", "the file is empty"),
         ("latin1", b"index,class\n0,\xe4\n", "the file is not UTF-8"),
-        ("utf16", "index,class\n0,0\n".encode("utf-16"), "the file is not UTF-8"),
+        (
+            "utf16",
+            "index,class\n0,0\n".encode("utf-16"),
+            "the file is not UTF-8",
+        ),
     ],
 )
 def test_unreadable_files_are_rejected(
-    ev: ModuleType, tmp_path: Path, truth_file: Path, name: Any, content: Any, expected: Any
+    ev: ModuleType,
+    tmp_path: Path,
+    truth_file: Path,
+    name: Any,
+    content: Any,
+    expected: Any,
 ) -> None:
     path = tmp_path / f"{name}.csv"
-    path.write_bytes(content if isinstance(content, bytes) else content.encode("utf-8"))
+    path.write_bytes(
+        content if isinstance(content, bytes) else content.encode("utf-8")
+    )
     res = ev.score_submission(path, ev.load_ground_truth(truth_file))
     assert not res.valid
     assert expected in "; ".join(res.errors)
     assert res.accuracy is None and res.rank is None
 
 
-def test_row_problems_are_counted(ev: ModuleType, tmp_path: Path, truth_file: Path, labels: dict[int, int]) -> None:
+def test_row_problems_are_counted(
+    ev: ModuleType, tmp_path: Path, truth_file: Path, labels: dict[int, int]
+) -> None:
     rows: list[tuple[object, object]] = list(labels.items())
-    rows[0] = (rows[1][0], rows[0][1])  # one index twice, so another one is missing
+    rows[0] = (
+        rows[1][0],
+        rows[0][1],
+    )  # one index twice, so another one is missing
     rows[2] = (9999, 1)  # no such test case, and its own index is missing
     rows[3] = (rows[3][0], "circle")
     rows[4] = (rows[4][0], "1.0")
     rows[5] = (rows[5][0], "")
-    res = ev.score_submission(write_csv(tmp_path / "bad.csv", rows), ev.load_ground_truth(truth_file))
+    res = ev.score_submission(
+        write_csv(tmp_path / "bad.csv", rows), ev.load_ground_truth(truth_file)
+    )
     assert res.errors == [
         "3 line(s) with a class that is not a whole number from 0 to 1 (first: line 5)",
         f"1 line(s) with an index outside 0 to {len(labels) - 1} (first: line 4)",
@@ -165,41 +262,71 @@ def test_the_labels_are_a_file_under_the_contract_too(
     before, or one row short, ends the program with the file's name and no label."""
     assert ev.load_ground_truth(truth_file).to_list() == list(labels.values())
     old = tmp_path / "old.csv"
-    old.write_text("id,label\n" + "".join(f"{i},{('triangle', 'square')[x]}\n" for i, x in labels.items()))
+    old.write_text(
+        "id,label\n"
+        + "".join(
+            f"{i},{('triangle', 'square')[x]}\n" for i, x in labels.items()
+        )
+    )
     with pytest.raises(
-        SystemExit, match=r"(?s)old\.csv is no file under the contract .*--redraw DIR, then --install DIR"
+        SystemExit,
+        match=r"(?s)old\.csv is no file under the contract .*--redraw DIR, then --install DIR",
     ):
         ev.load_ground_truth(old)
     short = tmp_path / "short.csv"
     short.write_text(body(dict(list(labels.items())[:-1])))
-    with pytest.raises(SystemExit, match="short.csv is no file under the contract") as refused:
+    with pytest.raises(
+        SystemExit, match="short.csv is no file under the contract"
+    ) as refused:
         ev.load_ground_truth(short)
-    assert "instead of exactly" in str(refused.value) and "triangle" not in str(refused.value)
+    assert "instead of exactly" in str(refused.value) and "triangle" not in str(
+        refused.value
+    )
 
 
-def test_a_score_table_of_another_contract_is_not_read(ev: ModuleType, tmp_path: Path) -> None:
+def test_a_score_table_of_another_contract_is_not_read(
+    ev: ModuleType, tmp_path: Path
+) -> None:
     """A row that was valid when the classes were words is not valid now: such a table has to be
     scored again, it is not shown."""
     import json
 
     table = tmp_path / "scores.json"
     rows = ev.CONTRACT.rows
-    table.write_text(json.dumps({"competition": "geomforms1", "n_test": rows, "scored": []}), encoding="utf-8")
+    table.write_text(
+        json.dumps({"competition": "geomforms1", "n_test": rows, "scored": []}),
+        encoding="utf-8",
+    )
     with pytest.raises(SystemExit, match="Score again"):
         ev.load_scores(table, rows)
-    current = {"competition": "geomforms1", "n_test": rows, "contract": ev.CONTRACT.as_json(), "scored": []}
+    current = {
+        "competition": "geomforms1",
+        "n_test": rows,
+        "contract": ev.CONTRACT.as_json(),
+        "scored": [],
+    }
     table.write_text(json.dumps(current), encoding="utf-8")
     assert ev.load_scores(table, rows) == []
 
 
 def test_ranking_shares_ranks_and_orders_ties_by_time(ev: ModuleType) -> None:
-    def result(name: Any, accuracy: Any, f1: Any, time: Any, problems: Any = ()) -> Any:
-        return ev.Result(name, f"{name}.csv", time, accuracy, f1, problems=list(problems))
+    def result(
+        name: Any, accuracy: Any, f1: Any, time: Any, problems: Any = ()
+    ) -> Any:
+        return ev.Result(
+            name, f"{name}.csv", time, accuracy, f1, problems=list(problems)
+        )
 
     ranked = ev.rank(
         [
             result("late", 0.9, 0.9, "2026-11-03T00:00:00+00:00"),
-            result("broken", None, None, "2026-11-01T00:00:00+00:00", [ev.Problem("err.empty")]),
+            result(
+                "broken",
+                None,
+                None,
+                "2026-11-01T00:00:00+00:00",
+                [ev.Problem("err.empty")],
+            ),
             result("early", 0.9, 0.9, "2026-11-02T00:00:00+00:00"),
             result("best", 0.95, 0.5, "2026-11-09T00:00:00+00:00"),
             result("f1wins", 0.8, 0.8, "2026-11-05T00:00:00+00:00"),
@@ -220,37 +347,68 @@ HOSTILE = "<img src=x onerror=alert(1)>&\"'<script>"
 
 
 def test_file_names_are_escaped_in_the_page(
-    ev: ModuleType, tmp_path: Path, truth_file: Path, labels: dict[int, int], staging_site: Site
+    ev: ModuleType,
+    tmp_path: Path,
+    truth_file: Path,
+    labels: dict[int, int],
+    staging_site: Site,
 ) -> None:
     truth = ev.load_ground_truth(truth_file)
-    good = ev.score_submission(write_csv(tmp_path / f"{HOSTILE}.csv", labels.items()), truth)
-    bad = ev.score_submission(write_csv(tmp_path / f"x{HOSTILE}.csv", [("0", "circle")]), truth)
+    good = ev.score_submission(
+        write_csv(tmp_path / f"{HOSTILE}.csv", labels.items()), truth
+    )
+    bad = ev.score_submission(
+        write_csv(tmp_path / f"x{HOSTILE}.csv", [("0", "circle")]), truth
+    )
     assert good.valid and not bad.valid
     ranked = ev.rank([good, bad])
     for lang in ev.COMPETITION.languages:
         html = ev.render_page(ranked, len(truth), staging_site, lang)
         # The page has no script and no image of its own, so any such tag would be the file name's.
         assert "<script" not in html and "<img" not in html, lang
-        assert html.count("&lt;img src=x onerror=alert(1)&gt;&amp;&quot;&#x27;&lt;script&gt;") == 2, lang
+        assert (
+            html.count(
+                "&lt;img src=x onerror=alert(1)&gt;&amp;&quot;&#x27;&lt;script&gt;"
+            )
+            == 2
+        ), lang
 
 
-def test_the_sample_must_be_a_valid_submission(ev: ModuleType, tmp_path: Path, labels: dict[int, int]) -> None:
+def test_the_sample_must_be_a_valid_submission(
+    ev: ModuleType, tmp_path: Path, labels: dict[int, int]
+) -> None:
     ids = list(labels)
-    ev.check_public_sample(write_csv(tmp_path / "ok.csv", ((i, 0) for i in ids)))
+    ev.check_public_sample(
+        write_csv(tmp_path / "ok.csv", ((i, 0) for i in ids))
+    )
     with pytest.raises(SystemExit, match="no valid submission"):
-        ev.check_public_sample(write_csv(tmp_path / "short.csv", ((i, 0) for i in ids[1:])))
+        ev.check_public_sample(
+            write_csv(tmp_path / "short.csv", ((i, 0) for i in ids[1:]))
+        )
     with pytest.raises(SystemExit, match="no valid submission"):
-        ev.check_public_sample(write_csv(tmp_path / "dup.csv", ((i, 0) for i in [*ids, ids[0]])))
+        ev.check_public_sample(
+            write_csv(tmp_path / "dup.csv", ((i, 0) for i in [*ids, ids[0]]))
+        )
     with pytest.raises(SystemExit, match="no valid submission"):
-        ev.check_public_sample(write_csv(tmp_path / "words.csv", ((i, "triangle") for i in ids), header="id,label"))
+        ev.check_public_sample(
+            write_csv(
+                tmp_path / "words.csv",
+                ((i, "triangle") for i in ids),
+                header="id,label",
+            )
+        )
 
 
-def test_sample_must_not_carry_the_answers(ev: ModuleType, tmp_path: Path, labels: dict[int, int]) -> None:
+def test_sample_must_not_carry_the_answers(
+    ev: ModuleType, tmp_path: Path, labels: dict[int, int]
+) -> None:
     with pytest.raises(SystemExit, match="one constant"):
         ev.check_public_sample(write_csv(tmp_path / "leak.csv", labels.items()))
 
 
-def test_submission_time_is_the_last_commit_not_the_mtime(ev: ModuleType, tmp_path: Path) -> None:
+def test_submission_time_is_the_last_commit_not_the_mtime(
+    ev: ModuleType, tmp_path: Path
+) -> None:
     """A fresh checkout gives every file the checkout time as mtime; the commit time is what counts."""
     import os
     import subprocess
@@ -266,8 +424,18 @@ def test_submission_time_is_the_last_commit_not_the_mtime(ev: ModuleType, tmp_pa
     }
 
     def git(*args: Any, date: Any = None) -> None:
-        dated = {"GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date} if date else {}
-        subprocess.run(["git", *args], cwd=tmp_path, env={**env, **dated}, check=True, capture_output=True)
+        dated = (
+            {"GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date}
+            if date
+            else {}
+        )
+        subprocess.run(
+            ["git", *args],
+            cwd=tmp_path,
+            env={**env, **dated},
+            check=True,
+            capture_output=True,
+        )
 
     git("init", "-q", "-b", "main")
     first, second = tmp_path / "first.csv", tmp_path / "second.csv"
@@ -288,16 +456,25 @@ def test_submission_time_is_the_last_commit_not_the_mtime(ev: ModuleType, tmp_pa
 
 
 def test_each_page_speaks_its_own_language(
-    ev: ModuleType, tmp_path: Path, truth_file: Path, labels: dict[int, int], staging_site: Site
+    ev: ModuleType,
+    tmp_path: Path,
+    truth_file: Path,
+    labels: dict[int, int],
+    staging_site: Site,
 ) -> None:
     truth = ev.load_ground_truth(truth_file)
     rows: list[tuple[int, object]] = list(labels.items())
     rows[0] = (rows[0][0], "circle")
     results = ev.rank(
         [
-            ev.score_submission(write_csv(tmp_path / "ada.csv", labels.items()), truth),
+            ev.score_submission(
+                write_csv(tmp_path / "ada.csv", labels.items()), truth
+            ),
             ev.score_submission(write_csv(tmp_path / "bad.csv", rows), truth),
-            ev.score_submission(write_csv(tmp_path / "semi.csv", [], header="index;class"), truth),
+            ev.score_submission(
+                write_csv(tmp_path / "semi.csv", [], header="index;class"),
+                truth,
+            ),
         ]
     )
     german = ev.render_page(results, len(truth), staging_site, "de")
@@ -306,11 +483,19 @@ def test_each_page_speaks_its_own_language(
     assert '<html lang="de">' in german and '<html lang="en">' in english
     assert ">1,0000<" in german and ">1.0000<" not in german
     assert ">1.0000<" in english and ">1,0000<" not in english
-    assert "1 Zeile(n) mit einer Klasse" in german and "die erste Zeile ist nicht genau index,class" in german
-    assert "1 line(s) with a class" in english and "the first line is not exactly index,class" in english
+    assert (
+        "1 Zeile(n) mit einer Klasse" in german
+        and "die erste Zeile ist nicht genau index,class" in german
+    )
+    assert (
+        "1 line(s) with a class" in english
+        and "the first line is not exactly index,class" in english
+    )
     assert "line(s)" not in german and "Zeile(n)" not in english
     # The course keeps its German name, and the English page says which language that is.
     assert '<span lang="de">Einführung in Deep Learning' in english
     assert '<span lang="de">' not in german
     # leaderboard.json and the console stay English whatever the page says.
-    assert results[1].errors == ["1 line(s) with a class that is not a whole number from 0 to 1 (first: line 2)"]
+    assert results[1].errors == [
+        "1 line(s) with a class that is not a whole number from 0 to 1 (first: line 2)"
+    ]

@@ -51,9 +51,19 @@ class Refused(Exception):
 def own_traceback(error: BaseException, home: str) -> str:
     """The traceback of *error* with the frames of the participant's files only: those under
     *home*. What this file and the libraries did on the way says nothing to them."""
-    frames = [frame for frame in traceback.extract_tb(error.__traceback__) if frame.filename.startswith(home + "/")]
+    frames = [
+        frame
+        for frame in traceback.extract_tb(error.__traceback__)
+        if frame.filename.startswith(home + "/")
+    ]
     head = ["Traceback (most recent call last):\n"]
-    return "".join([*head, *traceback.format_list(frames), *traceback.format_exception_only(error)])
+    return "".join(
+        [
+            *head,
+            *traceback.format_list(frames),
+            *traceback.format_exception_only(error),
+        ]
+    )
 
 
 def classes(result: Any, rows: int) -> Any:
@@ -78,7 +88,12 @@ def versions() -> dict[str, str]:
     import numpy as np
     import torch
 
-    return {"python": sys.version.split()[0], "numpy": np.__version__, "torch": torch.__version__, "kernels": "numpy"}
+    return {
+        "python": sys.version.split()[0],
+        "numpy": np.__version__,
+        "torch": torch.__version__,
+        "kernels": "numpy",
+    }
 
 
 def run(module: str, data: str, out: str, header: str) -> dict[str, Any]:
@@ -119,8 +134,14 @@ def run(module: str, data: str, out: str, header: str) -> dict[str, Any]:
     except SystemExit as stop:
         return {"ok": False, "kind": "exit", "detail": str(stop.code)}
     except BaseException as error:  # noqa: BLE001  (whatever a participant's code raises is said to them)
-        return {"ok": False, "kind": "error", "detail": own_traceback(error, home)}
+        return {
+            "ok": False,
+            "kind": "error",
+            "detail": own_traceback(error, home),
+        }
     with open(out, "w", encoding="utf-8", newline="\n") as stream:
         stream.write(header + "\n")
-        stream.writelines(f"{index},{int(value)}\n" for index, value in enumerate(values))
+        stream.writelines(
+            f"{index},{int(value)}\n" for index, value in enumerate(values)
+        )
     return {"ok": True, "versions": versions()}
