@@ -59,8 +59,8 @@ Gebaut werden einundzwanzig Dateien, ohne `SUBMIT=1` achtzehn (`EXPECTED_FILES` 
 Beispielabgabe, die Bilder (`geomforms1.npz`, 9,3 MB), Impressum, Datenschutz, `robots.txt`; mit dem Schalter dazu die Abgabeseite
 deutsch und englisch und die Nutzungsbedingungen.
 
-**Ausgeliefert sind alle einundzwanzig**, zuletzt am 2026-11-18 um 03:48, und bytegleich mit dem
-Bau zurückgelesen (Stand `2e4ec0c`). Vom Dienst liegen 20 Dateien auf dem Server.
+**Ausgeliefert sind alle einundzwanzig**, zuletzt am 2026-11-18 um 04:09, und bytegleich mit dem
+Bau zurückgelesen (Stand `bc46e39`). Vom Dienst liegen 20 Dateien auf dem Server.
 
 ## Was geprüft ist
 
@@ -161,6 +161,12 @@ Bau zurückgelesen (Stand `2e4ec0c`). Vom Dienst liegen 20 Dateien auf dem Serve
   Browser dort: Eine Probedatei, per Skript ins Feld gesetzt und nicht abgeschickt, wurde sofort
   geprüft (zwei Fehler wie erwartet), und die Seite holte dafür `sample_submission.csv` per
   `fetch`; `connect-src` trägt also. Das Journal von `compete-web` hat niemand gelesen.
+- **Die Korrektur am Hauptbuch ist ausgeliefert** (2026-11-18, 04:09, Stand `bc46e39`, auf
+  Konrads Wort „Ja, alles drei“, nach grüner CI und Probelauf): `site/deploy-app.sh` brachte
+  `service/store.py`, `service/worker.py` und `service/erasure.py` (20 Dateien, keine Löschung),
+  `compete-web` und `compete-mod` nach fünf Sekunden aktiv und ohne automatischen Neustart; die
+  Seite hatte nichts zu übertragen, alle 21 Dateien bytegleich. Von außen: die Moderationsseite
+  ohne Anmeldung 401, zwei Abgaben ohne Häkchen je 422.
 - **Der zweite Teil des Löschens ist ausgeliefert** (2026-11-18, 03:48, Stand `2e4ec0c`, auf
   Konrads Wort „Commit and deploy“, nach den Prüfungen des Hooks hier; gepusht war der Stand
   dabei noch nicht, die CI hat ihn also nicht gesehen): `site/deploy-app.sh` brachte
@@ -343,12 +349,11 @@ Bau zurückgelesen (Stand `2e4ec0c`). Vom Dienst liegen 20 Dateien auf dem Serve
   hängt an der Rolle, die es dafür noch nicht gibt (§23.7). Auf dem Server liegt seit 03:48 der
   ganze Stand (`2e4ec0c`); der Worker ist dort seitdem nicht gelaufen, weil nichts in der
   Schlange lag, und `compete-mod` läuft ohne `--requests`, also ohne Mülleimer.
-- **Auf dem Server liegt ein Stand, der das Hauptbuch falsch anfasst** (`2e4ec0c`, §23.10): Der
-  Worker ruft dort `Store()` auf, sobald nach einem Lauf eine Abgabe fehlt. Heute darf er
-  `/var/lib/compete` nur lesen, also scheitert das ohne Schaden (der Lauf endet mit 1). Mit
-  Schreibrecht am Verzeichnis und einer Datenbank mit `0640` sperrte er `compete-web` aus; so
-  hat es die VM der Server-Sitzung gezeigt. Die Korrektur ist gebaut und getestet (379 Tests),
-  nicht ausgeliefert.
+- **Ob das Hauptbuch auf dem Server jetzt für beide schreibbar ist, hat von hier niemand gesehen.**
+  Die Korrektur aus §23.10 liegt seit 04:09 dort (`bc46e39`); `compete-web` setzt `state.sqlite`
+  bei seinem Start auf `0660`, und er ist danach gestartet und aktiv geblieben. Den Modus der
+  Datei, einen Lauf des Workers und eine Abgabe danach kann nur die Server-Sitzung von innen
+  messen.
 - **Die Moderationsseite hat hinter der Anmeldung noch niemand gesehen.** Seit dem 2026-11-18,
   02:53 ist sie ausgeliefert (siehe „Was geprüft ist“), und `compete-mod` läuft. Von außen ist
   nur das Tor gemessen: 401 mit Aufforderung zur Anmeldung. Was Caddy einem Angemeldeten

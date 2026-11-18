@@ -65,15 +65,11 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
    Weiterbauen lesen: **§16.3**, ein Seed ist ein Rezept, eine Datei ist die Wahrheit.
 
 9. **Das Löschen zu Ende bringen** (`DEVELOPMENT_PLAN.md` §23). Ausgeliefert ist seit dem
-   2026-11-18, 03:48 alles, was dieses Depot dazu liefert (`2e4ec0c`): Mülleimer bei dir, „alles
-   von diesem Team“, der Worker, der folgt, Aufträge ausführt und das Hauptbuch nachzieht. Von
+   2026-11-18, 04:09 alles, was dieses Depot dazu liefert (`bc46e39`, mit der Korrektur am
+   Hauptbuch aus §23.10): Mülleimer bei dir, „alles von diesem Team“, der Worker, der folgt,
+   Aufträge ausführt und das Hauptbuch nachzieht. Von
    deinem Rechner aus kannst du löschen. **Im Netz hat die Seite noch keinen Mülleimer:** Den
    schaltet erst die Rolle ein. Von dir:
-   - **Die Korrektur am Hauptbuch ausliefern, bevor die Rolle ausgespielt wird** (§23.10):
-     `service/store.py`, `service/worker.py`, `service/erasure.py`. Mit dem Stand von 03:48 und
-     einer Rolle, die dem Worker Schreibrecht gibt, kann ein Löschen jede spätere Abgabe
-     scheitern lassen, sobald die Datenbank einmal neu und zu eng angelegt wird. Die Rolle setzt
-     die Rechte zwar selbst, aber erst beim nächsten Ausspielen.
    - **Die Rolle `compete`** (§23.7), dein Wort bei der Server-Sitzung; dort steht ein Teil als
      B43. Ohne sie hat die Seite im Netz keinen Mülleimer, und der Server folgt einem Löschen von
      deinem Rechner erst mit der nächsten Abgabe. Gebraucht: ein Verzeichnis für die Aufträge,

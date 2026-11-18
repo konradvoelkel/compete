@@ -32,7 +32,8 @@ Wort). Im Netz erscheint der Mülleimer erst, wenn die Rolle ihn einschaltet.
   Nebendateien zurück, nach denen jede Abgabe mit 500 scheiterte. Auf dem echten Server ist das
   nicht passiert; es wäre mit der Rolle gekommen. Behoben in der Rolle und hier: Das Hauptbuch
   wird `0660` angelegt, der Worker öffnet es nur, wenn er es schreiben darf, und holt einen
-  gescheiterten Eintrag beim nächsten Lauf nach. **Nicht ausgeliefert.**
+  gescheiterten Eintrag beim nächsten Lauf nach. **Ausgeliefert um 04:09** (dein Wort), vor der
+  Rolle.
 - **Auf der Seite im Netz erscheint der Mülleimer erst mit der Rolle** (§23.7: Verzeichnis für
   die Aufträge, `POST` durch Caddy, Worker startet auf einen Auftrag und nach der Uhr).
 - 375 Tests, dazu eine Gegenprobe mit dem alten Worker. Auf den Server gehen 20 statt 18 Dateien.
