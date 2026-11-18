@@ -20,7 +20,7 @@ import urllib.request
 import dev
 import pytest
 import rules
-from conftest import IN_PYODIDE, csv_bytes, first, form, guess_source, run_program
+from conftest import IN_PYODIDE, csv_bytes, first, form, guess_source, guessed, run_model
 
 from service import web
 
@@ -293,23 +293,27 @@ def test_the_addresses_answer_as_the_role_is_meant_to(stack, labels):
     assert get(stack, "/geomforms1/")[0] == 200  # and the service is still there
 
 
-@pytest.mark.parametrize("how", ["cpython", pytest.param("pyodide", marks=IN_PYODIDE)])
-def test_a_program_guesses_and_ends_up_on_the_leaderboard_at_about_a_half(how, stack, labels, small_data, tmp_path):
-    """Variant B without its browser (DEVELOPMENT_PLAN.md §26): a program draws a class for
-    every test picture, uniformly; its file and the program itself go through the form; the
-    scorer ranks it at once. A guess is right about every second time, so each of them stands
-    near 0.5, some a little above. Where the pinned Pyodide is installed, the file is made
-    there, by the runner the submit page starts.
+@pytest.mark.parametrize("how", ["here", pytest.param("pyodide", marks=IN_PYODIDE)])
+def test_a_model_guesses_and_ends_up_on_the_leaderboard_at_about_a_half(how, stack, labels, small_data, tmp_path):
+    """Variant B without its browser (DEVELOPMENT_PLAN.md §26, §27): a model draws a class for
+    every test picture, uniformly; the file made from it and the model itself go through the
+    form; the scorer ranks it at once. A guess is right about every second time, so each of
+    them stands near 0.5, some a little above. Where the pinned Pyodide is installed, the file
+    is made there, by the runner and the harness the page "Develop" starts; without it, by the
+    same draw in this Python (tests/test_run.py holds the two against each other).
 
     The seeds leave out 7: the labels of these tests are that seed's draw (tests/conftest.py)."""
     seeds = (1, 2, 3)
     for seed in seeds:
         source = guess_source(seed)
-        work = tmp_path / f"run-{seed}"
-        done = run_program(how, {"guess.py": source}, work, small_data)
-        assert done.returncode == 0, done.stderr
-        made = (work / "submission.csv").read_bytes()
-        files = [("submission", "submission.csv", made), ("code", "guess.py", source)]
+        if how == "pyodide":
+            work = tmp_path / f"run-{seed}"
+            done = run_model(source, work, small_data)
+            assert done.returncode == 0, done.stderr
+            made = (work / "submission.csv").read_bytes()
+        else:
+            made = guessed(seed, len(labels))
+        files = [("submission", "submission.csv", made), ("code", "model.py", source)]
         status, _, answer = send(stack, "/geomforms1/submit/", f"Zufall {seed}", files)
         assert status == 200 and "Angekommen" in answer, answer
 
@@ -321,7 +325,7 @@ def test_a_program_guesses_and_ends_up_on_the_leaderboard_at_about_a_half(how, s
 
     # What made each file lies next to it in the repository: the program, with its seed.
     tree = git(stack.remote, "ls-tree", "-r", "--name-only", "submissions").splitlines()
-    programs = [name for name in tree if name.endswith("/code/guess.py")]
+    programs = [name for name in tree if name.endswith("/code/model.py")]
     assert len(programs) == len(seeds)
     stored = {git(stack.remote, "show", f"submissions:{name}").encode() + b"\n" for name in programs}
     assert stored == {guess_source(seed) for seed in seeds}

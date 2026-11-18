@@ -1,0 +1,302 @@
+/*
+ * develop.js - the page "Develop": an editor for one Python file, and the button that trains
+ * and predicts with it in the browser (DEVELOPMENT_PLAN.md §27).
+ *
+ * The file in the editor has to provide train(x, y) and predict(x). web/runner.js runs it in
+ * Pyodide in a Web Worker, through web/harness.py, which says what the two get and return.
+ * The predictions come back as submission.csv and are put into the page's own check box,
+ * where web/check.js checks them with the one core, tools/validate.js. Nothing is uploaded
+ * here. Who goes on to submit takes the code, the file and a note on the environment along in
+ * the browser's session storage; web/handover.js puts them into the form there.
+ *
+ * A worker and not this page: code that never ends would freeze the tab, and a worker can be
+ * ended from outside. It gets one job and is thrown away after it.
+ *
+ * No text of its own: every word comes from data-* attributes that tools/sitelib.py fills
+ * from STRINGS (CLAUDE.md, "Was beisst" 7). Never innerHTML: what a model prints and what its
+ * traceback says is untrusted input, even though it is the visitor's own.
+ */
+'use strict';
+
+(function () {
+  var box = document.getElementById('develop');
+  var editor = document.getElementById('editor');
+  var go = document.getElementById('run-go');
+  var state = document.getElementById('run-state');
+  var log = document.getElementById('run-log');
+  var note = document.getElementById('editor-state');
+  var csv = document.getElementById('csv');
+  var example = document.getElementById('example');
+  if (!box || !editor || !go || !state || !log || !note || !csv || !example) return;
+  // Without these there is no way to run anything or to hand the result to the check.
+  if (!window.Worker || !window.DataTransfer || !window.File || !window.CompeteValidator) return;
+  box.hidden = false;
+
+  var text = function (key) { return box.getAttribute('data-' + key) || ''; };
+  var number = function (key) { return parseInt(text(key), 10) || 0; };
+  var next = document.getElementById('next');
+  var ENVIRONMENT = 'UMGEBUNG.md';
+  var INDENT = '    ';
+
+  // The browser's own storage, for this tab only. Where it is refused (private windows of
+  // some browsers), the page works without it: nothing is remembered and nothing handed over.
+  var store = (function () {
+    try {
+      var probe = 'compete.probe';
+      window.sessionStorage.setItem(probe, '1');
+      window.sessionStorage.removeItem(probe);
+      return window.sessionStorage;
+    } catch (refused) {
+      return null;
+    }
+  })();
+  var KEPT = 'compete.' + text('slug') + '.code';
+  var HANDOVER = 'compete.' + text('slug') + '.handover';
+  function keep(key, value) {
+    if (!store) return;
+    try { store.setItem(key, value); } catch (full) { /* then it is not kept */ }
+  }
+
+  function fill(sentence, params) {
+    Object.keys(params || {}).forEach(function (name) {
+      sentence = sentence.replace('{' + name + '}', String(params[name]));
+    });
+    return sentence;
+  }
+  function say(key, params) { state.textContent = fill(text(key), params); }
+  function remark(key) { note.textContent = key ? text('editor-' + key) : ''; }
+
+  function print(line) {
+    log.hidden = false;
+    log.appendChild(document.createTextNode(line + '\n'));
+  }
+
+  // ---- the editor ----
+
+  // What was last put into the editor from outside. Code that differs from it is the
+  // visitor's work, and neither the example nor a file replaces it unasked.
+  var given = '';
+  function unsaved() { return editor.value.trim() !== '' && editor.value !== given; }
+  function put(source) {
+    editor.value = source;
+    given = source;
+    keep(KEPT, source);
+    stale();
+  }
+
+  editor.addEventListener('input', function () { keep(KEPT, editor.value); remark(''); stale(); });
+
+  // Tab indents. Escape lets the next Tab through, so the keyboard gets out of the editor.
+  var released = false;
+  editor.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape') { released = true; return; }
+    if (event.key !== 'Tab' || event.ctrlKey || event.altKey || event.metaKey) { released = false; return; }
+    if (released || event.shiftKey) { released = false; return; }
+    event.preventDefault();
+    editor.setRangeText(INDENT, editor.selectionStart, editor.selectionEnd, 'end');
+    keep(KEPT, editor.value);
+    stale();
+  });
+  editor.addEventListener('blur', function () { released = false; });
+
+  var putExample = document.getElementById('example-put');
+  if (putExample) {
+    putExample.addEventListener('click', function () {
+      if (unsaved()) return remark('dirty');
+      remark('');
+      put(example.textContent);
+      editor.focus();
+    });
+  }
+
+  var load = document.getElementById('load');
+  if (load) {
+    load.addEventListener('change', function () {
+      var file = load.files && load.files[0];
+      if (!file) return;
+      load.value = '';
+      if (unsaved()) return remark('dirty');
+      if (file.size > number('code-max')) return remark('toolarge');
+      file.text().then(function (source) { remark(''); put(source); }, function () { remark('unreadable'); });
+    });
+  }
+
+  var save = document.getElementById('save');
+  if (save) {
+    save.addEventListener('click', function () {
+      var link = document.createElement('a');
+      var address = URL.createObjectURL(new Blob([editor.value], { type: 'text/x-python' }));
+      link.href = address;
+      link.download = text('model');
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.setTimeout(function () { URL.revokeObjectURL(address); }, 1000);
+    });
+  }
+
+  // ---- the result ----
+
+  // The predictions of the last run, and the code that made them. Any change to the code
+  // makes them stale: the file below would no longer be the output of the code above.
+  var made = null;
+  function show(name, bytes) {
+    var files = new DataTransfer();
+    if (bytes) files.items.add(new File([bytes], name, { type: 'text/csv' }));
+    csv.files = files.files;
+    csv.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  function stale() {
+    // What waits for the submit page is the output of code that is no longer in the editor.
+    if (store) store.removeItem(HANDOVER);
+    if (next) next.hidden = true;
+    if (!made) return;
+    made = null;
+    show('', null);
+    state.textContent = '';
+  }
+
+  function hex(buffer) {
+    return Array.prototype.map.call(new Uint8Array(buffer), function (byte) {
+      return ('0' + byte.toString(16)).slice(-2);
+    }).join('');
+  }
+
+  // Where the predictions were made and with what. Key and value, no sentence but the first.
+  function environment(result, digest) {
+    var lines = ['# ' + ENVIRONMENT, '', text('env'), ''];
+    lines.push('- pyodide: ' + result.versions.pyodide);
+    Object.keys(result.versions).sort().forEach(function (name) {
+      if (name !== 'pyodide') lines.push('- ' + name + ': ' + result.versions[name]);
+    });
+    lines.push('- tinygrad: ' + text('tinygrad'));
+    lines.push('- model: ' + text('model'));
+    if (digest) lines.push('- sha256 ' + text('csv') + ': ' + digest);
+    return lines.join('\n') + '\n';
+  }
+
+  function decimal(value) {
+    var places = { minimumFractionDigits: 1, maximumFractionDigits: 1 };
+    return value.toLocaleString(document.documentElement.lang || undefined, places);
+  }
+
+  function finish(source, result) {
+    if (!result.ok) {
+      if (result.kind === 'error') print(result.detail);
+      var known = ['exit', 'missing', 'type', 'shape', 'dtype'].indexOf(result.kind) !== -1;
+      return say(known ? result.kind : 'failed', {
+        status: result.detail, name: result.name, got: result.got, want: result.want,
+      });
+    }
+    var name = text('csv');
+    var predictions = result.files[name];
+    made = { code: source };
+    show(name, predictions);
+    say('done', { name: name, seconds: decimal(result.seconds) });
+
+    // Going on is offered for a file the check accepts; the check itself is web/check.js.
+    var contract = {
+      rows: parseInt(document.getElementById('check').getAttribute('data-rows'), 10) || 0,
+      column: document.getElementById('check').getAttribute('data-column') || '',
+      classes: parseInt(document.getElementById('check').getAttribute('data-classes'), 10) || 0,
+    };
+    var verdict = window.CompeteValidator.validateBytes(predictions, contract, { fileName: name });
+    if (verdict.errors.length || !next || !store) return;
+    var handOver = function (digest) {
+      if (!made || made.code !== source) return;
+      keep(HANDOVER, JSON.stringify({
+        code: source,
+        csv: new TextDecoder('utf-8').decode(predictions),
+        environment: environment(result, digest),
+      }));
+      next.hidden = false;
+    };
+    if (window.crypto && window.crypto.subtle) {
+      window.crypto.subtle.digest('SHA-256', predictions).then(hex).then(handOver, function () { handOver(''); });
+    } else {
+      handOver('');
+    }
+  }
+
+  // ---- the run ----
+
+  function start(source) {
+    var worker = new Worker(text('worker'));
+    var over = false;
+    var clock = 0;
+    function end() {
+      over = true;
+      window.clearTimeout(clock);
+      worker.terminate();
+      go.disabled = false;
+    }
+    // The limit is for the model. How long Pyodide takes to arrive depends on the line.
+    function limit() {
+      clock = window.setTimeout(function () {
+        if (over) return;
+        end();
+        say('timeout', { seconds: number('seconds') });
+      }, number('seconds') * 1000);
+    }
+
+    worker.onmessage = function (event) {
+      if (over) return;
+      var message = event.data;
+      if (message.kind === 'out' || message.kind === 'err') print(message.value);
+      else if (message.kind === 'state') { limit(); say('running'); }
+      else if (message.kind === 'failed') { end(); print(message.value); say('broken'); }
+      else if (message.kind === 'done') { end(); finish(source, message.value); }
+    };
+    worker.onerror = function () {
+      if (over) return;
+      end();
+      say('broken');
+    };
+    worker.postMessage({
+      pyodide: text('pyodide'),
+      harness: text('harness'),
+      kernels: text('kernels'),
+      shim: text('shim'),
+      model: { name: text('model'), bytes: new TextEncoder().encode(source) },
+      data: { name: text('data-name'), url: text('data-url') },
+      packages: text('packages').split(' ').filter(Boolean),
+      header: text('header'),
+      output: { name: text('csv'), max: number('csv-max') },
+    });
+  }
+
+  go.addEventListener('click', function () {
+    var source = editor.value;
+    while (log.firstChild) log.removeChild(log.firstChild);
+    log.hidden = true;
+    stale();
+    if (!source.trim()) {
+      editor.focus();
+      return say('empty');
+    }
+    go.disabled = true;
+    say('loading', { mb: text('mb') });
+    start(source);
+  });
+
+  // ---- arriving ----
+
+  var kept = store ? store.getItem(KEPT) : null;
+  if (kept) {
+    editor.value = kept;
+    // Back from the submit page, or the page was loaded again: what a run of this very code
+    // left for the form is still good, and the way on is still there.
+    try {
+      var waiting = JSON.parse((store && store.getItem(HANDOVER)) || 'null');
+      if (next && waiting && waiting.code === kept) next.hidden = false;
+    } catch (unreadable) { /* then there is nothing to go on with */ }
+    // Asked for the example, but there is work in the editor: it stays, and the page says why.
+    if (window.location.hash === '#example' && unsaved()) remark('dirty');
+  } else if (window.location.hash === '#example') {
+    put(example.textContent);
+  }
+  if (window.location.hash === '#file' && load) {
+    load.focus();
+    load.scrollIntoView();
+  }
+})();

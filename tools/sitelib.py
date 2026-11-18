@@ -16,7 +16,7 @@ import html
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, TypedDict
+from typing import TYPE_CHECKING, NotRequired, TypedDict
 
 import brand
 import pyodide_files
@@ -42,6 +42,10 @@ class Competition(TypedDict):
     training: str | None
     # What a submission file is: how many test cases, and what is predicted (tools/contract.py).
     contract: Contract
+    # The smallest valid model, per language as a path below the competition's directory: what
+    # the page "Develop" shows and puts into its editor. The same code in every language, with
+    # its sentences in that language. Without one, the competition has no such page.
+    example: NotRequired[dict[str, str] | None]
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -162,29 +166,79 @@ STRINGS = {
         "Sigmoid-Ausgabe: Spalten index und score. Daran sieht man bei der Gewinnerprüfung, wie knapp eine "
         "Entscheidung war. Höchstens {kb} kB.",
         "submit.send": "Abgeben",
-        "run.go": "Vorhersagen hier aus dem Code erzeugen",
-        "run.hint": "Führt deinen Code in diesem Browser aus, mit Pyodide {pyodide} (Python {python}, dazu "
-        "{packages}); {data} liegt daneben. Gestartet wird {entry} oder, wenn du nur eine wählst, deine eine "
-        "Python-Datei. Schreibt das Programm {csv}, wird die Datei oben eingesetzt und geprüft. Hochgeladen "
-        "wird dabei nichts. torch und tensorflow gibt es dort nicht. Beim ersten Mal lädt der Browser etwa "
-        "{mb} MB.",
-        "run.nocode": "Wähle zuerst unter „Code“ deine Python-Dateien.",
-        "run.noentry": "Welche Datei ist das Programm? Nenne sie {entry} oder wähle nur eine Python-Datei.",
-        "run.loading": "Pyodide wird geladen, beim ersten Mal etwa {mb} MB …",
-        "run.running": "{entry} läuft …",
-        "run.done": "Fertig nach {seconds} s: {name} ist oben eingesetzt.",
-        "run.failed": "Das Programm ist mit einem Fehler abgebrochen.",
-        "run.exit": "Das Programm hat sich mit dem Status {status} beendet.",
-        "run.timeout": "Nach {seconds} Sekunden abgebrochen. Länger läuft hier kein Programm.",
-        "run.toolarge": "{name} ist zu groß und wurde nicht übernommen.",
-        "run.nocsv": "Das Programm ist durchgelaufen, hat aber keine Datei {name} geschrieben.",
+        "run.empty": "Der Editor ist leer.",
+        "run.loading": "Pyodide und torch werden geladen, beim ersten Mal etwa {mb} MB …",
+        "run.running": "Dein Code läuft: erst train, dann predict …",
+        "run.done": "Fertig nach {seconds} s. {name} ist erzeugt und unten geprüft.",
+        "run.failed": "Dein Code ist mit einem Fehler abgebrochen.",
+        "run.exit": "Dein Code hat sich mit dem Status {status} beendet.",
+        "run.timeout": "Nach {seconds} Sekunden abgebrochen. Länger läuft hier kein Code.",
         "run.broken": "Pyodide konnte nicht gestartet werden.",
-        "run.unreadable": "Die gewählten Dateien ließen sich nicht lesen.",
-        "run.env": "Die Vorhersagen sind im Browser entstanden, auf der Abgabeseite, aus dem eingereichten Code.",
+        "run.missing": "Deine Datei hat keine Funktion {name}.",
+        "run.type": "predict hat keinen Tensor zurückgegeben, sondern {got}.",
+        "run.shape": "predict hat die Form {got} zurückgegeben. Erwartet ist {want}: eine Klasse je Testbild.",
+        "run.dtype": "predict hat einen Tensor vom Typ {got} zurückgegeben. Erwartet sind ganze Zahlen.",
+        "run.env": "Die Vorhersagen sind im Browser entstanden, auf der Seite „Entwickeln“, aus dem "
+        "eingereichten Code.",
+        "handover.note": "Aus „Entwickeln“ übernommen: {files}. Es fehlt nur noch dein Teamname.",
+        "handover.drop": "Nicht übernehmen",
+        "develop.crumb": "Entwickeln",
+        "develop.title": "{title} · Entwickeln",
+        "develop.description": "Ein Modell für „{title}“ im Browser schreiben, trainieren und prüfen, ohne etwas "
+        "hochzuladen.",
+        "develop.heading": "Entwickeln",
+        "develop.intro": "Schreib dein Modell als eine Python-Datei mit zwei Funktionen. Dein Browser trainiert "
+        "es auf den Trainingsbildern und lässt es die Testbilder vorhersagen; daraus entsteht die Datei für die "
+        "Abgabe. Hochgeladen wird dabei nichts.",
+        "develop.noscript": "Diese Seite braucht JavaScript: Dein Code läuft in deinem Browser.",
+        "develop.how": "Was dein Code können muss",
+        "develop.how.interface": "Deine Datei stellt zwei Funktionen bereit. {train} bekommt die Trainingsbilder "
+        "und ihre Labels und wird einmal aufgerufen. Danach wird {predict} einmal mit den Testbildern "
+        "aufgerufen und gibt für jedes Bild eine Klasse zurück. Was dein Modell gelernt hat, behält deine Datei "
+        "selbst, zum Beispiel in einer Variablen des Moduls.",
+        "develop.how.input": "{x} ist ein torch-Tensor vom Typ {xtype} mit der Form (n, Höhe, Breite): die "
+        "Bilder aus {data}, geteilt durch {scale}, also Werte von {low} bis {high}. {y} ist ein Tensor vom Typ "
+        "{ytype} mit n Einträgen, den Klassen aus {labels}.",
+        "develop.how.output": "{predict} gibt einen Tensor mit ganzen Zahlen zurück: eine Klasse je Testbild, in "
+        "der Reihenfolge der Bilder. Daraus schreibt die Seite {csv} und prüft sie; du schreibst keine Datei "
+        "selbst. Zurechtgebogen wird nichts: Kommazahlen, Wahrheitswerte oder eine andere Form lehnt die Seite "
+        "ab.",
+        "develop.how.packages": "Es läuft Pyodide {pyodide} mit Python {python}. Unter dem Namen {torch} steht "
+        "eine Teilmenge von PyTorch bereit, die mit tinygrad rechnet: {parts}. Dazu gibt es {numpy}. Das echte "
+        "PyTorch läuft im Browser nicht; was der Teilmenge fehlt, meldet sich mit einem Fehler.",
+        "develop.how.speed": "torch rechnet hier mit numpy, ohne Compiler und ohne Grafikkarte, und ist "
+        "deshalb langsamer als auf deinem Rechner. Ein kleines Netz aus vollverbundenen Schichten lernt auf allen "
+        "Trainingsbildern in Sekunden je Durchgang, ein Faltungsnetz braucht für einen Durchgang Minuten. Wenige "
+        "große Batches sind hier schneller als viele kleine.",
+        "develop.how.limits": "Ein Lauf darf {seconds} Sekunden dauern. Dein Code hat kein Netz und sieht keine "
+        "anderen Dateien. Was er mit print ausgibt, steht unter dem Editor.",
+        "develop.how.example": "Das kleinste gültige Modell lernt nichts und sagt für jedes Bild die Klasse {first}:",
+        "develop.editor": "Dein Code ({name})",
+        "develop.keys": "Die Tabulatortaste rückt ein; Esc und dann Tab verlässt den Editor. Dein Code bleibt in "
+        "diesem Tab erhalten, auch wenn du die Seite neu lädst; gespeichert wird er nur in deinem Browser.",
+        "develop.example": "Beispiel einsetzen",
+        "develop.save": "Code als Datei speichern",
+        "develop.file": "Eigene Datei laden",
+        "develop.file.hint": "Eine Python-Datei von deinem Rechner, höchstens {kb} kB. Sie wird in den Editor "
+        "gelesen, nicht hochgeladen.",
+        "develop.dirty": "Im Editor steht schon Code. Leere den Editor, wenn du ihn ersetzen willst.",
+        "develop.toolarge": "Die Datei ist zu groß.",
+        "develop.unreadable": "Die Datei ließ sich nicht lesen.",
+        "develop.go": "Trainieren und vorhersagen",
+        "develop.go.hint": "Beim ersten Mal lädt der Browser etwa {mb} MB.",
+        "develop.next": "Weiter zur Abgabe",
+        "develop.next.hint": "Dein Code, {csv} und eine Notiz zur Umgebung gehen mit ins Formular. Abgeschickt "
+        "wird erst dort.",
         "option.data": "Daten",
         "option.data.training": "Bilder für Training und Test ({name})",
         "option.data.sample": "Beispielabgabe (sample_submission.csv)",
         "option.data.pending": "Trainingsdaten und Testbilder gibt es hier noch nicht.",
+        "option.develop": "Entwickeln",
+        "option.develop.text": "Schreib dein Modell im Browser oder lade deine Datei: zwei Funktionen, train "
+        "und predict. Trainiert und vorhergesagt wird in deinem Browser.",
+        "option.develop.go": "Zum Editor",
+        "option.develop.file": "Eigene Datei laden",
+        "option.develop.example": "Mit dem Beispiel anfangen",
         "option.submit": "Abgeben",
         "option.submit.text": "Vorhersagen als CSV und ein Teamname. Die Datei wird vor dem Abschicken im "
         "Browser geprüft.",
@@ -337,28 +391,77 @@ STRINGS = {
         "sigmoid output: columns index and score. It shows in the winner check how close a decision was. "
         "At most {kb} kB.",
         "submit.send": "Submit",
-        "run.go": "Make the predictions here, from the code",
-        "run.hint": "Runs your code in this browser, with Pyodide {pyodide} (Python {python}, plus {packages}); "
-        "{data} lies next to it. What is started is {entry} or, if you choose only one, your one Python file. "
-        "If the program writes {csv}, the file is put in above and checked. Nothing is uploaded in the "
-        "process. There is no torch and no tensorflow there. The first time, the browser loads about {mb} MB.",
-        "run.nocode": "First choose your Python files under “Code”.",
-        "run.noentry": "Which file is the program? Name it {entry} or choose only one Python file.",
-        "run.loading": "Loading Pyodide, about {mb} MB the first time …",
-        "run.running": "{entry} is running …",
-        "run.done": "Done after {seconds} s: {name} has been put in above.",
-        "run.failed": "The program stopped with an error.",
-        "run.exit": "The program ended with status {status}.",
-        "run.timeout": "Stopped after {seconds} seconds. No program runs longer here.",
-        "run.toolarge": "{name} is too large and was not taken.",
-        "run.nocsv": "The program ran to its end but wrote no file {name}.",
+        "run.empty": "The editor is empty.",
+        "run.loading": "Loading Pyodide and torch, about {mb} MB the first time …",
+        "run.running": "Your code is running: first train, then predict …",
+        "run.done": "Done after {seconds} s. {name} has been made and is checked below.",
+        "run.failed": "Your code stopped with an error.",
+        "run.exit": "Your code ended with status {status}.",
+        "run.timeout": "Stopped after {seconds} seconds. No code runs longer here.",
         "run.broken": "Pyodide could not be started.",
-        "run.unreadable": "The chosen files could not be read.",
-        "run.env": "The predictions were made in the browser, on the submit page, from the code handed in.",
+        "run.missing": "Your file has no function {name}.",
+        "run.type": "predict did not return a tensor but {got}.",
+        "run.shape": "predict returned the shape {got}. Expected is {want}: one class per test image.",
+        "run.dtype": "predict returned a tensor of type {got}. Expected are whole numbers.",
+        "run.env": "The predictions were made in the browser, on the page “Develop”, from the code handed in.",
+        "handover.note": "Taken over from “Develop”: {files}. Only your team name is missing.",
+        "handover.drop": "Do not take over",
+        "develop.crumb": "Develop",
+        "develop.title": "{title} · Develop",
+        "develop.description": "Write, train and check a model for “{title}” in the browser, without uploading "
+        "anything.",
+        "develop.heading": "Develop",
+        "develop.intro": "Write your model as one Python file with two functions. Your browser trains it on the "
+        "training images and lets it predict the test images; that makes the file you submit. Nothing is "
+        "uploaded in the process.",
+        "develop.noscript": "This page needs JavaScript: your code runs in your browser.",
+        "develop.how": "What your code has to do",
+        "develop.how.interface": "Your file provides two functions. {train} gets the training images and their "
+        "labels and is called once. Then {predict} is called once with the test images and returns a class for "
+        "each. What your model has learned is kept by your file itself, for example in a variable of the "
+        "module.",
+        "develop.how.input": "{x} is a torch tensor of type {xtype} with the shape (n, height, width): the "
+        "images from {data}, divided by {scale}, so values from {low} to {high}. {y} is a tensor of type "
+        "{ytype} with n entries, the classes from {labels}.",
+        "develop.how.output": "{predict} returns a tensor of whole numbers: one class per test image, in the "
+        "order of the images. From it the page writes {csv} and checks it; you write no file yourself. "
+        "Nothing is bent into shape: decimals, truth values or another shape are rejected.",
+        "develop.how.packages": "This runs Pyodide {pyodide} with Python {python}. Under the name {torch} there "
+        "is a subset of PyTorch that computes with tinygrad: {parts}. There is also {numpy}. The real PyTorch "
+        "does not run in a browser; what the subset lacks answers with an error.",
+        "develop.how.speed": "torch computes with NumPy here, without a compiler and without a graphics card, "
+        "and is therefore slower than on your computer. A small network of fully connected layers learns on all "
+        "training images in seconds per epoch, a convolutional network takes minutes for one. A few large "
+        "batches are faster here than many small ones.",
+        "develop.how.limits": "A run may take {seconds} seconds. Your code has no network and sees no other "
+        "files. What it prints is shown below the editor.",
+        "develop.how.example": "The smallest valid model learns nothing and predicts class {first} for every image:",
+        "develop.editor": "Your code ({name})",
+        "develop.keys": "The tab key indents; Esc and then Tab leaves the editor. Your code stays in this tab "
+        "even if you reload the page; it is stored only in your browser.",
+        "develop.example": "Put in the example",
+        "develop.save": "Save the code as a file",
+        "develop.file": "Load your own file",
+        "develop.file.hint": "A Python file from your computer, at most {kb} kB. It is read into the editor, "
+        "not uploaded.",
+        "develop.dirty": "There is code in the editor already. Empty the editor if you want to replace it.",
+        "develop.toolarge": "The file is too large.",
+        "develop.unreadable": "The file could not be read.",
+        "develop.go": "Train and predict",
+        "develop.go.hint": "The first time, the browser loads about {mb} MB.",
+        "develop.next": "Go on to submit",
+        "develop.next.hint": "Your code, {csv} and a note on the environment go into the form with you. "
+        "Nothing is sent before you send it there.",
         "option.data": "Data",
         "option.data.training": "Images for training and test ({name})",
         "option.data.sample": "Sample submission (sample_submission.csv)",
         "option.data.pending": "Training data and test images are not here yet.",
+        "option.develop": "Develop",
+        "option.develop.text": "Write your model in the browser or load your file: two functions, train and "
+        "predict. Training and predicting happen in your browser.",
+        "option.develop.go": "Open the editor",
+        "option.develop.file": "Load your own file",
+        "option.develop.example": "Start from the example",
         "option.submit": "Submit",
         "option.submit.text": "Predictions as a CSV and a team name. The file is checked in your browser "
         "before it is sent.",
@@ -459,6 +562,11 @@ def check_paths(slug: str, languages: tuple[str, ...]) -> dict[str, str]:
 def submit_paths(slug: str, languages: tuple[str, ...]) -> dict[str, str]:
     """language -> path of the competition's submit page, one level under the competition page."""
     return {lang: f"{path}submit/" for lang, path in competition_paths(slug, languages).items()}
+
+
+def develop_paths(slug: str, languages: tuple[str, ...]) -> dict[str, str]:
+    """language -> path of the competition's page to develop on, one level under its page."""
+    return {lang: f"{path}develop/" for lang, path in competition_paths(slug, languages).items()}
 
 
 def api_path(slug: str) -> str:
@@ -765,80 +873,206 @@ def check_attributes(lang: str, contract: Contract, bad_note: str = "") -> str:
 # Where the pinned distribution lies in the built tree, and the worker that runs code in it.
 PYODIDE_PATH = "/pyodide/"
 RUNNER_PATH = "/assets/runner.js"
-# The file a program is started by, unless only one Python file is chosen.
-RUN_ENTRY = "main.py"
-# web/run.js fills these in itself, per run.
+HARNESS_PATH = "/assets/harness.py"
+# What runs tinygrad's kernels with NumPy in the worker (web/npkernels.py).
+KERNELS_PATH = "/assets/npkernels.py"
+# The name a model has: in the editor, in the worker, and as a file of the submission.
+MODEL_NAME = "model.py"
+PREDICTIONS_NAME = "submission.csv"
+# What web/harness.py hands to train() and predict(); a test holds these against that file.
+X_DTYPE = "float32"
+Y_DTYPE = "int64"
+X_SCALE = 255
+# The parts of PyTorch the shim over tinygrad has (futurecoder, eidl/shim/torch).
+TORCH_PARTS = ("nn", "nn.functional", "optim", "autograd", "linalg", "utils.data")
+# What web/develop.js says about a run, and what it fills in itself, per run.
 RUN_STATES = {
-    "nocode": (),
-    "noentry": ("entry",),
+    "empty": (),
     "loading": ("mb",),
-    "running": ("entry",),
+    "running": (),
     "done": ("seconds", "name"),
     "failed": (),
     "exit": ("status",),
     "timeout": ("seconds",),
-    "toolarge": ("name",),
-    "nocsv": ("name",),
     "broken": (),
-    "unreadable": (),
+    "missing": ("name",),
+    "type": ("got",),
+    "shape": ("got", "want"),
+    "dtype": ("got",),
     "env": (),
 }
+# What it says about the editor: a file that is not taken, code that is not overwritten.
+EDITOR_STATES = ("dirty", "toolarge", "unreadable")
 
 
-def run_block(site: Site, *, competition: Competition, lang: str) -> str:
-    """The submit page's way to make the predictions in the browser, from the code (variant B,
-    DEVELOPMENT_PLAN.md §26): a button, a line that says where the run stands, and what the
-    program printed. Empty unless the site is built with Pyodide and the competition has
-    pictures to predict on. Hidden until web/run.js shows it: without script there is no run.
+def develops(site: Site, competition: Competition) -> bool:
+    """Whether the competition has a page to develop on: the site runs code (PYODIDE in
+    site.env), and the competition has pictures to train on and an example to start from."""
+    return bool(site.pyodide and competition["training"] and competition.get("example"))
 
-    Like the check box, it carries every word and every number web/run.js needs as data-*:
-    the script has no text and no rule of its own.
+
+def coded(lang: str, key: str, **shown: object) -> str:
+    """A sentence of the catalogue as HTML, with what it names set as code."""
+    code = {name: f"<code>{esc(value)}</code>" for name, value in shown.items()}
+    return esc(STRINGS[lang][key]).format(**code)
+
+
+def develop_page(site: Site, *, competition: Competition, lang: str, example: str) -> str:
+    """The page to develop a model on, for one competition, in one language (DEVELOPMENT_PLAN.md
+    §27): what a model has to provide, an editor with *example* to start from, and a button
+    that trains and predicts in the browser, in Pyodide. Nothing is uploaded here; the code
+    and the file it made go to the submit page in the browser's own storage, if the visitor
+    goes on.
+
+    Like the check page, it carries every word, address and number its script needs as data-*:
+    web/develop.js has no text and no rule of its own. The written file is checked on the spot
+    by web/check.js with tools/validate.js, as on the check page.
     """
     pictures = competition["training"]
-    if not site.pyodide or not pictures:
-        return ""
+    if not pictures:
+        raise ValueError("develop_page(): the competition has no pictures to train on")
     slug = competition["slug"]
+    title = competition["title"][lang]
+    comp = competition_paths(slug, competition["languages"])[lang]
+    paths = develop_paths(slug, competition["languages"])
+    contract = competition["contract"]
     data_name = pictures.rsplit("/", 1)[-1]
     mb = pyodide_files.DOWNLOAD_MB
+
     data = {
+        "slug": slug,
         "worker": RUNNER_PATH,
         "pyodide": PYODIDE_PATH,
-        "entry": RUN_ENTRY,
+        "harness": HARNESS_PATH,
+        "kernels": KERNELS_PATH,
+        "shim": PYODIDE_PATH + pyodide_files.SHIM,
+        "tinygrad": pyodide_files.TINYGRAD,
+        "model": MODEL_NAME,
+        "csv": PREDICTIONS_NAME,
+        "header": contract.header,
         "data-name": data_name,
         "data-url": f"/{slug}/{pictures}",
         "packages": " ".join(pyodide_files.PACKAGES),
         "seconds": rules.RUN_SECONDS_MAX,
         "csv-max": rules.CSV_MAX,
-        "margins-max": rules.MARGINS_MAX,
+        "code-max": rules.CODE_MAX,
         "mb": mb,
         **{
             key: t(lang, f"run.{key}", **{name: "{" + name + "}" for name in names})
             for key, names in RUN_STATES.items()
         },
+        **{f"editor-{key}": t(lang, f"develop.{key}") for key in EDITOR_STATES},
     }
     attrs = " ".join(f'data-{key}="{esc(value)}"' for key, value in data.items())
-    hint = t(
-        lang,
-        "run.hint",
-        pyodide=pyodide_files.VERSION,
-        python=pyodide_files.PYTHON,
-        packages=", ".join(pyodide_files.PACKAGES),
-        data=data_name,
-        entry=RUN_ENTRY,
-        csv="submission.csv",
-        mb=mb,
-    )
-    return f"""<div id="run" class="run" hidden {attrs}>
-<p><button type="button" id="run-go">{esc(t(lang, "run.go"))}</button>
-<span class="hint">{esc(hint)}</span></p>
+
+    train, predict = "train(x, y)", "predict(x)"
+    how = [
+        coded(lang, "develop.how.interface", train=train, predict=predict),
+        coded(
+            lang,
+            "develop.how.input",
+            x="x",
+            y="y",
+            xtype=X_DTYPE,
+            ytype=Y_DTYPE,
+            data=data_name,
+            labels="y_train",
+            scale=X_SCALE,
+            low=0,
+            high=1,
+        ),
+        coded(lang, "develop.how.output", predict=predict, csv=PREDICTIONS_NAME),
+        coded(
+            lang,
+            "develop.how.packages",
+            pyodide=pyodide_files.VERSION,
+            python=pyodide_files.PYTHON,
+            torch="import torch",
+            parts=", ".join(TORCH_PARTS),
+            numpy="numpy",
+        ),
+        esc(t(lang, "develop.how.speed")),
+        esc(t(lang, "develop.how.limits", seconds=rules.RUN_SECONDS_MAX)),
+        esc(t(lang, "develop.how.example", first=0)),
+    ]
+    explained = "\n".join(f"<p>{sentence}</p>" for sentence in how)
+
+    going_on = ""
+    if site.submit:
+        go = submit_paths(slug, competition["languages"])[lang]
+        going_on = (
+            f'<p id="next" hidden><a class="button" id="next-go" href="{go}">{esc(t(lang, "develop.next"))}</a>\n'
+            f'<span class="hint">{esc(t(lang, "develop.next.hint", csv=PREDICTIONS_NAME))}</span></p>\n'
+        )
+
+    crumb = esc(t(lang, "develop.crumb"))
+    kb = rules.kb(rules.CODE_MAX)
+    body = f"""<header>
+<p><a href="{home_path(lang)}">{esc(site.host)}</a> / <a href="{comp}">{esc(slug)}</a> / {crumb}</p>
+<h1>{esc(t(lang, "develop.heading"))}</h1>
+<p>{esc(t(lang, "develop.intro"))}</p>
+</header>
+
+<noscript><p>{esc(t(lang, "develop.noscript"))}</p></noscript>
+
+<details class="how">
+<summary>{esc(t(lang, "develop.how"))}</summary>
+{explained}
+<pre id="example">{esc(example)}</pre>
+</details>
+
+<div id="develop" class="develop" hidden {attrs}>
+<p><label for="editor">{esc(t(lang, "develop.editor", name=MODEL_NAME))}</label>
+<textarea id="editor" rows="24" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+<span class="hint">{esc(t(lang, "develop.keys"))}</span></p>
+<p class="tools"><button type="button" id="example-put">{esc(t(lang, "develop.example"))}</button>
+<button type="button" id="save">{esc(t(lang, "develop.save"))}</button></p>
+<p id="file"><label for="load">{esc(t(lang, "develop.file"))}</label>
+<input id="load" type="file" accept=".py,text/x-python,text/plain">
+<span class="hint">{esc(t(lang, "develop.file.hint", kb=kb))}</span></p>
+<p id="editor-state" class="note" role="status" aria-live="polite"></p>
+<p><button type="button" id="run-go">{esc(t(lang, "develop.go"))}</button>
+<span class="hint">{esc(t(lang, "develop.go.hint", mb=mb))}</span></p>
 <p id="run-state" class="note" role="status" aria-live="polite"></p>
 <pre id="run-log" hidden></pre>
+<div id="check" {check_attributes(lang, contract)}>
+<input id="csv" type="file" hidden>
+<div id="result" role="status" aria-live="polite"></div>
 </div>
-"""
+{going_on}</div>"""
+
+    return page(
+        site,
+        lang=lang,
+        path=paths[lang],
+        alternates=paths,
+        title=t(lang, "develop.title", title=title),
+        description=t(lang, "develop.description", title=title),
+        body=body,
+        scripts=("/tools/validate.js", "/assets/check.js", "/assets/develop.js"),
+    )
+
+
+def handover_block(site: Site, *, competition: Competition, lang: str) -> str:
+    """Where the submit page says that it took a model and its predictions over from the page
+    "Develop", with a button to let them go. Empty unless there is such a page. Hidden until
+    web/handover.js finds something to take over."""
+    if not develops(site, competition):
+        return ""
+    data = {
+        "slug": competition["slug"],
+        "model": MODEL_NAME,
+        "csv": PREDICTIONS_NAME,
+        "note": t(lang, "handover.note", files="{files}"),
+        "drop": t(lang, "handover.drop"),
+    }
+    attrs = " ".join(f'data-{key}="{esc(value)}"' for key, value in data.items())
+    return f'<div id="handover" hidden {attrs}></div>\n'
 
 
 def options(site: Site, *, competition: Competition, lang: str) -> str:
-    """The two things a participant comes for, side by side: get the data, hand in a file."""
+    """What a participant comes for, side by side: get the data, develop a model in the browser
+    (where the site runs code), hand in a file."""
     slug = competition["slug"]
     links = []
     pictures = competition["training"]
@@ -857,6 +1091,19 @@ def options(site: Site, *, competition: Competition, lang: str) -> str:
         )
     else:
         handing_in = f"<p>{esc(t(lang, 'option.submit.closed'))}</p>"
+    developing = ""
+    if develops(site, competition):
+        editor = develop_paths(slug, competition["languages"])[lang]
+        developing = f"""<section id="develop">
+<h2>{esc(t(lang, "option.develop"))}</h2>
+<p>{esc(t(lang, "option.develop.text"))}</p>
+<p><a class="button" href="{editor}">{esc(t(lang, "option.develop.go"))}</a></p>
+<ul>
+<li><a href="{editor}#file">{esc(t(lang, "option.develop.file"))}</a></li>
+<li><a href="{editor}#example">{esc(t(lang, "option.develop.example"))}</a></li>
+</ul>
+</section>
+"""
     return f"""<div class="options">
 <section id="data">
 <h2>{esc(t(lang, "option.data"))}</h2>
@@ -864,7 +1111,7 @@ def options(site: Site, *, competition: Competition, lang: str) -> str:
 {items}
 </ul>{pending}
 </section>
-<section id="submit">
+{developing}<section id="submit">
 <h2>{esc(t(lang, "option.submit"))}</h2>
 {handing_in}
 </section>
@@ -930,7 +1177,7 @@ def submit_page(site: Site, *, competition: Competition, lang: str) -> str:
     attrs = check_attributes(lang, contract, bad_note=t(lang, "submit.badnote"))
     terms_lang = "" if lang == LEGAL_LANG else f' hreflang="{LEGAL_LANG}"'
 
-    run = run_block(site, competition=competition, lang=lang)
+    taken = handover_block(site, competition=competition, lang=lang)
     crumb = esc(t(lang, "submit.crumb"))
     # The file input is named "submission" for the service and has the id "csv" for check.js.
     body = f"""<header>
@@ -941,14 +1188,14 @@ def submit_page(site: Site, *, competition: Competition, lang: str) -> str:
 
 <form class="submit" method="post" enctype="multipart/form-data" action="{api_path(slug)}">
 <input type="hidden" name="lang" value="{esc(lang)}">
-<div id="check" {attrs}>
+{taken}<div id="check" {attrs}>
 <p><label for="csv">{esc(t(lang, "submit.csv"))}</label>
 <input id="csv" name="submission" {csv_attrs} required>
 <span class="hint">{esc(t(lang, "submit.csv.hint", header=contract.header, kb=rules.kb(rules.CSV_MAX)))}</span></p>
 <div id="result" role="status" aria-live="polite"></div>
 <noscript><p class="hint">{esc(t(lang, "submit.noscript"))}</p></noscript>
 </div>
-{run}{team}
+{team}
 <details>
 <summary>{esc(t(lang, "submit.optional"))}</summary>
 {optional}
@@ -974,7 +1221,7 @@ def submit_page(site: Site, *, competition: Competition, lang: str) -> str:
         title=t(lang, "submit.title", title=title),
         description=t(lang, "submit.description", title=title),
         body=body,
-        scripts=("/tools/validate.js", "/assets/check.js", *(("/assets/run.js",) if run else ())),
+        scripts=("/tools/validate.js", "/assets/check.js", *(("/assets/handover.js",) if taken else ())),
     )
 
 

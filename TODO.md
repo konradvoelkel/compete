@@ -5,21 +5,27 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 
 ## Wartet auf Konrad
 
-10. **Variante B: Vorhersagen im Browser, aus dem Code** (`DEVELOPMENT_PLAN.md` §26, dein
-    Auftrag vom 2026-11-18; zum Ausprobieren im Netz, solange die Seite Vorschau ist, §26.7).
-    Zum Ansehen: auf der Abgabeseite unter „Code“ `geomforms1/examples/guess.py` wählen und
-    den Knopf drücken. Von dir:
-    - **Die Festlegungen der Sitzung lesen** (§26.3): Einstieg `main.py` oder die einzige
-      Python-Datei, nur numpy, 300 Sekunden, kein COOP und kein COEP, der Seed im Quelltext.
-      Dazu §26.7: Der Schalter hängt per Test an `STAGING`.
-    - **Vor der öffentlichen Fassung** (§26.5): die Lizenztexte für Pyodide, CPython und numpy
-      auf der Seite, und ob der Datenschutztext den Lauf im Browser nennt. Die 25,7 MB liegen
-      jetzt unter `/srv/compete/www` und damit in der Sicherung.
-    - **polars gibt es in Pyodide 0.26.4 nicht.** Die Zeile der Wettbewerbsseite, die die Datei
-      mit polars schreibt, läuft in Variante B also nicht. Eine zweite Zeile für diesen Weg
-      oder eine neuere Fassung von Pyodide (nicht nachgesehen, ob eine polars mitbringt).
-    - **Was ein echtes Modell dort tun soll.** Ohne torch bleibt numpy mit Gewichten im
-      Quelltext, oder der Shim über tinygrad aus `futurecoder` (§10).
+10. **„Entwickeln“: Editor, `train` und `predict` im Browser** (`DEVELOPMENT_PLAN.md` §27,
+    deine Vorstellung vom 2026-11-18). Lokal gebaut; im Netz steht noch der Knopf auf der
+    Abgabeseite vom Nachmittag (§26.7), dessen Konvention es hier nicht mehr gibt. Zum Ansehen:
+    `uv run python tools/dev.py serve`, dann `http://127.0.0.1:8772/geomforms1/`. Von dir:
+    - **Das Rechenwerk lesen** (§28, dein „Hier“): `web/npkernels.py` führt tinygrads Kernels
+      mit numpy aus. Ein Netz 1024-64-2 lernt in Pyodide auf allen Bildern in 13 s je
+      Durchgang (vorher über eine Stunde). **Ein Faltungsnetz bleibt langsam:** 1,8 s je
+      Schritt mit 128 Bildern, also ein Durchgang in der Zeitgrenze. Ob das für die Vorlesung
+      reicht oder der nächste Hebel (§28.5) gebaut werden soll, entscheidest du.
+    - **Die Festlegungen der Sitzung lesen** (§27.5): eigene Seite statt Abgabeseite, ein
+      `<textarea>` statt Ace (kein Highlighting), eine Datei `model.py`, `x` als float32 in
+      (n, Höhe, Breite) zwischen 0 und 1, `predict` gibt Klassen als ganze Zahlen zurück, der
+      Code bleibt im `sessionStorage` des Tabs. Dazu §26.7: Der Schalter hängt an `STAGING`.
+    - **Ausliefern** braucht dein Wort und drei Dinge am selben Tag: in der Server-Sitzung die
+      CSP-Zeile der Prüfseiten für `/*/develop/` und `/*/*/develop/`, dann `site/deploy-app.sh`
+      und `site/deploy.sh` zusammen (die Wettbewerbsseite hat ein Panel mehr). Der Worker lädt
+      zusätzlich `/assets/harness.py` und `/assets/npkernels.py`; dafür braucht es keine Zeile.
+    - **Vor der öffentlichen Fassung:** die Lizenztexte für Pyodide, CPython, numpy, tinygrad
+      und den Shim auf der Seite, und der Datenschutztext, der den Lauf im Browser und den
+      `sessionStorage` nennt. Unter `/srv/compete/www` liegen dann 29 MB mehr, auch in der
+      Sicherung.
 0. **Der neue Vertrag der Abgabedatei** (`DEVELOPMENT_PLAN.md` §25, deine Vorgabe vom
    2026-11-18): `index,class` mit Zahlen, seit dem 2026-11-18, 10:13 im Netz. Von dir:
    - **Die Festlegungen der Sitzung lesen** (§25.2). Dein Text ließ die Ränder offen, gewählt
@@ -153,16 +159,24 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 - **Vom ersten Lauf des Auswerters auf dem Server** (§24.11) sind die Kennzahlen auf der
   Moderationsseite im Netz nicht gesehen (nur mit deiner Anmeldung). Mehr als eine Abgabe hat
   er dort noch nicht ausgewertet.
-- **Variante B ist nur in Chromium gelaufen** (§26.6, §26.7), im Netz mit dem Rateprogramm
-  und ohne Abgabe: Eine im Browser erzeugte Datei ist dort noch nicht eingereicht. Nicht in
-  Firefox oder Safari (ob sie den Worker an die CSP seines eigenen Skripts halten wie
-  Chromium, ist nicht gemessen), nicht über den Dateidialog, und mit keinem Programm, das
-  länger als eine Sekunde rechnet. Das erste Laden (rund 18 MB und 9,3 MB Bilder) ist nur über
-  deine schnelle Leitung gemessen. `web/run.js` hat keinen automatischen Test; das Depot hat
-  keinen Browser in seinen Tests.
-- **Zwölf Tests laufen nur, wo `vendor/pyodide/` liegt**, also nicht in der CI, und ein Skip
-  liest sich wie ein Erfolg (§26.5). Der Workflow bräuchte einen Schritt, der die sechs Dateien
-  nach Hash holt, und der Hook denselben.
+- **Das Rechenwerk ist nur an seinen 22 Fällen geprüft** (§28.3, §28.5). Was ein Modell
+  darüber hinaus tut, rechnet entweder richtig oder fällt an den Emulator zurück und ist dann
+  so langsam wie vorher; ein stiller Fehler wäre ein Fall, den die Gegenprobe noch nicht hat.
+  Nicht gemessen: der Speicherbedarf im Browser bei sehr großen Batches, und ein Modell, das
+  die Zeitgrenze ausreizt.
+- **„Entwickeln“ ist nur in Chromium und nur lokal gelaufen** (§27.7). Nicht in Firefox oder
+  Safari (ob sie den Worker an die CSP seines eigenen Skripts halten wie Chromium, ist nicht
+  gemessen), nicht über den Dateidialog, „Code als Datei speichern“ ist nicht geklickt, und im
+  Browser lief kein Modell bis an die Zeitgrenze. Das erste Laden ist für den Stand vom
+  Nachmittag über deine schnelle Leitung gemessen (rund 18 MB und 9,3 MB Bilder), mit dem Shim
+  und sqlite3 sind es gut 3 MB mehr. `web/develop.js` und `web/handover.js` haben keinen
+  automatischen Test; das Depot hat keinen Browser in seinen Tests. Im Netz ist nie eine im
+  Browser erzeugte Datei eingereicht worden.
+- **Neunzehn Tests laufen nur, wo `vendor/pyodide/` liegt**, also nicht in der CI, und ein Skip
+  liest sich wie ein Erfolg (§26.5, §27.7, §28.3): alles, was ein Modell wirklich in Pyodide
+  laufen lässt, und die ganze Gegenprobe des Rechenwerks gegen den Emulator. Der Workflow
+  bräuchte einen Schritt, der Pyodides Dateien nach Hash holt, und den torch-Shim dazu; der
+  kommt aus `futurecoder` und ist von der CI aus nicht zu erreichen.
 - **Die Prüfseite hat noch niemand über den Dateidialog bedient** (§25.6): in Chromium, lokal
   und im Netz, mit Dateien, die ein Skript ins Feld legte; nicht in Firefox oder Safari.
 

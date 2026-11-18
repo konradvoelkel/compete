@@ -90,21 +90,33 @@ a process of its own, without network and without a key, reads the hidden labels
 submission in the worker's clone and writes the leaderboard anew, with the same code and to the
 same bytes as the build. The local stack below runs it after every submission.
 
-A second way to make the predictions is on the live site as a trial, while the site is a
-preview (`PYODIDE` in `site/site.env`, `DEVELOPMENT_PLAN.md` §26): a button on the submit page
-runs the chosen code in the browser, in Pyodide with NumPy and the pictures next to it, and puts
-the `submission.csv` it wrote into the form. `geomforms1/examples/guess.py`, a program that
-guesses every class, is what the path is tested with. With the switch on, the build needs the
-pinned distribution in `vendor/pyodide/`, which is not part of the repository, and the local
-stack has the button once it lies there:
+A second way to make the predictions is built as a trial, while the site is a preview
+(`PYODIDE` in `site/site.env`, `DEVELOPMENT_PLAN.md` §26 and §27): the competition page gets a
+third panel, "Develop", and a page with an editor for one file, `model.py`, that provides
+`train(x, y)` and `predict(x)`. The browser trains and predicts in Pyodide, writes
+`submission.csv`, checks it, and takes code and file along to the submit form. What a model
+gets and returns is said in `web/harness.py`; `geomforms1/examples/` holds the smallest valid
+model and one that guesses. `import torch` is a teaching subset of PyTorch over tinygrad.
+tinygrad has no compiler in a browser and would compute with its emulator, one number at a
+time; `web/npkernels.py` runs the same kernels with NumPy, held against the emulator kernel by
+kernel in `tests/test_npkernels.py`. A small fully connected network trains on the whole data
+set in seconds per epoch, a convolutional one in minutes.
+
+With the switch on, the build needs the pinned distribution in `vendor/pyodide/`, which is not
+part of the repository, and the local stack has the page once it lies there:
 
 ```bash
 uv run python tools/pyodide_files.py --install DIR
 ```
 
-`DIR` is a directory that already holds Pyodide 0.26.4 and its NumPy wheel, for example
-`node_modules/pyodide` of an npm install; the tool copies only files whose hashes it knows and
-fetches nothing.
+```bash
+uv run python tools/pyodide_files.py --shim REPO
+```
+
+`DIR` is a directory that already holds Pyodide 0.26.4 with its NumPy wheel and sqlite3, for
+example `node_modules/pyodide` of an npm install. `REPO` is a checkout of the futurecoder
+repository, from which the torch shim, tinygrad and one patch are packed into one archive. The
+tool keeps only files whose hashes it knows and fetches nothing.
 
 Try the whole path locally; everything stays under `.dev/`:
 

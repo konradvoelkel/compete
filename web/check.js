@@ -80,7 +80,7 @@
 
   input.addEventListener('change', function () {
     var file = input.files && input.files[0];
-    // No file any more (the dialog was cancelled, or web/run.js took its own file back): the
+    // No file any more (the dialog was cancelled, or the code that made it changed on the page "Develop"): the
     // verdict on the last one says nothing about what would be sent now.
     clear();
     if (!file) return;

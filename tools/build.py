@@ -31,6 +31,8 @@ import pyodide_files  # noqa: E402
 import rules  # noqa: E402
 from sitelib import (  # noqa: E402
     BANNER_CLASS,
+    HARNESS_PATH,
+    KERNELS_PATH,
     LANG_NAMES,
     LEGAL_LANG,
     PYODIDE_PATH,
@@ -38,8 +40,11 @@ from sitelib import (  # noqa: E402
     ROOT,
     RUNNER_PATH,
     SITE_LANGS,
+    Competition,
     Site,
     competition_paths,
+    develop_paths,
+    develops,
     esc,
     home_path,
     in_language,
@@ -79,7 +84,7 @@ def load_competition(slug: str) -> ModuleType:
     return module
 
 
-def landing(site: Site, lang: str, competitions: list[dict]) -> str:
+def landing(site: Site, lang: str, competitions: list[Competition]) -> str:
     cards = []
     for c in competitions:
         paths = competition_paths(c["slug"], c["languages"])
@@ -89,6 +94,9 @@ def landing(site: Site, lang: str, competitions: list[dict]) -> str:
         attrs = f' hreflang="{shown}" lang="{shown}"' if foreign else ""
         note = f' <span class="only" lang="{lang}">({esc(t(lang, f"only.{shown}"))})</span>' if foreign else ""
         actions = [f'<a href="{paths[shown]}#data"{attrs}>{esc(t(lang, "option.data"))}</a>']
+        if develops(site, c):
+            editor = develop_paths(c["slug"], c["languages"])[shown]
+            actions.append(f'<a href="{editor}"{attrs}>{esc(t(lang, "option.develop"))}</a>')
         if site.submit:
             go = submit_paths(c["slug"], c["languages"])[shown]
             actions.append(f'<a class="button" href="{go}"{attrs}>{esc(t(lang, "option.submit"))}</a>')
@@ -172,7 +180,8 @@ def assemble(
     # The browser shell of the validator; the check page loads both (DEVELOPMENT_PLAN.md §18.1).
     write("assets/check.js", (ROOT / "web" / "check.js").read_bytes())
     if site.pyodide:
-        # Variant B (§26): the submit page's button, the worker behind it, and the distribution
+        # Variant B (§26, §27): the page "Develop" with its editor, the worker behind its button,
+        # the harness that calls a model, the submit page's taking over, and the distribution
         # the worker loads -- file by file as pinned, or not at all.
         source = pyodide or pyodide_files.VENDOR
         wrong = pyodide_files.problems(source)
@@ -182,8 +191,11 @@ def assemble(
                 + "\n  ".join(wrong)
                 + "\n  (uv run python tools/pyodide_files.py --install DIR)"
             )
-        write("assets/run.js", (ROOT / "web" / "run.js").read_bytes())
+        write("assets/develop.js", (ROOT / "web" / "develop.js").read_bytes())
+        write("assets/handover.js", (ROOT / "web" / "handover.js").read_bytes())
         write(RUNNER_PATH.lstrip("/"), (ROOT / "web" / "runner.js").read_bytes())
+        write(HARNESS_PATH.lstrip("/"), (ROOT / "web" / "harness.py").read_bytes())
+        write(KERNELS_PATH.lstrip("/"), (ROOT / "web" / "npkernels.py").read_bytes())
         for name in pyodide_files.files(source):
             write(f"{PYODIDE_PATH.strip('/')}/{name}", (source / name).read_bytes())
     # The mark, where sitelib.ICON_LINKS points. /favicon.ico is the one address a browser asks

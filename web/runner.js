@@ -1,19 +1,22 @@
 /*
- * runner.js - runs a participant's Python in Pyodide and hands back the files it wrote
- * (DEVELOPMENT_PLAN.md §26, variant B of submitting: the predictions are made in the browser,
- * from the code that is handed in).
+ * runner.js - trains a participant's model in Pyodide and hands back the predictions it made
+ * (DEVELOPMENT_PLAN.md §26 and §27: the predictions are made in the browser, from the code
+ * that is handed in).
  *
  * One core with two shells, like tools/validate.js. In the browser this file is a Web Worker
- * that web/run.js starts from the submit page (shipped as assets/runner.js). Under Node it is
- * the command line the tests use:
+ * that web/develop.js starts from the page "Develop" (shipped as assets/runner.js). Under Node
+ * it is the command line the tests use:
  *
- *   node web/runner.js --pyodide DIR [--data FILE]... [--package NAME]... [--out DIR] ENTRY [FILE]...
+ *   node web/runner.js --pyodide DIR --harness FILE --kernels FILE --shim FILE --data FILE
+ *                      --header LINE [--package NAME]... [--out DIR] MODEL.py
  *
- * Both do the same thing with the same lines: put the code and the competition's data into one
- * directory, run ENTRY there as a program, and read back what it wrote by the names asked for.
+ * Both do the same thing with the same lines: put the model and the competition's pictures
+ * into one directory, unpack what answers to `import torch` next to them, and let
+ * web/harness.py call train() and predict(). What a model gets and what it has to return is
+ * said there, in Python, and nowhere in this file.
  *
  * What this file does not do:
- * - It loads nothing from another server. In the browser the page's CSP sees to that
+ * - It loads nothing from another server. In the browser the worker's CSP sees to that
  *   (connect-src 'self'); here, only the packages named in the job are ever loaded, and those
  *   lie next to Pyodide. An import of anything else fails as it would without a network.
  * - It decides nothing about the predictions. Whether submission.csv is a valid file says
@@ -25,57 +28,28 @@
 
 (function () {
   var WORK = '/work';
+  var LIB = '/lib/compete';
   // What a run may say before the page stops listening: a loop that prints must not fill the tab.
   var LOG_LINES_MAX = 400;
+  // tinygrad reads both when it is first imported: Pyodide has no compiler and no processes.
+  var ENVIRONMENT = { DEV: 'PYTHON', PARALLEL: '0', HOME: '/home/pyodide' };
 
-  // The entry file as a program, in the directory with the files. A traceback names only the
-  // participant's own files: the frames of runpy and of this wrapper say nothing to them.
-  var PROGRAM = [
-    'import os, runpy, sys, traceback',
+  var CALL = [
+    'import os, sys',
     'os.chdir(work)',
-    'sys.path.insert(0, work)',
-    'sys.argv = [entry]',
-    'status, failure = None, None',
-    'try:',
-    '    runpy.run_path(work + "/" + entry, run_name="__main__")',
-    'except SystemExit as stop:',
-    '    status = stop.code',
-    'except BaseException as error:',
-    '    own = [f for f in traceback.extract_tb(error.__traceback__) if f.filename.startswith(work + "/")]',
-    '    failure = "".join(["Traceback (most recent call last):\\n", *traceback.format_list(own),',
-    '                       *traceback.format_exception_only(error)])',
+    'sys.path[:0] = [work, lib]',
+    'import harness',
+    'result = harness.run(module, data, out, header)',
   ].join('\n');
-
-  var VERSIONS = [
-    'import sys',
-    'from importlib.metadata import version',
-    'found = {"python": sys.version.split()[0], **{name: version(name) for name in packages}}',
-  ].join('\n');
-
-  function text(bytes) {
-    return new TextDecoder('utf-8').decode(bytes);
-  }
-
-  // The packages of *allowed* that the Python files import. A package's name is taken to be
-  // the name it is imported by, which holds for numpy; one for which it does not needs a map.
-  function wanted(pyodide, files, allowed) {
-    var find = pyodide.pyimport('pyodide.code').find_imports;
-    var names = {};
-    files.forEach(function (file) {
-      if (!/\.py$/.test(file.name)) return;
-      var found = find(text(file.bytes));
-      found.toJs().forEach(function (name) { names[name] = true; });
-      found.destroy();
-    });
-    return allowed.filter(function (name) { return names[name]; });
-  }
 
   /*
-   * job: { entry, files: [{name, bytes}], data: [{name, bytes}], packages: [name],
-   *        outputs: [{name, max}] }
-   * say(kind, line): 'out' and 'err' for what the program prints.
-   * Resolves to { ok, files: {name: bytes}, tooLarge: [name], versions, seconds } or, when the
-   * program did not run to its end, { ok: false, kind: 'error' | 'exit', detail }.
+   * job: { model: {name, bytes}, data: {name, bytes}, harness: bytes, kernels: bytes,
+   *        shim: bytes, packages: [name], header: 'index,class', output: {name, max} }
+   * say(kind, line): 'out' and 'err' for what the model prints.
+   * Resolves to { ok: true, files: {name: bytes}, versions, seconds } or, when the model did
+   * not get to its predictions, { ok: false, kind, ... } as web/harness.py says it: 'error'
+   * with the traceback as detail, 'exit' with the status, or how the interface was not kept
+   * ('missing', 'type', 'shape', 'dtype') with what was found. 'toolarge' is this file's own.
    */
   async function run(pyodide, job, say) {
     var started = Date.now();
@@ -86,42 +60,39 @@
     pyodide.setStdout(listen('out'));
     pyodide.setStderr(listen('err'));
 
+    if (job.packages.length) await pyodide.loadPackage(job.packages, { messageCallback: function () {} });
     pyodide.FS.mkdirTree(WORK);
-    // The code first, the data over it: the pictures are the competition's, whatever a file
-    // of the same name among the code holds.
-    job.files.concat(job.data).forEach(function (file) {
-      pyodide.FS.writeFile(WORK + '/' + file.name, file.bytes);
+    pyodide.FS.mkdirTree(LIB);
+    pyodide.unpackArchive(job.shim, 'tar', { extractDir: LIB });
+    pyodide.FS.writeFile(LIB + '/harness.py', job.harness);
+    // What runs tinygrad's kernels with NumPy in place of its emulator (web/npkernels.py).
+    pyodide.FS.writeFile(LIB + '/npkernels.py', job.kernels);
+    // The model first, the pictures over it: they are the competition's, whatever a file of
+    // the same name would hold.
+    pyodide.FS.writeFile(WORK + '/' + job.model.name, job.model.bytes);
+    pyodide.FS.writeFile(WORK + '/' + job.data.name, job.data.bytes);
+
+    var scope = pyodide.toPy({
+      work: WORK,
+      lib: LIB,
+      module: job.model.name.replace(/\.py$/, ''),
+      data: job.data.name,
+      out: job.output.name,
+      header: job.header,
     });
-
-    var packages = wanted(pyodide, job.files, job.packages);
-    if (packages.length) await pyodide.loadPackage(packages, { messageCallback: function () {} });
-
-    var scope = pyodide.toPy({ work: WORK, entry: job.entry });
-    await pyodide.runPythonAsync(PROGRAM, { globals: scope });
-    var status = scope.get('status');
-    var failure = scope.get('failure');
+    await pyodide.runPythonAsync(CALL, { globals: scope });
+    var answer = scope.get('result');
+    var result = answer.toJs({ dict_converter: Object.fromEntries });
+    answer.destroy();
     scope.destroy();
-    if (failure) return { ok: false, kind: 'error', detail: failure };
-    if (status !== undefined && status !== null && status !== 0) {
-      return { ok: false, kind: 'exit', detail: String(status) };
-    }
+    if (!result.ok) return result;
 
+    var path = WORK + '/' + job.output.name;
+    if (pyodide.FS.stat(path).size > job.output.max) return { ok: false, kind: 'toolarge' };
     var files = {};
-    var tooLarge = [];
-    job.outputs.forEach(function (output) {
-      var path = WORK + '/' + output.name;
-      var found = pyodide.FS.analyzePath(path);
-      if (!found.exists || !pyodide.FS.isFile(found.object.mode)) return;
-      if (pyodide.FS.stat(path).size > output.max) tooLarge.push(output.name);
-      else files[output.name] = pyodide.FS.readFile(path);
-    });
-
-    var asked = pyodide.toPy({ packages: packages });
-    pyodide.runPython(VERSIONS, { globals: asked });
-    var versions = asked.get('found').toJs({ dict_converter: Object.fromEntries });
-    asked.destroy();
-    versions.pyodide = pyodide.version;
-    return { ok: true, files: files, tooLarge: tooLarge, versions: versions, seconds: (Date.now() - started) / 1000 };
+    files[job.output.name] = pyodide.FS.readFile(path);
+    result.versions.pyodide = pyodide.version;
+    return { ok: true, files: files, versions: result.versions, seconds: (Date.now() - started) / 1000 };
   }
 
   // ---- the browser's shell: a Web Worker, one job in its life ----
@@ -129,22 +100,29 @@
     self.onmessage = function (event) {
       var job = event.data;
       function post(kind, value) { self.postMessage({ kind: kind, value: value }); }
-      function fetched(file) {
-        return fetch(file.url).then(function (response) {
-          if (!response.ok) throw new Error('could not load ' + file.name);
+      function fetched(url) {
+        return fetch(url).then(function (response) {
+          if (!response.ok) throw new Error('could not load ' + url);
           return response.arrayBuffer();
-        }).then(function (buffer) { return { name: file.name, bytes: new Uint8Array(buffer) }; });
+        }).then(function (buffer) { return new Uint8Array(buffer); });
       }
-      // The pictures travel while the interpreter starts.
-      var data = Promise.all(job.data.map(fetched));
+      // The pictures, the shim, the harness and the kernels' runner travel while the interpreter starts.
+      var parts = Promise.all([fetched(job.data.url), fetched(job.shim), fetched(job.harness), fetched(job.kernels)]);
       Promise.resolve().then(function () {
         importScripts(job.pyodide + 'pyodide.js');
-        return self.loadPyodide({ indexURL: job.pyodide });
+        return self.loadPyodide({ indexURL: job.pyodide, env: ENVIRONMENT });
       }).then(function (pyodide) {
-        return data.then(function (files) {
+        return parts.then(function (loaded) {
           post('state', 'running');
           return run(pyodide, {
-            entry: job.entry, files: job.files, data: files, packages: job.packages, outputs: job.outputs,
+            model: job.model,
+            data: { name: job.data.name, bytes: loaded[0] },
+            shim: loaded[1],
+            harness: loaded[2],
+            kernels: loaded[3],
+            packages: job.packages,
+            header: job.header,
+            output: job.output,
           }, post);
         });
       }).then(
@@ -161,37 +139,45 @@
     var cli = async function (args) {
       var fs = require('node:fs');
       var path = require('node:path');
-      var options = { data: [], packages: [], out: '.', rest: [] };
+      var options = { packages: [], out: '.', rest: [] };
+      var named = { '--pyodide': 'pyodide', '--harness': 'harness', '--kernels': 'kernels', '--shim': 'shim',
+        '--data': 'data', '--header': 'header', '--out': 'out' };
       for (var i = 0; i < args.length; i += 1) {
-        if (args[i] === '--pyodide') options.pyodide = args[++i];
-        else if (args[i] === '--data') options.data.push(args[++i]);
+        if (named[args[i]]) options[named[args[i]]] = args[++i];
         else if (args[i] === '--package') options.packages.push(args[++i]);
-        else if (args[i] === '--out') options.out = args[++i];
         else options.rest.push(args[i]);
       }
-      if (!options.pyodide || !options.rest.length) {
-        process.stderr.write(
-          'usage: node runner.js --pyodide DIR [--data FILE]... [--package NAME]... [--out DIR] ENTRY [FILE]...\n');
+      var needed = ['pyodide', 'harness', 'kernels', 'shim', 'data', 'header'];
+      if (options.rest.length !== 1 || needed.some(function (name) { return !options[name]; })) {
+        process.stderr.write('usage: node runner.js --pyodide DIR --harness FILE --kernels FILE --shim FILE ' +
+          '--data FILE --header LINE [--package NAME]... [--out DIR] MODEL.py\n');
         return 2;
       }
-      var read = function (file) { return { name: path.basename(file), bytes: new Uint8Array(fs.readFileSync(file)) }; };
+      var read = function (file) { return new Uint8Array(fs.readFileSync(file)); };
       var home = path.resolve(options.pyodide) + path.sep;
-      var pyodide = await require(home + 'pyodide.js').loadPyodide({ indexURL: home });
+      var pyodide = await require(home + 'pyodide.js').loadPyodide({ indexURL: home, env: ENVIRONMENT });
       var result = await run(pyodide, {
-        entry: path.basename(options.rest[0]),
-        files: options.rest.map(read),
-        data: options.data.map(read),
+        model: { name: path.basename(options.rest[0]), bytes: read(options.rest[0]) },
+        data: { name: path.basename(options.data), bytes: read(options.data) },
+        shim: read(options.shim),
+        harness: read(options.harness),
+        kernels: read(options.kernels),
         packages: options.packages,
-        outputs: [{ name: 'submission.csv', max: Infinity }, { name: 'margins.csv', max: Infinity }],
+        header: options.header,
+        output: { name: 'submission.csv', max: Infinity },
       }, function (kind, line) { (kind === 'out' ? process.stdout : process.stderr).write(line + '\n'); });
       if (!result.ok) {
-        process.stderr.write(result.kind === 'exit' ? 'runner: exit status ' + result.detail + '\n' : result.detail);
+        if (result.kind === 'error') process.stderr.write(result.detail);
+        // One line a test can read: how the run ended, with what the harness found.
+        process.stderr.write('runner: ' + JSON.stringify(result, function (key, value) {
+          return key === 'detail' && result.kind === 'error' ? undefined : value;
+        }) + '\n');
         return 1;
       }
       Object.keys(result.files).forEach(function (name) {
         fs.writeFileSync(path.join(options.out, name), result.files[name]);
       });
-      process.stderr.write('runner: ' + JSON.stringify({ versions: result.versions, wrote: Object.keys(result.files) }) + '\n');
+      process.stderr.write('runner: ' + JSON.stringify({ ok: true, versions: result.versions, wrote: Object.keys(result.files) }) + '\n');
       return 0;
     };
 

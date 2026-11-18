@@ -330,6 +330,26 @@ def test_the_repo_site_env_is_a_preview():
     assert site.submit is True
 
 
+def test_the_develop_pages_are_linked_and_built_like_the_other_special_pages(running) -> None:
+    """The role grants script by a path pattern, as for the check pages: /*/develop/ and
+    /*/*/develop/. So the same two rules hold: only ever linked with the slash at the end
+    (a fragment may follow it), and never built deeper than two levels."""
+    out, _ = running
+    linked = []
+    for rel in files(out):
+        if not rel.endswith(".html"):
+            continue
+        text = (out / rel).read_text(encoding="utf-8")
+        links = re.findall(r'(?:href|src)="([^"]*)"', text)
+        assert [url for url in links if url.endswith("index.html")] == [], rel
+        linked += [url for url in links if re.search(r"(^|/)develop/?$", url.split("#")[0].split("?")[0])]
+    assert linked and [url for url in linked if not url.split("#")[0].endswith("/")] == []
+    pages = [rel for rel in files(out) if rel.endswith("develop/index.html")]
+    assert sorted(pages) == sorted(DEVELOP_PAGES)
+    for rel in pages:
+        assert re.fullmatch(r"[^/]+(/[^/]+)?/develop/index\.html", rel), rel
+
+
 @pytest.mark.parametrize("special", ["check", "submit"])
 def test_special_pages_are_only_ever_linked_with_a_trailing_slash(tmp_path, staging_site, sources, special):
     """The Caddy matcher that grants the check page its script is a path pattern ending in
@@ -537,53 +557,160 @@ def test_gate_a_competition_that_names_pictures_and_has_none(tmp_path, staging_s
         )
 
 
-def test_with_pyodide_the_submit_pages_get_the_button_and_the_tree_the_distribution(
-    tmp_path, staging_site, sources, monkeypatch
-) -> None:
-    """PYODIDE is off unless site.env turns it on (the tree above is the proof: no file of it,
-    no third script). On, the submit pages and only they load web/run.js, the block carries
-    every address and number the script needs, and the pinned files ship by name."""
-    from dataclasses import replace
+DEVELOP_PAGES = ("geomforms1/develop/index.html", "geomforms1/en/develop/index.html")
+# What ships only where the site runs code (PYODIDE): the page to develop on with its script,
+# the worker and the harness behind its button, and the submit page's taking over.
+ASSETS_WITH_PYODIDE = ("develop.js", "handover.js", "harness.py", "npkernels.py", "runner.js")
+WITH_PYODIDE = (*(f"assets/{name}" for name in ASSETS_WITH_PYODIDE), *DEVELOP_PAGES)
 
-    import pyodide_files
-    import rules
+
+@pytest.fixture
+def running(tmp_path, staging_site, sources, monkeypatch):
+    """The site built with PYODIDE on, over a stand-in for the distribution: (tree, source)."""
+    from dataclasses import replace
 
     distribution = fake_distribution(tmp_path / "pyodide", monkeypatch)
     out = tmp_path / "dist"
     build_module.build(out, replace(staging_site, pyodide=True), **sources, pyodide=distribution)
+    return out, distribution
+
+
+def scripts_of(text: str) -> list[str]:
+    return re.findall(r'<script src="([^"]*)" defer></script>', text)
+
+
+def test_with_pyodide_the_tree_gets_the_page_to_develop_on_and_the_distribution(running) -> None:
+    """PYODIDE is off unless site.env turns it on (the allowlist above is the proof: no file of
+    it). On, the tree has the develop pages, their script, the worker and its harness, and the
+    pinned files by name."""
+    import pyodide_files
+
+    out, distribution = running
     shipped = [f"pyodide/{name}" for name in pyodide_files.files(distribution)]
-    assert files(out) == sorted([*EXPECTED_FILES, "assets/run.js", "assets/runner.js", *shipped])
+    assert f"pyodide/{pyodide_files.SHIM}" in shipped
+    assert files(out) == sorted([*EXPECTED_FILES, *WITH_PYODIDE, *shipped])
     for rel in shipped:
         assert (out / rel).read_bytes() == (distribution / rel.removeprefix("pyodide/")).read_bytes()
-    assert (out / "assets" / "runner.js").read_bytes() == (sitelib.ROOT / "web" / "runner.js").read_bytes()
+    for name in ASSETS_WITH_PYODIDE:
+        assert (out / "assets" / name).read_bytes() == (sitelib.ROOT / "web" / name).read_bytes()
 
+
+def test_with_pyodide_every_page_loads_exactly_its_scripts(running) -> None:
+    """Script on the check pages, the develop pages and the submit pages, each with its own
+    files and nothing inline; a form only on the submit pages. The develop page sends nothing:
+    the role gives it the check pages' line, with form-action 'none'."""
+    out, _ = running
+    wanted = {
+        **{rel: [*sorted(ALLOWED_SCRIPTS, reverse=True)] for rel in SCRIPTED_PAGES},
+        **{rel: ["/tools/validate.js", "/assets/check.js", "/assets/develop.js"] for rel in DEVELOP_PAGES},
+        **{rel: ["/tools/validate.js", "/assets/check.js", "/assets/handover.js"] for rel in FORM_PAGES},
+    }
+    seen = {}
     for rel in files(out):
         if not rel.endswith(".html"):
             continue
         text = (out / rel).read_text(encoding="utf-8")
-        loaded = set(re.findall(r'<script src="([^"]*)" defer></script>', text))
-        if rel not in FORM_PAGES:
-            assert 'id="run"' not in text and "/assets/run.js" not in loaded, rel
-            continue
-        assert loaded == ALLOWED_SCRIPTS | {"/assets/run.js"}, rel
-        # Hidden until the script shows it: without script there is no run, and no dead button.
-        (block,) = re.findall(r'<div id="run" class="run" hidden ([^>]*)>', text)
+        assert not re.search(r"<style|\sstyle=|<img|<iframe|\son\w+=", text), rel
+        assert (len(re.findall(r"<form\b", text)) == 1) == (rel in FORM_PAGES), rel
+        bodies = re.findall(r"<script[^>]*>(.*?)</script>", text, re.S)
+        assert [body for body in bodies if body.strip()] == [], rel
+        if scripts_of(text):
+            seen[rel] = scripts_of(text)
+        assert text.count("<script") == len(scripts_of(text)), rel
+    assert seen == wanted
+
+
+def test_the_develop_page_carries_everything_its_script_needs(running) -> None:
+    """Hidden until the script shows it: without script nothing runs, and there is no dead
+    button. Every address, name, number and sentence the script uses came with the page."""
+    import pyodide_files
+    import rules
+
+    out, _ = running
+    contract = build_module.load_competition("geomforms1").CONTRACT
+    examples = build_module.load_competition("geomforms1").COMPETITION["example"]
+    for rel, lang, go in zip(
+        DEVELOP_PAGES, ("de", "en"), ("/geomforms1/submit/", "/geomforms1/en/submit/"), strict=True
+    ):
+        text = (out / rel).read_text(encoding="utf-8")
+        (block,) = re.findall(r'<div id="develop" class="develop" hidden ([^>]*)>', text)
         given = dict(re.findall(r'data-([a-z-]+)="([^"]*)"', block))
-        assert given["worker"] == "/assets/runner.js" and given["pyodide"] == "/pyodide/"
+        assert (given["worker"], given["pyodide"]) == ("/assets/runner.js", "/pyodide/")
+        assert (given["harness"], given["shim"]) == ("/assets/harness.py", f"/pyodide/{pyodide_files.SHIM}")
+        assert given["kernels"] == "/assets/npkernels.py"
         assert (given["data-name"], given["data-url"]) == ("geomforms1.npz", "/geomforms1/data/geomforms1.npz")
-        assert given["packages"] == "numpy" and given["entry"] == "main.py"
+        assert given["packages"] == " ".join(pyodide_files.PACKAGES) == "numpy sqlite3"
+        assert (given["model"], given["csv"], given["header"]) == ("model.py", "submission.csv", contract.header)
+        assert given["slug"] == "geomforms1" and given["tinygrad"] == pyodide_files.TINYGRAD
         assert given["seconds"] == str(rules.RUN_SECONDS_MAX)
-        assert (given["csv-max"], given["margins-max"]) == (str(rules.CSV_MAX), str(rules.MARGINS_MAX))
+        assert (given["csv-max"], given["code-max"]) == (str(rules.CSV_MAX), str(rules.CODE_MAX))
         # Every sentence the script can say came with the page, in the page's language.
-        lang = "en" if "/en/" in rel else "de"
         for key, names in sitelib.RUN_STATES.items():
             assert given[key] and all("{" + name + "}" in given[key] for name in names), (rel, key)
             said = sitelib.t(lang, f"run.{key}", **{name: "{" + name + "}" for name in names})
             assert html.unescape(given[key]) == said, (rel, key)
-        assert '<button type="button" id="run-go">' in text and '<pre id="run-log" hidden></pre>' in text
+        for key in sitelib.EDITOR_STATES:
+            assert html.unescape(given[f"editor-{key}"]) == sitelib.t(lang, f"develop.{key}"), (rel, key)
+        # The editor, the example it starts from, and the folded text on what a model has to do.
+        assert '<textarea id="editor"' in text and '<button type="button" id="run-go">' in text
+        example = (sitelib.ROOT / "geomforms1" / examples[lang]).read_text(encoding="utf-8")
+        assert f'<pre id="example">{sitelib.esc(example)}</pre>' in text, rel
+        how = text.split('<details class="how">')[1].split("</details>")[0]
+        assert sitelib.esc(sitelib.STRINGS[lang]["develop.how"]) in how and '<pre id="example">' in how
+        for word in ("train(x, y)", "predict(x)", sitelib.X_DTYPE, sitelib.Y_DTYPE, "import torch", "numpy"):
+            assert f"<code>{word}</code>" in how, (rel, word)
+        assert sitelib.esc(sitelib.STRINGS[lang]["develop.how.speed"]) in how, rel
+        # The written file is checked by the check page's script, against the same contract.
+        check = dict(re.findall(r'data-([a-z]+)="([^"]*)"', text.split('<div id="check" ')[1].split(">")[0]))
+        assert (check["rows"], check["column"], check["classes"]) == (str(contract.rows), "class", "2"), rel
+        assert '<input id="csv" type="file" hidden>' in text and '<div id="result"' in text
+        # Going on leads to the submit page, hidden until a run made a file worth taking along.
+        assert f'<p id="next" hidden><a class="button" id="next-go" href="{go}">' in text, rel
+
+
+def test_with_pyodide_the_submit_page_takes_over_and_runs_nothing_itself(running) -> None:
+    out, _ = running
+    for rel, lang in zip(FORM_PAGES, ("en", "de"), strict=True):
+        text = (out / rel).read_text(encoding="utf-8")
+        (block,) = re.findall(r'<div id="handover" hidden ([^>]*)></div>', text)
+        given = dict(re.findall(r'data-([a-z-]+)="([^"]*)"', block))
+        assert (given["slug"], given["model"], given["csv"]) == ("geomforms1", "model.py", "submission.csv")
+        assert html.unescape(given["note"]) == sitelib.t(lang, "handover.note", files="{files}")
+        assert html.unescape(given["drop"]) == sitelib.STRINGS[lang]["handover.drop"]
+        assert 'id="run' not in text and "runner.js" not in text
         # The fields the script fills are the ones the form sends.
-        for name in ("code", "environment", "margins"):
+        for name in ("code", "environment"):
             assert f'<input id="{name}" name="{name}"' in text, (rel, name)
+        assert '<input id="csv" name="submission"' in text, rel
+
+
+def test_with_pyodide_the_competition_page_has_three_panels_and_the_landing_page_a_third_link(running) -> None:
+    """Data, develop, submit: in this order, the develop panel with the way into the empty
+    editor, to a file of one's own and to the example."""
+    out, _ = running
+    for rel, lang, comp in (
+        ("geomforms1/index.html", "de", "/geomforms1/"),
+        ("geomforms1/en/index.html", "en", "/geomforms1/en/"),
+    ):
+        text = (out / rel).read_text(encoding="utf-8")
+        block = text.split('<div class="options">')[1].split("</div>")[0]
+        assert re.findall(r'<section id="([a-z]+)">', block) == ["data", "develop", "submit"], rel
+        panel = block.split('<section id="develop">')[1].split("</section>")[0]
+        assert f'<a class="button" href="{comp}develop/">{sitelib.STRINGS[lang]["option.develop.go"]}</a>' in panel
+        assert f'<a href="{comp}develop/#file">{sitelib.STRINGS[lang]["option.develop.file"]}</a>' in panel
+        assert f'<a href="{comp}develop/#example">{sitelib.STRINGS[lang]["option.develop.example"]}</a>' in panel
+        assert sitelib.esc(sitelib.STRINGS[lang]["option.develop.text"]) in panel, rel
+        home = (out / ("index.html" if lang == "de" else "en/index.html")).read_text(encoding="utf-8")
+        assert f'<a href="{comp}develop/">{sitelib.STRINGS[lang]["option.develop"]}</a>' in home, rel
+
+
+def test_without_pyodide_nothing_points_at_a_page_to_develop_on(tmp_path, staging_site, sources) -> None:
+    out = tmp_path / "dist"
+    build_module.build(out, staging_site, **sources)
+    for rel in files(out):
+        if rel.endswith(".html"):
+            text = (out / rel).read_text(encoding="utf-8")
+            assert "develop" not in text and "handover" not in text, rel
 
 
 def test_gate_a_distribution_that_is_not_the_pinned_one(tmp_path, staging_site, sources, monkeypatch) -> None:

@@ -292,7 +292,7 @@ def test_the_check_page_gets_every_word_from_the_catalogue(tmp_path, public_site
 def test_the_browser_shell_has_no_words_of_its_own():
     """Every visible word lives in STRINGS. If a sentence appeared in web/check.js it would
     exist only in one language, and tests/test_i18n.py could not see it."""
-    for name in ("check.js", "run.js", "runner.js"):
+    for name in ("check.js", "develop.js", "handover.js", "runner.js"):
         glue = (sitelib.ROOT / "web" / name).read_text(encoding="utf-8")
         code = "\n".join(line for line in glue.splitlines() if not line.lstrip().startswith(("*", "/*", "//")))
         for lang, strings in sitelib.STRINGS.items():

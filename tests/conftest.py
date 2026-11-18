@@ -25,10 +25,15 @@ import pyodide_files  # noqa: E402
 from sitelib import Site  # noqa: E402
 
 SAMPLE = ROOT / "geomforms1" / "data" / "sample_submission.csv"
-GUESS = ROOT / "geomforms1" / "examples" / "guess.py"
+EXAMPLES = ROOT / "geomforms1" / "examples"
+GUESS = EXAMPLES / "guess.py"
+ZEROS = EXAMPLES / "zeros.py"
+NULLEN = EXAMPLES / "nullen.py"
 RUNNER = ROOT / "web" / "runner.js"
+HARNESS = ROOT / "web" / "harness.py"
+KERNELS = ROOT / "web" / "npkernels.py"
 
-# Tests that run a program in real Pyodide, under Node. CI has no distribution (it is 25 MB and
+# Tests that run a model in real Pyodide, under Node. CI has no distribution (it is megabytes and
 # git-ignored), so they are skipped there, and a skip reads like a pass: TODO.md says so.
 IN_PYODIDE = pytest.mark.skipif(
     shutil.which("node") is None or not pyodide_files.installed(),
@@ -126,39 +131,57 @@ def guess_source(seed: int) -> bytes:
     return text.replace("\nSEED = 1\n", f"\nSEED = {seed}\n").encode("utf-8")
 
 
-def run_program(
-    how: str, files: dict[str, bytes], work: Path, pictures: Path | None = None
+def guessed(seed: int, rows: int) -> bytes:
+    """The file the guess model makes for *seed*, drawn here: the same generator, the same
+    stream in every Python, the lines the harness writes."""
+    rng = random.Random(seed)
+    return csv_bytes((index, rng.randrange(2)) for index in range(rows))
+
+
+def run_model(
+    source: bytes, work: Path, pictures: Path, header: str = "index,class"
 ) -> subprocess.CompletedProcess[str]:
-    """Run the first of *files* as a program in the directory *work*, with the others and the
-    pictures next to it: with this Python ("cpython") or in Pyodide under Node ("pyodide"),
-    through web/runner.js as the submit page's worker does. What it wrote lies in *work*."""
+    """Train and predict with the model *source* in Pyodide under Node, through web/runner.js
+    and web/harness.py as the worker of the page "Develop" does, on *pictures*. The file it
+    made lies in *work* as submission.csv; how the run ended says the last line of stderr."""
     work.mkdir(parents=True, exist_ok=True)
-    for name, data in files.items():
-        (work / name).write_bytes(data)
-    entry = next(iter(files))
-    if how == "cpython":
-        if pictures:
-            shutil.copyfile(pictures, work / pictures.name)
-        return subprocess.run([sys.executable, entry], cwd=work, capture_output=True, text=True, timeout=120)
-    data_file = ["--data", str(pictures)] if pictures else []
-    command = ["node", str(RUNNER), "--pyodide", str(pyodide_files.VENDOR), *data_file, "--package", "numpy"]
-    paths = [str(work / name) for name in files]
-    return subprocess.run([*command, "--out", str(work), *paths], capture_output=True, text=True, timeout=300)
+    model = work / "model.py"
+    model.write_bytes(source)
+    vendor = pyodide_files.VENDOR
+    command = ["node", str(RUNNER), "--pyodide", str(vendor), "--harness", str(HARNESS), "--kernels", str(KERNELS)]
+    command += ["--shim", str(vendor / pyodide_files.SHIM), "--data", str(pictures), "--header", header]
+    for package in pyodide_files.PACKAGES:
+        command += ["--package", package]
+    return subprocess.run([*command, "--out", str(work), str(model)], capture_output=True, text=True, timeout=300)
+
+
+def ended(done: subprocess.CompletedProcess[str]) -> dict:
+    """How a run of run_model() ended, as the runner's last line says it."""
+    last = done.stderr.splitlines()[-1]
+    assert last.startswith("runner: {"), done.stderr
+    return json.loads(last.removeprefix("runner: "))
 
 
 def fake_distribution(directory: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A few bytes under the names of Pyodide's files in *directory*, and the pins turned to
-    name exactly them: what tools/pyodide_files.py does with a distribution, without 25 MB."""
+    """A few bytes under the names of the distribution's files in *directory*, and the pins
+    turned to name exactly them: what tools/pyodide_files.py does with a distribution, without
+    its megabytes."""
     directory.mkdir(parents=True)
-    wheel = b"not a wheel"
-    lock = {"packages": {"numpy": {"file_name": "numpy-0.whl", "sha256": hashlib.sha256(wheel).hexdigest()}}}
-    lock["packages"]["numpy"]["version"] = "0"
+    packages = {name: (f"{name}-0.bin", f"not {name}".encode()) for name in pyodide_files.PACKAGES}
+    lock = {
+        "packages": {
+            name: {"file_name": file, "sha256": hashlib.sha256(data).hexdigest(), "version": "0"}
+            for name, (file, data) in packages.items()
+        }
+    }
     contents = {name: name.encode() for name in pyodide_files.PINS}
     contents[pyodide_files.LOCK] = json.dumps(lock).encode()
-    contents["numpy-0.whl"] = wheel
+    contents[pyodide_files.SHIM] = b"not a shim"
+    contents.update(dict(packages.values()))
     for name, data in contents.items():
         (directory / name).write_bytes(data)
     pins = {name: hashlib.sha256(contents[name]).hexdigest() for name in pyodide_files.PINS}
     monkeypatch.setattr(pyodide_files, "PINS", pins)
+    monkeypatch.setattr(pyodide_files, "SHIM_PIN", hashlib.sha256(contents[pyodide_files.SHIM]).hexdigest())
     monkeypatch.setattr(pyodide_files, "DOWNLOAD_MB", 0)
     return directory

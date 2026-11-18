@@ -1,44 +1,100 @@
 """Variant B of submitting: the predictions are made in the browser, from the code handed in
-(DEVELOPMENT_PLAN.md §26).
+(DEVELOPMENT_PLAN.md §26, §27).
 
-Held here, without a browser: the guess program, web/runner.js under Node with the pinned
-Pyodide (skipped where it is not installed, CI included), the pinning of the distribution, and
-the policy the worker's script is served with. What the switch builds is in tests/test_build.py,
-the way to the leaderboard in tests/test_workflow.py. What a browser does with web/run.js was
-tried by hand (§26.6).
+Held here, without a browser: what a model gets and has to return (web/harness.py), run by
+web/runner.js under Node with the pinned Pyodide and the shim that answers to `import torch`
+(skipped where they are not installed, CI included); the two example models; the pinning of the
+distribution and of the shim; and the policies the worker's script and the page are served
+with. What the switch builds is in tests/test_build.py, the way to the leaderboard in
+tests/test_workflow.py. What a browser does with web/develop.js was tried by hand (§27).
 """
 
 from __future__ import annotations
 
+import ast
+import hashlib
+import importlib.util
+import io
+import json
+import tarfile
 from pathlib import Path
 
 import dev
+import numpy as np
 import pyodide_files
 import pytest
 import sitelib
-from conftest import IN_PYODIDE, fake_distribution, guess_source, run_program
+from conftest import (
+    HARNESS,
+    IN_PYODIDE,
+    NULLEN,
+    ZEROS,
+    csv_bytes,
+    ended,
+    fake_distribution,
+    guess_source,
+    guessed,
+    run_model,
+)
 
-# Not 7: tests/conftest.py draws its labels with random.Random(7), and the program with that
+# Not 7: tests/conftest.py draws its labels with random.Random(7), and the guess model with that
 # seed draws the very same numbers. It would guess every label.
 SEEDS = (1, 2, 3)
-EITHER = ["cpython", pytest.param("pyodide", marks=IN_PYODIDE)]
 
 
 def accuracy(ev, data: bytes, labels: dict[int, int]) -> float:
-    guessed = ev.CONTRACT.values(data).to_list()
-    return sum(guessed[index] == label for index, label in labels.items()) / len(labels)
+    predicted = ev.CONTRACT.values(data).to_list()
+    return sum(predicted[index] == label for index, label in labels.items()) / len(labels)
 
 
-@pytest.mark.parametrize("how", EITHER)
-def test_the_guess_program_writes_a_valid_file_and_about_half_of_it_is_right(
-    how: str, ev, labels: dict[int, int], small_data: Path, tmp_path: Path
+def model(body: str) -> bytes:
+    """A model file: torch imported, then *body*."""
+    return ("import torch\n\n" + body).encode("utf-8")
+
+
+@IN_PYODIDE
+@pytest.mark.parametrize("example", [ZEROS, NULLEN], ids=["en", "de"])
+def test_the_example_model_predicts_class_zero_for_every_picture(
+    example: Path, ev, small_data: Path, tmp_path: Path
+) -> None:
+    """The smallest valid model, the one the page shows and puts into its editor."""
+    done = run_model(example.read_bytes(), tmp_path, small_data, ev.CONTRACT.header)
+    assert done.returncode == 0, done.stderr
+    data = (tmp_path / "submission.csv").read_bytes()
+    assert data == csv_bytes((index, 0) for index in range(ev.CONTRACT.rows))
+    assert ev.CONTRACT.check(data) == []
+
+
+def without_sentences(source: str) -> str:
+    """The code of *source* with every docstring taken out."""
+    tree = ast.parse(source)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Module | ast.FunctionDef | ast.ClassDef) and ast.get_docstring(node) is not None:
+            node.body = node.body[1:] or [ast.Pass()]
+    return ast.dump(tree)
+
+
+def test_the_example_is_one_model_in_every_language_of_the_competition(ev) -> None:
+    """The page shows the example in its own language. Two files, so two chances to drift:
+    their code is the same, only the sentences differ."""
+    examples = ev.COMPETITION["example"]
+    assert set(examples) == set(ev.COMPETITION["languages"])
+    sources = {
+        lang: (sitelib.ROOT / "geomforms1" / name).read_text(encoding="utf-8") for lang, name in examples.items()
+    }
+    assert len({without_sentences(source) for source in sources.values()}) == 1
+    assert len(set(sources.values())) == len(sources)
+
+
+@IN_PYODIDE
+def test_the_guess_model_makes_a_valid_file_and_about_half_of_it_is_right(
+    ev, labels: dict[int, int], small_data: Path, tmp_path: Path
 ) -> None:
     seen = set()
     for seed in SEEDS:
         work = tmp_path / str(seed)
-        done = run_program(how, {"guess.py": guess_source(seed)}, work, small_data)
+        done = run_model(guess_source(seed), work, small_data, ev.CONTRACT.header)
         assert done.returncode == 0, done.stderr
-        assert f"seed {seed}: {ev.CONTRACT.rows} lines" in done.stdout
         data = (work / "submission.csv").read_bytes()
         assert ev.CONTRACT.check(data) == []
         # Five standard deviations of a guess over this many test cases (0.0079 each).
@@ -47,47 +103,154 @@ def test_the_guess_program_writes_a_valid_file_and_about_half_of_it_is_right(
     assert len(seen) == len(SEEDS)
 
 
-def test_the_tests_own_labels_are_one_seed_of_the_program(ev, labels: dict[int, int], small_data: Path, tmp_path: Path):
+def test_the_tests_own_labels_are_one_seed_of_the_guess(ev, labels: dict[int, int]) -> None:
     """Why SEEDS leaves a number out: a guess is only a guess against labels drawn another way."""
-    done = run_program("cpython", {"guess.py": guess_source(7)}, tmp_path, small_data)
-    assert done.returncode == 0, done.stderr
-    assert accuracy(ev, (tmp_path / "submission.csv").read_bytes(), labels) == 1.0
+    assert accuracy(ev, guessed(7, ev.CONTRACT.rows), labels) == 1.0
+    assert all(abs(accuracy(ev, guessed(seed, ev.CONTRACT.rows), labels) - 0.5) < 0.04 for seed in SEEDS)
 
 
 @IN_PYODIDE
-def test_pyodide_writes_the_very_file_cpython_writes(small_data: Path, tmp_path: Path) -> None:
-    """The reason the draw comes from Python's own generator: a file made in the browser can be
-    made again anywhere, from the code that came with it."""
+def test_pyodide_draws_what_this_python_draws(ev, small_data: Path, tmp_path: Path) -> None:
+    """The reason the guess draws with Python's own generator: a file made in the browser can
+    be made again anywhere, from the code that came with it."""
     for seed in (1, 20261118):
-        files = {"guess.py": guess_source(seed)}
-        for how in ("cpython", "pyodide"):
-            done = run_program(how, files, tmp_path / f"{how}-{seed}", small_data)
-            assert done.returncode == 0, done.stderr
-        here = (tmp_path / f"cpython-{seed}" / "submission.csv").read_bytes()
-        assert (tmp_path / f"pyodide-{seed}" / "submission.csv").read_bytes() == here
+        done = run_model(guess_source(seed), tmp_path / str(seed), small_data, ev.CONTRACT.header)
+        assert done.returncode == 0, done.stderr
+        assert (tmp_path / str(seed) / "submission.csv").read_bytes() == guessed(seed, ev.CONTRACT.rows)
 
 
 @IN_PYODIDE
 def test_the_runner_says_which_versions_made_the_file(small_data: Path, tmp_path: Path) -> None:
-    done = run_program("pyodide", {"guess.py": guess_source(1)}, tmp_path, small_data)
-    said = done.stderr.splitlines()[-1]
-    assert f'"pyodide":"{pyodide_files.VERSION}"' in said and f'"python":"{pyodide_files.PYTHON}"' in said
-    assert f'"numpy":"{pyodide_files.versions()["numpy"]}"' in said and '"wrote":["submission.csv"]' in said
+    said = ended(run_model(ZEROS.read_bytes(), tmp_path, small_data))
+    assert said["ok"] is True and said["wrote"] == ["submission.csv"]
+    assert said["versions"]["pyodide"] == pyodide_files.VERSION
+    assert said["versions"]["python"] == pyodide_files.PYTHON
+    assert said["versions"]["numpy"] == pyodide_files.versions()["numpy"]
+    assert said["versions"]["torch"].endswith("tinygrad-shim")
+
+
+def pictures(path: Path, train: np.ndarray, classes: list[int], test: np.ndarray) -> Path:
+    np.savez_compressed(path, x_train=train, y_train=np.array(classes, np.uint8), x_test=test)
+    return path
 
 
 @IN_PYODIDE
-def test_a_program_that_fails_says_where_in_its_own_files_and_hands_back_nothing(tmp_path: Path) -> None:
-    files = {
-        "main.py": b"import helper\nprint('before')\nhelper.go()\n",
-        "helper.py": b"def go():\n    open('submission.csv', 'w').write('half')\n    raise ValueError('nein')\n",
-    }
-    done = run_program("pyodide", files, tmp_path / "work")
+def test_a_model_gets_what_the_page_says_it_gets(tmp_path: Path) -> None:
+    """train() once with the training pictures and their classes, then predict() once with the
+    test pictures: tensors of the types and shapes the page names, the bytes of the file
+    divided by 255."""
+    train = np.zeros((3, 2, 2), np.uint8)
+    train[1], train[2] = 255, 51
+    test = np.full((5, 2, 2), 102, np.uint8)
+    data = pictures(tmp_path / "tiny.npz", train, [0, 1, 1], test)
+    source = model(
+        "calls = []\n\n\n"
+        "def show(name, t):\n"
+        "    a = t.numpy()\n"
+        "    print(name, type(t).__name__, isinstance(t, torch.Tensor), a.dtype, a.shape, a.reshape(len(a), -1)[:, 0].tolist())\n"
+        "\n\n"
+        "def train(x, y):\n"
+        "    calls.append('train')\n"
+        "    show('x', x)\n"
+        "    show('y', y)\n"
+        "\n\n"
+        "def predict(x):\n"
+        "    calls.append('predict')\n"
+        "    show('test', x)\n"
+        "    print(calls)\n"
+        "    return torch.ones(len(x), dtype=torch.long)\n"
+    )
+    done = run_model(source, tmp_path / "work", data)
+    assert done.returncode == 0, done.stderr
+    x, y, test_line, calls = done.stdout.splitlines()
+    assert x.startswith(f"x Tensor True {sitelib.X_DTYPE} (3, 2, 2) ")
+    assert [round(value, 6) for value in json.loads(x.split(") ", 1)[1])] == [0.0, 1.0, 0.2]
+    assert y == f"y Tensor True {sitelib.Y_DTYPE} (3,) [0, 1, 1]"
+    assert test_line.startswith(f"test Tensor True {sitelib.X_DTYPE} (5, 2, 2) ")
+    assert calls == "['train', 'predict']"
+    assert (tmp_path / "work" / "submission.csv").read_bytes() == csv_bytes((index, 1) for index in range(5))
+
+
+def test_the_page_names_the_types_the_harness_hands_over() -> None:
+    """Two places say what x and y are: the harness, which makes them, and the page, which
+    describes them. The harness imports nothing at the top, so it can be read here."""
+    spec = importlib.util.spec_from_file_location("harness", HARNESS)
+    assert spec is not None and spec.loader is not None
+    harness = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(harness)
+    assert (harness.X_DTYPE, harness.Y_DTYPE, harness.X_SCALE) == (sitelib.X_DTYPE, sitelib.Y_DTYPE, sitelib.X_SCALE)
+    assert harness.FUNCTIONS == ("train", "predict")
+    # Every way the harness refuses a model has its sentence on the page.
+    source = HARNESS.read_text(encoding="utf-8")
+    kinds = {kind for kind in sitelib.RUN_STATES if f'Refused("{kind}"' in source or f'"kind": "{kind}"' in source}
+    assert kinds == {"missing", "type", "shape", "dtype", "exit"}
+
+
+TRAIN = "def train(x, y):\n    pass\n\n\n"
+REFUSALS = [
+    ("def predict(x):\n    return torch.zeros(len(x), dtype=torch.long)\n", {"kind": "missing", "name": "train"}),
+    (TRAIN, {"kind": "missing", "name": "predict"}),
+    (TRAIN + "predict = 3\n", {"kind": "missing", "name": "predict"}),
+    (TRAIN + "def predict(x):\n    return [0] * len(x)\n", {"kind": "type", "got": "list"}),
+    (
+        TRAIN + "def predict(x):\n    return torch.zeros(len(x), dtype=torch.long).numpy()\n",
+        {"kind": "type", "got": "ndarray"},
+    ),
+    (
+        TRAIN + "def predict(x):\n    return torch.zeros(len(x), 2, dtype=torch.long)\n",
+        {"kind": "shape", "got": "(5, 2)", "want": "(5,)"},
+    ),
+    (
+        TRAIN + "def predict(x):\n    return torch.zeros(len(x) - 1, dtype=torch.long)\n",
+        {"kind": "shape", "got": "(4,)", "want": "(5,)"},
+    ),
+    (TRAIN + "def predict(x):\n    return torch.zeros(len(x))\n", {"kind": "dtype", "got": "float32"}),
+    (TRAIN + "def predict(x):\n    return torch.zeros(len(x)) > 1\n", {"kind": "dtype", "got": "bool"}),
+    (
+        "import sys\n\n\ndef train(x, y):\n    sys.exit(3)\n\n\ndef predict(x):\n    pass\n",
+        {"kind": "exit", "detail": "3"},
+    ),
+]
+
+
+@IN_PYODIDE
+def test_a_model_that_does_not_keep_the_interface_is_refused_and_nothing_is_bent(tmp_path: Path) -> None:
+    """No function, no tensor, another shape, decimals, truth values: each is said with what was
+    found, and no file is written. A list is not turned into a tensor and 0.0 not into 0."""
+    test = np.zeros((5, 2, 2), np.uint8)
+    data = pictures(tmp_path / "tiny.npz", np.zeros((2, 2, 2), np.uint8), [0, 1], test)
+    for number, (body, said) in enumerate(REFUSALS):
+        work = tmp_path / str(number)
+        done = run_model(model(body), work, data)
+        assert done.returncode == 1, (body, done.stderr)
+        assert ended(done) == {"ok": False, **said}, body
+        assert not (work / "submission.csv").exists(), body
+
+
+@IN_PYODIDE
+def test_a_class_the_competition_does_not_have_is_written_and_left_to_the_check(ev, small_data: Path, tmp_path: Path):
+    """The harness knows the interface, not the competition: whole numbers are written as they
+    are, and whether they are classes says the one check every file goes through."""
+    body = TRAIN + "def predict(x):\n    return torch.full((len(x),), 2, dtype=torch.long)\n"
+    done = run_model(model(body), tmp_path, small_data, ev.CONTRACT.header)
+    assert done.returncode == 0, done.stderr
+    data = (tmp_path / "submission.csv").read_bytes()
+    assert data == csv_bytes((index, 2) for index in range(ev.CONTRACT.rows))
+    assert ev.CONTRACT.check(data) != []
+
+
+@IN_PYODIDE
+def test_a_model_that_fails_says_where_in_its_own_file_and_hands_back_nothing(small_data: Path, tmp_path: Path):
+    body = "def train(x, y):\n    print('before')\n    helper()\n\n\ndef helper():\n    raise ValueError('nein')\n"
+    done = run_model(model(body + "\n\ndef predict(x):\n    pass\n"), tmp_path, small_data)
     assert done.returncode == 1 and done.stdout == "before\n"
-    assert 'File "/work/main.py", line 3' in done.stderr and 'File "/work/helper.py", line 3' in done.stderr
-    assert done.stderr.rstrip().endswith("ValueError: nein")
-    # Nothing of the machinery around the program: neither runpy nor Pyodide's own frames.
-    assert "runpy" not in done.stderr and "_pyodide" not in done.stderr
-    assert not (tmp_path / "work" / "submission.csv").exists()
+    assert 'File "/work/model.py", line 5, in train' in done.stderr
+    assert 'File "/work/model.py", line 9, in helper' in done.stderr
+    assert "ValueError: nein" in done.stderr
+    # Nothing of the machinery around the model: neither the harness nor Pyodide's own frames.
+    assert "harness.py" not in done.stderr and "_pyodide" not in done.stderr
+    assert ended(done) == {"ok": False, "kind": "error"}
+    assert not (tmp_path / "submission.csv").exists()
 
 
 @IN_PYODIDE
@@ -95,24 +258,16 @@ def test_a_program_that_fails_says_where_in_its_own_files_and_hands_back_nothing
     ("source", "said"),
     [
         (b"import scipy\n", "ModuleNotFoundError: No module named 'scipy'"),
-        (b"import torch\n", "ModuleNotFoundError: No module named 'torch'"),
-        (b"def f(:\n", "SyntaxError"),
-        (b"import sys\nsys.exit(3)\n", "runner: exit status 3"),
-        (b"raise SystemExit('nein')\n", "runner: exit status nein"),
+        (b"import tensorflow\n", "ModuleNotFoundError: No module named 'tensorflow'"),
+        (b"def train(:\n", "SyntaxError"),
     ],
 )
-def test_a_program_that_does_not_run_to_its_end_has_not_run(source: bytes, said: str, tmp_path: Path) -> None:
+def test_a_model_that_cannot_be_loaded_has_not_run(source: bytes, said: str, small_data: Path, tmp_path: Path):
     """Only the packages named in the job are loaded, and they lie next to Pyodide: an import
     of anything else fails as on a machine without a network, it is not fetched."""
-    done = run_program("pyodide", {"main.py": source}, tmp_path)
+    done = run_model(source, tmp_path, small_data)
     assert done.returncode == 1 and said in done.stderr
-
-
-@IN_PYODIDE
-def test_a_program_may_end_itself_with_status_zero(tmp_path: Path) -> None:
-    source = b"import sys\nopen('submission.csv', 'w').write('index,class\\n')\nsys.exit(0)\n"
-    done = run_program("pyodide", {"main.py": source}, tmp_path)
-    assert done.returncode == 0 and (tmp_path / "submission.csv").read_bytes() == b"index,class\n"
+    assert ended(done) == {"ok": False, "kind": "error"}
 
 
 def test_only_the_pinned_distribution_is_installed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -121,9 +276,13 @@ def test_only_the_pinned_distribution_is_installed(tmp_path: Path, monkeypatch: 
     target = tmp_path / "vendor"
     assert not pyodide_files.installed(target)
     names = pyodide_files.install(source, target)
-    assert names == sorted([*pyodide_files.PINS, "numpy-0.whl"])
-    assert sorted(path.name for path in target.iterdir()) == names and pyodide_files.installed(target)
-    assert pyodide_files.versions(target) == {"numpy": "0"}
+    assert names == sorted([*pyodide_files.PINS, "numpy-0.bin", "sqlite3-0.bin"])
+    assert sorted(path.name for path in target.iterdir()) == names
+    assert pyodide_files.versions(target) == {"numpy": "0", "sqlite3": "0"}
+    # The shim is not Pyodide's and does not come with it: without it nothing is installed yet.
+    assert pyodide_files.problems(target) == [f"{pyodide_files.SHIM}: missing (pack it with --shim)"]
+    (target / pyodide_files.SHIM).write_bytes((source / pyodide_files.SHIM).read_bytes())
+    assert pyodide_files.installed(target)
 
 
 @pytest.mark.parametrize(
@@ -132,7 +291,7 @@ def test_only_the_pinned_distribution_is_installed(tmp_path: Path, monkeypatch: 
         ("pyodide.asm.wasm", "pyodide.asm.wasm: not the pinned content"),
         (pyodide_files.LOCK, "pyodide-lock.json: not the pinned content"),
         # The wheel has no pin of its own: the lock file names its hash, and the lock is pinned.
-        ("numpy-0.whl", "numpy-0.whl: not the content the lock file names"),
+        ("numpy-0.bin", "numpy-0.bin: not the content the lock file names"),
     ],
 )
 def test_a_distribution_with_one_other_file_is_not_installed(
@@ -146,7 +305,7 @@ def test_a_distribution_with_one_other_file_is_not_installed(
     assert not (tmp_path / "vendor").exists()
     (source / name).unlink()
     assert pyodide_files.problems(source) == [
-        f"{name}: missing" + (" (package numpy)" if name.endswith(".whl") else "")
+        f"{name}: missing" + (" (package numpy)" if name.endswith(".bin") else "")
     ]
 
 
@@ -173,6 +332,77 @@ def test_webassembly_is_allowed_in_the_worker_and_on_no_page() -> None:
         "img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     )
     pages = ["/", "/en/", "/geomforms1/", "/geomforms1/check/", "/geomforms1/submit/", "/geomforms1/en/submit/"]
-    for path in [*pages, "/assets/run.js", "/assets/check.js", sitelib.PYODIDE_PATH + "pyodide.js"]:
+    pages += ["/geomforms1/develop/", "/geomforms1/en/develop/"]
+    files = ["/assets/develop.js", "/assets/check.js", sitelib.HARNESS_PATH, sitelib.PYODIDE_PATH + "pyodide.js"]
+    for path in [*pages, *files]:
         assert "wasm" not in dev.csp_for(path) and "unsafe" not in dev.csp_for(path), path
     assert dev.csp_for("/geomforms1/submit/") == dev.SUBMIT
+    # The page to develop on loads script and sends no form: the check pages' line, no wider.
+    assert dev.csp_for("/geomforms1/develop/") == dev.csp_for("/geomforms1/en/develop/") == dev.CHECK
+    assert "form-action 'none'" in dev.CHECK and "form-action 'self'" in dev.SUBMIT
+
+
+def checkout(repo: Path) -> Path:
+    """A stand-in for a checkout of futurecoder: a tinygrad with a part that is left out, the
+    shim, the patch, and things that are none of them."""
+    tiny = repo / pyodide_files.SHIM_SOURCES["tinygrad"]
+    shim = repo / pyodide_files.SHIM_SOURCES["torch"]
+    files = {
+        tiny / "__init__.py": b"# tinygrad\n",
+        tiny / "runtime" / "ops_python.py": b"# the emulator\n",
+        tiny / "runtime" / "autogen" / "big.py": b"# left out\n",
+        tiny / "viz" / "serve.py": b"# left out\n",
+        tiny / "__pycache__" / "x.pyc": b"\0",
+        shim / "__init__.py": b"__version__ = '0'\n",
+        shim / "nn" / "__init__.py": b"# nn\n",
+        repo / pyodide_files.SHIM_PATCH: b"# the patch\n",
+        repo / "eidl" / "something_else.py": b"# not packed\n",
+    }
+    for file, content in files.items():
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_bytes(content)
+    return repo
+
+
+def test_the_shim_is_packed_from_three_places_and_always_into_the_same_bytes(tmp_path: Path) -> None:
+    """torch over tinygrad travels as one archive with one pin, so the same files have to give
+    the same archive: on another day, in another checkout."""
+    first = pyodide_files.shim_archive(checkout(tmp_path / "a"))
+    other = checkout(tmp_path / "b")
+    for file in other.rglob("*.py"):
+        file.touch()
+    assert pyodide_files.shim_archive(other) == first
+    with tarfile.open(fileobj=io.BytesIO(first)) as tar:
+        assert tar.getnames() == [
+            "tinygrad/__init__.py",
+            "tinygrad/runtime/ops_python.py",
+            "tinygrad_pyodide_patch.py",
+            "torch/__init__.py",
+            "torch/nn/__init__.py",
+        ]
+        assert {(entry.mtime, entry.uid, entry.gid, entry.uname, entry.mode) for entry in tar} == {(0, 0, 0, "", 0o644)}
+
+
+def test_a_shim_that_is_not_the_pinned_one_is_not_written(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A changed shim or another tinygrad is a new pin, set by whoever looked at the difference.
+    Until then nothing is written, and the tool says the hash it found."""
+    repo = checkout(tmp_path / "repo")
+    found = hashlib.sha256(pyodide_files.shim_archive(repo)).hexdigest()
+    with pytest.raises(SystemExit, match=f"(?s)not the pinned one.*found:  {found}.*Nothing was written"):
+        pyodide_files.pack_shim(repo, tmp_path / "vendor")
+    assert not (tmp_path / "vendor").exists()
+    monkeypatch.setattr(pyodide_files, "SHIM_PIN", found)
+    written = pyodide_files.pack_shim(repo, tmp_path / "vendor")
+    assert written.name == pyodide_files.SHIM and hashlib.sha256(written.read_bytes()).hexdigest() == found
+    (repo / pyodide_files.SHIM_SOURCES["torch"] / "__init__.py").write_bytes(b"__version__ = '1'\n")
+    with pytest.raises(SystemExit, match="not the pinned one"):
+        pyodide_files.pack_shim(repo, tmp_path / "vendor")
+
+
+@pytest.mark.parametrize("missing", [*pyodide_files.SHIM_SOURCES.values(), pyodide_files.SHIM_PATCH])
+def test_a_checkout_without_one_of_the_three_packs_nothing(missing: str, tmp_path: Path) -> None:
+    repo = checkout(tmp_path / "repo")
+    gone = repo / missing
+    gone.rename(gone.with_name("moved"))
+    with pytest.raises(SystemExit, match="is missing"):
+        pyodide_files.shim_archive(repo)

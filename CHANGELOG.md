@@ -2,6 +2,35 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-18: „Entwickeln“ lokal gebaut: Editor, `train` und `predict`, torch-Shim
+
+Deine Vorstellung vom Abend (`DEVELOPMENT_PLAN.md` §27): ein drittes Panel zwischen „Daten“ und
+„Abgeben“, ein Editor im Browser, ein Erklärtext, ein Beispiel, das alles mit 0 labelt, und
+`train(x, y)` und `predict(x)` mit torch-Tensoren. **Lokal gebaut, nicht ausgeliefert**; im Netz
+steht der Knopf vom Nachmittag.
+
+- **Die Seite `/<slug>/develop/`**: Editor für `model.py`, „Eigene Datei laden“, „Beispiel
+  einsetzen“, aufklappbarer Text zur Schnittstelle, Lauf im Browser, Prüfung der Datei, „Weiter
+  zur Abgabe“ mit Code, Datei und Umgebungsnotiz im Formular.
+- **Die Schnittstelle steht in `web/harness.py`**: `x` float32 (n, Höhe, Breite) zwischen 0 und
+  1, `y` int64, `predict` gibt einen Tensor ganzer Zahlen zurück. Nichts wird zurechtgebogen.
+- **`import torch` ist dein Shim über tinygrad 0.14.0 aus `futurecoder`**, als ein Archiv mit
+  einem Pin (`tools/pyodide_files.py --shim REPO`), dazu `sqlite3`. Erstladung 29 MB.
+- **Gemessen: Mit tinygrads Emulator war torch dort um Größenordnungen zu langsam.** Ein
+  SGD-Schritt einer linearen Schicht auf 16 Bildern dauerte 4,4 s; numpy schafft im selben
+  Pyodide einen Durchgang über alle 16 384 Bilder in 4,1 s.
+- **Warum es langsam war** (§27.8): Nur tinygrads Emulator war es. Er interpretiert für
+  einen Schritt auf 16 Bildern 206 960 Anweisungen einzeln, zu 5,6 µs.
+- **Das Rechenwerk** (`web/npkernels.py`, §28, dein „Hier“): Es führt dieselben Kernels mit
+  numpy aus, eine Achse je Zähler, Summen von Produkten über `numpy.einsum`. Ein Netz
+  1024-64-2 lernt in Pyodide auf allen 16 384 Bildern in 13 s je Durchgang, im Browser drei
+  Durchgänge mit Vorhersage in 37 s. Ein Faltungsnetz braucht 1,8 s je Schritt mit 128
+  Bildern. Gegen den Emulator geprüft: 550 Kernels in 22 Fällen, keiner falsch, keiner
+  zurückgefallen; ganze Zahlen und alles ohne Summe von Kommazahlen Bit für Bit.
+- **Abgelöst:** der Knopf auf der Abgabeseite und das Programm, das selbst `submission.csv`
+  schreibt (`web/run.js`).
+- **Lokal durchgespielt** in Chromium, deutsch und englisch, bis auf die Bestenliste.
+
 ## 2026-11-18: Variante B im Netz, zum Ausprobieren in der Vorschau
 
 Dein Wort vom Nachmittag: Schalter `PYODIDE` an, „wir wollen es live ausprobieren“, weil die

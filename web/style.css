@@ -90,7 +90,53 @@ a.button {
   text-decoration: none;
 }
 
-/* Competition page: get the data, hand in a file. Side by side where there is room. */
+/* The page to develop on: what a model has to do (folded), the editor, the run. */
+details.how { margin: 1.2rem 0; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: .6rem 1.2rem; }
+details.how summary { cursor: pointer; font-weight: 600; }
+.develop label { display: block; font-weight: 600; margin-bottom: .2rem; }
+.develop .hint { display: block; margin-top: .2rem; }
+.develop input { max-width: 100%; font: inherit; }
+/* The edge of the editor shows that it is a field, as in the form (3:1 and more). */
+.develop textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 22rem;
+  resize: vertical;
+  padding: .6rem .8rem;
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .9rem;
+  line-height: 1.45;
+  tab-size: 4;
+  white-space: pre;
+  overflow: auto;
+}
+.develop button {
+  font: inherit;
+  font-weight: 600;
+  padding: .5rem 1.2rem;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--bg);
+  cursor: pointer;
+}
+.develop button:disabled { opacity: .6; cursor: default; }
+/* The small buttons beside the work: outlined, so the one that runs stays the loud one. */
+.develop .tools button, form.submit .note button {
+  padding: .3rem .8rem;
+  border: 1px solid var(--muted);
+  background: var(--bg);
+  color: var(--fg);
+  font-weight: 400;
+}
+.develop #run-log { max-height: 16rem; overflow: auto; }
+
+/* Competition page: get the data, develop, hand in a file. Side by side where there is room. */
 .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; margin: 1.2rem 0; }
 .options section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: .2rem 1.2rem .6rem; }
 .options h2 { margin: .8rem 0 .5rem; }

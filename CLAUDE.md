@@ -48,9 +48,9 @@ uv run python tools/palette.py --check
 uv run python tools/brand.py --check
 ```
 
-Liegt die festgenagelte Pyodide-Distribution in `vendor/pyodide/`? Ohne sie bricht
-`tools/build.py` ab (der Schalter `PYODIDE` ist an), zwölf Tests überspringen, und der
-Probierstand hat keinen Knopf „Vorhersagen hier aus dem Code erzeugen“:
+Liegt die festgenagelte Pyodide-Distribution samt torch-Shim in `vendor/pyodide/`? Ohne sie
+bricht `tools/build.py` ab (der Schalter `PYODIDE` ist an), die Tests, die ein Modell in Pyodide
+laufen lassen, überspringen, und der Probierstand hat keine Seite „Entwickeln“:
 
 ```bash
 uv run python tools/pyodide_files.py --check
@@ -118,17 +118,27 @@ uv run python tools/moderate.py --repo DIR --serve
   (0 bis k − 1) und die Regression (Spalte `target`, endliche Dezimalzahl als float32). Seiten,
   Dienst, Auswerter und `tools/make_data.py` lesen ihn von dort; auch die verborgenen Labels
   sind eine Datei unter demselben Vertrag.
-- **Variante B: Die Vorhersagen entstehen im Browser, aus dem Code** (`DEVELOPMENT_PLAN.md` §26;
-  Schalter `PYODIDE` in `site/site.env`, seit dem 2026-11-18, 16:20 zum Ausprobieren im Netz,
-  solange die Seite Vorschau ist).
-  `web/runner.js` führt ein Programm in Pyodide aus und gibt zurück, was es geschrieben hat: ein
-  Kern mit zwei Schalen, im Browser ein Web Worker (`assets/runner.js`), unter Node die
-  Kommandozeile der Tests. `web/run.js` ist der Knopf auf der Abgabeseite; er legt
-  `submission.csv` ins Formular, wo `web/check.js` sie prüft wie jede andere. Am Dienst ändert
-  sich dafür nichts. `tools/pyodide_files.py` nennt die Distribution beim Namen und mit Hash
-  (Pyodide 0.26.4, dazu numpy); sie liegt in `vendor/pyodide/` und wird nur mit dem Schalter
-  nach `dist/pyodide/` gebaut. `geomforms1/examples/guess.py` ist das Programm, an dem der Weg
-  geprüft wird: Es rät jede Klasse, mit einem Seed im Quelltext.
+- **Variante B: Die Vorhersagen entstehen im Browser, aus dem Code** (`DEVELOPMENT_PLAN.md` §26,
+  §27; Schalter `PYODIDE` in `site/site.env`). Die Wettbewerbsseite hat damit drei Panels: Daten,
+  Entwickeln, Abgeben. **„Entwickeln“** (`/<slug>/develop/`, `develop_page` in `tools/sitelib.py`)
+  ist ein Editor für eine Datei `model.py` mit `train(x, y)` und `predict(x)`, dazu ein
+  aufklappbarer Text, was ein Modell können muss, und das kleinste gültige Modell als Beispiel
+  (`COMPETITION["example"]`, je Sprache eine Datei unter `geomforms1/examples/`).
+  `web/develop.js` ist der Editor und der Knopf; `web/runner.js` führt das Modell in Pyodide
+  aus (ein Kern mit zwei Schalen: im Browser ein Web Worker, unter Node die Kommandozeile der
+  Tests); **`web/harness.py` ist die eine Stelle, die sagt, was ein Modell bekommt und
+  zurückgibt**, und schreibt `submission.csv`, die `web/check.js` prüft wie jede andere.
+  **`web/npkernels.py` ist das Rechenwerk** (§28): Es führt tinygrads Kernels mit numpy aus,
+  an der Stelle des Emulators, der im Browser sonst jede Zahl einzeln rechnet.
+  `web/handover.js` legt auf der Abgabeseite Code, Datei und `UMGEBUNG.md` ins Formular; sie
+  kommen aus dem `sessionStorage` des Browsers. Am Dienst ändert sich dafür nichts.
+  `tools/pyodide_files.py` nennt die Distribution beim Namen und mit Hash (Pyodide 0.26.4,
+  numpy, sqlite3) und packt `torch-shim.tar`: Konrads torch-Shim über tinygrad 0.14.0 aus
+  `futurecoder`, ein Archiv mit einem Pin. Alles liegt in `vendor/pyodide/` und wird nur mit
+  dem Schalter nach `dist/pyodide/` gebaut. `geomforms1/examples/guess.py` ist das Modell, an
+  dem der Weg geprüft wird: Es rät jede Klasse, mit einem Seed im Quelltext.
+  **Im Netz steht noch der Stand vom 2026-11-18, 16:20** (ein Knopf auf der Abgabeseite, der ein
+  Programm ausführt, §26.7); „Entwickeln“ ist lokal gebaut und nicht ausgeliefert.
 - `tools/validate.js` ist der Validator für Studierende und dieselben Regeln ein zweites Mal: ein
   Kern mit zwei Schalen, Node für die Kommandozeile und der Browser für die Prüfseite
   `/<slug>/check/`. `web/check.js` (ausgeliefert als `assets/check.js`) liest dort die Bytes der
@@ -197,11 +207,13 @@ uv run python tools/moderate.py --repo DIR --serve
 4. **Vorschau ist die Vorgabe.** Nur ein ausdrückliches `STAGING=0` baut die öffentliche Fassung, und
    das verlangt `RECHTSTEXTE_FREIGEGEBEN=<Datum>` in `site/site.env`. Die Rechtstexte sind Entwürfe,
    bis Konrad sie freigibt.
-5. **Skript nur auf den Prüf- und Abgabeseiten; nirgends Inline-Skript, Inline-Style oder etwas von
-   fremden Servern.** Die Abgabeseite prüft die gewählte Datei mit denselben zwei Skripten wie die
-   Prüfseite. Die Rolle `compete` gibt die weite CSP mit `script-src 'self'` nur auf `/*/check/` und
-   `/*/*/check/` (für `/*/submit/` ist sie angefragt, siehe `TODO.md`), überall sonst die enge ohne
-   Skript. `/geomforms1/check/index.html` trifft das
+5. **Skript nur auf den Prüf-, Entwickeln- und Abgabeseiten; nirgends Inline-Skript, Inline-Style
+   oder etwas von fremden Servern.** Die Abgabeseite prüft die gewählte Datei mit denselben zwei
+   Skripten wie die Prüfseite. Die Rolle `compete` gibt die weite CSP mit `script-src 'self'` nur
+   auf `/*/check/`, `/*/*/check/` und (mit `form-action 'self'`) auf den Abgabeseiten, überall
+   sonst die enge ohne Skript. **Für `/*/develop/` und `/*/*/develop/` hat sie noch keine Zeile**
+   (`TODO.md`): Die Seite braucht die der Prüfseiten, ohne Formular, und wäre ohne sie stumm.
+   `/geomforms1/check/index.html` trifft das
    Muster nicht und wäre eine stumme Seite: Prüfseiten nur mit Schrägstrich am Ende verlinken und
    nie tiefer als zwei Ebenen bauen, zwei Tests halten das fest. Der Skript-Test gilt je Seite: Wer
    eine Seite mit Skript baut, trägt sie in `SCRIPTED_PAGES` in `tests/test_build.py` ein und
@@ -407,15 +419,49 @@ uv run python tools/moderate.py --repo DIR --serve
     Test hält `PYODIDE` an `STAGING`, denn vor der öffentlichen Fassung fehlen die Lizenztexte
     (`TODO.md`). Seitdem braucht jeder Bau `vendor/pyodide/`. Der Läufer lädt
     nichts von fremden Servern: im Browser hält das `connect-src 'self'`, unter Node lädt er
-    nur die Pakete aus dem Auftrag. `web/run.js` und `web/runner.js` haben wie `web/check.js`
-    kein eigenes Wort (alles aus `STRINGS` über `data-*`) und nie `innerHTML`: Was ein Programm
-    druckt, ist fremder Text. Eine Datei aus dem Browser beweist nichts (§15.2); der Dienst
-    prüft sie wie jede andere.
+    nur die Pakete aus dem Auftrag. `web/develop.js`, `web/handover.js` und `web/runner.js`
+    haben wie `web/check.js` kein eigenes Wort (alles aus `STRINGS` über `data-*`) und nie
+    `innerHTML`: Was ein Modell druckt, ist fremder Text. Eine Datei aus dem Browser beweist
+    nichts (§15.2); der Dienst prüft sie wie jede andere. **Der torch-Shim ist ein Archiv mit
+    einem Pin** (`SHIM_PIN`): `tools/pyodide_files.py --shim REPO` packt ihn aus einem
+    `futurecoder`-Checkout, immer in dieselben Bytes, und schreibt nichts, wenn der Hash nicht
+    der festgenagelte ist. Ein geänderter Shim oder ein anderes tinygrad ist ein neuer Pin,
+    gesetzt von dem, der den Unterschied angesehen hat.
+32. **Was ein Modell bekommt und zurückgibt, steht in `web/harness.py` und nirgends sonst, und
+    nichts wird zurechtgebogen** (`DEVELOPMENT_PLAN.md` §27; Konrads Vorgabe vom 2026-11-18:
+    `train(x, y)` und `predict(x)` mit torch-Tensoren). `x` ist float32 in der Form (n, Höhe,
+    Breite), die Bytes der Bilddatei geteilt durch 255, wie der Sampler des EiDL-Skripts sie
+    gibt; `y` ist int64. `predict` gibt einen Tensor ganzer Zahlen zurück, einen je Testbild:
+    Eine Liste, Kommazahlen, Wahrheitswerte oder eine andere Form werden abgelehnt und gesagt,
+    nie umgewandelt. Ob die Zahlen Klassen des Wettbewerbs sind, entscheidet nicht der Harness,
+    sondern die eine Prüfung jeder Datei (Nr. 3, Nr. 30). Die Seite beschreibt dasselbe aus
+    `X_DTYPE`, `Y_DTYPE` und `X_SCALE` in `tools/sitelib.py`; ein Test hält beide gegeneinander.
+    Wer die Schnittstelle ändert, ändert Harness, Seite, Beispiele und die Sätze in jeder
+    Sprache, und sagt es den Teilnehmenden: Ihr Code hängt daran.
+    Was die Seite im Browser ablegt (`sessionStorage`: der Code im Editor, die Übergabe an das
+    Formular), steht noch in keinem Datenschutztext (`TODO.md`).
+33. **Das Rechenwerk rechnet, was der Emulator rechnet, und der Emulator ist sein Prüfstein**
+    (`web/npkernels.py`, `DEVELOPMENT_PLAN.md` §27.8, §28; Konrads „Hier“ vom 2026-11-18).
+    tinygrads `PYTHON`-Gerät ist ein Emulator zum Testen und interpretiert jede Anweisung je
+    Ausgabewert einzeln: 4,4 s für einen SGD-Schritt auf 16 Bildern. `npkernels` führt dieselben
+    Anweisungslisten mit Arrays aus (eine Achse je Zähler, Summen von Produkten über
+    `numpy.einsum`); ein kleines Netz lernt damit auf allen Bildern in 13 s je Durchgang.
+    **Ganze Zahlen und alles ohne Summe von Kommazahlen kommen Bit für Bit heraus wie im
+    Emulator; eine Summe von Kommazahlen darf in den letzten Stellen abweichen, sonst nichts.**
+    `tests/test_npkernels.py` rechnet dafür jeden Kernel von 22 Fällen zweimal. Wer dort eine
+    Abweichung sieht, sucht den Fehler im Rechenwerk und lockert nicht den Vergleich; wer dem
+    Rechenwerk etwas beibringt, gibt ihm einen Fall in `tests/kernel_cases.py`. Was es nicht
+    kennt, überlässt es dem Emulator, Kernel für Kernel: Das ist richtig, aber so langsam wie
+    vorher, und der Test verlangt deshalb, dass in den Fällen kein Kernel zurückfällt. Es hängt
+    an tinygrad 0.14.0 und an `NOOPT=1` (setzt `web/harness.py`): **Ein neuer Pin des Archivs
+    ist erst gültig, wenn die Gegenprobe mit ihm besteht.** Die Sätze der Seite zur
+    Geschwindigkeit (`develop.how.speed`) sind gemessen (§28.4); wer das Rechenwerk schneller
+    oder langsamer macht, misst neu und ändert sie am selben Tag.
 
 ## Nur lokal, gitignored
 
 `site/deploy.local.env` (trägt `VPS_HOST`; fehlt sie, nachfragen statt raten),
 `geomforms1/data/ground_truth.csv`, `geomforms1/data/ground_truth.seed.json`,
 `geomforms1/data/retired/` (abgelöste Labels), `BRANDING.md` (Farbton und sein Stand), `.dev/` (der lokale
-Probierstand mit seinem Abgabe-Depot), `vendor/` (die Pyodide-Distribution, 25,7 MB;
+Probierstand mit seinem Abgabe-Depot), `vendor/` (die Pyodide-Distribution mit dem torch-Shim, 29 MB;
 `tools/pyodide_files.py --install DIR`), dazu die erzeugten `dist/`, `.venv/`, `node_modules/`, `.claude/`.

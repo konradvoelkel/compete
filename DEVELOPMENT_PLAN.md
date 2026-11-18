@@ -3543,3 +3543,301 @@ Sitzung nicht abgeschickt.
 jedem frischen Abruf neu, auf dem Server gerechnet. Das trifft den ersten Besuch und jeden
 nach einem Deploy; für die Vorschau unkritisch. Bei vielen Abrufen wären vorgepackte Dateien
 der Weg (`file_server precompressed` in der Rolle, die Dateien dazu aus dem Bau).
+
+## §27 „Entwickeln“: ein Editor, `train` und `predict` (2026-11-18)
+
+**Lokal gebaut, nicht ausgeliefert.** Im Netz steht der Stand aus §26.7: ein Knopf auf der
+Abgabeseite, der ein Programm ausführt. Dieser Abschnitt löst ihn ab, sobald Konrad ausliefert.
+
+### §27.1 Konrads Vorstellung
+
+Am Abend des 2026-11-18, nach dem ersten Lauf im Netz: „Hm, ich hatte mir so ein bisschen
+vorgestellt, dass es neben den zwei Panels ‚Daten‘ und ‚Abgeben‘ noch in der Mitte
+‚Entwickeln‘ gibt, wo man dann code hochladen kann (wahlweise) oder direkt in einen leeren
+web-editor springen (analog zu code.konradvoelkel.com) in dem man programmieren kann. ein
+aufklappbarer erklärtext beschreibt, welche pakete verfügbar sind (torch und numpy) und wie die
+eingabedaten eingelesen werden und die ausgabedaten geschrieben werden müssen (konventionen). Es
+soll auch ein Beispielskript geben, was einfach alles ‚0‘ labelt. Die Idee ist, das der
+hochgeladenen Code Methoden train(x,y) und predict(x) bereitstellen muss, wobei x,y torch
+tensoren sind.“
+
+### §27.2 Was gebaut ist
+
+- **Drei Panels** auf der Wettbewerbsseite (`options()` in `tools/sitelib.py`): Daten,
+  Entwickeln, Abgeben. Das mittlere führt in den leeren Editor, zu „Eigene Datei laden“
+  (`#file`) und zu „Mit dem Beispiel anfangen“ (`#example`). Die Startseite verlinkt die Seite
+  ebenfalls. Ohne `PYODIDE=1` gibt es weder Panel noch Seite.
+- **Die Seite `/<slug>/develop/`** (je Sprache, `develop_page`): der aufklappbare Text „Was
+  dein Code können muss“ mit dem Beispiel darunter, der Editor, „Beispiel einsetzen“, „Code als
+  Datei speichern“, „Eigene Datei laden“, der Knopf „Trainieren und vorhersagen“, die Ausgabe
+  des Modells, das Urteil über die erzeugte Datei und „Weiter zur Abgabe“.
+- **`web/harness.py`** ruft `train` und `predict` auf und schreibt die Datei (§27.3).
+  `web/runner.js` führt ihn in Pyodide aus, im Browser als Worker, unter Node für die Tests.
+- **`web/develop.js`** ist Editor und Knopf. Die erzeugte `submission.csv` legt es in das
+  Prüffeld der Seite, wo `web/check.js` sie mit `tools/validate.js` prüft wie auf der Prüfseite.
+- **`web/handover.js`** auf der Abgabeseite: Wer nach einem gültigen Lauf weitergeht, findet
+  `submission.csv`, `model.py` und `UMGEBUNG.md` im Formular, mit dem Knopf „Nicht übernehmen“.
+  Die Abgabeseite führt selbst nichts mehr aus.
+- **Die Beispiele** unter `geomforms1/examples/`: `nullen.py` und `zeros.py` (dasselbe Modell,
+  das alles mit 0 labelt, deutsch und englisch; `COMPETITION["example"]`), und `guess.py`, das
+  Ratemodell aus §26, jetzt mit `train` und `predict`.
+- **`tools/pyodide_files.py`** nagelt jetzt auch `sqlite3` fest (Pyodide liefert es getrennt,
+  tinygrad importiert es) und packt `torch-shim.tar`: tinygrad 0.14.0 ohne das, was auch
+  `futurecoder` weglässt (120 Dateien), den Shim `eidl/shim/torch` (11 Dateien) und
+  `tinygrad_pyodide_patch.py`, 1,9 MB, ein Pin. Erstladung jetzt 29 MB statt 26.
+
+### §27.3 Die Schnittstelle
+
+Eine Datei, `model.py`, mit zwei Funktionen. Sie werden je einmal aufgerufen, erst `train`,
+dann `predict`.
+
+| | bekommt | gibt zurück |
+|---|---|---|
+| `train(x, y)` | `x`: torch-Tensor, float32, Form (n, Höhe, Breite), die Bytes der Bilddatei geteilt durch 255; `y`: Tensor, int64, Form (n) | nichts |
+| `predict(x)` | die Testbilder in derselben Form | Tensor ganzer Zahlen, Form (n): je Testbild eine Klasse, in der Reihenfolge der Bilder |
+
+- **Nichts wird zurechtgebogen** (Konrads Vorgabe aus §25, hier angewandt): Eine Liste, ein
+  NumPy-Array, Kommazahlen, Wahrheitswerte oder eine andere Form werden abgelehnt und mit dem
+  gesagt, was gefunden wurde. Kein `argmax` über Logits, kein Runden.
+- **Die Datei schreibt der Harness**, mit der Kopfzeile des Vertrags. Ob die Zahlen Klassen des
+  Wettbewerbs sind, entscheidet er nicht: Das sagt die eine Prüfung jeder Datei, auf der Seite
+  und im Dienst.
+- Ein Fehler im Modell erscheint mit den Zeilen aus `model.py`, ohne die des Harness.
+- Das polars-Problem aus §26.5 ist damit erledigt: Teilnehmende schreiben keine Datei mehr.
+
+### §27.4 Gemessen: torch ist im Browser um Größenordnungen zu langsam
+
+Der Shim rechnet in Pyodide mit `DEV=PYTHON`, tinygrads Emulator in reinem Python: jede
+Rechenoperation je Element einmal. Gemessen am 2026-11-18 in Pyodide 0.26.4 unter Node, auf
+dem echten Datensatz (16 384 Trainingsbilder mit 1 024 Pixeln, 4 000 Testbilder):
+
+| | torch-Shim | numpy |
+|---|---|---|
+| Laden und `import torch` | 1,5 s und 0,4 s | – |
+| ein SGD-Schritt, `Linear(1024, 1)`, 16 Bilder | 4,4 s | – |
+| ein SGD-Schritt, `Linear(1024, 2)`, 32 Bilder | 13,6 s | – |
+| ein Durchgang über alle Trainingsbilder | rund 75 Minuten (hochgerechnet) | 4,1 s (Netz 1024-64-2, Batch 128) |
+| 4 000 Testbilder vorhersagen, lineares Modell | 73 s | 0,18 s |
+| `x_test.numpy()` | 39 s | – |
+
+- **Was heute in 300 Sekunden läuft:** das Beispiel (1,5 s im Browser) und ein lineares Modell,
+  das auf rund 32 Bildern fünf Schritte lernt und dann vorhersagt (rund 145 s). Das ist ein
+  Modell, das rät.
+- **Kein Ausweg über numpy im Modell:** Schon `x.numpy()` kopiert im Emulator Element für
+  Element.
+- In `futurecoder/eidl/BERICHT.md` steht dieselbe Grenze als Faustregel (bis 150 Schritte,
+  1 000 Parameter, 100 Datenpunkte) und der Vorschlag eines Rechenwerks auf numpy unter
+  tinygrad, geschätzt 10- bis 100-fach schneller, nicht gebaut.
+
+Die Seite sagt das im Erklärtext (`develop.how.speed`). Die Entscheidung steht in §27.6.
+
+### §27.5 Festlegungen der Sitzung, zum Lesen für Konrad
+
+1. **Eine eigene Seite und nicht die Abgabeseite.** Entwickeln ist viele Läufe, Abgeben ein
+   Formular mit Zustimmung. Die Abgabeseite hat ihren Knopf aus §26 verloren.
+2. **Der Editor ist ein `<textarea>`, keine Bibliothek.** Kein Syntax-Highlighting, keine
+   Zeilennummern. Ace wie auf `code.konradvoelkel.com` wiegt 0,9 MB und braucht dort
+   `style-src 'unsafe-inline'`; das wäre die erste Lockerung der CSP dieser Seite. Die
+   Tabulatortaste rückt ein, Esc und Tab verlässt das Feld.
+3. **Eine Datei, immer `model.py`.** Eine geladene Datei wird in den Editor gelesen und heißt
+   in der Abgabe so. Mehrere Dateien gibt es auf diesem Weg nicht.
+4. **`x` ist float32 in (n, Höhe, Breite) zwischen 0 und 1**, wie `sample_batch` in
+   `geomforms1/generator.py` und der Sampler des EiDL-Skripts es geben; kein Kanal.
+5. **`predict` gibt Klassen zurück, keine Scores**, und nur als Tensor ganzer Zahlen.
+6. **Der Browser merkt sich zwei Dinge im `sessionStorage`**, nur in diesem Tab: den Code im
+   Editor (ein neu geladener Tab verliert sonst die Arbeit) und nach einem gültigen Lauf Code,
+   Datei und Umgebungsnotiz für das Formular. Eine Änderung am Code nimmt die Übergabe zurück.
+7. **Das Beispiel gibt es je Sprache** (Was beißt 7); ein Test hält den Code beider gleich.
+8. **Die Konvention aus §26 ist abgelöst:** kein Programm mehr, das selbst `submission.csv`
+   schreibt, kein `main.py`.
+9. **Der Shim kommt, wie er ist, aus `futurecoder`** und wird hier nur gepackt und
+   festgenagelt, nicht verändert.
+10. **Weder Beispiel noch Datei überschreiben Code im Editor.** Die Seite sagt, dass der Editor
+    erst leer sein muss.
+
+### §27.6 Was offen ist
+
+- **Die Geschwindigkeit** (§27.4) ist entschieden und gebaut: ein Rechenwerk auf numpy, hier
+  im Depot (§28, Konrads „Hier“ vom selben Abend). Die übrigen Wege standen so da:
+  oder die Schnittstelle gibt vorerst NumPy-Arrays statt Tensoren (eine kleine Änderung am
+  Harness und an den Sätzen); oder die Seite bleibt, was sie heute ist, ein Ort für das
+  Beispiel und für Spielzeug.
+- **Die Rolle `compete`** hat für `/*/develop/` und `/*/*/develop/` keine Zeile. Die Seite
+  braucht die der Prüfseiten (`script-src 'self'; connect-src 'self'`, `form-action 'none'`).
+- **Ausliefern heißt Dienst und Website zusammen** (Was beißt 27): Die Wettbewerbsseite hat ein
+  Panel mehr, und auf dem Server rendert sie der Code des Dienstes.
+- **Der Datenschutztext** nennt weder den Lauf im Browser noch den `sessionStorage`.
+- **Lizenztexte**, jetzt auch für tinygrad (MIT) und den Shim.
+- **Nicht geprüft:** Firefox und Safari; der Dateidialog und „Code als Datei speichern“ (nicht
+  geklickt, weil es eine Datei herunterlädt); ein Lauf bis an die Zeitgrenze im Browser.
+  `web/develop.js` und `web/handover.js` haben keinen automatischen Test.
+
+### §27.7 Wie es geprüft ist
+
+**Automatisch** (`tests/test_run.py`, `tests/test_build.py`, `tests/test_workflow.py`; was
+Pyodide braucht, überspringt die CI):
+
+- Beide Beispiele sagen für jedes Bild 0; ihr Code ist bis auf die Sätze derselbe.
+- Das Ratemodell: gültige Datei, nahe 0,5, dieselben Bytes, die dieses Python zieht.
+- Ein Modell bekommt, was die Seite sagt: Typen, Formen, Werte, die Reihenfolge der Aufrufe.
+- Zehn Arten, die Schnittstelle zu verfehlen, jede mit dem, was gefunden wurde, und ohne Datei.
+- Eine Klasse, die es nicht gibt, wird geschrieben und fällt in der Prüfung der Datei auf.
+- Ein Fehler im Modell nennt die Zeilen in `model.py` und keine des Harness.
+- Der Shim: aus drei Orten gepackt, immer dieselben Bytes; ein anderer Hash schreibt nichts.
+- Der Bau mit Schalter: welche Seiten welche Skripte laden, was die Seite ihrem Skript mitgibt,
+  die drei Panels, die Übernahme auf der Abgabeseite; ohne Schalter nichts davon.
+- Der ganze Weg: Ratemodell und Datei durch das Formular bis auf die Bestenliste.
+
+**Von Hand, in Chromium, am lokalen Stand mit den echten Labels:**
+
+- Vom Panel über `#example` in den Editor, Lauf in 1,5 s, „Sieht gültig aus.“, weiter zur
+  Abgabe: Im Formular liegen `submission.csv` (26 902 Bytes), `model.py` und `UMGEBUNG.md`.
+  Abgeschickt als Team „Nullen“: auf der Bestenliste mit 0,5000.
+- Kein `predict`, ein Fehler im Modell (ein `<img onerror>` in der Ausgabe bleibt Text),
+  Kommazahlen, eine Klasse 2 (Datei entsteht, Prüfung lehnt ab, kein „Weiter“).
+- „Beispiel einsetzen“ über eigenem Code: abgelehnt, der Code bleibt.
+- Neu geladen: Der Code ist noch da, „Weiter zur Abgabe“ auch. Nach einer Änderung am Code
+  sind Urteil, „Weiter“ und die Übergabe weg.
+- Dasselbe auf der englischen Seite.
+
+### §27.8 Warum der Shim so langsam ist, und was ein Versuch zeigt
+
+Konrads Frage am selben Abend: „wenn unser derzeitiges torch-shim zu langsam ist, dann kriegen
+wir doch sicher raus, warum das so ist...“
+
+**Der Shim ist es nicht, und tinygrads Planung auch nicht.** Ein SGD-Schritt einer linearen
+Schicht wird zu fünf Kernels, das ist vernünftig. Langsam ist allein das Gerät, das sie
+ausführt. Im Browser gibt es keinen Compiler, also bleibt `DEV=PYTHON`, und das ist nach dem
+Kopfkommentar seiner Datei „a python uops emulator“ zum Testen: die Referenz dafür, was eine
+Anweisung bedeutet (`tinygrad/runtime/ops_python.py`, 249 Zeilen), kein Rechenwerk.
+
+- Der Emulator geht die Anweisungsliste eines Kernels für jeden Ausgabewert von vorn durch und
+  hält jeden Zwischenwert als Python-Liste.
+- **Gezählt** (CPython, `Linear(1024, 1)`, 16 Bilder): ein Schritt sind 206 960 einzeln
+  interpretierte Anweisungen für 32 768 Multiplikationen mit Addition, je Anweisung 5,6 µs.
+  Das sind rund 35 µs je Multiplikation; numpy braucht dafür um eine Nanosekunde.
+- Pyodide ist noch einmal 3,5-mal langsamer als CPython (4,3 s gegen 1,2 s für den Schritt).
+- **`loss.item()` rechnet den Vorwärtslauf ein zweites Mal**, als einen Kernel mit einem
+  einzigen Ausgabewert. Bei 1 000 Bildern kostet der Schritt im Emulator 9,2 s und mit dem
+  Lesen des Verlusts 27,7 s. Wer in jeder Runde den Verlust druckt, verdreifacht die Zeit.
+
+**Der Versuch:** dieselben Anweisungslisten, aber mit numpy ausgeführt. Der Durchlauf geschieht
+einmal je Kernel, und jeder Wert ist ein Array über alle Ausgabewerte. Rund 230 Zeilen, die
+`PythonProgram.__call__` ersetzen; was sie nicht kennen, bleibt beim Emulator. Jeder Kernel des
+Schritts wurde zur Kontrolle auch vom Emulator gerechnet: **dieselben Bytes**.
+
+Ein SGD-Schritt, `Linear(1024, 1)`, ohne den Verlust zu lesen, in Pyodide 0.26.4 unter Node:
+
+| Bilder | Emulator | mit numpy | Faktor |
+|---|---|---|---|
+| 16 | 4,27 s | 0,067 s | 64 |
+| 128 | 10,5 s | 0,054 s | 194 |
+| 1 000 | rund 33 s (aus CPython hochgerechnet) | 0,38 s | rund 90 |
+
+- Ein Durchgang über alle 16 384 Bilder wären damit 17 Schritte zu 1 000 Bildern, rund 6 s.
+- **Was der Versuch nicht kann:** Kernels mit einem einzigen Ausgabewert, etwa der Verlust.
+  Dort steckt alles in verschachtelten Schleifen, und es gibt keine Ausgabewerte, über die
+  numpy zugleich rechnen könnte. Mit `loss.item()` bleibt der Schritt bei 128 Bildern bei
+  1,5 s (statt 12,9 s). Ein richtiges Rechenwerk müsste auch die Schleifen der Summen als
+  numpy-Summen ausführen; dann stimmt die letzte Stelle nicht mehr mit dem Emulator überein,
+  weil die Reihenfolge der Additionen eine andere ist.
+- **Nicht geprüft:** nur dieser eine Schritt (lineare Schicht, BCE, SGD). Kein Faltungsnetz,
+  kein Adam, nicht die 115 Aufgaben aus `futurecoder/eidl`, die den Shim prüfen. Zwei Kernels
+  der Initialisierung (`BITCAST`) blieben beim Emulator.
+- Aus dem Versuch ist `web/npkernels.py` geworden (§28); seine Dateien sind gelöscht.
+
+## §28 Das Rechenwerk: tinygrads Kernels mit numpy (2026-11-18)
+
+**Konrads Entscheidung** auf die Frage, wo aus dem Versuch (§27.8) ein Rechenwerk werden soll:
+„Hier“. **Lokal gebaut, nicht ausgeliefert.**
+
+### §28.1 Was es ist
+
+`web/npkernels.py` (rund 600 Zeilen) ersetzt `PythonProgram.__call__` des `PYTHON`-Geräts. Es
+führt dieselben Anweisungslisten aus wie der Emulator, aber mit Arrays:
+
+- **Jeder Zähler eines Kernels bekommt eine eigene Achse:** die drei globalen Indizes und jede
+  Schleife. Ein Wert ist ein Array, das nur entlang der Achsen ausgedehnt ist, von denen er
+  abhängt; den Rest macht numpys Broadcasting. Eine Schleife wird einmal durchlaufen, mit
+  ihrem Zähler als Array.
+- **Summen werden nicht Runde für Runde gerechnet.** Was eine Schleife von Runde zu Runde
+  trägt, ist ein Register, in das sie addiert (oder das Maximum oder das Produkt bildet).
+  Die Beiträge aller Runden werden gesammelt und entlang der Achse der Schleife auf einmal
+  zusammengefasst.
+- **Eine Summe von Produkten zweier geladener Werte**, also Matrixprodukt und Faltung, geht an
+  `numpy.einsum` und existiert nie als Array aller Summanden.
+- **Was nicht passt, bleibt beim Alten**, in drei Stufen: Eine Schleife, deren Register anders
+  benutzt werden, wird Runde für Runde durchlaufen (alles andere bleibt Array). Ein Kernel,
+  dessen Zwischenwerte mehr als `LIMIT` Zahlen hätten (2²³), läuft in Scheiben seiner globalen
+  Indizes. Ein Kernel mit einer unbekannten Anweisung läuft im Emulator.
+- `web/harness.py` setzt es ein, bevor ein Modell geladen wird, und setzt `NOOPT=1`: Ohne
+  tinygrads handgeschriebene Optimierungen hat jeder Kernel genau die schlichte Form, die
+  hier beschrieben ist. Der Worker lädt die Datei wie den Harness (`/assets/npkernels.py`).
+
+### §28.2 Wie treu es ist
+
+Der Emulator ist die Definition dessen, was ein Kernel rechnet, also ist er der Prüfstein.
+
+- **Ganze Zahlen und jeder Kernel ohne Summe von Kommazahlen: Bit für Bit das Ergebnis des
+  Emulators.** Summe, Differenz und Produkt zweier float32 sind dieselbe Zahl, ob in float32
+  gerechnet oder wie im Emulator in Doppeln und dann gerundet; Wurzel, Logarithmus und
+  Ähnliches werden wie dort in Doppeln gerechnet.
+- **Eine Summe von Kommazahlen wird in anderer Reihenfolge addiert** als eine nach der
+  anderen. Ihre letzten Stellen können abweichen. Das ist bei jedem echten Gerät von tinygrad
+  so und kein Fehler; ein Modell lernt damit dasselbe, aber nicht dieselben Bits.
+- Ein Lauf ist für sich wiederholbar: gleicher Code, gleiche Datei (im Browser und unter Node
+  dieselben Verluste auf vier Stellen).
+
+### §28.3 Wie es geprüft ist
+
+`tests/test_npkernels.py` lässt `tests/kernel_cases.py` in einem eigenen Python laufen, das
+tinygrad und den Shim aus dem festgenagelten Archiv hat. Jeder einzelne Kernel wird zweimal
+gerechnet, hier und im Emulator, auf denselben Bytes; das Ergebnis des Emulators bleibt stehen,
+damit sich keine Abweichung aufbaut.
+
+- **22 Fälle, 550 Kernels:** Arithmetik mit Broadcasting, Vergleiche, ganze Zahlen (Division,
+  Rest, Schieben, Überlauf), Typwechsel, Funktionen, Summen und Maxima über Achsen, Argmax,
+  Matrixprodukte, Faltungen (Rand, Schrittweite, Gruppen), Pooling, Umformen und Indizieren,
+  Verluste, Zufallszahlen, und durch den Shim SGD mit Momentum, Adam, ein Faltungsnetz, ein
+  DataLoader, Dropout.
+- **Kein falsches Ergebnis, kein Kernel beim Emulator.** Rund 1 500 Puffer bitgleich, 85 nur in
+  den letzten Stellen anders, alle in Kernels mit einer Summe von Kommazahlen.
+- **Mit Platz für hundert Zahlen je Array** (statt 2²³) rechnen dieselben Fälle in Scheiben und
+  Runde für Runde, mit denselben Ergebnissen.
+- **In Pyodide:** Ein Modell lernt über den Läufer mit einem DataLoader, sagt richtig vorher,
+  und kein Kernel geht an den Emulator.
+
+Die Tests brauchen `vendor/pyodide/` und laufen deshalb nicht in der CI.
+
+### §28.4 Gemessen
+
+Pyodide 0.26.4, der echte Datensatz, alle 16 384 Trainingsbilder:
+
+| Modell | vorher (Emulator) | jetzt |
+|---|---|---|
+| Netz 1024-64-2, Adam, Batch 256, ein Durchgang | über eine Stunde (hochgerechnet) | 13 s unter Node, 12 s in Chromium |
+| dasselbe, drei Durchgänge und 4 000 Vorhersagen | – | 43 s unter Node, 37 s in Chromium |
+| Faltungsnetz (8 und 16 Kanäle), ein Schritt mit 128 Bildern | nicht messbar | 1,8 s |
+| Faltungsnetz, 4 000 Vorhersagen | – | 4,7 s |
+
+- **Beim kleinen Netz kostet jetzt tinygrads eigene Planung die Zeit**, nicht mehr das Rechnen:
+  In CPython brauchen die Kernels eines Schritts 0,02 s, alles um sie herum 0,06 s. Darum
+  sind wenige große Batches schneller als viele kleine; die Seite sagt das.
+- **Beim Faltungsnetz kosten die Kernels selbst**, vor allem das Laden über Indexfelder von
+  Millionen Zahlen. Ein Durchgang über alle Bilder sind rund 230 s, also einer in der
+  Zeitgrenze.
+- Ein Schritt, dessen Kernel sich von Runde zu Runde ändert (ein Ausschnitt `x[a:b]` mit
+  wanderndem `a`), wird jedes Mal neu übersetzt; mit einem DataLoader nicht.
+
+### §28.5 Was offen ist
+
+- **Das Faltungsnetz ist langsam.** Der nächste Hebel wäre, ein Laden mit einem Index, der
+  linear in den Zählern ist, als Ausschnitt des Puffers zu lesen statt über ein Indexfeld.
+  Nicht gebaut.
+- **Es hängt an tinygrad 0.14.0** und an der Form seiner Kernels unter `NOOPT=1`. Ein anderer
+  Pin des Archivs heißt: Die Gegenprobe muss neu bestehen.
+- **Nur was die 22 Fälle abdecken, ist geprüft.** Was ein Modell darüber hinaus tut, rechnet
+  entweder richtig oder fällt an den Emulator zurück und ist dann langsam; ein stiller Fehler
+  wäre ein Fall, den die Gegenprobe noch nicht hat.
+- **Der Shim liest den Verlust doppelt** (§27.8): `loss.item()` rechnet den Vorwärtslauf noch
+  einmal. Das ist Sache des Shims in `futurecoder`, hier kostet es nur noch Millisekunden.

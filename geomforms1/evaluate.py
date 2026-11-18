@@ -54,6 +54,9 @@ from sitelib import (  # noqa: E402
     check_page,
     check_paths,
     competition_paths,
+    develop_page,
+    develop_paths,
+    develops,
     esc,
     fmt_number,
     format_section,
@@ -91,6 +94,11 @@ COMPETITION: Competition = {
     # against it, and CONTRACTS in tools/validate.js carries the same numbers (a test holds them
     # together). Whoever changes it voids every earlier submission and score table.
     "contract": Contract.classification(rows=4000, classes=2),
+    # The smallest valid model, per language as a path below this directory: train(x, y) and
+    # predict(x) as the page "Develop" calls them (web/harness.py, DEVELOPMENT_PLAN.md §27). The
+    # page shows it and puts it into its editor. One model, its sentences in each language; a
+    # test holds the code of the two together and runs both.
+    "example": {"de": "examples/nullen.py", "en": "examples/zeros.py"},
 }
 CONTRACT = COMPETITION["contract"]
 # What the classes stand for, by their number. Only words for people: no file a participant
@@ -619,6 +627,15 @@ def build(
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(submit_page(site, competition=COMPETITION, lang=lang), encoding="utf-8")
         written.append(target)
+
+    examples = COMPETITION.get("example")
+    if examples and develops(site, COMPETITION):
+        for lang, path in develop_paths(slug, COMPETITION["languages"]).items():
+            source = (HERE / examples[lang]).read_text(encoding="utf-8")
+            target = out_dir / path.removeprefix(f"/{slug}/") / "index.html"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(develop_page(site, competition=COMPETITION, lang=lang, example=source), encoding="utf-8")
+            written.append(target)
 
     public_sample = out_dir / "data" / "sample_submission.csv"
     public_sample.parent.mkdir(parents=True, exist_ok=True)
