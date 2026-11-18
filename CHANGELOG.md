@@ -4,19 +4,20 @@ Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
 ## 2026-11-19: „Entwickeln“ bequemer, Teamname gemerkt, 404-Seite
 
-Deine Wünsche vom frühen Morgen (`DEVELOPMENT_PLAN.md` §31). **Nicht ausgeliefert.**
+Deine Wünsche vom frühen Morgen (`DEVELOPMENT_PLAN.md` §31). Seit 00:50 im Netz (§31.6).
 
 - **„Entwickeln“:** Das Beispiel hat kurze Docstrings und `pass`; „Kopieren“ sitzt im Beispiel
   und setzt es in den leeren Editor, sonst in die Zwischenablage; Strg+Enter startet den Lauf,
   und der Knopf steht direkt unter dem Editor.
 - **Der Teamname** steht beim nächsten Mal wieder im Feld (`web/remember.js`, `localStorage`).
-- **`/404.html` und `/en/404.html`**; die Rolle braucht dafür noch `handle_errors`.
+- **`/404.html` und `/en/404.html`**; die Rolle gibt sie bei einer unbekannten Adresse aus,
+  englisch unter `/en/…` und `/<wettbewerb>/en/…`, sonst deutsch.
 - **Tests zu deiner Liste A bis I** (§31.3): neu sind Notebook-Zeilen wie `!pip` und ein
   Modell, das ans Netz will. Endlosschleife und `fetch` sind von Hand im Browser gesehen.
 
 ## 2026-11-19: Die Bestenliste zeigt die Hälfte und reiht nach allem
 
-Deine Vorgabe gegen Label-Probing (`DEVELOPMENT_PLAN.md` §30). **Nicht ausgeliefert.**
+Deine Vorgabe gegen Label-Probing (`DEVELOPMENT_PLAN.md` §30). Seit 00:50 im Netz (§31.6).
 
 - **Gezeigt** werden Accuracy und Macro-F1 auf 2 000 der 4 000 Testbilder, **gereiht** wird
   nach der Accuracy auf allen. Welche Hälfte gezeigt wird, folgt aus den Labels und steht
@@ -56,8 +57,7 @@ Chromium: das Beispiel in 3,1 s, ein Netz 1024-64-2 über drei Durchgänge in 38
 
 Deine Vorstellung vom Abend (`DEVELOPMENT_PLAN.md` §27): ein drittes Panel zwischen „Daten“ und
 „Abgeben“, ein Editor im Browser, ein Erklärtext, ein Beispiel, das alles mit 0 labelt, und
-`train(x, y)` und `predict(x)` mit torch-Tensoren. **Lokal gebaut, nicht ausgeliefert**; im Netz
-steht der Knopf vom Nachmittag.
+`train(x, y)` und `predict(x)` mit torch-Tensoren. Seit 23:21 im Netz, in der Vorschau (§29.1).
 
 - **Die Seite `/<slug>/develop/`**: Editor für `model.py`, „Eigene Datei laden“, „Beispiel
   einsetzen“, aufklappbarer Text zur Schnittstelle, Lauf im Browser, Prüfung der Datei, „Weiter

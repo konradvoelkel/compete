@@ -3561,8 +3561,8 @@ der Weg (`file_server precompressed` in der Rolle, die Dateien dazu aus dem Bau)
 
 ## §27 „Entwickeln“: ein Editor, `train` und `predict` (2026-11-18)
 
-**Lokal gebaut, nicht ausgeliefert.** Im Netz steht der Stand aus §26.7: ein Knopf auf der
-Abgabeseite, der ein Programm ausführt. Dieser Abschnitt löst ihn ab, sobald Konrad ausliefert.
+**Seit dem 2026-11-18, 23:21 im Netz** (§29.1). Der Abschnitt löst den Stand aus §26.7 ab:
+ein Knopf auf der Abgabeseite, der ein Programm ausführt.
 
 ### §27.1 Konrads Vorstellung
 
@@ -3764,7 +3764,7 @@ Ein SGD-Schritt, `Linear(1024, 1)`, ohne den Verlust zu lesen, in Pyodide 0.26.4
 ## §28 Das Rechenwerk: tinygrads Kernels mit numpy (2026-11-18)
 
 **Konrads Entscheidung** auf die Frage, wo aus dem Versuch (§27.8) ein Rechenwerk werden soll:
-„Hier“. **Lokal gebaut, nicht ausgeliefert.**
+„Hier“. **Seit dem 2026-11-18, 23:21 im Netz** (§29.1).
 
 ### §28.1 Was es ist
 
@@ -3917,7 +3917,7 @@ der Nutzer bekommt ja ein Testset ohne Label, und wir zeigen ihm die Accuracy ab
 Hälfte der Daten an, während wir ihn ranken nach der Accuracy auf dem ganzen Testset. So kann man
 höchstens die Hälfte der Labels leicht erraten.“
 
-**Gebaut, nicht ausgeliefert.**
+**Seit dem 2026-11-19, 00:50 im Netz** (§31.6).
 
 ### §30.1 Was gebaut ist
 
@@ -3977,7 +3977,7 @@ aus §24.11, dort eine leere Liste zu schreiben, ist erledigt. `tools/moderate.p
 
 ## §31 Konrads Wünsche vom 2026-11-19: Editor, Teamname, 404, Tests, Pyodide
 
-**Gebaut, nicht ausgeliefert**, bis auf die Fragen, die nur eine Antwort wollten.
+**Seit dem 2026-11-19, 00:50 im Netz** (§31.6), bis auf die Fragen, die nur eine Antwort wollten.
 
 ### §31.1 Die Seite „Entwickeln“
 
@@ -4045,5 +4045,34 @@ Messen im Browser heißt die Distribution herunterladen; das wartet auf Konrads 
 Konrad: „Mach: Eigene 404-Seite in beiden Sprachen.“ Der Bau schreibt `/404.html` und
 `/en/404.html`: was geschehen ist, in der Sprache der Seite, und ein Weg zur Startseite; alles
 mit absoluten Pfaden, weil der Server sie unter der gefragten Adresse ausgibt. Die Rolle
-braucht dafür `handle_errors` (bei der Server-Sitzung angefragt: nach der Adresse die
-englische oder die deutsche Seite, andere Fehler wie bisher).
+gibt sie über `handle_errors` aus (Server-Repo `51f0d1d`): unter `/en/…` und
+`/<wettbewerb>/en/…` die englische, sonst die deutsche, und nur, wenn die Datei liegt.
+`/api/*`, die Moderationsseite und Punktdateien behalten die nackte Antwort.
+
+### §31.6 Ausgeliefert am 2026-11-19, 00:50
+
+Auf Konrads „Ja, alles drei“ (committen, pushen, ausliefern): Commit `1c5bbf8`, CI grün,
+beide Probeläufe, dann `site/deploy-app.sh` (00:50:04 bis 00:50:17; `compete-web` und
+`compete-mod` neu gestartet, `compete-score` einmal gelaufen) und `site/deploy.sh`
+(00:50:51). Hinaus gingen damit auch die Bestenliste aus §30 und die zwei Stil-Commits.
+
+Gemessen danach, von außen:
+
+- **36 von 39 Dateien** aus `dist/` kommen Byte für Byte (die acht von Pyodide nach
+  Länge). Die drei anderen rendert der Auswerter: beide Wettbewerbsseiten und
+  `leaderboard.json`; sie weichen vom Bau nur in den Zeilen der Bestenliste und im Satz
+  zur letzten Abgabe ab.
+- **Die Bestenliste** trägt `n_shown: 2000` neben `n_test: 4000`, also hat der neue
+  Auswerter sie geschrieben. Im Depot der Abgaben liegen vier Abgaben zweier Teams,
+  alle mit `code/model.py` und `UMGEBUNG.md`, eingereicht zwischen dem 2026-11-18, 23:54
+  und dem 2026-11-19, 00:34 (Ortszeit), also vor diesem Ausliefern: Den Weg von
+  „Entwickeln“ bis zur Abgabe hat im Netz jemand benutzt, nicht die Sitzung. Die Dateien
+  hat sie nicht geöffnet.
+- **Die 404-Seiten:** `/gibt-es-nicht` und `/geomforms1/gibt-es-nicht` geben die
+  deutsche Seite mit Status 404, `/en/…` und `/geomforms1/en/…` die englische. Die
+  Route der Rolle war zu diesem Zeitpunkt also schon im Netz.
+- **„Entwickeln“ im Netz, in Chromium:** „Kopieren“ setzt das Beispiel in den leeren
+  Editor (479 Zeichen, kein Scrollbalken bei 1 000 Pixeln Breite), Strg+Enter startet
+  den Lauf, fertig nach 3,5 s, die Datei ist gültig, die Übergabe liegt bereit. Die
+  Abgabeseite lädt `remember.js`; abgeschickt hat die Sitzung nichts.
+- `/api/health` gibt von außen 404, wie es soll (§19: Caddy reicht nur `POST` durch).

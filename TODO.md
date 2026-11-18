@@ -61,16 +61,13 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
      erst mit GitHub Pro. Hinnehmen oder Pro; öffentlich wird das Depot nach §20.1 nicht.
    - **Die sieben Festlegungen der Sitzung** aus §19.3, vor allem: eine Abgabe ist ein eigenes
      Verzeichnis im Depot (teuer zu ändern, sobald es Abgaben hat).
-2. **Label-Probing: gebaut nach deiner Vorgabe, nicht ausgeliefert** (`DEVELOPMENT_PLAN.md` §30).
+2. **Label-Probing: über den Rang bleibt jedes Label erratbar** (`DEVELOPMENT_PLAN.md` §30.3).
    Die Bestenliste zeigt Accuracy und Macro-F1 auf 2 000 der 4 000 Testbilder und ordnet nach
-   allen. Von dir:
-   - **Ausliefern:** Dienst und Website zusammen, auf dein Wort. Der Auswerter schreibt seine
-     Tabelle dabei neu.
-   - **Über den Rang bleibt jedes Label erratbar** (§30.3): Wer zwei Teamnamen benutzt und eine
-     Abgabe in einem Label ändert, sieht am Platz gegenüber der anderen, ob es besser wurde,
-     auch für die verborgene Hälfte. Deine Vorgabe schließt den bequemen Weg über die Zahl,
-     nicht diesen. Dicht wäre es erst, wenn bis zum Ende auch nach der gezeigten Hälfte
-     gereiht und die Reihenfolge nach allen erst am Schluss gezeigt wird. Dein Wort.
+   allen, wie du es vorgegeben hast. Wer zwei Teamnamen benutzt und eine Abgabe in einem Label
+   ändert, sieht am Platz gegenüber der anderen, ob es besser wurde, auch für die verborgene
+   Hälfte. Deine Vorgabe schließt den bequemen Weg über die Zahl, nicht diesen. Dicht wäre es
+   erst, wenn bis zum Ende auch nach der gezeigten Hälfte gereiht und die Reihenfolge nach
+   allen erst am Schluss gezeigt wird. Dein Wort.
 3. **Rechtstexte freigeben** (`texte/impressum.html`, `texte/datenschutz.html`). Entwürfe nach `assess`, seit dem
    2026-11-17 als Vorschau im Netz. Übernommen ist der Satz „privat, keine Verbindung zur HHU“; die Startseite nennt zugleich die
    HHU als Ort der Vorlesung. Die Anschrift in `site/site.env` folgt dem
@@ -144,8 +141,13 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   Angabe vom 2026-11-18); die Sitzung hat sie nur in Chromium und nur lokal angesehen.
 
 - **Vom ersten Lauf des Auswerters auf dem Server** (§24.11) sind die Kennzahlen auf der
-  Moderationsseite im Netz nicht gesehen (nur mit deiner Anmeldung). Mehr als eine Abgabe hat
-  er dort noch nicht ausgewertet.
+  Moderationsseite im Netz nicht gesehen (nur mit deiner Anmeldung). Dort stehen auch die
+  Zahlen auf allen Testfällen neben denen der gezeigten Hälfte (§30); dass die Bestenliste im
+  Netz die der Hälfte trägt, ist von außen nicht zu sehen und nur durch die Tests gehalten.
+- **Seit dem Ausliefern vom 2026-11-19, 00:50 ist keine Abgabe eingegangen** (§31.6). Der
+  Dienst lief nach dem Neustart, der Auswerter hat die vier vorhandenen Abgaben neu bewertet;
+  das Formular hat danach niemand abgeschickt. Dass der Browser den Teamnamen behält, ist
+  deshalb nur am lokalen Stand gesehen, in Chromium.
 - **Das Rechenwerk ist nur an seinen 22 Fällen geprüft** (§28.3, §28.5). Was ein Modell
   darüber hinaus tut, rechnet entweder richtig oder fällt an den Emulator zurück und ist dann
   so langsam wie vorher; ein stiller Fehler wäre ein Fall, den die Gegenprobe noch nicht hat.
@@ -156,16 +158,15 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   Skript des Workers) und ist am 2026-11-19 von Hand am lokalen Stand gesehen, in Chromium.
   Ebenso die Prüfseite und das Formular im Browser: Getestet sind Validator, Dienst und
   Läufer darunter, nicht die Skripte der Seiten.
-- **„Entwickeln“ ist nur in Chromium gelaufen** (§27.7, §29.1), lokal und im Netz; eine dort
-  erzeugte Datei ist im Netz noch nicht eingereicht. Der Knopf „Kopieren“ ist nur mit leerem
+- **„Entwickeln“ hat die Sitzung nur in Chromium gesehen** (§27.7, §29.1, §31.6), lokal und
+  im Netz. Der Knopf „Kopieren“ ist nur mit leerem
   Editor geklickt (in die Zwischenablage hat die Sitzung nichts gelegt). Nicht in Firefox oder
   Safari (ob sie den Worker an die CSP seines eigenen Skripts halten wie Chromium, ist nicht
   gemessen), nicht über den Dateidialog, „Code als Datei speichern“ ist nicht geklickt, und im
   Browser lief kein Modell bis an die Zeitgrenze. Das erste Laden ist für den Stand vom
   Nachmittag über deine schnelle Leitung gemessen (rund 18 MB und 9,3 MB Bilder), mit dem Shim
   und sqlite3 sind es gut 3 MB mehr. `web/develop.js` und `web/handover.js` haben keinen
-  automatischen Test; das Depot hat keinen Browser in seinen Tests. Im Netz ist nie eine im
-  Browser erzeugte Datei eingereicht worden.
+  automatischen Test; das Depot hat keinen Browser in seinen Tests.
 - **Neunzehn Tests laufen nur, wo `vendor/pyodide/` liegt**, also nicht in der CI, und ein Skip
   liest sich wie ein Erfolg (§26.5, §27.7, §28.3): alles, was ein Modell wirklich in Pyodide
   laufen lässt, und die ganze Gegenprobe des Rechenwerks gegen den Emulator. Der Workflow
@@ -178,10 +179,6 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   geteilter Link eine nackte Adresse.
 - `/.well-known/security.txt` samt Ausnahme im Caddy-Block, `sitemap.xml` für die öffentliche
   Fassung.
-- **Die 404-Seite ausliefern und in der Rolle einschalten** (dein „Mach“ vom 2026-11-19, §31):
-  Der Bau schreibt `/404.html` und `/en/404.html`. Im Netz sind sie erst mit dem nächsten
-  Ausliefern; `handle_errors` der Rolle ist bei der Server-Sitzung angefragt und braucht dein
-  Wort dort.
 - Englische Fassung von Impressum und Datenschutz, sobald die deutsche freigegeben ist.
 - Deutsche Meldungen im Validator (`tools/validate.js --lang de`), falls gewünscht. Der Paritätstest
   müsste dann beide Sprachen fahren. Mit der Prüfung im Browser (`DEVELOPMENT_PLAN.md` §18.4) wird
