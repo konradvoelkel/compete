@@ -164,9 +164,14 @@ def test_what_lies_in_vendor_is_the_pinned_distribution() -> None:
 def test_webassembly_is_allowed_in_the_worker_and_on_no_page() -> None:
     """A worker is held to the policy its own script came with (measured in Chromium,
     DEVELOPMENT_PLAN.md §26.4). So the submit page keeps the line it had, and the one file that
-    compiles WebAssembly gets a line that allows nothing else: no style, no form, no frame."""
+    compiles WebAssembly gets the narrow line plus what a worker needs: its own scripts,
+    WebAssembly, and loading from its own origin. The line is the one the live server sent on
+    2026-11-18 (§26.7), character for character."""
     worker = dev.csp_for(sitelib.RUNNER_PATH)
-    assert worker == "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'"
+    assert worker == (
+        "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self'; "
+        "img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    )
     pages = ["/", "/en/", "/geomforms1/", "/geomforms1/check/", "/geomforms1/submit/", "/geomforms1/en/submit/"]
     for path in [*pages, "/assets/run.js", "/assets/check.js", sitelib.PYODIDE_PATH + "pyodide.js"]:
         assert "wasm" not in dev.csp_for(path) and "unsafe" not in dev.csp_for(path), path

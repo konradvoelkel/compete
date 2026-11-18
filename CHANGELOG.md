@@ -15,8 +15,12 @@ Seite noch Vorschau ist und kein Student die Adresse hat (`DEVELOPMENT_PLAN.md` 
 - **Jeder Bau braucht jetzt `vendor/pyodide/`**; ohne die Dateien bricht `tools/build.py` ab.
 - **Über die Leitung:** beim ersten Lauf rund 18 MB für Pyodide und numpy und 9,3 MB für die
   Bilder, danach nur Nachfragen (304).
-- **Die Zeile der Rolle für `/assets/runner.js`** ist bei der Server-Sitzung angefragt. Ohne
-  sie meldet der Knopf „Pyodide konnte nicht gestartet werden.“; so im Netz gesehen.
+- **Die Zeile der Rolle für `/assets/runner.js`** kam um 16:26 (Server-Sitzung, dein Wort
+  dort). In den sechs Minuten davor meldete der Knopf „Pyodide konnte nicht gestartet
+  werden.“
+- **Der erste Lauf im Netz** (Chromium, das Rateprogramm, nichts eingereicht): 3,1 s Laden und
+  2,3 s Programm, beim zweiten Mal 1,1 s und 0,8 s. Die Datei ist Byte für Byte die aus
+  CPython.
 
 ## 2026-11-18: Variante B lokal gebaut: Vorhersagen im Browser, aus dem Code
 

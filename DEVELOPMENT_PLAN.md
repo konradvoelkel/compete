@@ -3418,8 +3418,8 @@ ersten zwei Punkte sind damit entschieden; die übrigen fehlen weiter, die Lizen
 öffentlichen Fassung.
 
 - **Die Rolle `compete`:** ein Matcher für `/assets/runner.js` mit der Zeile aus §26.4, und
-  für `/pyodide/*` kein `immutable` (§10: Die Namen tragen keine Fassung). Am 2026-11-18 bei
-  der Server-Sitzung angefragt.
+  für `/pyodide/*` kein `immutable` (§10: Die Namen tragen keine Fassung). Seit dem
+  2026-11-18 im Netz (§26.7).
 - **25,7 MB mehr unter `/srv/compete/www`**, also auch in der Sicherung und in jedem
   `site/deploy.sh`. Seit dem 2026-11-18 liegen sie dort.
 - **Lizenztexte** für Pyodide (MPL 2.0), CPython (PSF) und numpy, auf der Seite. Für die ersten
@@ -3489,7 +3489,7 @@ kein student hat den link, sehr geringes risiko insgesamt.“
 - **Die Website ging vor der Zeile der Rolle hinaus.** Die Rolle ändert nur die Server-Sitzung,
   auf Konrads Wort bei ihr; angefragt ist die Zeile aus §26.4 für genau `/assets/runner.js`,
   heraus aus dem Matcher der skriptfreien Adressen (zwei CSP-Zeilen gälten beide). Bis dahin
-  zeigt die Abgabeseite den Knopf, und er meldet einen Fehler.
+  zeigte die Abgabeseite den Knopf, und er meldete einen Fehler; das waren sechs Minuten.
 - **Jeder Bau braucht jetzt `vendor/pyodide/`.** Ohne die Dateien bricht `tools/build.py` ab.
   Die Tests bauen mit ihren eigenen Schaltern und laufen ohne sie (in einer sauberen Kopie
   ohne `vendor/` geprüft: 514 bestanden, 12 übersprungen).
@@ -3515,3 +3515,31 @@ sein Skript kam, sperrt der Browser `importScripts` und `fetch` (`default-src 'n
 Seite meldet „Pyodide konnte nicht gestartet werden.“ und zeigt die Meldung des Browsers als
 Text. Das ist §26.4 noch einmal, diesmal am echten Server, und zugleich das, was ein Besucher
 sieht, wenn die Zeile je fehlt.
+
+**Mit der Zeile der Rolle** (Server-Repo `ae6bef1`, auf Konrads Wort in der Server-Sitzung;
+seit 16:26 im Netz). Die Antwort auf `/assets/runner.js` trägt die enge Zeile und dazu
+`script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'`; für den Worker zählen nur diese
+zwei und `default-src`. `tools/dev.py` schickt seitdem dieselbe Zeile, Zeichen für Zeichen, und
+ein Test hält sie fest.
+
+**Der Lauf im Netz, in Chromium, von Konrads Rechner:** Das Rateprogramm mit Seed 1, per Skript
+ins Feld „Code“ gelegt, dann der Knopf.
+
+| | Laden | Programm |
+|---|---|---|
+| erster Lauf | 3,1 s | 2,3 s |
+| zweiter Lauf (Seed 2) | 1,1 s | 0,8 s |
+
+- `submission.csv` (26 902 Bytes) liegt im Formular, die Prüfung der Seite sagt „Sieht gültig
+  aus.“, und ihr SHA-256 ist der der Datei aus CPython (`fdcd0959…`).
+- `UMGEBUNG.md` nennt Pyodide 0.26.4, numpy 1.26.4, Python 3.12.1, den Einstieg und den Hash.
+- „Programm“ schließt beim ersten Lauf das Laden von numpy ein. Die Leitung war schnell; über
+  eine langsame ist nichts gemessen.
+
+**Eingereicht ist im Netz nichts.** Der Lauf lädt nichts hoch, und das Formular hat die
+Sitzung nicht abgeschickt.
+
+**Beobachtung der Server-Sitzung:** Caddy packt `pyodide.asm.wasm` und `pyodide.asm.js` bei
+jedem frischen Abruf neu, auf dem Server gerechnet. Das trifft den ersten Besuch und jeden
+nach einem Deploy; für die Vorschau unkritisch. Bei vielen Abrufen wären vorgepackte Dateien
+der Weg (`file_server precompressed` in der Rolle, die Dateien dazu aus dem Bau).

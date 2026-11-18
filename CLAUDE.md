@@ -399,9 +399,10 @@ uv run python tools/moderate.py --repo DIR --serve
     anderes ist; wer Pyodide anhebt oder ein Paket dazunimmt, ändert dort Hashes, `PACKAGES`
     und `DOWNLOAD_MB` und misst im Browser neu. Ein Worker wird an der CSP gemessen, mit der
     sein eigenes Skript kam (gemessen in Chromium): Die Abgabeseite behält ihre Zeile, und
-    `'wasm-unsafe-eval'` steht nur in der Antwort auf `/assets/runner.js`. Ohne diese Zeile
-    der Rolle startet der Worker und lädt nichts: Die Seite meldet „Pyodide konnte nicht
-    gestartet werden“ (so am 2026-11-18 im Netz gesehen, §26.7). Der Schalter ist seit dem
+    `'wasm-unsafe-eval'` steht nur in der Antwort auf `/assets/runner.js`. Die Rolle schickt
+    diese Zeile seit dem 2026-11-18, und `tools/dev.py` spiegelt sie Zeichen für Zeichen. Ohne
+    sie startet der Worker und lädt nichts: Die Seite meldet „Pyodide konnte nicht gestartet
+    werden“ (so am selben Tag im Netz gesehen, §26.7). Der Schalter ist seit dem
     2026-11-18 an, auf Konrads Wort und zum Ausprobieren, solange die Seite Vorschau ist: Ein
     Test hält `PYODIDE` an `STAGING`, denn vor der öffentlichen Fassung fehlen die Lizenztexte
     (`TODO.md`). Seitdem braucht jeder Bau `vendor/pyodide/`. Der Läufer lädt
