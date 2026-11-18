@@ -3204,3 +3204,15 @@ Maschine; ihre Nachricht) und am Code nichts gefunden:
   `request_buffers 600KB` in Caddy (dort von Hand gesetzt und zurückgenommen) kamen alle in
   0,04 bis 0,14 s an. Das ist die Antwort auf „was damit schlechter wird“ aus §24.10; gebaut
   wird es in der Rolle, mit Konrads Wort dort.
+
+**Nachtrag, 2026-11-18, 10:48 (Nachricht der Server-Sitzung):** Caddy puffert die Abgaben jetzt
+(`request_buffers 600KB` vor dem Dienst, knapp über `BODY_MAX` aus `tools/rules.py`; Konrads
+Wort dort). Die Einheiten von `compete-web` und `compete-mod` setzen dieselben zwei Deckel wie
+der Dienst selbst. Ihre Messung auf der Maschine: Fünf halbe Uploads öffneten keine Verbindung
+zum Dienst, `compete-web` und `compete-mod` haben je 4 Tasks, kein Neustart. In der VM
+erreichten 40 tröpfelnde Uploads den Web-Prozess nie, und fünf echte Abgaben kamen in 0,06 bis
+0,14 s an. Wer einen Deckel in `tools/rules.py` ändert, sagt ihr die neue Größe.
+
+**Der Auswerter unter einem Limit**, hier gemessen für ihre Frage nach `TasksMax` seiner
+Einheit: Ein Lauf hat 10 Tasks, auf 4 wie auf 16 CPUs, und endet unter `TasksMax` 10 bis 32 mit
+Erfolg. Unter 8 endet er nicht von selbst. Vorgesehen sind dort 32.

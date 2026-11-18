@@ -155,7 +155,7 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 - **Auf dem Server ist seit dem Ausliefern keine gültige Abgabe eingegangen.** Gemessen ist dort
   die Ablehnung (altes Format, 422) und dass beide Dienste nach dem Neustart stabil laufen. Die
   gültige Abgabe bis zum Push hat die Server-Sitzung in ihrer VM gesehen (§25.8), nicht auf der
-  Maschine; ebenso die Tasks (dort will sie nachmessen).
+  Maschine.
 - **Die Prüfseite hat noch niemand über den Dateidialog bedient** (§25.6): in Chromium, lokal
   und im Netz, mit Dateien, die ein Skript ins Feld legte; nicht in Firefox oder Safari.
 
@@ -175,11 +175,6 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 - **Zum Start der öffentlichen Fassung: die Sitemap in der Search Console einreichen.** Die
   Property `sc-domain:compete.konradvoelkel.com` gibt es seit dem 2026-11-17; eingereicht ist
   nichts, weil die Vorschau nicht indexierbar ist und es keine `sitemap.xml` gibt.
-- **Gegen tröpfelnde Uploads: ein Puffer in Caddy** (§24.10, §25.8), in der Rolle, mit deinem
-  Wort bei der Server-Sitzung. Der Web-Prozess beantwortet höchstens 32 Anfragen zugleich, und
-  40 Verbindungen, die alle fünf Sekunden ein Byte schicken, hielten in ihrer VM alle Plätze:
-  Keine von fünf echten Abgaben kam in 60 s an. Mit `request_buffers 600KB` vor dem Dienst kamen
-  alle in 0,14 s an. Am Code hier ist dafür nichts zu tun.
 - **Eine Regression oder mehr als zwei Klassen werten** (§25.2). Der Vertrag und beide Prüfer
   kennen sie; Metrik, Richtung der Rangfolge und die Spalten der Bestenliste kommen mit dem
   ersten Wettbewerb dieser Art, in dessen eigener `evaluate.py`.
