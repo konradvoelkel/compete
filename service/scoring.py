@@ -40,6 +40,9 @@ def row(
         "submitted": record["received"],
         "accuracy": result.accuracy,
         "macro_f1": result.macro_f1,
+        # The same two on the half of the test set the leaderboard shows (shown_half()).
+        "shown_accuracy": result.shown_accuracy,
+        "shown_macro_f1": result.shown_macro_f1,
         "valid": result.valid,
         "problems": [
             {"key": p.key, "params": p.params} for p in result.problems
@@ -60,6 +63,8 @@ def write_table(
         "competition": module.COMPETITION.slug,
         "n_test": contract.rows,
         "contract": contract.as_json(),
+        # How many test cases the shown numbers are counted on: a table without them is not read.
+        "shown": contract.rows // 2,
         "scored": sorted(rows, key=lambda r: (r["key"], r["id"])),
     }
     content = (json.dumps(payload, indent=2, ensure_ascii=False) + "\n").encode(

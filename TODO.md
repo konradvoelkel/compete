@@ -31,12 +31,6 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
    - **Den Absatz „Wo ausgewertet wird“ im Datenschutztext lesen.** Er steht seit 11:27 in der
      Server-Fassung im Netz (`texte/datenschutz-auswertung-server.html`) und sagt unter anderem,
      dass niemand eine Abgabe vorher ansieht und der Teamname ungeprüft erscheint.
-   - **Die Bestenliste in der Website ist nur noch der Rückfall**, und sie trägt, was dein
-     letzter Bau wusste. Zu sehen ist sie nicht (Caddy nimmt die Fassung des Auswerters), aber
-     sie liegt unter `/srv/compete/www` und damit in der Sicherung: Nach einem Löschen bleibt
-     dort ein Name, bis wieder gebaut und ausgeliefert ist (§24.11). Vorschlag: Mit
-     `BOARD=server` schreibt der Bau dort eine leere Bestenliste, dann bleibt nie ein Name
-     zurück. Dein Wort.
    Bei der Server-Sitzung steht außerdem aus, mit deinem Wort dort: `/api/health` in die Wache.
    Von dir zu lesen und zu entscheiden:
    - **Die Nutzungsbedingungen** (`texte/nutzungsbedingungen.html`). Ein Entwurf in einfacher
@@ -61,13 +55,16 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
      erst mit GitHub Pro. Hinnehmen oder Pro; öffentlich wird das Depot nach §20.1 nicht.
    - **Die sieben Festlegungen der Sitzung** aus §19.3, vor allem: eine Abgabe ist ein eigenes
      Verzeichnis im Depot (teuer zu ändern, sobald es Abgaben hat).
-2. **Label-Probing.** Mit dem Auswerten auf dem Server (§24) kommt die Antwort in Sekunden statt
-   nach deinem nächsten Ausliefern; das macht diesen Punkt dringender.
-   Accuracy ist bei 4 000 Bildern genau k/4000, und Abgaben sind unbegrenzt. Wer
-   ein Label nach dem anderen umdreht, hat nach etwa 4 000 Abgaben alle Labels; bei 500 Abgaben am
-   Tag für alle zusammen sind das acht Tage. Dagegen: der Testsatz lässt sich ohne neue IDs in einen
-   öffentlich bewerteten und einen zurückgehaltenen Teil teilen (`DEVELOPMENT_PLAN.md` §16.2),
-   gebaut ist das nicht. Die Kontingente halten es nicht auf, und zwar absichtlich (§4.6).
+2. **Label-Probing: gebaut nach deiner Vorgabe, nicht ausgeliefert** (`DEVELOPMENT_PLAN.md` §30).
+   Die Bestenliste zeigt Accuracy und Macro-F1 auf 2 000 der 4 000 Testbilder und ordnet nach
+   allen. Von dir:
+   - **Ausliefern:** Dienst und Website zusammen, auf dein Wort. Der Auswerter schreibt seine
+     Tabelle dabei neu.
+   - **Über den Rang bleibt jedes Label erratbar** (§30.3): Wer zwei Teamnamen benutzt und eine
+     Abgabe in einem Label ändert, sieht am Platz gegenüber der anderen, ob es besser wurde,
+     auch für die verborgene Hälfte. Deine Vorgabe schließt den bequemen Weg über die Zahl,
+     nicht diesen. Dicht wäre es erst, wenn bis zum Ende auch nach der gezeigten Hälfte
+     gereiht und die Reihenfolge nach allen erst am Schluss gezeigt wird. Dein Wort.
 3. **Rechtstexte freigeben** (`texte/impressum.html`, `texte/datenschutz.html`). Entwürfe nach `assess`, seit dem
    2026-11-17 als Vorschau im Netz. Übernommen ist der Satz „privat, keine Verbindung zur HHU“; die Startseite nennt zugleich die
    HHU als Ort der Vorlesung. Die Anschrift in `site/site.env` folgt dem
@@ -186,19 +183,12 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   mit eigenen Commits, sobald jemand vor ihm geholt hat, und `tools/moderate.py` wertet dann
   nicht mehr aus. Entweder erkennt es den Fall (was der Klon voraus hat, stand einmal auf dem
   Zweig) oder die Meldung sagt, wie man ihn behebt.
-- **Deine Antworten vom 2026-11-18, die noch nicht gebaut sind** (`DEVELOPMENT_PLAN.md` §29):
-  - **Label-Probing:** Die Bestenliste zeigt die Trefferquote auf der einen Hälfte der
-    Testbilder und ordnet nach der auf allen. Zu bauen in `evaluate.py`, im Auswerter und auf
-    der Seite; welche Hälfte die gezeigte ist, darf niemand außer dem Auswerter wissen.
-  - **Der lokale Auswerteweg entfällt:** `tools/moderate.py` schreibt noch
-    `geomforms1/data/scores.json`, und der Bau macht daraus den Rückfall der Bestenliste.
+- **`tools/moderate.py` abbauen** (deine Antwort vom 2026-11-18: bei dir wird nicht mehr
+  ausgewertet, §30.4). Der Bau liest die Tabelle `geomforms1/data/scores.json` nicht mehr; das
+  Werkzeug kann sie noch schreiben, und der lokale Probierstand benutzt seinen Tisch mit den
+  zwei Knöpfen. Die alte Datei liegt noch auf deinem Rechner und kann weg.
 - Am Abgabeweg (`DEVELOPMENT_PLAN.md` §19.4): Verwerfen nach der Zählgrenze 1000 und der
   Platzgrenze; der statische Prüfer.
-- Stil nach dem EiPy-Skript, was noch fehlt (`DEVELOPMENT_PLAN.md` §24.7; dein „mach das mal
-  schnell“ vom 2026-11-18):
-  - **Zeilenlänge 80.** Das Depot ist mit 120 geschrieben; umstellen formatiert jede Datei neu
-    und gehört in einen eigenen Commit ohne inhaltliche Änderung. `geomforms1/generator.py` ist
-    eingefroren (Nr. 21) und muss davon ausgenommen werden, mit Begründung in `pyproject.toml`.
 - An der Moderationsseite (§22.4): Der Stand im Netz hinkt nach dem Verwerfen, bis die nächste
   Abgabe eintrifft, weil der Worker nur mit voller Schlange holt (ein Lauf, der nur holt, und in
   der Rolle eine Uhr dafür); die zwei Knöpfe aus §6 samt Protokollanzeige.

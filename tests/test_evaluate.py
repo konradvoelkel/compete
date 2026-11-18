@@ -8,7 +8,7 @@ from types import ModuleType
 from typing import Any
 
 import pytest
-from conftest import write_csv
+from conftest import turned, write_csv
 from sitelib import Site
 
 
@@ -305,8 +305,113 @@ def test_a_score_table_of_another_contract_is_not_read(
         "contract": ev.CONTRACT.as_json(),
         "scored": [],
     }
+    # Nor one from before the leaderboard showed half of the test set: its rows lack those numbers.
     table.write_text(json.dumps(current), encoding="utf-8")
+    with pytest.raises(SystemExit, match="Score again"):
+        ev.load_scores(table, rows)
+    table.write_text(
+        json.dumps(current | {"shown": rows // 2}), encoding="utf-8"
+    )
     assert ev.load_scores(table, rows) == []
+
+
+# ------------------------------------------------- the shown half (DEVELOPMENT_PLAN.md §30)
+
+
+def test_the_shown_half_is_exactly_half_and_follows_from_the_labels_alone(
+    ev: ModuleType, labels: dict[int, int]
+) -> None:
+    """Which test cases the leaderboard counts on is not written down anywhere: the labels give
+    it, the same wherever they are scored. Other labels give another half."""
+    import polars as pl
+
+    truth = pl.Series(list(labels.values()))
+    half = ev.shown_half(truth)
+    assert len(half) == len(truth) and int(half.sum()) == len(truth) // 2
+    assert (
+        ev.shown_half(pl.Series(list(labels.values()))).to_list()
+        == half.to_list()
+    )
+    other = list(labels.values())
+    other[0] = 1 - other[0]
+    assert ev.shown_half(pl.Series(other)).to_list() != half.to_list()
+    # Not the first half, not every second case: nothing one could guess from the index.
+    assert half.to_list() != [i < len(truth) // 2 for i in range(len(truth))]
+    assert half.to_list() != [i % 2 == 0 for i in range(len(truth))]
+
+
+def test_the_shown_numbers_are_those_of_the_half_and_the_rank_follows_the_whole(
+    ev: ModuleType, labels: dict[int, int], truth_file: Path
+) -> None:
+    """The owner's answer to label probing (2026-11-18): the leaderboard prints accuracy on half
+    of the test set and ranks by accuracy on all of it. Here one submission is flawless on the
+    shown half and worse overall than another that shows its mistakes."""
+    from sklearn.metrics import accuracy_score, f1_score
+
+    truth = ev.load_ground_truth(truth_file)
+    half = ev.shown_half(truth).to_list()
+    shows_none = ev.score_bytes(
+        turned(labels, hidden=400), truth, "Hidden", "2026-11-18T10:00:00+00:00"
+    )
+    shows_all = ev.score_bytes(
+        turned(labels, seen=100), truth, "Seen", "2026-11-18T11:00:00+00:00"
+    )
+    assert (shows_none.shown_accuracy, shows_none.accuracy) == (1.0, 0.9)
+    assert (shows_all.shown_accuracy, shows_all.accuracy) == (0.95, 0.975)
+    ranked = ev.rank([shows_none, shows_all])
+    assert [(r.participant, r.rank) for r in ranked] == [
+        ("Seen", 1),
+        ("Hidden", 2),
+    ]
+    # The public row carries the numbers of the half, and the oracle agrees with both counts.
+    assert [r.as_json()["accuracy"] for r in ranked] == [0.95, 1.0]
+    predicted = ev.CONTRACT.values(
+        turned(labels, seen=100, hidden=30)
+    ).to_list()
+    mixed = ev.score_bytes(
+        turned(labels, seen=100, hidden=30),
+        truth,
+        "Mixed",
+        "2026-11-18T12:00:00+00:00",
+    )
+    seen_truth = [
+        t for t, mask in zip(truth.to_list(), half, strict=True) if mask
+    ]
+    seen_pred = [p for p, mask in zip(predicted, half, strict=True) if mask]
+    assert mixed.shown_accuracy == pytest.approx(
+        accuracy_score(seen_truth, seen_pred)
+    )
+    assert mixed.shown_macro_f1 == pytest.approx(
+        f1_score(seen_truth, seen_pred, average="macro")
+    )
+    assert mixed.accuracy == pytest.approx(
+        accuracy_score(truth.to_list(), predicted)
+    )
+
+
+def test_a_label_of_the_other_half_moves_no_number_on_the_page(
+    ev: ModuleType, labels: dict[int, int], truth_file: Path, staging_site: Site
+) -> None:
+    """What probing needs is a number that moves when one answer changes. Changing answers to
+    cases outside the shown half moves nothing a page or leaderboard.json prints: the same row,
+    the same page, to the byte. (The rank can still move, against other teams.)"""
+    truth = ev.load_ground_truth(truth_file)
+    pages = []
+    for hidden in (0, 1, 37):
+        result = ev.score_bytes(
+            turned(labels, seen=20, hidden=hidden),
+            truth,
+            "Team",
+            "2026-11-18T10:00:00+00:00",
+        )
+        files = ev.board_files(ev.rank([result]), len(truth), staging_site)
+        pages.append(files)
+        assert result.accuracy == 1 - (20 + hidden) / len(truth)
+    assert pages[0] == pages[1] == pages[2]
+    page = pages[0]["index.html"].decode("utf-8")
+    assert (
+        "0,9900" in page and str(len(truth) // 2) in page
+    )  # 20 of 2 000 shown cases are wrong
 
 
 def test_ranking_shares_ranks_and_orders_ties_by_time(ev: ModuleType) -> None:

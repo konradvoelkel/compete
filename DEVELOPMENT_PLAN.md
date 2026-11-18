@@ -2970,7 +2970,8 @@ ohne Annotationen, davon 316 in den Tests, deren Rümpfe mypy deshalb nicht prü
   behoben, keine unterdrückt. Die meisten waren `None`, das nicht geprüft wurde.
 - **`COMPETITION` ist eine Dataclass** (`Competition` in `tools/sitelib.py`, eingefroren): 77
   Stellen lesen jetzt ein Feld statt eines Schlüssels.
-- Die Zeilenlänge 80 folgt als eigener Commit ohne inhaltliche Änderung.
+- **Die Zeilenlänge ist 80**, als eigener Commit ohne inhaltliche Änderung (`e32a802`);
+  der eingefrorene Generator ist vom Formatieren ausgenommen.
 
 ### §24.8 Was damit schlechter wird
 
@@ -3907,3 +3908,69 @@ leer. Eingereicht hat die Sitzung im Netz nichts.
 Dialog der Sitzung). Danach im Netz gemessen: jede Datei die des Baus, das Formular ohne das
 Feld, das Häkchen mit der Fassung 2026-11-18. Eine Abgabe unter der neuen Fassung hat im Netz
 noch niemand eingereicht.
+
+## §30 Die Bestenliste gegen Label-Probing: gezeigt wird die Hälfte (2026-11-19)
+
+**Konrads Vorgabe** (§29): „die angezeigte Accuracy auf ein Testset zu beziehen, das Ranking aber
+auf die Accuracy auf Testset vereinigt Holdout Testset (einfach Halbe-Halbe). Anders formuliert:
+der Nutzer bekommt ja ein Testset ohne Label, und wir zeigen ihm die Accuracy aber nur auf der
+Hälfte der Daten an, während wir ihn ranken nach der Accuracy auf dem ganzen Testset. So kann man
+höchstens die Hälfte der Labels leicht erraten.“
+
+**Gebaut, nicht ausgeliefert.**
+
+### §30.1 Was gebaut ist
+
+- **Zwei Zahlenpaare je Abgabe** (`Result` in `evaluate.py`): `accuracy` und `macro_f1` auf
+  allen Testfällen, danach wird gereiht; `shown_accuracy` und `shown_macro_f1` auf der
+  gezeigten Hälfte, das steht auf der Seite und in `leaderboard.json`.
+- **Welche Hälfte, steht nirgends** (`shown_half()`): Sie folgt aus den Labels selbst, über
+  einen Hash je Index, genau die Hälfte. Dieselben Labels geben überall dieselbe Hälfte, in
+  welcher Schreibweise ihre Datei auch vorliegt; wer die Labels nicht hat, kann sie nicht
+  nennen. Es gibt keine zweite geheime Datei, die auf den Server müsste.
+- **Die Seite sagt es** unter der Bestenliste (`board.note`) und in der Aufgabe: Die Zahlen
+  sind auf 2 000 der 4 000 Testbilder gezählt, die Reihenfolge richtet sich nach allen.
+- **Die Punktetabelle des Auswerters** trägt beide Paare und nennt, auf wie vielen Fällen
+  gezeigt wird; eine Tabelle ohne das wird nicht gelesen. Die Moderationsseite zeigt weiter
+  die Zahlen auf allen Fällen: Sie ist die des Betreibers.
+
+### §30.2 Festlegungen der Sitzung
+
+- **Bei Gleichstand** entscheidet weiter Macro-F1 auf allen Fällen, dann die frühere Abgabe.
+- **`leaderboard.json` behält seine Schlüssel** `accuracy` und `macro_f1`, jetzt mit den
+  gezeigten Zahlen, und nennt `n_shown`.
+- **Ein neuer Datensatz gibt eine neue Hälfte**, weil sie aus den Labels folgt.
+
+### §30.3 Was die Vorgabe nicht schließt
+
+**Über den Rang bleibt jedes Label erratbar, auch in der verborgenen Hälfte.** Wer unter zwei
+Teamnamen dieselbe Abgabe einreicht und in der zweiten ein Label ändert, sieht am Platz der
+beiden zueinander, ob die Änderung die Accuracy auf allen Fällen gehoben oder gesenkt hat. Das
+ist ein Label je Abgabe, so schnell wie vorher über die Zahl; es braucht nur einen zweiten
+Namen, und Namen sind frei. Innerhalb eines Teams verrät es zudem die Uhrzeit der gezeigten
+Abgabe, denn gezeigt wird die beste nach allen Fällen.
+
+Die Vorgabe schließt also den bequemen Weg (die Zahl ablesen) für die halbe Menge und lässt
+den über die Reihenfolge offen. **Dicht wäre erst die Fassung, die Wettbewerbe sonst haben:**
+bis zum Ende auch nach der gezeigten Hälfte reihen und die Reihenfolge nach allen Fällen
+einmal, am Schluss, zeigen. Im Code ist das eine Zeile (`Result.order`) und ein Schalter für
+den Schluss. Konrads Entscheidung (`TODO.md`).
+
+### §30.4 Dazu: Bei Konrad wird nicht mehr ausgewertet
+
+Seine Antwort aus §29. **Der Bau liest `geomforms1/data/scores.json` nicht mehr**; eine
+Punktetabelle nimmt er nur, wo der Aufrufer eine nennt (der Probierstand, die Tests). Der
+Rückfall der Bestenliste in der Website trägt damit keinen Teamnamen mehr, und der Vorschlag
+aus §24.11, dort eine leere Liste zu schreiben, ist erledigt. `tools/moderate.py` gibt es noch
+(`TODO.md`); die alte Tabelle auf Konrads Rechner ist ohne Wirkung.
+
+### §30.5 Wie es geprüft ist
+
+- Die Hälfte ist genau die Hälfte, folgt allein aus den Labels, und ist weder die erste Hälfte
+  noch jeder zweite Fall.
+- Eine Abgabe ohne Fehler in der gezeigten Hälfte steht mit 1,0 da und hinter einer, die ihre
+  Fehler zeigt und auf allen Fällen besser ist. scikit-learn zählt beide Paare gleich.
+- **Ein geändertes Label der verborgenen Hälfte bewegt keine Zahl:** Seite und
+  `leaderboard.json` sind Byte für Byte dieselben.
+- Auf dem Server wie im Bau: öffentlich stehen die gezeigten Zahlen, die auf allen Fällen
+  bleiben in der Tabelle des Auswerters.

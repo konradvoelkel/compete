@@ -2,6 +2,24 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-19: Die Bestenliste zeigt die Hälfte und reiht nach allem
+
+Deine Vorgabe gegen Label-Probing (`DEVELOPMENT_PLAN.md` §30). **Nicht ausgeliefert.**
+
+- **Gezeigt** werden Accuracy und Macro-F1 auf 2 000 der 4 000 Testbilder, **gereiht** wird
+  nach der Accuracy auf allen. Welche Hälfte gezeigt wird, folgt aus den Labels und steht
+  nirgends.
+- Ein geändertes Label der verborgenen Hälfte bewegt keine Zahl auf der Seite. **Über den Rang
+  bleibt es erratbar**, mit zwei Teamnamen (§30.3); das zu schließen ist deine Entscheidung.
+- **Bei dir wird nicht mehr ausgewertet:** Der Bau liest `geomforms1/data/scores.json` nicht
+  mehr, und der Rückfall der Bestenliste trägt keinen Teamnamen.
+
+## 2026-11-18: Stil nach dem EiPy-Skript
+
+Auf dein „mach das mal schnell“ (`DEVELOPMENT_PLAN.md` §24.7): Jede Funktion trägt Annotationen,
+und mypy verlangt sie; `COMPETITION` ist eine Dataclass; die Zeilenlänge ist 80, als eigener
+Commit ohne inhaltliche Änderung. Rund 200 seltene Parameter tragen `Any`.
+
 ## 2026-11-18: `margins.csv` entfällt, der Satz zu den Prüfungen steht
 
 Deine Antworten vom späten Abend (`DEVELOPMENT_PLAN.md` §29). Seit 23:45 im Netz.

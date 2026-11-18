@@ -17,6 +17,7 @@ import app_files
 import build as build_module
 import dev
 import pytest
+from conftest import turned
 from sitelib import Site
 from test_mod import SLUG, git, history, submit, three_teams
 from test_workflow import Clock, predictions
@@ -171,6 +172,35 @@ def test_an_erased_submission_leaves_table_and_board(
     )
 
 
+def test_the_board_prints_the_shown_half_and_the_table_keeps_the_whole(
+    stack: dev.Stack, labels: dict[int, int]
+) -> None:
+    """On the server as in the build: what is public carries the numbers of the shown half
+    (DEVELOPMENT_PLAN.md §30). The number a team is ranked by stays in the scorer's own table,
+    which is not served."""
+    submit(stack, "Ada", turned(labels, hidden=400))
+    submit(stack, "Bob", turned(labels, seen=100))
+    stack.score()
+    assert ranked(stack) == [("Bob", 1, 0.95), ("Ada", 2, 1.0)]
+    rows = {row["team"]: row for row in table(stack)["scored"]}
+    assert (rows["Ada"]["accuracy"], rows["Ada"]["shown_accuracy"]) == (
+        0.9,
+        1.0,
+    )
+    assert (rows["Bob"]["accuracy"], rows["Bob"]["shown_accuracy"]) == (
+        0.975,
+        0.95,
+    )
+    for name in BOARD:
+        public = (stack.dist / SLUG / name).read_text(encoding="utf-8")
+        assert (
+            "0,9000" not in public
+            and "0.9000" not in public
+            and "0.975" not in public
+        ), name
+        assert '"accuracy": 0.9,' not in public, name
+
+
 def test_no_label_is_in_anything_the_scorer_writes(
     stack: dev.Stack, labels: dict[int, int], truth_file: Path
 ) -> None:
@@ -186,7 +216,8 @@ def test_no_label_is_in_anything_the_scorer_writes(
         assert needle not in path.read_bytes(), path.name
     row = table(stack)["scored"][0]
     assert set(row) == {
-        "team", "key", "id", "commit", "submitted", "accuracy", "macro_f1", "valid", "problems", "bytes",
+        "team", "key", "id", "commit", "submitted", "accuracy", "macro_f1", "shown_accuracy", "shown_macro_f1",
+        "valid", "problems", "bytes",
     }  # fmt: skip
 
 

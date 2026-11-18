@@ -84,6 +84,8 @@ STRINGS = {
         "board.description": "Bestenliste zur Klassifikationsaufgabe „{title}“ ({course}).",
         "board.heading": "Bestenliste",
         "board.empty": "Noch keine gültige Abgabe. Mach den Anfang!",
+        "board.note": "Die Zahlen sind auf {shown} der {all} Testbilder gezählt, die Reihenfolge richtet "
+        "sich nach allen. Welche Bilder das sind, sagen wir nicht.",
         "col.name": "Name",
         "col.accuracy": "Accuracy",
         "col.f1": "Macro-F1",
@@ -311,6 +313,8 @@ STRINGS = {
         "board.description": "Leaderboard for the {title} classification challenge ({course}).",
         "board.heading": "Leaderboard",
         "board.empty": "No valid submissions yet — be the first!",
+        "board.note": "The numbers are counted on {shown} of the {all} test images, the order follows "
+        "all of them. We do not say which images these are.",
         "col.name": "Participant",
         "col.accuracy": "Accuracy",
         "col.f1": "Macro F1",

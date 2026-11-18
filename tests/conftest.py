@@ -16,6 +16,7 @@ from types import ModuleType
 from typing import Any
 
 import numpy as np
+import polars as pl
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -144,6 +145,24 @@ def csv_bytes(rows: Any, header: str = "index,class") -> bytes:
     return (
         header + "\n" + "".join(f"{i},{value}\n" for i, value in rows)
     ).encode("utf-8")
+
+
+def turned(labels: dict[int, int], seen: int = 0, hidden: int = 0) -> bytes:
+    """The truth as a submission, with *seen* labels turned over in the half of the test set
+    the leaderboard shows and *hidden* ones in the other half (shown_half() in evaluate.py)."""
+    shown = build_module.load_competition("geomforms1").shown_half(
+        pl.Series(list(labels.values()))
+    )
+    in_sight = [
+        i for i, mask in zip(labels, shown.to_list(), strict=True) if mask
+    ]
+    out_of_sight = [
+        i for i, mask in zip(labels, shown.to_list(), strict=True) if not mask
+    ]
+    flipped = {*in_sight[:seen], *out_of_sight[:hidden]}
+    return csv_bytes(
+        (i, 1 - x if i in flipped else x) for i, x in labels.items()
+    )
 
 
 def guess_source(seed: int) -> bytes:

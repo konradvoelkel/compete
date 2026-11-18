@@ -31,6 +31,7 @@ from conftest import (
     guess_source,
     guessed,
     run_model,
+    turned,
 )
 from sitelib import Site
 
@@ -131,15 +132,13 @@ def tag_and_after(page: str) -> str:
 
 
 def predictions(labels: dict[int, int], wrong: int = 0) -> bytes:
-    """The truth, with the first labels turned over: *wrong* of every 200, whatever the size of
-    the test set. So 40 is an accuracy of 0.8, and the numbers below do not move with the data."""
-    other = {0: 1, 1: 0}
-    assert len(labels) % 200 == 0, len(labels)
-    turned = wrong * len(labels) // 200
-    return csv_bytes(
-        (i, other[x] if n < turned else x)
-        for n, (i, x) in enumerate(labels.items())
-    )
+    """The truth, with labels turned over: *wrong* of every 200, whatever the size of the test
+    set, and as many of them in the half the leaderboard shows as in the other. So 40 is an
+    accuracy of 0.8 on the whole test set and on the shown half alike, and the numbers below
+    move neither with the data nor with the question which of the two a page prints."""
+    assert len(labels) % 400 == 0, len(labels)
+    spoilt = wrong * len(labels) // 200
+    return turned(labels, seen=spoilt // 2, hidden=spoilt - spoilt // 2)
 
 
 def git(repo: Any, *args: str) -> str:

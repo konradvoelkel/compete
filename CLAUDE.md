@@ -150,11 +150,13 @@ uv run python tools/moderate.py --repo DIR --serve
   `service/app.py` nehmen das Formular an, zählen und prüfen; `service/store.py` hält Zähler,
   Hauptbuch und Warteschlange; `service/worker.py` schreibt je Abgabe einen Commit in das
   Abgabe-Depot und hält als einziger den Schlüssel. `GET /api/health` ist das Lebenszeichen für
-  die Wache des Servers (204, liest nichts). Bewertet wird an zwei Orten mit denselben Zeilen
-  (`service/scoring.py`): bei Konrad schreibt `tools/moderate.py` die Punktetabelle
-  `<slug>/data/scores.json`, aus der der Bau die Bestenliste macht; auf dem Server tut es
-  `service/score.py` nach jedem Lauf des Workers von selbst (Nr. 27; seit dem 2026-11-18, 11:50
-  im Betrieb), und Caddy liefert seine Bestenliste vor der aus dem Bau. `tools/dev.py`
+  die Wache des Servers (204, liest nichts). Bewertet wird auf dem Server:
+  `service/score.py` schreibt nach jedem Lauf des Workers von selbst Punktetabelle und
+  Bestenliste (Nr. 27; seit dem 2026-11-18, 11:50 im Betrieb), und Caddy liefert seine
+  Bestenliste vor der aus dem Bau. Bei Konrad wird nicht mehr ausgewertet (seine Antwort vom
+  2026-11-18): Der Bau liest keine Tabelle aus dem Depot mehr, sein Rückfall der Bestenliste
+  trägt keinen Teamnamen. `tools/moderate.py` gibt es noch, für den Probierstand; seine Zeilen
+  sind dieselben (`service/scoring.py`). `tools/dev.py`
   spielt alle Teile lokal, `tools/rules.py` hält jede Zahl der Regeln.
 - **Die Moderationsseite** (`DEVELOPMENT_PLAN.md` §22) ist `service/mod.py`, eine Adresse je
   Wettbewerb: `/<slug>/mod/`, die einzelne Abgabe mit `?id=`. Auf dem Server liest sie den Klon
@@ -457,6 +459,15 @@ uv run python tools/moderate.py --repo DIR --serve
     ist erst gültig, wenn die Gegenprobe mit ihm besteht.** Die Sätze der Seite zur
     Geschwindigkeit (`develop.how.speed`) sind gemessen (§28.4); wer das Rechenwerk schneller
     oder langsamer macht, misst neu und ändert sie am selben Tag.
+34. **Öffentlich sind nur die Zahlen der gezeigten Hälfte; gereiht wird nach allen Testfällen**
+    (`shown_half()` in `evaluate.py`, `DEVELOPMENT_PLAN.md` §30; Konrads Vorgabe gegen
+    Label-Probing vom 2026-11-18). Seite und `leaderboard.json` tragen `shown_accuracy` und
+    `shown_macro_f1`, nie die Zahlen auf allen Fällen; die stehen nur in der Tabelle des
+    Auswerters und auf der Moderationsseite. Welche Fälle gezeigt werden, folgt aus den Labels
+    und steht nirgends: Wer es irgendwo hinschreibt (eine Datei, eine Seite, eine Meldung),
+    macht die Hälfte öffentlich. Ein Test hält fest, dass ein geändertes Label der verborgenen
+    Hälfte kein Byte der Seite bewegt. **Über den Rang bleibt ein Label erratbar** (§30.3);
+    wer daran dreht, ändert `Result.order` und sagt es in `board.note` in jeder Sprache.
 
 ## Nur lokal, gitignored
 

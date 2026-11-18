@@ -8,10 +8,11 @@ Usage
 The ground-truth path can also be set via the environment variable ``GROUND_TRUTH_PATH``.
 The hidden labels are git-ignored and never part of the built site.
 
-Two sources feed the leaderboard (DEVELOPMENT_PLAN.md §19): the score table that
-``tools/moderate.py`` writes from the submissions repository (``data/scores.json``), and, as the
-fallback by hand, flat files ``submissions/<name>.csv`` scored right here. A team appears once,
-with its best submission.
+The leaderboard that is seen is written on the server, by service/score.py with the code of
+this file, after every submission (DEVELOPMENT_PLAN.md §24). What a build writes is the fallback
+under it: flat files ``submissions/<name>.csv`` scored right here, and a score table only where
+the caller names one (the local stand of tools/dev.py). A team appears once, with its best
+submission, shown with its scores on half of the test set and ranked by all of it (§30).
 
 Outputs (in ``dist/geomforms1/`` by default)
 --------------------------------------------
@@ -113,8 +114,9 @@ CLASS_NAMES = ("triangle", "square")
 TEXT = {
     "de": """<h2>Aufgabe</h2>
 <p>Sage für jedes der {n_test} Testbilder voraus, ob es ein Dreieck zeigt (Klasse <code>0</code>)
-oder ein Quadrat (Klasse <code>1</code>). Gewertet wird nach <strong>Accuracy</strong>;
-bei Gleichstand entscheidet Macro-F1, danach die frühere Abgabe.</p>
+oder ein Quadrat (Klasse <code>1</code>). Gewertet wird nach <strong>Accuracy</strong> auf allen
+Testbildern; bei Gleichstand entscheidet Macro-F1, danach die frühere Abgabe. Die Bestenliste zeigt
+beide Zahlen nur für die Hälfte der Testbilder.</p>
 
 <h2>Die Bilder</h2>
 <p>Jedes Bild zeigt ein Dreieck oder ein Quadrat, 32&nbsp;×&nbsp;32 Pixel in Graustufen. Im Bild liegen
@@ -147,7 +149,8 @@ pl.DataFrame({{"index": range(len(pred)), "class": pred}}).write_csv("submission
     "en": """<h2>Task</h2>
 <p>Predict for each of the {n_test} test images whether it shows a triangle (class <code>0</code>)
 or a square (class <code>1</code>). Submissions are ranked by
-<strong>accuracy</strong>; ties are broken by macro F1 and then by submission time.</p>
+<strong>accuracy</strong> on all test images; ties are broken by macro F1 and then by submission
+time. The leaderboard shows both numbers for half of the test images only.</p>
 
 <h2>The images</h2>
 <p>Each image shows a triangle or a square, 32&nbsp;×&nbsp;32 pixels in grey. There are several
@@ -191,8 +194,12 @@ class Result:
     participant: str
     file: str
     submitted: str  # ISO 8601, UTC
+    # Counted on the whole test set: what a submission is ranked by, and never shown.
     accuracy: float | None = None
     macro_f1: float | None = None
+    # Counted on the half of the test set that shown_half() picks: what the leaderboard prints.
+    shown_accuracy: float | None = None
+    shown_macro_f1: float | None = None
     rank: int | None = None
     problems: list[Problem] = field(default_factory=list)
     # What makes two results the same team: the normalised team name, or the file's own name.
@@ -218,6 +225,14 @@ class Result:
         return self.accuracy, self.macro_f1
 
     @property
+    def shown(self) -> tuple[float, float]:
+        """(accuracy, macro F1) on the shown half of the test set: the numbers of the
+        leaderboard. Raises ValueError for a submission that was not scored, like scores."""
+        if self.shown_accuracy is None or self.shown_macro_f1 is None:
+            raise ValueError("a submission that was not scored has no scores")
+        return self.shown_accuracy, self.shown_macro_f1
+
+    @property
     def order(self) -> tuple[float, float, str]:
         """The sort key of the ranking: accuracy ↓, macro F1 ↓, the earlier submission first."""
         accuracy, macro_f1 = self.scores
@@ -229,12 +244,14 @@ class Result:
         return [p.text("en") for p in self.problems]
 
     def as_json(self) -> dict:
+        """The row of leaderboard.json: public, so its two numbers are those of the shown
+        half. What a submission scores on the whole test set leaves the scorer only as a rank."""
         return {
             "participant": self.participant,
             "file": self.file,
             "submitted": self.submitted,
-            "accuracy": self.accuracy,
-            "macro_f1": self.macro_f1,
+            "accuracy": self.shown_accuracy,
+            "macro_f1": self.shown_macro_f1,
             "rank": self.rank,
             "errors": self.errors,
             "valid": self.valid,
@@ -404,6 +421,31 @@ def macro_f1(
     return sum(scores) / len(scores)
 
 
+def shown_half(truth: pl.Series) -> pl.Series:
+    """Which test cases the leaderboard's numbers are counted on: exactly half of them
+    (DEVELOPMENT_PLAN.md §30; the owner's answer to label probing, 2026-11-18). A submission is
+    ranked by all test cases, but shown with its scores on this half only, so that a number on
+    the page says nothing about the other half.
+
+    The half is picked by a hash of the labels themselves: the same labels give the same half
+    wherever they are scored, in whatever spelling their file is written, and nobody without
+    the labels can say which cases are in it. Returns a mask, True for a shown case.
+    """
+    secret = hashlib.sha256(
+        ",".join(str(label) for label in truth.to_list()).encode("ascii")
+    ).digest()
+    by_hash = sorted(
+        range(len(truth)),
+        key=lambda index: hashlib.sha256(
+            secret + str(index).encode("ascii")
+        ).digest(),
+    )
+    chosen = set(by_hash[: len(truth) // 2])
+    return pl.Series(
+        [index in chosen for index in range(len(truth))], dtype=pl.Boolean
+    )
+
+
 def scored(res: Result, data: bytes, truth: pl.Series) -> Result:
     """Fill *res* from a CSV against the hidden labels and return it.
 
@@ -417,6 +459,10 @@ def scored(res: Result, data: bytes, truth: pl.Series) -> Result:
     pred = CONTRACT.values(data)
     res.accuracy = int((pred == truth).sum()) / len(truth)
     res.macro_f1 = macro_f1(truth, pred)
+    half = shown_half(truth)
+    seen_truth, seen_pred = truth.filter(half), pred.filter(half)
+    res.shown_accuracy = int((seen_pred == seen_truth).sum()) / len(seen_truth)
+    res.shown_macro_f1 = macro_f1(seen_truth, seen_pred)
     return res
 
 
@@ -491,16 +537,18 @@ def load_scores(path: Path, n_test: int) -> list[Result]:
     if not path.is_file():
         return []
     table = json.loads(path.read_text(encoding="utf-8"))
-    ours = (COMPETITION.slug, n_test, CONTRACT.as_json())
+    ours = (COMPETITION.slug, n_test, CONTRACT.as_json(), n_test // 2)
     if (
         table.get("competition"),
         table.get("n_test"),
         table.get("contract"),
+        # A table from before the shown half has no such numbers in its rows.
+        table.get("shown"),
     ) != ours:
         sys.exit(
             f"[evaluate] {path.name} was scored for {table.get('competition')!r} with {table.get('n_test')} test "
-            f"cases under the contract {table.get('contract')}; this is {COMPETITION.slug!r} with {n_test} "
-            f"under {CONTRACT.as_json()}.\n  Score again: uv run python tools/moderate.py"
+            f"cases ({table.get('shown')} of them shown) under the contract {table.get('contract')}; this is "
+            f"{COMPETITION.slug!r} with {n_test} ({n_test // 2} shown) under {CONTRACT.as_json()}.\n  Score again."
         )
     return [
         Result(
@@ -509,6 +557,8 @@ def load_scores(path: Path, n_test: int) -> list[Result]:
             submitted=row["submitted"],
             accuracy=row["accuracy"],
             macro_f1=row["macro_f1"],
+            shown_accuracy=row["shown_accuracy"],
+            shown_macro_f1=row["shown_macro_f1"],
             problems=[Problem(p["key"], p["params"]) for p in row["problems"]],
             team=row["key"],
             submission=row["id"],
@@ -543,8 +593,8 @@ def render_page(
             f"<tr{' class="top1"' if r.rank == 1 else ''}>"
             f'<td class="rank">{r.rank}</td>'
             f'<td class="name">{esc(r.participant)}</td>'
-            f'<td class="num">{fmt_number(lang, r.scores[0])}</td>'
-            f'<td class="num">{fmt_number(lang, r.scores[1])}</td>'
+            f'<td class="num">{fmt_number(lang, r.shown[0])}</td>'
+            f'<td class="num">{fmt_number(lang, r.shown[1])}</td>'
             f'<td class="when"><time datetime="{esc(r.submitted)}">{esc(fmt_time(r.submitted, lang))}</time></td>'
             "</tr>"
             for r in valid
@@ -588,6 +638,7 @@ def render_page(
 
 <h2>{esc(t(lang, "board.heading"))}</h2>
 {board}
+<p class="hint">{esc(t(lang, "board.note", shown=n_test // 2, all=n_test))}</p>
 {invalid_html}
 
 {TEXT[lang].format(n_test=n_test, n_train=n_train, format=format_section(CONTRACT, lang))}"""
@@ -639,6 +690,8 @@ def board_files(
     payload = {
         "competition": slug,
         "n_test": n_test,
+        # How many of them the two numbers of a row are counted on (shown_half()).
+        "n_shown": n_test // 2,
         "results": [r.as_json() for r in results],
     }
     files["leaderboard.json"] = (
@@ -672,9 +725,12 @@ def build(
     training = training or (HERE / pictures if pictures else None)
     n_train = check_public_data(training, truth) if training else 0
     files = sorted((submissions or HERE / "submissions").glob("*.csv"))
-    scored = [score_submission(f, truth) for f in files] + load_scores(
-        scores or SCORES, len(truth)
-    )
+    # A score table only where the caller names one (the local stand, the tests). The
+    # repository's own data/scores.json is no source any more: nothing is scored at the owner's
+    # desk since 2026-11-18, the scorer on the server writes the leaderboard that is seen, and
+    # what this build writes is the fallback under it, which then carries no team's name.
+    scored = [score_submission(f, truth) for f in files]
+    scored += load_scores(scores, len(truth)) if scores else []
     results = rank(for_the_board(scored))
 
     written = []
@@ -739,7 +795,7 @@ def report(results: list[Result]) -> None:
     for r in results:
         if r.valid:
             print(
-                f"  #{r.rank:<3} {r.participant:<30} acc={r.accuracy:.4f} f1={r.macro_f1:.4f}"
+                f"  #{r.rank:<3} {r.participant:<30} acc={r.shown[0]:.4f} f1={r.shown[1]:.4f} (shown half)"
             )
         else:
             print(f"  ---  {r.participant:<30} REJECTED: {'; '.join(r.errors)}")
