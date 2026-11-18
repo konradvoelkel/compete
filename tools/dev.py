@@ -2,6 +2,7 @@
 """The whole submission path on this machine, to try it by hand.
 
     uv run python tools/dev.py serve       then open http://127.0.0.1:8772/geomforms1/submit/
+                                           and, to moderate, http://127.0.0.1:8772/geomforms1/mod/
     uv run python tools/dev.py moderate    score what came in and rebuild the pages (--prune to discard)
     uv run python tools/dev.py reset       forget everything under .dev/
 
@@ -10,9 +11,10 @@ repository at GitHub, the worker's clone and the moderation's clone of it, the s
 the score table and the built pages. Nothing leaves the machine and nothing in the repository
 changes -- in particular not geomforms1/data/scores.json.
 
-`serve` is one process that plays three parts: Caddy (the pages as files, with the headers the
-role sends), the web process (the form's address) and, after every accepted submission, the
-worker. In production these are three (DEVELOPMENT_PLAN.md §19.5).
+`serve` is one process that plays four parts: Caddy (the pages as files, with the headers the
+role sends), the web process (the form's address), after every accepted submission the worker,
+and the moderation page with its two buttons (service/mod.py), which in production reads on the
+server and scores only on the owner's machine (DEVELOPMENT_PLAN.md §19.5, §22).
 """
 
 from __future__ import annotations
@@ -34,7 +36,7 @@ import build as site_build  # noqa: E402
 import moderate as moderation  # noqa: E402
 import sitelib  # noqa: E402
 
-from service import worker  # noqa: E402
+from service import mod, worker  # noqa: E402
 from service.app import App, utc_now  # noqa: E402
 from service.store import Store  # noqa: E402
 from service.web import QuietServer, make_handler  # noqa: E402
@@ -58,6 +60,39 @@ SPECIAL = re.compile(r"/[^/]+(?:/[^/]+)?/(check|submit)/")
 def csp_for(path: str) -> str:
     found = SPECIAL.fullmatch(path.split("?")[0])
     return {None: NARROW, "check": CHECK, "submit": SUBMIT}[found.group(1) if found else None]
+
+
+@dataclass
+class StackDesk(moderation.Desk):
+    """The desk of the moderation page over a Stack: its clone, its labels, its tables. The clone
+    is made on the first pull; what is discarded is taken off the service's ledger (in production
+    this step has no channel yet, TODO.md); and the pages are rebuilt after every run."""
+
+    def __init__(self, stack: Stack):
+        self.stack = stack
+        slugs = site_build.COMPETITIONS
+        super().__init__(
+            stack.base / "moderation-clone",
+            truths={slug: stack.truth(slug) for slug in slugs},
+            tables={slug: stack.scores(slug) for slug in slugs},
+        )
+
+    rebuilds = True
+
+    def fetch(self) -> None:
+        if self.repo.is_dir():
+            return super().fetch()
+        remote = str(self.stack.remote)
+        asked = ["git", "-C", remote, "rev-parse", "--verify", "--quiet", f"refs/heads/{BRANCH}"]
+        arrived = subprocess.run(asked, capture_output=True)
+        if arrived.returncode:
+            raise SystemExit("dev.py: no submission has arrived yet")
+        subprocess.run(["git", "clone", "--quiet", "--branch", BRANCH, remote, str(self.repo)], check=True)
+
+    def done(self, slug: str, dropped: list[dict]) -> None:
+        if dropped:
+            self.stack.store.forget([row["id"] for row in dropped])
+        self.stack.rebuild()
 
 
 @dataclass
@@ -95,9 +130,15 @@ class Stack:
         """The worker's turn: queue -> commits -> push."""
         return worker.run(self.store.queue, self.base / "worker-clone", str(self.remote), BRANCH)
 
+    def moderation_page(self) -> mod.Mod:
+        """The moderation page over this stack, with the desk: here the labels are at hand."""
+        desk = StackDesk(self)
+        tables = {slug: self.scores(slug) for slug in site_build.COMPETITIONS}
+        return mod.Mod(desk.repo, self.site, scores=tables, desk=desk)
+
     def server(self, port: int = 0, work_after_submit: bool = True) -> ThreadingHTTPServer:
-        """One process in three parts: the files with the role's headers, the web process, and
-        (if asked) the worker right behind every accepted submission."""
+        """One process in four parts: the files with the role's headers, the web process, (if
+        asked) the worker right behind every accepted submission, and the moderation page."""
         stack = self
 
         class DevApp(App):
@@ -112,15 +153,16 @@ class Stack:
                 super().__init__(*args, directory=str(stack.dist), **kwargs)
 
             def end_headers(self):
-                # The answers of the service bring their own headers; the role leaves /api/ alone
-                # as well, or every answer would carry each of them twice.
-                if not self.path.startswith("/api/"):
+                # The answers of the service and of the moderation page bring their own headers;
+                # the role leaves both alone as well, or every answer would carry each of them twice.
+                if not self.path.startswith("/api/") and not mod.owns(self.path):
                     self.send_header("Content-Security-Policy", csp_for(self.path))
                     self.send_header("Cache-Control", "no-cache")
                 super().end_headers()
 
         app = DevApp(self.store, self.site, now=self.now)
-        return QuietServer(("127.0.0.1", port), make_handler(app, base=Files))
+        handler = mod.make_handler(self.moderation_page(), base=make_handler(app, base=Files))
+        return QuietServer(("127.0.0.1", port), handler)
 
     def moderate(self, prune: bool = False) -> dict[str, tuple[list[dict], list[dict]]]:
         """Pull what the worker pushed, score it, write the tables, rebuild the pages."""
@@ -146,7 +188,8 @@ def serve(port: int) -> int:
     stack.rebuild()
     server = stack.server(port)
     print(f"dev.py: http://127.0.0.1:{port}/geomforms1/submit/   (Ctrl-C ends it)", flush=True)
-    print("dev.py: after submitting, in a second terminal:  uv run python tools/dev.py moderate", flush=True)
+    print(f"dev.py: after submitting, moderate at http://127.0.0.1:{port}/geomforms1/mod/", flush=True)
+    print("dev.py: or, in a second terminal:  uv run python tools/dev.py moderate", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

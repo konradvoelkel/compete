@@ -82,6 +82,13 @@ Der Abgabedienst hat sein eigenes Skript, mit derselben Regel (es lehnt jeden We
 DRY_RUN=1 site/deploy-app.sh
 ```
 
+Moderieren als Seite auf `127.0.0.1:8773`, über einem Klon des Abgabe-Depots (Zweig `submissions`);
+im Probierstand steht dieselbe Seite unter `http://127.0.0.1:8772/geomforms1/mod/`:
+
+```bash
+uv run python tools/moderate.py --repo DIR --serve
+```
+
 ## Aufbau
 
 - `geomforms1/evaluate.py` wertet aus und rendert die Seite des Wettbewerbs. Ein Wettbewerb ist ein
@@ -107,7 +114,12 @@ DRY_RUN=1 site/deploy-app.sh
   `tools/moderate.py` schreibt die Punktetabelle `<slug>/data/scores.json`, aus der der Bau die
   Bestenliste macht. `tools/dev.py` spielt alle Teile lokal, `tools/rules.py` hält jede Zahl der
   Regeln.
-- **Auf den Server** geht vom Dienst nur, was `tools/app_files.py` beim Namen nennt (17 Dateien),
+- **Die Moderationsseite** (`DEVELOPMENT_PLAN.md` §22) ist `service/mod.py`, eine Adresse je
+  Wettbewerb: `/<slug>/mod/`, die einzelne Abgabe mit `?id=`. Auf dem Server liest sie den Klon
+  des Workers und hat keinen Knopf (`python -m service.mod`, hinter Caddys `basic_auth`); bei
+  Konrad gibt ihr `Desk` in `tools/moderate.py` die zwei Knöpfe Auswerten und Verwerfen. Im Netz
+  ist sie noch nicht (`TODO.md`).
+- **Auf den Server** geht vom Dienst nur, was `tools/app_files.py` beim Namen nennt (18 Dateien),
   geliefert von `site/deploy-app.sh` nach `/srv/compete/app`; installiert wird dort
   `service/requirements.txt`. Was die Rolle `compete` dafür bereitstellt, steht in
   `DEVELOPMENT_PLAN.md` §19.8. Die Abgaben liegen im privaten Depot
@@ -237,6 +249,16 @@ DRY_RUN=1 site/deploy-app.sh
     Dienst und Seite zusammen aus: Der Dienst prüft IDs gegen die Beispielabgabe, die er
     mitbringt. Test-Bauten nehmen eine kleine Ersatzdatei (`small_data` in `tests/conftest.py`),
     sonst kopierte jeder von ihnen neun Megabyte.
+23. **Die Moderationsseite zeigt fremden Code, und auf dem Server ändert sie nichts.** Gelesen
+    wird nur mit `worker.read_item` (ein Link im Klon brächte sonst eine Datei dieser Maschine
+    auf die Seite, bei Konrad die Labels), jedes Byte geht durch `esc()`, kein Skript. Knöpfe
+    gibt es nur mit `Desk`, also nur dort, wo die Labels liegen; `tools/moderate.py` kommt nie
+    in `tools/app_files.py`. Wer der Seite einen Knopf gibt, gibt ihm die drei Sperren (`Host`,
+    Herkunft, Token) und einen Fall in `tests/test_mod.py`. Die Herkunft ist `Sec-Fetch-Site`,
+    `Origin` nur als Rückfall: Unter `Referrer-Policy: no-referrer` schickt der Browser ein
+    Formular mit `Origin: null` (Playbook §3.10). Die Punktetabelle
+    geht nur mit `MOD_TABLE=1` auf den Server, und das erst, wenn sie dort nicht in der
+    Sicherung liegt oder der Datenschutztext es sagt.
 
 ## Nur lokal, gitignored
 

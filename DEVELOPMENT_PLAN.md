@@ -598,6 +598,9 @@ Dann gilt das Folgende, und nur dann. Es steht hier, damit niemand es neu erfind
 Der zweite Weg ist das Muster, das hier schon läuft und geprüft ist; der erste ist das kürzere. Die
 Entscheidung gehört Konrad, weil sie darüber entscheidet, wo ein Geheimnis liegt.
 
+**Entschieden am 2026-11-18: der erste Weg.** Was von diesem Abschnitt gebaut ist und wo es
+läuft, steht in §22.
+
 ## §7 Der statische Prüfer (auf Abruf)
 
 **Sitzung.** **Über den AST, nicht über Regex.** Die Begründung war heute im Depot `futurecoder`
@@ -989,8 +992,8 @@ offen** (2, 3, 4, 5, 8, 9, 15, 16, 17, 19).
    absolute Zahl von Labels. Dazu die Zeitschranke des Nachlaufs (Vorschlag ≤ 10 min, CPU, kein
    Netz).
 4. **Zeitzone der Kontingente** (§4.3): Europe/Berlin, wie vorgeschlagen, oder UTC für alles.
-5. **Das Tor für `/mod`** (§6): `basic_auth` im Caddy-Block, das im Server-Repo bisher nirgends
-   vorkommt, oder das Muster `hainrich2` mit dem Tor im Dienst und einem `LoadCredential`.
+5. ~~**Das Tor für `/mod`**~~ (§6) — **entschieden am 2026-11-18: `basic_auth` im Caddy-Block**
+   (§22). Zur Wahl stand das Muster `hainrich2` mit dem Tor im Dienst und einem `LoadCredential`.
 6. ~~**Die Abbruchbedingung der Verwerf-Regel**~~ — **entschieden in zwei Schritten:** Schutz nur
    mit Rang (§4.8), und ist danach nichts mehr zu verwerfen, geht die App in einen **Error-State**
    (§4.10), statt Geschütztes zu brechen. Daraus neu: Punkt 15.
@@ -2295,3 +2298,192 @@ Was geschah:
   Labels auf 0,9193 (323 von 4 000 falsch); die Messung der Verteilung hatte 0,916 gesagt. Das
   ist zugleich die erste Zahl für die Bestenliste, an der sich eine Abgabe messen lässt.
 - **Der Generator bleibt unveröffentlicht, solange Konrad nichts anderes sagt.**
+
+## §22 Moderationsseite: der Server liest, gerechnet wird bei Konrad (2026-11-18)
+
+**Konrad, 2026-11-18:** „ich will aber eine moderationsoberfläche, auf die ich via
+https://compete.konradvoelkel.com/geomforms1/mod/ oder so zugreifen kann“. Der Auftrag an die
+Sitzung war bis dahin eine Seite nur auf seinem Rechner. Zwei Entscheidungen von ihm, beide
+gefragt, weil der Plan sie als seine führt:
+
+1. **Der Server liest, gerechnet wird bei ihm.** Im Netz stehen die Liste der Abgaben und ihr
+   Code zum Lesen; Auswerten und Verwerfen bleiben dort, wo die Labels liegen. §5 und §14
+   Punkt 12 gelten unverändert, „Der Dienst sieht nie ein Label“ (`CLAUDE.md`, Was beißt 12)
+   auch. Zur Wahl stand, die Labels und scikit-learn auf den Server zu legen (§5.1).
+2. **Das Tor ist `basic_auth` in Caddy** (§14 Punkt 5, §6). Der Dienst sieht nur Angemeldete,
+   hält kein Geheimnis, setzt kein Cookie und hat keinen eigenen Prüfcode vor fremden Anfragen.
+
+### §22.1 Was gebaut ist
+
+Eine Seite, zwei Orte. **Nichts davon ist ausgeliefert**; im Netz gibt es die Adresse erst, wenn
+die Rolle `compete` sie durchreicht (§22.3).
+
+| Teil | Datei | Wo es läuft |
+|---|---|---|
+| Die Seite: Liste, eine Abgabe mit ihren Dateien | `service/mod.py` | auf dem Server (liest nur) und bei Konrad |
+| Auswerten und Verwerfen für die Seite | `Desk` in `tools/moderate.py` | nur bei Konrad, mit den Labels |
+| Start über einem echten Klon | `tools/moderate.py --repo DIR --serve` | bei Konrad, `127.0.0.1:8773` |
+| Start im Probierstand | `tools/dev.py serve`, dort `/geomforms1/mod/` | lokal, unter `.dev/` |
+| Start auf dem Server | `python -m service.mod --clone DIR` | Einheit der Rolle, hinter Caddy |
+
+**Auf dem Server** liest die Seite den Klon des Workers. Sie zeigt je Abgabe Team, Eingang,
+Zahl der Code-Dateien, Größe, akzeptierte Fassung der Nutzungsbedingungen und die Form (dieselbe
+`check_submission()` wie überall, gegen die öffentlichen IDs), dazu jede Datei als Text. Sie hat
+keinen Knopf und beantwortet kein `POST`. `python -m service.mod` kann nichts anderes: Die Datei
+kann nicht bewerten, und was bewertet (`tools/moderate.py`), steht nicht in `tools/app_files.py`.
+
+**Bei Konrad** bekommt dieselbe Seite einen Schreibtisch (`Desk`) und damit zwei Knöpfe: „Holen
+und auswerten“ (`git pull`, bewerten, Punktetabelle schreiben; die Zeilen kommen aus
+`moderate()`, eine zweite Bewertungslogik gibt es nicht) und „Verwerfen“. Die Seite öffnet die
+Label-Datei nie; sie bekommt vom Schreibtisch Zeilen der Tabelle.
+
+### §22.2 Was die Sitzung dabei festgelegt hat
+
+Nichts davon hat Konrad entschieden; jeder Punkt lässt sich kippen.
+
+- **Eine Adresse je Wettbewerb, `/<slug>/mod/`; die einzelne Abgabe ist `?id=<Kennung>`.** Der
+  Caddy-Block der Rolle arbeitet mit Mustern, deren Stern nicht über einen Schrägstrich reicht
+  (`/*/check/`, `/*/submit/`). Mit einer Adresse genügt ein Muster derselben Bauart, und die
+  Lehre aus Was beißt 5 gilt mit: nur mit Schrägstrich am Ende. Zwei Teams können im selben
+  Augenblick dieselbe Kennung ziehen (einmal in Millionen); dann zeigt die Seite beide.
+- **Gelesen wird mit dem Leser des Workers** (`worker.read_item`), nicht mit einem eigenen: jede
+  Angabe gegen `service/shape.py`, Links abgelehnt, jedes Verzeichnis einmal geöffnet und darunter
+  über den Deskriptor gelesen. Der Klon ist der Inhalt eines anderen Depots. Ein Link darin
+  (`code/x.py` zeigt auf eine Datei dieser Maschine) brächte sonst deren Inhalt auf die Seite,
+  bei Konrad die Labels. Was nicht besteht, steht unter „Nicht lesbar“ mit Ort und Grund;
+  gezeigt wird davon nichts. Gegengeprobt mit einem Leser, der Links folgt: Zwei Tests scheitern.
+- **Solange so etwas im Klon liegt, wertet der Schreibtisch nicht aus.** `moderate()` liest über
+  Pfade; ein Link an der Stelle von `submission.csv` würde die Labels selbst als fehlerfreie
+  Abgabe bewerten. Das Kommando `tools/moderate.py` ohne `--serve` prüft das weiterhin nicht
+  (`TODO.md`).
+- **Kein Skript, kein Inline-Stil, nichts von außen**, wie §6 es verlangt: Jedes Byte einer
+  Datei geht durch `esc()` und steht in `<pre>`. Dazu eines, das §6 nicht nennt: **Zeichen, die
+  man nicht sieht** oder die die Leserichtung ändern (Bidi-Steuerzeichen, Zeichen ohne Breite,
+  Steuercodes), stehen als `⟦U+202E⟧` da. Code, der anders aussieht, als er läuft, ist beim
+  Prüfen einer Gewinnerlösung genau der Fall, den man sehen will.
+- **Deutsch, und die Wörter stehen in `SAYS` im Modul**, nicht in `STRINGS`. Was beißt 7
+  schützt die öffentlichen Seiten, die es je Sprache gibt; diese liest nur Konrad.
+- **Die Knöpfe gibt es nur mit Schreibtisch, und dann gelten drei Sperren**, weil eine fremde
+  Seite im selben Browser das Formular schicken könnte: Der `Host` muss die eigene lokale
+  Adresse sein (ein Name, der nur dorthin auflöst, genügt nicht, auch nicht zum Lesen), ein
+  `POST` muss von dieser Seite kommen (`Sec-Fetch-Site`, wo ein Browser es nicht schickt
+  `Origin`) und das Token dieses Prozesses tragen.
+- **Verwerfen braucht ein Häkchen unter genau der Liste, die gezeigt wurde.** Das Formular
+  trägt einen Fingerabdruck der Liste. Vor dem Löschen wird noch einmal geholt und bewertet;
+  ergibt das eine andere Liste, wird nichts verworfen und nur die Tabelle neu geschrieben.
+  `moderate()` hat dafür den Parameter `confirmed` bekommen. Ein zweites Abschicken desselben
+  Formulars verwirft nichts.
+- **Die Herkunft prüft `Sec-Fetch-Site`, `Origin` nur als Rückfall.** Die erste Fassung prüfte
+  `Origin`, und der eigene Knopf bekam im Browser 403: Unter `Referrer-Policy: no-referrer`
+  schickt Chromium ein Formular mit `Origin: null`, auch an die eigene Adresse. Die Tests mit
+  `urllib` sahen das nicht. **Die Regel stand schon im Playbook** (§3.10, aus hAInrich2 vom
+  2026-11-05); die Sitzung hatte sie nicht gelesen und ist ein zweites Mal hineingelaufen.
+  Jetzt schickt ein Test genau die Anfrage des Browsers, `Origin: null` mit
+  `Sec-Fetch-Site: same-origin`.
+- **Fehler auf der Seite nur mit ihrer Art.** Was der Schreibtisch dazu sagt, steht im
+  Terminal, in dem die Seite läuft; eine Meldung kann eine Datei zitieren (Was beißt 19).
+- **Die Seite bindet an `127.0.0.1` oder an eine Socket-Datei, an nichts sonst.** Es gibt keinen
+  Schalter für eine andere Adresse. Die Socket-Datei ist für den Server gedacht (§22.3) und
+  nimmt keinen Schreibtisch an.
+- **Drei Zeilen im Stylesheet** (`.files`), sonst die vorhandenen Klassen.
+
+### §22.3 Was die Rolle `compete` dafür braucht
+
+Vorgabe von dieser Seite, wie §19.8; die Rolle gehört dem Server-Repo, und wo sie abweicht, gilt
+sie. **Der Sitzung des Server-Repos am 2026-11-18 mitgeteilt (Konrads Wort), gebaut ist dort
+nichts**; das Server-Repo hat diese Sitzung nur gelesen.
+
+- **Eine Einheit `compete-mod.service`**, dauerhaft, eigener Benutzer `compete-mod`:
+  `/srv/compete/venv/bin/python -s -m service.mod --clone /var/lib/compete-worker/clone --socket
+  /run/compete-mod/mod.sock`, Arbeitsverzeichnis `/srv/compete/app`, `PYTHONDONTWRITEBYTECODE=1`.
+  Kein Geheimnis, kein Weg hinaus (`IPAddressDeny=any`), nichts zu schreiben außer der
+  Socket-Datei (`RuntimeDirectory=compete-mod`). Er lädt pandas wie `compete-web`.
+- **Lesen im Klon des Workers.** Heute ist `/var/lib/compete-worker` `0700` und der Worker läuft
+  mit `UMask=0077`. `compete-mod` braucht Lesen über eine Gruppe: Verzeichnis `0750`, `UMask=0027`
+  beim Worker, und einmal die Rechte dessen nachziehen, was schon dort liegt. Im Klon liegt kein
+  Geheimnis; der Schlüssel kommt per `LoadCredential`.
+- **Socket statt Port, und das ist der Grund:** `compete-web` darf `localhost` erreichen
+  (`IPAddressAllow=localhost`). An einem Port könnte er, wäre er je übernommen, diese Seite ohne
+  Passwort fragen und bekäme den Code aller Teams; heute sieht er nur, was durch ihn hindurchgeht.
+  Hinter einer Socket-Datei entscheidet deren Gruppe: Caddy ja, `compete-web` nein. Die Datei
+  legt der Dienst mit `0660` an. `--port` gibt es auch; dann bleibt diese Lücke offen und gehört
+  in die Rolle (Paketfilter nach Benutzer).
+- **Caddy:** `GET` auf `/*/mod/` an den Dienst, davor `basic_auth`. Der Hash steht im Vault; es
+  ist das erste `basic_auth` im Server-Repo. Die enge CSP-Zeile greift von selbst (`@skriptfrei`
+  schließt nur Prüf- und Abgabeseiten aus), `form-action 'none'` ist dort richtig. Die Adresse
+  gehört in den Matcher mit `Cache-Control: no-store`. Wie unter `/api/` setzt Caddy die
+  Kopfzeilen und streicht die des Dienstes, hier fünf: die vier von dort und `X-Robots-Tag`.
+  `header_up -X-Forwarded-For` wie dort. Kein `POST`, an keine Adresse unter `/mod/`.
+- **Zu messen, bevor es live ist:** ob eine abgewiesene Anmeldung (401) eine Zeile mit Adresse in
+  Caddys Journal hinterlässt. Der Filter B38 sollte sie nehmen; gemessen ist es für diesen Fall
+  nicht, und am Satz „Zugriffsprotokolle werden nicht geführt“ hängt es.
+- **`admin` darf `sudo systemctl restart compete-mod`**; `site/deploy-app.sh` startet die
+  Einheit neu, sobald es sie gibt, und sagt sonst, dass es sie nicht gibt. Die Einheit in die
+  Liste der Wache.
+
+### §22.4 Was nicht gebaut ist
+
+- **Die zwei Knöpfe aus §6** („statisch prüfen“, „laufen lassen“) und die Protokollanzeige der
+  Läufe (§7, §8).
+- **Der Stand auf dem Server hinkt nach dem Verwerfen.** Der Worker holt nur, wenn etwas in der
+  Schlange liegt. Was Konrad verworfen hat, steht auf der Seite im Netz deshalb, bis die nächste
+  Abgabe eintrifft; die Seite sagt das. Abhilfe wäre ein Lauf des Workers, der nur holt, und in
+  der Rolle eine Uhr ohne die Bedingung der vollen Schlange.
+- **Der Rückweg vom Verwerfen zum Zähler** (§19.4) fehlt weiter; im Probierstand gibt es ihn.
+- **Eine englische Fassung**, und alles, was auf dem Server etwas ändert.
+
+### §22.5 Die Punktetabelle auf dem Server: ein Schalter, und er ist aus
+
+Konrads Wahl schloss ein, dass die Seite im Netz die Kennzahlen der zuletzt gelieferten
+Punktetabelle zeigt. Gebaut ist das: `service/mod.py` liest `<slug>/data/scores.json`, und
+`tools/app_files.py` liefert die Datei mit, **wenn `MOD_TABLE=1` in `site/site.env` steht**. Dort
+steht `0`, und das ist kein Versehen.
+
+Die Tabelle nennt jede bewertete Abgabe mit Teamname, Zeitpunkt und Größe. `/srv/compete/app`
+liegt in der Sicherung des Servers (`restic_paths` enthält `/srv`), und der Datenschutztext sagt
+von genau diesen Angaben: „In eine Sicherung kommt davon nichts.“ Ohne Schalter hätte der nächste
+`site/deploy-app.sh` nach der ersten Auswertung die Datei geliefert und den Satz falsch gemacht,
+aus irgendeinem anderen Anlass (dieselbe Überlegung wie §19.7).
+
+Eingeschaltet wird, wenn eines von beiden steht: Die Rolle nimmt die Datei aus der Sicherung
+(`restic_excludes`), oder der Datenschutztext sagt es anders. **Offen (Konrad).** Bis dahin zeigt
+die Seite im Netz Team, Zeit, Größe, Fassung und Form, und für die Kennzahlen „–“.
+
+### §22.6 Der Datenschutztext
+
+`texte/datenschutz-abgabe-an.html` sagte: „Die Dateien selbst liegen auf diesem Server nur, bis
+sie weitergegeben sind.“ **Das stimmt seit dem ersten Tag des Dienstes nicht**, unabhängig von
+dieser Seite: Der Klon des Workers hält jede Abgabe im Arbeitsverzeichnis und in seiner
+Geschichte, und nichts räumt ihn. Aufgefallen ist es, weil die Seite genau diesen Klon liest.
+Eine echte Abgabe gab es noch nicht.
+
+Der Satz ist als Entwurf berichtigt (Was beißt 15): Der Server gibt die Dateien weiter, eine
+Arbeitskopie des Depots samt Versionsgeschichte bleibt auf ihm, der Verantwortliche kann die
+Abgaben dort lesen, in eine Sicherung kommt davon nichts. Letzteres stützt sich darauf, dass
+`/var/lib/compete-worker` nicht in `restic_paths` steht (gelesen am 2026-11-18, nicht gemessen).
+**Von Konrad zu lesen**; im Netz steht noch die alte Fassung.
+
+### §22.7 Wie es geprüft ist
+
+`tests/test_mod.py`, 18 Tests, jedes Depot ein temporäres: die Liste vor und nach dem Bewerten;
+feindlicher Code (`<script>`, `</pre>`, ein Bild mit `onerror`, U+202E); acht Arten von Inhalt, den
+der Dienst nie schreibt, darunter die Labels als Link an zwei Stellen, und dass ihr Inhalt in
+keiner Antwort steht; ohne Schreibtisch kein `POST` und keine Bestätigungsseite; Auswerten nur
+mit Token, eigener Herkunft und eigenem `Host`; Verwerfen nur mit Häkchen und unveränderter
+Liste, gegen ein nacktes Depot im Temp-Verzeichnis; die Bindung an `127.0.0.1`; die Socket-Datei
+mit `0660`; der Start aus genau den ausgelieferten Dateien, ohne scikit-learn und ohne
+`tools/moderate.py`; jede Kopfzeile einmal.
+
+**Gegengeprobt:** achtzehn Sperren je einmal ausgebaut (Escaping, `Host`, Herkunft, Token,
+Häkchen, bestätigte Liste, Prüfung des Klons, `POST` ohne Schreibtisch, der Leser mit Links und
+weitere), jedes Mal scheitert mindestens ein Test.
+
+**Im Browser** (Chromium der Desktop-App, lokal am Probierstand, 2026-11-18): acht Abgaben über
+das Formular, Liste, „Holen und auswerten“, Einzelansicht mit feindlichem Code, Bestätigungsseite,
+Abschicken ohne Häkchen (der Browser hält es auf), Verwerfen. Geladen wurden die Seite und das
+Stylesheet, die Konsole blieb leer.
+
+**Nicht geprüft:** alles hinter Caddy (`basic_auth`, die Kopfzeilen der Rolle, der Socket unter
+systemd, die Leserechte im Klon des Workers); `tools/moderate.py --serve` gegen das echte Depot
+samt `git pull` und Push über SSH; der neue Schritt in `site/deploy-app.sh` (nur seine Form);
+Firefox und Safari.

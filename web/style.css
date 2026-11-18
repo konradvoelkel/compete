@@ -198,6 +198,12 @@ form.submit button {
 .answer.ok { border-color: var(--accent); }
 .answer.bad { border-color: var(--err); }
 
+/* Moderation page (service/mod.py): the files of a submission, a stranger's text in <pre>, one
+   <details> each. A long line scrolls inside its own box and never widens the page. */
+.files details { margin: .8rem 0; }
+.files summary { cursor: pointer; font-weight: 600; overflow-wrap: anywhere; }
+.files pre { margin: .5rem 0 1.2rem; tab-size: 4; }
+
 /* Names wrap at every width, so one long file name cannot push the scores out of view. */
 td.name { white-space: normal; overflow-wrap: anywhere; min-width: 7rem; }
 

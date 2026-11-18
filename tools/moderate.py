@@ -2,6 +2,7 @@
 """Score what has been submitted, and write the table the leaderboard is built from.
 
     uv run python tools/moderate.py --repo DIR [--prune] [--no-pull] [--table FILE]
+    uv run python tools/moderate.py --repo DIR --serve [--port 8773]
 
 This is the one place where a submission meets the hidden labels, and it runs on the owner's
 machine (DEVELOPMENT_PLAN.md §5, §15.6.1). *DIR* is a clone of the submissions repository on its
@@ -14,17 +15,24 @@ as one commit that deletes the rest, and that commit is pushed.
 The table goes to `<slug>/data/scores.json` in this repository. Build and deploy afterwards:
 
     uv run python tools/build.py
+
+With --serve the same is a page on 127.0.0.1 (service/mod.py, DEVELOPMENT_PLAN.md §22): the list
+of submissions, their code to read, one button that pulls and scores, and one that discards after
+the list of what goes has been confirmed. The page gets its numbers from the Desk below and never
+opens the label file itself.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(1, str(Path(__file__).resolve().parent.parent))  # the package service/, for --serve
 
 import rules  # noqa: E402
 from build import COMPETITIONS, load_competition  # noqa: E402
@@ -103,15 +111,32 @@ def write_table(path: Path, slug: str, n_test: int, rows: list[dict]) -> None:
     tmp.replace(path)
 
 
+def fingerprint(rows: list[dict]) -> str:
+    """A name for exactly this set of submissions. The page shows a list, somebody confirms it,
+    and discarding happens only if the list is still the same after pulling and scoring again."""
+    lines = sorted(f"{row['key']}/{row['id']}" for row in rows)
+    return hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()
+
+
 def moderate(
-    repo: Path, slug: str, truth_path: Path, table: Path, prune: bool = False, push: bool = True
+    repo: Path,
+    slug: str,
+    truth_path: Path,
+    table: Path,
+    prune: bool = False,
+    push: bool = True,
+    confirmed: str | None = None,
 ) -> tuple[list[dict], list[dict]]:
-    """Score, optionally discard, write the table. Returns (rows kept in the table, rows dropped)."""
+    """Score, optionally discard, write the table. Returns (rows kept in the table, rows dropped).
+
+    With *confirmed* (a fingerprint()), nothing is discarded unless what the rule would discard is
+    exactly the confirmed set; the table is then written as scored.
+    """
     module = load_competition(slug)
     truth = module.load_ground_truth(truth_path)
     rows = score(repo, slug, truth)
     dropped = to_drop(rows)
-    if prune and dropped:
+    if prune and dropped and confirmed in (None, fingerprint(dropped)):
         for row in dropped:
             git(repo, "rm", "-r", "--quiet", "--", f"{slug}/submissions/{row['key']}/{row['id']}")
         git(repo, "commit", "--quiet", "-m", f"{slug}: {len(dropped)} verworfen (vier beste und die neuste bleiben)")
@@ -137,6 +162,109 @@ def report(slug: str, rows: list[dict], dropped: list[dict], pruned: bool) -> No
             print(f"  {row['team']:<30} {row['id']}")
 
 
+class Desk:
+    """The moderation at one clone, as the page needs it (service/mod.py): the steps of main(),
+    one call each. It is the only thing the page talks to that knows where the labels are, and
+    what it hands back are rows of the table, never a label.
+
+    What goes wrong is said here, on the terminal the page was started from; the page itself
+    names only the kind of error, because a message may quote a file.
+    """
+
+    def __init__(
+        self,
+        repo: Path,
+        *,
+        truths: dict[str, Path] | None = None,
+        tables: dict[str, Path] | None = None,
+        pull: bool = True,
+        push: bool = True,
+    ):
+        self.repo = repo
+        self.truths = truths or {}
+        self.tables = tables or {}
+        self.pull = pull
+        self.push = push
+
+    def truth(self, slug: str) -> Path:
+        return self.truths.get(slug) or load_competition(slug).default_ground_truth()
+
+    def table(self, slug: str) -> Path:
+        return self.tables.get(slug) or load_competition(slug).SCORES
+
+    def fetch(self) -> None:
+        if self.pull:
+            git(self.repo, "pull", "--quiet", "--ff-only")
+
+    # Whether done() rebuilds the pages. Here it does not: building and deploying stay commands.
+    rebuilds = False
+
+    def done(self, slug: str, dropped: list[dict]) -> None:
+        """After every run; *dropped* is what was discarded, empty if nothing was."""
+
+    would_drop = staticmethod(to_drop)
+    fingerprint = staticmethod(fingerprint)
+
+    def sound(self, slug: str) -> None:
+        """Refuse a clone in which something lies that the service did not write. Scoring reads
+        by path; a link there could score the label file itself, as somebody's submission."""
+        from service import mod
+
+        odd = [entry.where for entry in mod.read_clone(self.repo, slug) if entry.record is None]
+        if odd:
+            raise SystemExit(
+                f"moderate.py: {len(odd)} place(s) under {slug}/submissions/ are not submissions as the service "
+                "writes them; nothing was scored:\n  " + "\n  ".join(odd)
+            )
+
+    def run(self, slug: str, prune: bool, confirmed: str | None = None) -> tuple[list[dict], list[dict], bool]:
+        """(rows in the table, what the rule drops, whether it was dropped)."""
+        try:
+            self.fetch()
+            self.sound(slug)
+            rows, dropped = moderate(
+                self.repo, slug, self.truth(slug), self.table(slug), prune=prune, push=self.push, confirmed=confirmed
+            )
+        except subprocess.CalledProcessError as failure:
+            step = next((arg for arg in failure.cmd[1:] if not arg.startswith("-") and arg != str(self.repo)), "")
+            print(f"moderate.py: git {step} failed with status {failure.returncode}", file=sys.stderr)
+            print((failure.stderr or "").rstrip(), file=sys.stderr, flush=True)
+            raise
+        except SystemExit as stop:
+            print(stop.code, file=sys.stderr, flush=True)
+            raise
+        gone = bool(prune and dropped) and confirmed in (None, fingerprint(dropped))
+        self.done(slug, dropped if gone else [])
+        return rows, dropped, gone
+
+    def evaluate(self, slug: str) -> tuple[list[dict], list[dict]]:
+        """Pull, score, write the table. Returns (rows, what the rule would discard)."""
+        rows, dropped, _ = self.run(slug, prune=False)
+        return rows, dropped
+
+    def discard(self, slug: str, confirmed: str) -> list[dict] | None:
+        """Pull, score, and discard if what would go is exactly the confirmed set. Returns what
+        was discarded, or None if the set had changed (then only the table is written)."""
+        _, dropped, gone = self.run(slug, prune=True, confirmed=confirmed)
+        return dropped if gone else None
+
+
+def serve(desk: Desk, slug: str, port: int) -> int:
+    import sitelib
+
+    from service import mod
+
+    tables = {name: desk.table(name) for name in COMPETITIONS}
+    page = mod.Mod(desk.repo, sitelib.load_site(), scores=tables, desk=desk)
+    server = mod.serve(page, port, assets=sitelib.ROOT)
+    print(f"moderate.py: http://127.0.0.1:{port}/{slug}/mod/   (Ctrl-C ends it)", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--repo", type=Path, required=True, help="clone of the submissions repository")
@@ -145,7 +273,22 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--table", type=Path, help="default: <slug>/data/scores.json")
     p.add_argument("--prune", action="store_true", help="discard what §4.9 does not keep, and push that")
     p.add_argument("--no-pull", action="store_true", help="score the clone as it stands")
+    p.add_argument("--serve", action="store_true", help="the same as a page on 127.0.0.1, with two buttons")
+    p.add_argument("--port", type=int, default=8773, help="with --serve")
     args = p.parse_args(argv)
+
+    if args.serve:
+        if args.prune:
+            p.error("--serve discards by a button on the page, after a confirmation; leave --prune out")
+        if not (args.repo / ".git").exists():
+            p.error(f"{args.repo} is not a clone")
+        desk = Desk(
+            args.repo,
+            truths={args.slug: args.ground_truth} if args.ground_truth else None,
+            tables={args.slug: args.table} if args.table else None,
+            pull=not args.no_pull,
+        )
+        return serve(desk, args.slug, args.port)
 
     module = load_competition(args.slug)
     if not args.no_pull:

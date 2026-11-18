@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Liefert den Abgabedienst nach /srv/compete/app, richtet seine Python-Umgebung nach
-# service/requirements.txt ein und startet compete-web neu. Der Worker ist eine Oneshot-Unit und
-# nimmt den neuen Stand beim nächsten Lauf. Benutzer, Units, Caddy und der Schlüssel des Workers
+# service/requirements.txt ein und startet compete-web neu, dazu compete-mod (die Moderationsseite,
+# DEVELOPMENT_PLAN.md §22), sobald die Rolle diese Unit eingerichtet hat. Der Worker ist eine
+# Oneshot-Unit und nimmt den neuen Stand beim nächsten Lauf. Benutzer, Units, Caddy und der Schlüssel des Workers
 # gehören dem Server-Repo (~/files/work/server, Rolle compete); dieses Skript fasst nichts davon an
 # und nie den Zustand des Dienstes (Zähler, Hauptbuch, Warteschlange).
 # Jeder echte Lauf braucht die Zustimmung des Eigentümers, zuerst immer der Probelauf.
@@ -81,7 +82,7 @@ stand "der Code ist übertragen, die Umgebung $VPS_VENV vielleicht nicht vollst�
   export UV_PYTHON_DOWNLOADS=never
   '$VPS_UV' venv --quiet --allow-existing --python /usr/bin/python3 '$VPS_VENV'
   '$VPS_UV' pip sync --quiet --require-hashes --no-build --python '$VPS_VENV/bin/python' '$VPS_APP/service/requirements.txt'
-  cd '$VPS_APP' && PYTHONDONTWRITEBYTECODE=1 '$VPS_VENV/bin/python' -c 'import service.app, service.web, service.worker'"
+  cd '$VPS_APP' && PYTHONDONTWRITEBYTECODE=1 '$VPS_VENV/bin/python' -c 'import service.app, service.mod, service.web, service.worker'"
 
 schritt='Neustart'
 stand "Code und Umgebung sind übertragen, aber compete-web ist nicht neu gestartet oder läuft nicht stabil: ssh $VPS_HOST sudo systemctl restart compete-web"
@@ -89,3 +90,14 @@ stand "Code und Umgebung sind übertragen, aber compete-web ist nicht neu gestar
 # zwischendurch aktiv aus. Die Zahl der automatischen Neustarts verrät ihn.
 "${SSH[@]}" "$VPS_HOST" 'sudo systemctl restart compete-web && sleep 5 && systemctl is-active --quiet compete-web && [ "$(systemctl show -p NRestarts --value compete-web)" = 0 ]'
 echo 'deploy-app.sh: compete-web neu gestartet, nach fünf Sekunden aktiv und ohne automatischen Neustart'
+
+schritt='Neustart der Moderationsseite'
+stand "Code und Umgebung sind übertragen, compete-web läuft neu, aber compete-mod ist nicht neu gestartet oder läuft nicht stabil: ssh $VPS_HOST sudo systemctl restart compete-mod"
+# Die Unit gibt es erst, wenn die Rolle sie eingerichtet hat (und admin sie neu starten darf).
+# Bis dahin ist hier nichts zu tun; danach gilt dieselbe Probe wie oben.
+if "${SSH[@]}" "$VPS_HOST" 'systemctl cat compete-mod >/dev/null 2>&1'; then
+  "${SSH[@]}" "$VPS_HOST" 'sudo systemctl restart compete-mod && sleep 5 && systemctl is-active --quiet compete-mod && [ "$(systemctl show -p NRestarts --value compete-mod)" = 0 ]'
+  echo 'deploy-app.sh: compete-mod neu gestartet, nach fünf Sekunden aktiv und ohne automatischen Neustart'
+else
+  echo 'deploy-app.sh: compete-mod gibt es auf dem Server noch nicht, die Moderationsseite ist geliefert, aber nicht gestartet'
+fi

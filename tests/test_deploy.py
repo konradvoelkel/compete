@@ -27,7 +27,7 @@ ISOLATED = """
 import json, sys
 sys.modules["sklearn"] = None
 from pathlib import Path
-import service.web, service.worker
+import service.mod, service.web, service.worker
 from service.app import App
 from service.store import Store
 import sitelib
@@ -47,7 +47,11 @@ def test_the_list_is_whole_and_carries_no_label():
     assert listed == sorted(set(listed)) and app_files.problems() == []
     for rel in listed:
         assert (ROOT / rel).is_file(), rel
-        assert "ground_truth" not in rel and "scores" not in rel and not rel.startswith(("tests/", ".")), rel
+        assert "ground_truth" not in rel and not rel.startswith(("tests/", ".")), rel
+        # The one table that may ship is the published one (tests/test_mod.py); nothing else by that name.
+        assert "scores" not in rel or rel.endswith("/data/scores.json"), rel
+        # What scores stays on the owner's machine.
+        assert "moderate" not in rel and "dev.py" not in rel, rel
     # Every module of the package is on the list by name; a new one has to be entered.
     assert {p.relative_to(ROOT).as_posix() for p in (ROOT / "service").glob("*.py")} <= set(listed)
 
@@ -135,3 +139,7 @@ def test_the_script_is_sound_and_refuses_a_dry_run_that_is_not_one(tmp_path):
     calls = [line for line in text.splitlines() if line.lstrip().startswith("rsync ")]
     assert len(calls) == 1 and "--no-perms" not in calls[0] and "|" not in calls[0]
     assert "tools/app_files.py --copy" in text and "--require-hashes" in text and "UV_PYTHON_DOWNLOADS=never" in text
+    # The moderation page is loaded in the same check as the rest, and restarted only where the
+    # role has set it up: before that, the unit does not exist and the script must not fail on it.
+    assert "import service.app, service.mod, service.web, service.worker" in text
+    assert "systemctl cat compete-mod" in text and "sudo systemctl restart compete-mod" in text

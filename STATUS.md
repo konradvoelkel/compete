@@ -46,9 +46,10 @@ Abgabewegs: was gebaut ist, was die Sitzung dabei festgelegt hat, was für den B
 | Zähler, Hauptbuch, Warteschlange | `service/store.py` | SQLite und ein Verzeichnis |
 | Commit je Abgabe, Push | `service/worker.py` | hält als einziger den Schlüssel |
 | Bewerten, Verwerfen, Punktetabelle | `tools/moderate.py` | bei Konrad |
+| Moderationsseite (§22) | `service/mod.py`, `Desk` in `tools/moderate.py`, `tests/test_mod.py` | lokal geprüft, nicht im Netz |
 | Zahlen aller Regeln | `tools/rules.py` | Seite und Dienst lesen dort |
 | Lokaler Probierstand | `tools/dev.py` | unter `.dev/` |
-| Was vom Dienst auf den Server geht | `tools/app_files.py`, `service/requirements.txt` | 17 Dateien, vier Pakete mit Hash |
+| Was vom Dienst auf den Server geht | `tools/app_files.py`, `service/requirements.txt` | 18 Dateien, vier Pakete mit Hash |
 | Auslieferung des Dienstes | `site/deploy-app.sh` | rsync, `uv pip sync`, Neustart |
 | Datenschutz zur Abgabe | `texte/datenschutz-abgabe-an.html`, `-aus.html` | am Schalter `SUBMIT` |
 
@@ -277,8 +278,11 @@ davon ab, und der Dienst auf dem Server prüft noch gegen die 200 IDs.
 
 ## Was es nicht gibt
 
-- **Vom Abgabeweg nicht gebaut** (§19.4): der Rückweg vom Verwerfen zum Zähler des Dienstes, die
-  Moderation als Oberfläche, der statische Prüfer, Variante B und das Grandfathering.
+- **Vom Abgabeweg nicht gebaut** (§19.4): der Rückweg vom Verwerfen zum Zähler des Dienstes,
+  der statische Prüfer, Variante B und das Grandfathering.
+- **Keine Moderationsseite im Netz.** Gebaut ist sie (§22); die Adresse `/geomforms1/mod/` gibt
+  es erst, wenn die Rolle `compete` sie hinter `basic_auth` durchreicht (§22.3). Geprüft ist sie
+  lokal: 18 Tests, 18 Gegenproben, Chromium am Probierstand. Hinter Caddy lief sie nie.
 - **Keinen Schutz gegen Force-Push.** Das Depot `konradvoelkel/compete-submissions` gibt es seit
   dem 2026-11-17, privat und leer; Rulesets lehnt GitHub auf einem privaten Depot ohne Pro ab
   (§19.9).
