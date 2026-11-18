@@ -5,17 +5,13 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 
 ## Wartet auf Konrad
 
-1. **Den neuen Ablauf ausliefern, dann die erste echte Abgabe schicken.** Gebaut und lokal
-   angesehen ist (`DEVELOPMENT_PLAN.md` §20): zwei Optionen auf der Wettbewerbsseite, die
-   Abgabeseite mit den Vorhersagen zuerst und der Prüfung beim Wählen, Nutzungsbedingungen mit
-   Pflicht-Häkchen. Live ist noch der Stand von 22:39 ohne Häkchen; die Rolle erlaubt den
-   Abgabeseiten seit 23:21 das Skript für die Prüfung. In dieser Reihenfolge, mit deinem Wort:
-   1. **`site/deploy-app.sh` und `site/deploy.sh` unmittelbar nacheinander.** Die neue Seite
-      schickt das Feld `terms`, das der alte Dienst ablehnt, und der neue Dienst verlangt es.
-   2. **Die erste Abgabe**, du, über `https://compete.konradvoelkel.com/geomforms1/submit/`. Der
-      Worker ist auf dem Server noch nie gelaufen, der Deploy-Key hat noch nie gepusht. Danach
-      hier auswerten (`tools/moderate.py` gegen einen Klon von `compete-submissions`, Zweig
-      `submissions`), bauen und ausliefern; auch das lief gegen das echte Depot noch nie.
+1. **Die erste echte Abgabe schicken**, du, über
+   `https://compete.konradvoelkel.com/geomforms1/submit/`. Der Worker ist auf dem Server noch nie
+   gelaufen, der Deploy-Key hat noch nie gepusht, und die Prüfung beim Wählen einer Datei hat im
+   Netz noch niemand ausgelöst. Danach hier auswerten (`tools/moderate.py` gegen einen Klon von
+   `compete-submissions`, Zweig `submissions`), bauen und ausliefern; auch das lief gegen das
+   echte Depot noch nie. Eine Abgabe von jetzt ist ein Test des Wegs: Mit dem echten Testsatz
+   ändern sich die IDs, und sie wird ungültig.
    Bei der Server-Sitzung steht dazu aus, mit deinem Wort dort: `/api/health` in die Wache.
    Von dir zu lesen und zu entscheiden:
    - **Die Nutzungsbedingungen** (`texte/nutzungsbedingungen.html`). Ein Entwurf in einfacher

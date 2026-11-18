@@ -16,7 +16,8 @@ Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 ## 2026-11-17, abends: Neuer Ablauf der Abgabe und Nutzungsbedingungen
 
 Deine Entscheidungen nach dem ersten Blick auf das Formular (`DEVELOPMENT_PLAN.md` §20). Gebaut
-und lokal angesehen, **nicht ausgeliefert**: Live ist noch das Formular von 22:39.
+und lokal angesehen am 2026-11-17, **ausgeliefert am 2026-11-18 um 01:08** (dein Wort), Dienst
+und Seite eine Sekunde nacheinander; alle 20 Dateien bytegleich zurückgelesen.
 
 - **Zwei Optionen statt drei Schritte.** Die Wettbewerbsseite zeigt vor der Bestenliste „Daten“
   und „Abgeben“; die Startseite trägt je Wettbewerb dieselben zwei Wege.
@@ -37,8 +38,8 @@ und lokal angesehen, **nicht ausgeliefert**: Live ist noch das Formular von 22:3
 - **`margins.csv` heißt „Modell-Ausgaben“** und sagt, was hineingehört.
 - 306 Tests. Lokal im Browser: beide Seiten bei 800 und 375 px, die Prüfung beim Wählen mit einer
   kaputten und einer gültigen Datei. Die Dateien kamen per Skript ins Feld.
-- **Für den Betrieb fehlt:** die CSP der Abgabeseiten braucht Skript (Server-Repo), und Seite und
-  Dienst müssen unmittelbar nacheinander hinaus.
+- **Für den Betrieb fehlte:** die CSP der Abgabeseiten mit Skript (Server-Repo, ausgespielt am
+  2026-11-17 um 23:21).
 
 ## 2026-11-17: Vorbereitung für den Betrieb des Abgabewegs
 

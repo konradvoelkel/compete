@@ -1,8 +1,8 @@
 # Status
 
-Stand 2026-11-17, spät: Die Seite ist als Vorschau live, und seit 22:39 kann man über das
-Formular abgeben. Eine Abgabe gab es noch nicht. Der neue Ablauf mit Nutzungsbedingungen (§20)
-ist gebaut und **nicht ausgeliefert**. Was es gibt, was davon geprüft ist und was nicht. Offene Aufgaben stehen in `TODO.md`, Entscheidungen samt Begründung in
+Stand 2026-11-18, nachts: Die Seite ist als Vorschau live, und man kann über das Formular
+abgeben, seit 01:08 mit dem neuen Ablauf und den Nutzungsbedingungen (§20). Eine Abgabe gab es
+noch nicht. Der eigene Generator für die Bilder (§21) steht, Daten gibt es noch keine. Was es gibt, was davon geprüft ist und was nicht. Offene Aufgaben stehen in `TODO.md`, Entscheidungen samt Begründung in
 `DEVELOPMENT_PLAN.md`, größere Änderungen datiert in `CHANGELOG.md`.
 
 „Nicht geprüft“ in `TODO.md` führt nur, was davon eine Aufgabe ist; die vollständige Liste steht
@@ -54,8 +54,8 @@ Gebaut werden zwanzig Dateien, ohne `SUBMIT=1` siebzehn (`EXPECTED_FILES` in
 Beispielabgabe, Impressum, Datenschutz, `robots.txt`; mit dem Schalter dazu die Abgabeseite
 deutsch und englisch und die Nutzungsbedingungen.
 
-**Ausgeliefert sind neunzehn**, der Stand von 22:39 am 2026-11-17: das Formular ohne Häkchen, ohne
-Nutzungsbedingungen und mit den drei nummerierten Schritten. Der heutige Bau weicht davon ab.
+**Ausgeliefert sind alle zwanzig**, seit dem 2026-11-18, 01:08, und bytegleich mit dem Bau
+zurückgelesen.
 
 ## Was geprüft ist
 
@@ -139,6 +139,17 @@ Nutzungsbedingungen und mit den drei nummerierten Schritten. Der heutige Bau wei
   laden dort; `/api/health` gibt lokal 204; 700 kB bekommen 413 mit der Seite des Dienstes, 9 MB
   bekommen 413 von Caddy. Zwölf absichtlich abgebrochene Anfragen überstand der Dienst ohne
   Neustart.
+- **Der neue Ablauf ist ausgeliefert** (2026-11-18, 01:08, Stand `38fc439`, auf Konrads Wort
+  „commit und deploy“): erst `site/deploy-app.sh`, eine Sekunde später `site/deploy.sh`, je mit
+  Probelauf davor, der dieselben Zeilen zeigte. Dienst: 17 Dateien, acht geändert, keine
+  Löschung, `compete-web` nach fünf Sekunden aktiv und ohne automatischen Neustart. Seite: alle
+  20 Dateien per GET bytegleich mit dem Bau, neu `/nutzungsbedingungen/`. Je Adresse eine CSP:
+  Skript und `form-action 'self'` auf den zwei Abgabeseiten, die enge Zeile auf
+  `/nutzungsbedingungen/` und der Wettbewerbsseite. Das Formular trägt das Häkchen mit der
+  Fassung `2026-11-17`. Eine Abgabe ohne Häkchen bekommt vom Dienst 422 mit dem Satz zu den
+  Nutzungsbedingungen (vor dem Zählen, gespeichert wird dabei nichts); der alte Dienst kannte
+  diese Antwort nicht. Im eingebauten Browser: Die Abgabeseite lädt `validate.js` und `check.js`,
+  die Konsole bleibt leer.
 - **Das Formular ist online und zurückgelesen** (2026-11-17, 22:39, von dieser Sitzung, auf
   Konrads Wort): Probelauf und echter Lauf von `site/deploy.sh` zeigten dieselben Zeilen (fünf
   neue Dateien, neun geänderte, keine Löschung). Alle 19 Dateien sind per GET bytegleich mit dem
@@ -198,11 +209,10 @@ Nutzungsbedingungen und mit den drei nummerierten Schritten. Der heutige Bau wei
 - **Die Nutzungsbedingungen sind nicht juristisch geprüft** und von Konrad nicht gelesen. Sie
   folgen dem Muster von hAInrich2; ob CC0 für Code von Studierenden trägt und ob die Klauseln
   halten, hat niemand beurteilt, der es könnte.
-- **Der neue Ablauf lief nie auf dem Server.** Die Prüfung beim Wählen ist nur lokal gesehen, mit
-  einem Spiegel der Rolle. Die Rolle selbst erlaubt den Abgabeseiten seit dem 2026-11-17, 23:21
-  Skript (von außen gemessen um 23:22: `script-src 'self'`, `connect-src 'self'` und
-  `form-action 'self'` auf beiden Abgabeseiten, die enge Zeile auf
-  `/geomforms1/submit/index.html`); die Seite, die es nutzt, ist noch nicht ausgeliefert.
+- **Die Prüfung beim Wählen einer Datei hat im Netz noch niemand ausgelöst.** Ausgeliefert ist
+  der neue Ablauf (siehe „Was geprüft ist“), die Abgabeseite lädt ihre zwei Skripte ohne Meldung
+  in der Konsole; eine Datei gewählt hat dort noch niemand, und eine Abgabe mit Häkchen ist nicht
+  geschickt worden.
 - **Der Worker ist auf dem Server noch nie gelaufen**, und der Schlüssel hat noch nie gepusht:
   Es gab keine Abgabe.
 - **`/api/health` ist noch nicht in der Wache.** Gebaut, nicht ausgespielt.
