@@ -237,8 +237,9 @@ uv run python tools/moderate.py --repo DIR --serve
     Moderationsseite. Ein neues Paket oder eine neue Fassung, die beim Laden die Maschine
     befragt, fällt zuerst dort auf und nicht in einem Test hier. Polars (seit §24) hat die
     Server-Sitzung in ihrer VM unter denselben Einschränkungen erprobt (`7fec451`): Laden ohne
-    `/proc/cpuinfo`, eine Abgabe bis zum Push, kaputte CSV mit 422. Auf dem Server selbst
-    läuft es noch nicht.
+    `/proc/cpuinfo`, eine Abgabe bis zum Push, kaputte CSV mit 422. Auf dem Server ist es
+    seit dem 2026-11-18, 10:12 installiert und wird geladen; eine Datei gelesen hat es dort
+    noch nicht (das tut erst der Auswerter, Nr. 27).
 17. **Der Dienst braucht auf dem Server nur polars und numpy.** `evaluate.py` zählt Accuracy
     und Macro-F1 selbst und importiert weder scikit-learn noch scipy (ein Test verbietet es;
     scikit-learn ist nur das Orakel der Tests). `tests/test_deploy.py` und `tests/test_score.py`

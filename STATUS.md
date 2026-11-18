@@ -4,15 +4,13 @@ Stand 2026-11-18, nachts: Die Seite ist als Vorschau live, und man kann über da
 abgeben, seit 01:08 mit dem neuen Ablauf und den Nutzungsbedingungen (§20). Eine Abgabe gab es
 noch nicht. Seit 02:44 ist der echte Datensatz aus dem eigenen Generator (§21) live: 16 384
 Trainings- und 4 000 Testbilder in einer Datei, und der Dienst prüft gegen die 4 000 IDs.
-**Im Depot, nicht ausgeliefert** (2026-11-18): der Vertrag der Abgabedatei (§25),
-`index,class` mit Zahlen statt `id,label` mit Wörtern, in Evaluator, Dienst, Validator und auf
-den Seiten. Die verborgenen Labels sind seit 10:01 in der neuen Form eingesetzt (Konrads Wort),
-die alten liegen unter `data/retired/`. Im Netz gilt das alte Format.
-**Im Depot, nicht ausgeliefert** (2026-11-18): der Auswerter für den Server
-(`service/score.py`, §24), der Evaluator auf polars, mypy in CI und Hook, dazu die Korrektur
-zum Task-Limit (§24.10: Deckel für die Threads, ein Leser zur selben Zeit, höchstens 32
-Anfragen zugleich). Im Netz läuft weiter der Stand `bc46e39` mit pandas, und ausgewertet wird
-nur bei Konrad.
+**Seit dem 2026-11-18, 10:12 (Dienst) und 10:13 (Seite) im Netz** (`901c3bb`, Konrads Wort):
+der Vertrag der Abgabedatei (§25), `index,class` mit Zahlen statt `id,label` mit Wörtern, in
+Evaluator, Dienst, Validator und auf den Seiten; der Dienst mit polars statt pandas und der
+Korrektur zum Task-Limit (§24.10). Die verborgenen Labels sind seit 10:01 in der neuen Form
+eingesetzt, die alten liegen unter `data/retired/`.
+**Auf dem Server, aber nicht im Betrieb:** der Auswerter (`service/score.py`, §24). Dafür
+fehlen die Einheit der Rolle und die Labels dort; ausgewertet wird nur bei Konrad.
 Was es gibt, was davon geprüft ist und was nicht. Offene Aufgaben stehen in `TODO.md`, Entscheidungen samt Begründung in
 `DEVELOPMENT_PLAN.md`, größere Änderungen datiert in `CHANGELOG.md`.
 

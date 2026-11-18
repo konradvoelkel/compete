@@ -3172,3 +3172,35 @@ Seit die Form einer Datei ohne polars geprüft wird, hat `python -m service.web`
 dem Start wie nach Abgaben, auf 4 wie auf 16 CPUs (§24.10: vorher 11 mit den Deckeln). Die
 Deckel, das Schloss (jetzt `READING` in `tools/contract.py`) und die Plätze des Servers bleiben:
 Der Auswerter liest, und was heute nicht liest, kann es morgen wieder tun.
+
+### §25.8 Ausgeliefert, und was die VM der Server-Sitzung dazu gemessen hat
+
+**Ausgeliefert am 2026-11-18 auf Konrads Wort („Jetzt ausliefern“), der Stand `901c3bb`,** je
+mit Probelauf davor: `site/deploy-app.sh` um 10:12 (22 Dateien; `service/score.py`,
+`service/scoring.py` und `tools/contract.py` neu, die Beispielabgabe aus dem Dienst heraus;
+polars und numpy statt pandas installiert; `compete-web` und `compete-mod` nach dem Neustart
+aktiv und ohne automatischen Neustart), `site/deploy.sh` um 10:13 (21 Dateien). `compete-score`
+gibt es auf dem Server nicht; ausgewertet wird dort weiter nicht.
+
+Im Netz nachgeprüft:
+
+- Alle 21 Dateien zurückgelesen, bytegleich mit `dist/`.
+- Der Dienst lehnt eine Datei im alten Format mit 422 ab, mit dem neuen Satz („die erste Zeile
+  ist nicht genau index,class“). Eine gültige Abgabe habe ich dort nicht geschickt.
+- Die Prüfseite im Netz, in Chromium unter den Kopfzeilen der Rolle: gültig, altes Format,
+  Klassenwörter, kein UTF-8; keine Meldung in der Konsole.
+- Die Bestenliste zeigt die eine Abgabe im Depot („Sample“, altes Format) unter den abgelehnten.
+
+**Die Server-Sitzung hat `901c3bb` vorher in ihrer VM geprobt** (8 CPUs, Einheiten wie auf der
+Maschine; ihre Nachricht) und am Code nichts gefunden:
+
+- `compete-web` und `compete-mod` haben nach dem Start je 4 Tasks; mit `7fec451` waren es 38
+  und ein Absturz.
+- Altes Format 422; eine gültige Abgabe 200, Worker mit Erfolg, Push im Depot der VM.
+- `compete-mod` unter `TasksMax=32`, zwölf gleichzeitige Aufrufe, kalt und warm: 72 von 72 mit
+  200, kein Neustart.
+- 40 tröpfelnde Uploads und fünf echte Abgaben: Der Web-Prozess hielt 36 Tasks, blieb stehen
+  und ließ nichts fallen, aber keine der fünf kam in 60 s an: Die Plätze waren belegt. Mit
+  `request_buffers 600KB` in Caddy (dort von Hand gesetzt und zurückgenommen) kamen alle in
+  0,04 bis 0,14 s an. Das ist die Antwort auf „was damit schlechter wird“ aus §24.10; gebaut
+  wird es in der Rolle, mit Konrads Wort dort.

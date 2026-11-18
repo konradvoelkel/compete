@@ -6,7 +6,9 @@ Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
 Deine Vorgabe vom selben Tag (`DEVELOPMENT_PLAN.md` §25): keine Klassenwörter mehr, UTF-8, die
 Kopfzeile `index,class`, die genaue Zeilenzahl, und für später k Klassen und die Regression.
-**Gebaut und getestet, nicht ausgeliefert**; im Netz gilt bis dahin das alte Format.
+**Ausgeliefert am 2026-11-18, Dienst 10:12 und Seite 10:13, auf dein Wort** (`901c3bb`), je mit
+Probelauf davor. Im Netz zurückgelesen: alle 21 Dateien bytegleich, der Dienst lehnt das alte
+Format mit 422 ab, die Prüfseite prüft unter den echten Kopfzeilen.
 
 - **Ein Vertrag, an einer Stelle** (`tools/contract.py`): Kopfzeile, je Testfall eine Zeile aus
   Index, Komma und Vorhersage, nur Zahlen. geomforms1 erklärt 4 000 Zeilen und die Klassen 0
@@ -34,7 +36,9 @@ Die Server-Sitzung hat `7fec451` in ihrer VM geprobt, bevor etwas davon ausgelie
 (`DEVELOPMENT_PLAN.md` §24.10). Polars lädt dort, aber `compete-mod` starb beim Start: polars
 und numpy legen Threads nach der Zahl der CPUs an, und die Einheit darf nur 32 Tasks haben.
 Hier nachgemessen kam ein zweiter Fehler dazu: Ist das Limit voll, bleiben Abgaben ohne Antwort,
-bis die nächste kommt. **`7fec451` gehört so nicht auf den Server. Nicht ausgeliefert.**
+bis die nächste kommt. `7fec451` ging deshalb nie hinaus; **ausgeliefert ist die Korrektur mit
+dem Vertrag am 2026-11-18, 10:12** (`1cf3787`, `901c3bb`). Die Server-Sitzung hat `901c3bb`
+vorher in ihrer VM geprobt und am Code nichts gefunden.
 
 - **Der Dienst deckelt seine Threads selbst** (`service/__init__.py`): 11 Tasks statt 23 auf
   4 CPUs und 71 auf 16, bei gleicher Geschwindigkeit.

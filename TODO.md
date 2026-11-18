@@ -6,20 +6,21 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 ## Wartet auf Konrad
 
 0. **Der neue Vertrag der Abgabedatei** (`DEVELOPMENT_PLAN.md` §25, deine Vorgabe vom
-   2026-11-18): `index,class` mit Zahlen. Im Depot, die verborgenen Labels sind in der neuen Form
-   eingesetzt, **nicht ausgeliefert**. Von dir:
-   - **Ausliefern**, Dienst und Seite zusammen: Bis dahin beschreibt die Seite im Netz das alte
-     Format, und der Dienst nimmt es an.
+   2026-11-18): `index,class` mit Zahlen, seit dem 2026-11-18, 10:13 im Netz. Von dir:
    - **Die Festlegungen der Sitzung lesen** (§25.2). Dein Text ließ die Ränder offen, gewählt
      ist überall das Strenge: Kopfzeile ohne Leerzeichen, keine Byte-Order-Mark, LF oder CRLF,
      Reihenfolge frei, keine führenden Nullen, keine Leerzeile am Ende, und für die Regression
      kein `NaN` und kein `inf`.
    - **Die eine Abgabe im Depot** (dein Testteam „Sample“, 04:16) ist im alten Format und steht
-     seit dem neuen Auswerten unter den abgelehnten; der Mülleimer nimmt sie heraus.
+     jetzt auf der Seite im Netz unter „Abgelehnte Abgaben“, mit Namen, Zeit und Grund. Der
+     Mülleimer nimmt sie heraus (bei dir: `tools/moderate.py --serve`), danach neu bauen und
+     `site/deploy.sh`.
+   - **Der Absatz „Wo ausgewertet wird“ im Datenschutztext** steht seit 10:13 im Netz
+     (`texte/datenschutz-auswertung-rechner.html`), von dir ungelesen.
 1. **Auswerten auf dem Server einschalten** (`DEVELOPMENT_PLAN.md` §24, deine Entscheidung vom
-   2026-11-18: automatisch nach jeder Abgabe, und die Bestenliste folgt). Gebaut und getestet,
-   **nicht ausgeliefert**; im Netz ändert sich nichts, bis diese Schritte getan sind, jeder mit
-   deinem Wort:
+   2026-11-18: automatisch nach jeder Abgabe, und die Bestenliste folgt). Der Code liegt seit dem
+   2026-11-18, 10:12 auf dem Server, **ausgewertet wird dort noch nicht**: Es fehlen diese
+   Schritte, jeder mit deinem Wort:
    - **Die Rolle `compete`** bekommt den Auswerter (§24.5), dein Wort bei der Server-Sitzung:
      eine Einheit `compete-score` mit eigenem Benutzer und ohne Netz, zwei Verzeichnisse zum
      Schreiben, Caddy nimmt die drei Dateien der Bestenliste aus dem Verzeichnis des Auswerters.
@@ -27,11 +28,9 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
      dort, nach ihrer Nachricht). Polars lädt in ihrer VM unter `ProcSubset=pid` (§24.10).
    - **Die Labels auf den Server bringen**, du selbst, an den Ort, den die Rolle nennt
      (`geomforms1.csv`). Kein Skript dieses Depots fasst sie an; der Seed bleibt hier.
-   - **Ausliefern**, Dienst und Seite zusammen (§24.4): `site/deploy-app.sh` (22 Dateien,
-     polars und numpy statt pandas), dann `BOARD=server` in `site/site.env` und `site/deploy.sh`.
-     Der Dienst mit polars kann auch vor der Rolle hinaus; dann wertet dort noch niemand aus.
-     **Nicht den Stand `7fec451`:** Ihm fehlt die Korrektur zum Task-Limit (§24.10), und ohne
-     sie bleiben Abgaben bei vollem Limit ohne Antwort.
+   - **Den Schalter setzen** (§24.4), an dem Tag, an dem der Auswerter läuft: `BOARD=server` in
+     `site/site.env`, bauen, `site/deploy.sh`. Dann sagt der Datenschutztext, dass der Server
+     auswertet. Einmal `site/deploy-app.sh` dazu, damit `compete-score` mit diesem Code läuft.
    - **Zwei Folgen, die du kennen sollst** (§24.8): Eine Kennzahl steht dann Sekunden nach der
      Abgabe im Netz (Label-Probing, Punkt 2, wird schneller), und Teamnamen erscheinen, ohne
      dass du sie vorher gesehen hast. Der Datenschutztext sagt beides, sobald der Schalter
@@ -150,15 +149,15 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   in `site/deploy-app.sh` ist nie gelaufen. Angesehen ist die Seite nur in Chromium.
 
 - **Der Auswerter lief nie auf dem Server** (§24.9): nicht die Einheit, nicht die Leserechte,
-  nicht Caddys Vorrang für das Verzeichnis der Bestenliste. **Polars lief dort nie**, nur in der
-  VM der Server-Sitzung; mit dem nächsten `site/deploy-app.sh` ersetzt es pandas auch im
-  Web-Prozess, der die Abgaben annimmt.
-- **Die Korrektur zum Task-Limit lief nur hier** (§24.10): unter `systemd-run --user` mit
-  `TasksMax`, nicht unter den Einheiten der Rolle und nicht in der VM der Server-Sitzung;
-  `compete-mod` mit seinen 32 Tasks gar nicht. Die Zahlen gelten für polars 2.1.0 und numpy 2.
-- **Der neue Vertrag lief nur hier** (§25.6): die Prüfseite in Chromium mit Dateien, die ein
-  Skript ins Feld legte, nicht über den Dateidialog und nicht in Firefox oder Safari; der Dienst
-  in einem Probierstand, nicht auf dem Server.
+  nicht Caddys Vorrang für das Verzeichnis der Bestenliste. Polars ist dort seit dem 2026-11-18,
+  10:12 installiert und lädt; **gelesen hat es dort noch keine Datei**, das tut erst der
+  Auswerter.
+- **Auf dem Server ist seit dem Ausliefern keine gültige Abgabe eingegangen.** Gemessen ist dort
+  die Ablehnung (altes Format, 422) und dass beide Dienste nach dem Neustart stabil laufen. Die
+  gültige Abgabe bis zum Push hat die Server-Sitzung in ihrer VM gesehen (§25.8), nicht auf der
+  Maschine; ebenso die Tasks (dort will sie nachmessen).
+- **Die Prüfseite hat noch niemand über den Dateidialog bedient** (§25.6): in Chromium, lokal
+  und im Netz, mit Dateien, die ein Skript ins Feld legte; nicht in Firefox oder Safari.
 
 ## Noch zu bauen
 
@@ -176,10 +175,11 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 - **Zum Start der öffentlichen Fassung: die Sitemap in der Search Console einreichen.** Die
   Property `sc-domain:compete.konradvoelkel.com` gibt es seit dem 2026-11-17; eingereicht ist
   nichts, weil die Vorschau nicht indexierbar ist und es keine `sitemap.xml` gibt.
-- **Eine Frist für die ganze Anfrage** (§24.10). Der Web-Prozess beantwortet höchstens 32
-  Anfragen zugleich, und eine Verbindung, die tröpfelt statt zu schweigen, hält ihren Platz, so
-  lange sie will: 32 davon, und das Formular antwortet niemandem mehr, bis sie gehen. Ob Caddy
-  davor eine Frist setzt, ist Sache der Rolle und nicht gemessen.
+- **Gegen tröpfelnde Uploads: ein Puffer in Caddy** (§24.10, §25.8), in der Rolle, mit deinem
+  Wort bei der Server-Sitzung. Der Web-Prozess beantwortet höchstens 32 Anfragen zugleich, und
+  40 Verbindungen, die alle fünf Sekunden ein Byte schicken, hielten in ihrer VM alle Plätze:
+  Keine von fünf echten Abgaben kam in 60 s an. Mit `request_buffers 600KB` vor dem Dienst kamen
+  alle in 0,14 s an. Am Code hier ist dafür nichts zu tun.
 - **Eine Regression oder mehr als zwei Klassen werten** (§25.2). Der Vertrag und beide Prüfer
   kennen sie; Metrik, Richtung der Rangfolge und die Spalten der Bestenliste kommen mit dem
   ersten Wettbewerb dieser Art, in dessen eigener `evaluate.py`.
