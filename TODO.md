@@ -21,9 +21,14 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
    - **Die Nutzungsbedingungen** (`texte/nutzungsbedingungen.html`). Ein Entwurf in einfacher
      Sprache nach dem Muster von hAInrich2, **nicht juristisch geprüft**. Deine vier Punkte
      stehen darin; ob das „rechtssicher“ ist, kann ich nicht beurteilen.
-   - **Woher die Trainingsdaten kommen.** Die Seite hat den Platz dafür und sagt bis dahin, dass
-     es sie hier noch nicht gibt. Im Depot liegen weder Bilder noch ein Trainingssatz, auch die
-     Testbilder nicht (Punkt 4).
+   - **Die Trainingsdaten: die Stellschrauben des Generators sind nicht gewählt.** Du hast am
+     2026-11-18 entschieden: eigener Generator hier, Kreise davor und dahinter, verringerter
+     Kontrast, und alles korrekt zu labeln soll beinahe unmöglich sein (`DEVELOPMENT_PLAN.md`
+     §21). Der Generator steht (`geomforms1/generator.py`); seine Vorgaben sind ein Anfang, wie
+     schwer sie sind, ist nicht gemessen. Danach von dir: die Werte, die Größen von Trainings-
+     und Testsatz, und ob Generator und `Config` veröffentlicht werden. Im Depot liegen weder
+     Bilder noch ein Trainingssatz, auch die Testbilder nicht (Punkt 4). Mit dem echten Testsatz
+     ändern sich die IDs, jede Abgabe davor wird ungültig.
    - **Die Absätze im Datenschutztext zur Abgabe** (`texte/datenschutz-abgabe-an.html`), als
      Vorschau im Netz und von dir nicht gelesen. Sie sagen zwei Dinge zu, die du dann halten
      musst: Löschen auf Wunsch auch aus der Versionsgeschichte des Depots, und dass der Zustand

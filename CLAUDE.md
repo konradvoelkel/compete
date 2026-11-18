@@ -112,6 +112,10 @@ DRY_RUN=1 site/deploy-app.sh
   `service/requirements.txt`. Was die Rolle `compete` dafür bereitstellt, steht in
   `DEVELOPMENT_PLAN.md` §19.8. Die Abgaben liegen im privaten Depot
   `konradvoelkel/compete-submissions`, Zweig `submissions`.
+- `geomforms1/generator.py` ist die Verteilung des Wettbewerbs: unsere eigene Fassung des Samplers
+  aus dem EiDL-Skript, mit Kreisen vor und hinter der Form und verringertem Kontrast
+  (`DEVELOPMENT_PLAN.md` §21). Nur NumPy; ausgeliefert wird er nirgendwohin. Daten erzeugt er
+  noch keine, die Werte in `Config` sind nicht gewählt.
 - `tools/brand.py` hält die Form des Logos und schreibt `web/brand/` (Favicon in drei Formaten,
   Logo). Der Bau liefert drei davon aus und bricht ab, wenn das Verzeichnis nicht die Ausgabe des
   Generators ist; `sitelib.mark()` zeichnet dasselbe Zeichen inline vor zwei Überschriften.

@@ -1027,7 +1027,8 @@ offen** (2, 3, 4, 5, 8, 9, 15, 16, 17, 19).
 15. **Die Reserve für den Error-State** (§4.10): Vorschlag zwei Zahlen — bei 500 MB nichts Neues
     mehr annehmen, bis 550 MB darf der Speicher noch wachsen, damit ein laufender Schreibvorgang
     zu Ende kommt und der Halt selbst nicht am Platz scheitert.
-16. **Wo der Sampler lebt und was das Erzeugnis ist** (§16.3, §16.4): Empfehlung der Sitzung —
+16. ~~**Wo der Sampler lebt**~~ — **entschieden** (§21, 2026-11-18): eine eigene Fassung hier.
+    Die erzeugte Datei bleibt die Wahrheit (§16.3). Die frühere Empfehlung der Sitzung war:
     außerhalb erzeugen, nur das Erzeugnis hereinlegen (compete bleibt ML-frei, wie die
     Playbook-Zeile es führt), der Seed ist die Herkunft, die erzeugte Datei die Wahrheit, und ein
     Test hält für einen festen Seed den Hash fest.
@@ -1417,7 +1418,8 @@ ist „reproduzierbar“ eine Messung.
 
 ### §16.4 Was daran hängt
 
-- **Kein ML in diesem Depot.** Die Playbook-Zeile zu compete (§7 dort) nennt „**kein ML im Repo**“
+- *Überholt am 2026-11-18 durch §21: Der Generator lebt jetzt hier, weiter ohne ML.*
+  **Kein ML in diesem Depot.** Die Playbook-Zeile zu compete (§7 dort) nennt „**kein ML im Repo**“
   als Eigenschaft. `formen.py` hierher zu holen würde das aufgeben, und der Sampler lebt außerdem
   in einem anderen Depot, müsste also gepinnt werden. **Empfehlung:** außerhalb erzeugen, nur das
   Erzeugnis hereinlegen — Bilder öffentlich, Labels gitignored wie heute. Dann bleibt compete
@@ -1431,6 +1433,35 @@ ist „reproduzierbar“ eine Messung.
 - **Die Klassenzuordnung steht an drei Stellen**: `DREIECK, QUADRAT = 0, 1` in `formen.py`,
   `ALIASES` in `evaluate.py`, `ALIASES` in `validate.js`. Dreht der Sampler je um, kippt die
   Bestenliste still. Ein Test, der die Zuordnung am Erzeugnis prüft, kostet wenig.
+
+### §16.5 Nachgemessen: Ein kleines CNN löst die Aufgabe ganz
+
+**Messung der Sitzung, 2026-11-18.** Vor einem Vorschlag für die Größen war zu klären, wie schwer
+die Verteilung des Skripts ist. Gezogen mit `formen.py` (Stand `7ccf9c9` im EiDL-Skript,
+`ShapeConfig` unverändert), auf `uint8` gerundet, ein CNN mit fünf Faltungsschichten und
+BatchNorm, 3000 Schritte Adam mit Batch 128, ein Lauf je Zeile, geprüft auf 10 000 frischen
+Bildern aus einem anderen Seed:
+
+| Trainingsbilder | Augmentation | richtig von 10 000 |
+|---|---|---|
+| 1 024 | Drehen um 90°, Spiegeln, Invertieren | 10 000 |
+| 4 096 | keine | 10 000 |
+| 4 096 | wie oben | 10 000 |
+| 16 384 | keine | 10 000 |
+| 16 384 | wie oben | 10 000 |
+
+Zum Vergleich das MLP aus Kapitel 10 des Skripts bei gleichem Budget
+(`formen-stichprobengroesse.json` dort): 0,760 aus 4 096 Bildern, 0,879 aus 16 384, 0,922 aus dem
+endlosen Strom; die handgebauten Merkmale zusammen 0,707.
+
+Was daraus folgt: **Mit dieser Verteilung entscheidet die Genauigkeit die Spitze nicht.** Wer ein
+CNN baut, steht bei 1,000, und unter Gleichen ordnet die Abgabezeit. Die Größe des
+Trainingssatzes ist dafür keine Stellschraube, auch 1 024 Bilder reichen. Nicht gemessen: weniger
+als 1 024 Bilder, andere Architekturen, mehr als ein Seed je Zeile.
+
+Dazu zwei Messungen am Erzeugnis selbst: 16 384 Bilder wiegen als `.npz` mit `uint8` 3,0 MB,
+4 000 Bilder 0,73 MB; und derselbe Seed gibt unter NumPy 2.5.4 und 2.5.5 dieselben Bytes. Das
+sind zwei benachbarte Fassungen, mehr sagt die Messung nicht (§16.3 bleibt).
 
 ## §17 Grandfathering statt Depot je Semester
 
@@ -2071,3 +2102,58 @@ nicht erst auf Abruf.
   Studierende auch nicht. Das Feld heißt jetzt „Modell-Ausgaben“ und sagt, was hineingehört: je
   Testbild die Zahl vor der Entscheidung, etwa die Sigmoid-Ausgabe, damit man bei der
   Gewinnerprüfung sieht, wie knapp eine Entscheidung war (§9). Ob das Feld bleibt, ist offen.
+
+## §21 Eigener Generator für geomforms1: Kreise und verringerter Kontrast (2026-11-18)
+
+**Konrad, 2026-11-18**, nach der Messung in §16.5 (ein kleines CNN trifft mit der Verteilung des
+Skripts alle 10 000 Prüfbilder). Drei Entscheidungen:
+
+1. **Die Aufgabe wird schwerer gemacht, bevor es Daten gibt.** Ziel in seinen Worten: Es soll
+   „beinahe unmöglich“ werden, alles korrekt zu labeln.
+2. **Wodurch:** ein bis fünf Kreise mit verschiedenen Radien und Mittelpunkten, die das Bild
+   überlagern oder hinter der Form liegen, und ein künstlich verringerter Kontrast.
+3. **Wir pflegen eine eigene Fassung des Generators.** Das hebt die Empfehlung aus §16.4 und
+   §14 Punkt 16 auf, außerhalb zu erzeugen und nur das Erzeugnis hereinzulegen.
+
+### §21.1 Was gebaut ist
+
+`geomforms1/generator.py`, abgeleitet von `devnotes/formen.py` im EiDL-Skript (Stand `7ccf9c9`
+vom 2026-11-14): dieselben erzeugenden Größen, dieselbe Zeichnung über die vorzeichenbehaftete
+Distanz, dazu `Config`-Felder für die Kreise und den Kontrast. **Weiter nur NumPy**: Das Depot
+bleibt ohne ML, ein Test hält die Importe des Moduls fest (`tests/test_generator.py`). Der
+Generator geht weder in `dist/` noch auf den Server.
+
+Was die Sitzung dabei festgelegt hat, alles in `Config` und von Konrad zu kippen:
+
+- **Die Kreise sehen aus wie die Form.** Dieselben Grautöne relativ zum Grund, gefüllt oder nur
+  Umriss mit derselben Wahrscheinlichkeit und denselben Strichstärken. Ein Kreis, der schon am
+  Ton als Störung zu erkennen wäre, störte nicht.
+- **Davor oder dahinter je Kreis für sich**, Vorgabe halbe-halbe (`p_front`). Mittelpunkt
+  gleichverteilt über das Bild, Radius gleichverteilt zwischen `radius_min` und `radius_max`.
+- **Nichts verspricht, dass die Form lesbar bleibt** (`min_visible = 0`). Das folgt aus dem Ziel:
+  Ein Bild, dessen Form ganz verdeckt ist, kann niemand sicher labeln. Der Schalter ist da, falls
+  ein Mindestanteil sichtbar bleiben soll; `sample_batch(..., details=True)` gibt je Bild zurück,
+  wie viel von der Form frei liegt.
+- **Der Kontrast wird nach dem Zeichnen heruntergedreht**, je Bild um einen eigenen Grauwert und
+  mit einem Faktor zwischen `contrast_min` und `contrast_max`. Schwer wird ein blasses Bild erst
+  durch die Veröffentlichung als `uint8`: Bei Faktor 0,05 bleiben höchstens 14 der 256 Stufen.
+  Wer sein Netz nicht normalisiert, verliert daran zusätzlich.
+
+### §21.2 Was daraus folgt
+
+- **Die Verteilung des Skripts ist nicht mehr die des Wettbewerbs.** Wer mit `formen.py` aus dem
+  Skript zieht, bekommt Bilder ohne Kreise und mit vollem Kontrast. Gelabelte Bilder *dieser*
+  Verteilung gibt es nur, soweit wir sie veröffentlichen; damit ist die Größe des
+  Trainingssatzes wieder eine Stellschraube (§16.5 hatte sie für die alte Verteilung
+  ausgeschlossen). **Offen (Konrad):** ob `Config` und Generator veröffentlicht werden.
+- **§16.3 gilt unverändert und jetzt für dieses Modul:** Jedes Feld von `Config` und die Größe
+  eines Blocks ändern den ganzen Strom. Der Seed ist die Herkunft, die erzeugte Datei die
+  Wahrheit. Deshalb hält kein Test die Bytes eines Seeds fest (Gleitkomma kann je Rechner
+  abweichen); festgehalten wird später der Hash der erzeugten Datei.
+- **Die Klassenzuordnung** `TRIANGLE, SQUARE = 0, 1` hält ein Test gegen `ALIASES` im Evaluator.
+
+### §21.3 Offen
+
+Welche Werte die Stellschrauben bekommen. Die Vorgaben in `Config` sind ein Anfang, nicht
+gemessen; die Messung mit dem MLP des Skripts und einem CNN läuft und kommt hierher. Danach erst
+die Größen von Trainings- und Testsatz und das Werkzeug, das die Dateien schreibt.

@@ -2,6 +2,17 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-18: Eigener Generator für geomforms1
+
+- **Gemessen:** Mit der Verteilung des Skripts trifft ein kleines CNN alle 10 000 Prüfbilder,
+  schon aus 1 024 Trainingsbildern (`DEVELOPMENT_PLAN.md` §16.5). Die Spitze der Bestenliste
+  hätte die Abgabezeit entschieden.
+- **Deine Entscheidung daraufhin** (§21): schwerer machen, mit Kreisen davor und dahinter und
+  verringertem Kontrast, in einer eigenen Fassung des Generators.
+- **`geomforms1/generator.py`**, abgeleitet von `devnotes/formen.py` im EiDL-Skript, nur NumPy,
+  13 Tests. Nichts verspricht, dass die Form sichtbar bleibt. Welche Werte die Stellschrauben
+  bekommen, ist offen; Daten gibt es noch keine.
+
 ## 2026-11-17, abends: Neuer Ablauf der Abgabe und Nutzungsbedingungen
 
 Deine Entscheidungen nach dem ersten Blick auf das Formular (`DEVELOPMENT_PLAN.md` §20). Gebaut
