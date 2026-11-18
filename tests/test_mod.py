@@ -43,13 +43,13 @@ HOSTILE = (
 
 
 @pytest.fixture
-def stack(tmp_path, staging_site, truth_file, monkeypatch):
+def stack(tmp_path, staging_site, truth_file, small_data, monkeypatch):
     for who in ("AUTHOR", "COMMITTER"):
         monkeypatch.setenv(f"GIT_{who}_NAME", "Moderation")
         monkeypatch.setenv(f"GIT_{who}_EMAIL", "moderation@example.invalid")
     empty = tmp_path / "no-flat-files"
     empty.mkdir()
-    sources = {"ground_truth": {SLUG: truth_file}, "submissions": {SLUG: empty}}
+    sources = {"ground_truth": {SLUG: truth_file}, "submissions": {SLUG: empty}, "training": {SLUG: small_data}}
     stack = dev.Stack(tmp_path / "stack", staging_site, sources=sources, now=Clock())
     stack.rebuild()
     return stack
@@ -663,3 +663,228 @@ def test_the_owners_start_serves_the_stylesheet_itself(stack, labels, serving):
     # Here nothing is rebuilt, and the page says what it takes.
     assert "erst mit dem nächsten Bau" in page and "<code>uv run python tools/build.py</code>" in page
     assert served.server.server_address[0] == "127.0.0.1"
+
+
+# ------------------------------------------------- erasing: out of the history (§23)
+
+SECRET = b"MATRIKEL-4711 steht hier und soll weg\n"
+
+
+def tree_of(repo, team: str, rev: str = "submissions") -> str:
+    """Every file of a team at a revision, with the names of its contents."""
+    return git(repo, "ls-tree", "-r", rev, "--", f"{SLUG}/submissions/{team}")
+
+
+def history(repo, rev: str = "submissions") -> list[tuple[str, str, str]]:
+    """(subject, author date, committer date) of every commit, oldest first."""
+    lines = git(repo, "log", "--reverse", "--format=%s%x09%aI%x09%cI", rev).splitlines()
+    return [tuple(line.split("\t")) for line in lines]
+
+
+def knows(repo, name: str) -> bool:
+    """Whether the repository still has this object."""
+    return subprocess.run(["git", "-C", str(repo), "cat-file", "-e", name], capture_output=True).returncode == 0
+
+
+def three_teams(stack, labels) -> dict[str, str]:
+    """Ada, then Bob with a file nobody else has, then Cyd. Returns the id of each."""
+    submit(stack, "Ada", predictions(labels, 10), (("net.py", b"x = 1\n"),))
+    submit(stack, "Bob", predictions(labels, 40), (("geheim.py", SECRET),))
+    submit(stack, "Cyd", predictions(labels, 20))
+    listed = git(stack.remote, "ls-tree", "-d", "-r", "--name-only", "submissions").splitlines()
+    return {path.split("/")[2]: path.split("/")[3] for path in listed if path.count("/") == 3 and "/code" not in path}
+
+
+def erase_form(at_home, sid: str) -> tuple[str, dict]:
+    """The page that asks, and the fields its form would send (without the box)."""
+    status, _, page = at_home.ask(f"{HERE}?step=erase&id={sid}")
+    assert status == 200, page
+    fields = dict(re.findall(r'<input type="hidden" name="(id|key|set|token)" value="([^"]*)">', page))
+    return page, fields
+
+
+def test_the_bin_takes_one_submission_out_of_the_history_and_nothing_else(stack, labels, at_home):
+    ids = three_teams(stack, labels)
+    assert "Ausgewertet: 3 Abgabe(n)" in at_home.press("evaluate")[2]
+    clone = stack.base / "moderation-clone"
+    before = history(stack.remote)
+    root, ada_commit = (
+        git(stack.remote, "log", "--reverse", "--format=%H", "submissions").splitlines()[i] for i in (0, 1)
+    )
+    old_head = git(stack.remote, "rev-parse", "submissions")
+    ada, cyd = tree_of(stack.remote, "ada"), tree_of(stack.remote, "cyd")
+    secret = git(stack.remote, "rev-parse", f"submissions:{SLUG}/submissions/bob/{ids['bob']}/code/geheim.py")
+    assert knows(clone, secret) and stack.store.totals(SLUG)[0] == 3
+
+    # The list has a bin for each submission, and the bin is a link to the page that asks.
+    listing = at_home.ask(HERE)[2]
+    assert listing.count('<a class="bin" href=') == 3 and '<th class="act" aria-label="Löschen"></th>' in listing
+    assert f'href="{HERE}?step=erase&amp;id={ids["bob"]}" title="Löschen: Bob, {ids["bob"]}"' in listing
+    page, fields = erase_form(at_home, ids["bob"])
+    assert "<h1>Löschen · Bob</h1>" in page and "auch aus seiner Versionsgeschichte" in page
+    assert "<code>code/geheim.py</code>" in page and "<code>meta.json</code>" in page
+    for beyond in ("Arbeitskopie auf dem Server", "Hauptbuch des Dienstes", "GitHub", "Bestenliste im Netz"):
+        assert beyond in page, beyond
+    assert set(fields) == {"token", "id", "key", "set"} and fields["key"] == "bob"
+    assert 'name="confirm" type="checkbox" value="1" required>' in page
+
+    status, _, page = at_home.ask(HERE, {**fields, "action": "erase", "confirm": "1"})
+    assert status == 200, page
+    assert f"Gelöscht: die Abgabe {ids['bob']} des Teams Bob. 1 Commit(s) entfernt, 1 danach neu geschrieben" in page
+    assert "Nicht erreicht hat das die Arbeitskopie und das Hauptbuch auf dem Server" in page
+
+    # In the repository: Bob's commit is gone, the others are the same commits in every word and
+    # second, and their files are the same bytes.
+    after = history(stack.remote)
+    assert after == [entry for entry in before if " bob " not in entry[0]] and len(after) == len(before) - 1
+    assert git(stack.remote, "rev-list", "submissions", "--", f"{SLUG}/submissions/bob") == ""
+    assert tree_of(stack.remote, "ada") == ada and tree_of(stack.remote, "cyd") == cyd
+    commits = git(stack.remote, "log", "--reverse", "--format=%H", "submissions").splitlines()
+    # What came before Bob keeps its name; what came after has a new one.
+    assert commits[:2] == [root, ada_commit] and git(stack.remote, "rev-parse", "submissions") != old_head
+    assert git(stack.remote, "log", "--format=%an <%ae>", "-1", "submissions") == "compete <compete@noreply.invalid>"
+
+    # In the owner's clone the old commits are thrown away at once, with Bob's file.
+    assert not knows(clone, secret) and not knows(clone, old_head)
+    assert not (clone / SLUG / "submissions" / "bob").exists()
+    assert git(clone, "status", "--porcelain") == "" and git(clone, "rev-parse", "HEAD") == commits[-1]
+    assert git(clone, "reflog", "show", "--all") == ""
+
+    # The table is written anew: no row of Bob's, and Cyd's row names her new commit.
+    table = json.loads(stack.scores(SLUG).read_text(encoding="utf-8"))["scored"]
+    assert [row["key"] for row in table] == ["ada", "cyd"]
+    assert {row["key"]: row["commit"] for row in table} == {"ada": ada_commit, "cyd": commits[-1]}
+    assert len(rows_of(page)) == 2 and all("Bob" not in row[0] for row in rows_of(page))
+    # The stack tells the ledger; in production nothing does (the page says so).
+    assert stack.store.totals(SLUG)[0] == 2
+    # Asking again: the submission is gone, and so is its page.
+    assert at_home.ask(f"{HERE}?step=erase&id={ids['bob']}")[0] == 404
+    assert (
+        "Nichts gelöscht"
+        in at_home.ask(HERE, {**fields, "token": at_home.token(), "action": "erase", "confirm": "1"})[2]
+    )
+
+
+def test_the_worker_follows_and_does_not_bring_the_erased_submission_back(stack, labels, at_home):
+    """The worker's clone still has the old history. A plain rebase onto the new one would find
+    Bob's commit missing there and put it back, and the next push would undo the erasing."""
+    ids = three_teams(stack, labels)
+    at_home.press("evaluate")
+    worker_clone = stack.base / "worker-clone"
+    secret = git(stack.remote, "rev-parse", f"submissions:{SLUG}/submissions/bob/{ids['bob']}/code/geheim.py")
+    _, fields = erase_form(at_home, ids["bob"])
+    assert "Gelöscht" in at_home.ask(HERE, {**fields, "action": "erase", "confirm": "1"})[2]
+    erased_head = git(stack.remote, "rev-parse", "submissions")
+    assert knows(worker_clone, secret) and (worker_clone / SLUG / "submissions" / "bob").is_dir()
+
+    # A run with nothing queued: the clone follows, and forgets.
+    assert stack.work() == []
+    assert git(worker_clone, "rev-parse", "HEAD") == erased_head
+    assert not (worker_clone / SLUG / "submissions" / "bob").exists() and not knows(worker_clone, secret)
+    assert git(worker_clone, "reflog", "show", "--all") == ""
+
+    # The next submission lands on top of the new history, and Bob stays gone.
+    submit(stack, "Dan", predictions(labels, 30))
+    assert git(stack.remote, "rev-parse", "submissions~1") == erased_head
+    assert [subject.split()[1] for subject, _, _ in history(stack.remote)[1:]] == ["ada", "cyd", "dan"]
+    assert git(stack.remote, "rev-list", "submissions", "--", f"{SLUG}/submissions/bob") == ""
+
+
+def test_a_submission_queued_while_the_history_was_rewritten_still_lands(stack, labels, at_home):
+    """The other order: the worker has not looked since the erasing, and something is queued."""
+    ids = three_teams(stack, labels)
+    at_home.press("evaluate")
+    _, fields = erase_form(at_home, ids["bob"])
+    assert "Gelöscht" in at_home.ask(HERE, {**fields, "action": "erase", "confirm": "1"})[2]
+    submit(stack, "Dan", predictions(labels, 30))
+    assert [subject.split()[1] for subject, _, _ in history(stack.remote)[1:]] == ["ada", "cyd", "dan"]
+    worker_clone = stack.base / "worker-clone"
+    assert not (worker_clone / SLUG / "submissions" / "bob").exists()
+    assert git(worker_clone, "rev-list", "--all", "--", f"{SLUG}/submissions/bob") == ""
+
+
+def test_erasing_needs_the_box_and_the_submission_that_was_shown(stack, labels, at_home):
+    ids = three_teams(stack, labels)
+    at_home.press("evaluate")
+    head = git(stack.remote, "rev-parse", "submissions")
+    _, fields = erase_form(at_home, ids["bob"])
+    send = {**fields, "action": "erase"}
+
+    assert "Nichts gelöscht: Das Häkchen fehlte." in at_home.ask(HERE, send)[2]
+    # Another submission's name under this confirmation, a team that is not there, a made-up path.
+    for changed in ({"set": "0" * 64}, {"id": ids["ada"]}, {"key": "ada"}, {"key": "../../.git"}, {"key": ""}):
+        page = at_home.ask(HERE, {**send, **changed, "confirm": "1"})[2]
+        assert "Nichts gelöscht: Die bestätigte Abgabe gibt es im Depot nicht (mehr)" in page, changed
+    # A field the form does not have, and the token of another process.
+    assert at_home.ask(HERE, {**send, "confirm": "1", "path": "x"})[0] == 404
+    assert at_home.ask(HERE, {**send, "confirm": "1", "token": "x" * 32})[0] == 403
+    assert git(stack.remote, "rev-parse", "submissions") == head
+    # An id that is none, and the page for an id nobody has.
+    assert at_home.ask(f"{HERE}?step=erase&id=../x")[0] == 404
+    assert at_home.ask(f"{HERE}?step=erase&id=20260101T000000Z-abcdef")[0] == 404
+
+
+def test_on_the_server_there_is_no_bin(stack, labels, on_the_server):
+    ids = three_teams(stack, labels)
+    served = on_the_server()
+    page = served.ask(HERE)[2]
+    assert 'class="bin"' not in page and 'class="act"' not in page
+    assert "Ausgewertet, verworfen und gelöscht wird dort, wo die Labels liegen" in page
+    assert 'class="bin"' not in served.ask(f"{HERE}?id={ids['bob']}")[2]
+    assert served.ask(f"{HERE}?step=erase&id={ids['bob']}")[0] == 404
+    assert served.ask(HERE, {"action": "erase", "id": ids["bob"], "key": "bob", "confirm": "1"})[0] == 405
+
+
+def test_erasing_refuses_a_clone_that_is_not_where_the_repository_is(stack, labels, at_home, tmp_path):
+    """The function itself, without the page: it does not rewrite what it has not pulled, it
+    leaves the clone as it was when the push fails, and it says when there is nothing to erase."""
+    ids = three_teams(stack, labels)
+    at_home.press("evaluate")
+    clone = stack.base / "moderation-clone"
+    head = git(clone, "rev-parse", "HEAD")
+
+    submit(stack, "Dan", predictions(labels, 30))  # the repository moves, the clone does not
+    git(clone, "fetch", "--quiet", "origin")
+    with pytest.raises(SystemExit, match="not where the repository is"):
+        moderation.erase(clone, SLUG, "bob", ids["bob"])
+    git(clone, "pull", "--quiet", "--ff-only")
+    with pytest.raises(SystemExit, match="nothing of this submission is in the history"):
+        moderation.erase(clone, SLUG, "nobody", ids["bob"])
+    (clone / "note.txt").write_text("mine\n", encoding="utf-8")
+    with pytest.raises(SystemExit, match="changes of its own"):
+        moderation.erase(clone, SLUG, "bob", ids["bob"])
+    (clone / "note.txt").unlink()
+
+    # A push that fails: the clone stands where it stood, with Bob in it.
+    head = git(clone, "rev-parse", "HEAD")
+    git(clone, "remote", "set-url", "--push", "origin", str(tmp_path / "nowhere.git"))
+    with pytest.raises(subprocess.CalledProcessError):
+        moderation.erase(clone, SLUG, "bob", ids["bob"])
+    assert git(clone, "rev-parse", "HEAD") == head and git(clone, "status", "--porcelain") == ""
+    assert (clone / SLUG / "submissions" / "bob" / ids["bob"] / "code" / "geheim.py").read_bytes() == SECRET
+    assert git(stack.remote, "rev-list", "submissions", "--", f"{SLUG}/submissions/bob") != ""
+
+
+def test_a_discarding_commit_survives_the_erasing_of_another_team(stack, labels, at_home):
+    """Discarding is a commit of its own. Erasing somebody else rewrites it and keeps it, and the
+    page says how much of a team is left in the history only."""
+    for wrong in (60, 10, 50, 20, 40, 30, 70):
+        submit(stack, "Ada", predictions(labels, wrong))
+    submit(stack, "Bob", predictions(labels, 40), (("geheim.py", SECRET),))
+    at_home.press("evaluate")
+    confirm = at_home.ask(f"{HERE}?step=discard")[2]
+    shown = re.search(r'name="set" value="([0-9a-f]{64})"', confirm).group(1)
+    assert "Verworfen: 2 Abgabe(n)" in at_home.press("discard", set=shown, confirm="1")[2]
+    before = history(stack.remote)
+    bob = git(stack.remote, "ls-tree", "-d", "--name-only", f"submissions:{SLUG}/submissions/bob").strip()
+
+    _, fields = erase_form(at_home, bob)
+    page = at_home.ask(HERE, {**fields, "action": "erase", "confirm": "1"})[2]
+    assert "1 Commit(s) entfernt, 1 danach neu geschrieben" in page
+    after = history(stack.remote)
+    assert after == [entry for entry in before if " bob " not in entry[0]] and "2 verworfen" in after[-1][0]
+    # Ada's discarded submissions are still in the history, and the page that asks says so.
+    kept = git(stack.remote, "ls-tree", "-d", "--name-only", f"submissions:{SLUG}/submissions/ada").splitlines()
+    assert len(kept) == 5
+    asking = at_home.ask(f"{HERE}?step=erase&id={kept[0]}")[2]
+    assert "liegen 4 weitere Abgabe(n) im Depot und 2 verworfene nur noch in der Versionsgeschichte" in asking

@@ -2488,3 +2488,96 @@ Stylesheet, die Konsole blieb leer.
 systemd, die Leserechte im Klon des Workers); `tools/moderate.py --serve` gegen das echte Depot
 samt `git pull` und Push über SSH; der neue Schritt in `site/deploy-app.sh` (nur seine Form);
 Firefox und Safari.
+
+## §23 Löschen einer Abgabe, auch aus der Versionsgeschichte (2026-11-18)
+
+**Konrad, 2026-11-18**, nach dem ersten Blick auf die Moderationsseite im Netz: „Mir fehlt ein
+Mülleimer-Icon zum Löschen einer Submission (DSGVO-erforderlich). Das soll in git den commit aus
+der history entfernen. Das sollte ja kein Problem sein, weil nichts darauf aufbaut.“ Dazu: „die
+scrollbar ist hässlich“.
+
+### §23.1 Was gebaut ist
+
+- **`erase()` in `tools/moderate.py`:** Der Zweig wird ohne `<slug>/submissions/<key>/<id>/` neu
+  geschrieben. Der Commit, der nur diese Abgabe brachte, fällt weg; jeder Commit danach wird aus
+  seinen eigenen Bytes neu gebaut, nur Baum und Vorgänger sind andere (Autor, Zeiten und Text
+  bleiben Byte für Byte, die Kennung ändert sich); was vor der Abgabe lag, bleibt derselbe
+  Commit. Gepusht wird mit `--force-with-lease` auf genau den Stand, der umgeschrieben wurde:
+  Kam inzwischen eine Abgabe an, scheitert der Push, und der Klon steht wieder, wo er stand.
+  Danach wirft der Klon die alten Commits sofort weg (Reflog, `gc --prune=now`) und prüft das an
+  sich selbst: kein Commit kennt den Pfad, keine Datei, die nur diese Abgabe hatte, ist noch ein
+  Objekt.
+- **Der Mülleimer auf der Seite**, nur mit Schreibtisch, also bei Konrad: je Zeile der Liste und
+  unter der Einzelansicht ein Link zu einer Seite, die fragt. Sie zeigt, was geht, sagt, was
+  Löschen heißt und was es nicht erreicht, und verlangt ein Häkchen. Es gelten die drei Sperren
+  der anderen Knöpfe (`Host`, Herkunft, Token). Der Teamschlüssel, der zum Pfad wird, kommt aus
+  dem, was der Leser im Klon fand, nie aus dem Formular.
+- **Danach wird neu bewertet**, weil die Punktetabelle Commits nennt und die sich geändert haben.
+- **Der Worker folgt** (`service/worker.py`), und das war nötig: Er setzte bisher seine ganze
+  alte Geschichte per Rebase auf den Stand des Depots. Nach einem Löschen hätte er den Commit
+  der gelöschten Abgabe dort vermisst, ihn wieder aufgesetzt und mit der nächsten Abgabe
+  zurückgepusht. Jetzt setzt er nur auf, was er selbst seit dem letzten Blick committet und
+  nicht gepusht hat, wirft nach jedem Lauf weg, was kein Zweig mehr erreicht, und tut beides
+  auch bei leerer Schlange. Gegengeprobt: Mit dem alten Rebase scheitert der Test.
+- **Die Scrollleiste:** Die Seite sagte dem Browser nicht, dass sie eine dunkle Seite hat, und
+  bekam helle Leisten ins Dunkle. `color-scheme: light dark`, dazu schmale Leisten im weichen
+  Ton der Seite für Codeblöcke und Tabellen; die Liste der Moderation ist enger gesetzt und
+  braucht bei voller Breite keine Leiste mehr. Dieselbe Zeile macht im dunklen Modus auch
+  Dateiwahl, Textfeld und Häkchen des Formulars dunkel.
+
+### §23.2 „Nichts baut darauf auf“ stimmt für Git nicht ganz
+
+Jeder spätere Commit baut auf dem gelöschten auf; deshalb bekommen alle danach neue Kennungen.
+Im Depot stört das nicht, weil jede Abgabe ein eigenes Verzeichnis ist. Aber drei Dinge hingen an
+den alten Kennungen oder an der alten Geschichte: die Punktetabelle (wird neu geschrieben), der
+Klon des Workers (§23.1) und jeder andere Klon, den es gibt.
+
+### §23.3 Was der Knopf nicht erreicht
+
+Die Seite, die fragt, sagt es, und nach dem Löschen sagt sie es noch einmal.
+
+- **Die Arbeitskopie auf dem Server**, bis der Worker wieder läuft. In der Rolle startet er nur
+  bei nicht leerer Schlange (`ConditionDirectoryNotEmpty`); eine gelöschte Abgabe läge dort
+  also, bis irgendwer etwas abgibt, und die Moderationsseite im Netz zeigte sie so lange.
+  **Vorgabe an die Rolle `compete`, nicht gebaut und dort nicht angefragt:** ein Lauf des Workers
+  nach der Uhr auch bei leerer Schlange. Der Code dafür ist da.
+- **Das Hauptbuch des Dienstes** (`accepted` in der SQLite-Datei unter `/var/lib/compete`): eine
+  Zeile mit Teamname, Zeit und Größe je Abgabe. Der Rückweg dorthin fehlt seit §19.4 und fehlt
+  weiter; im Probierstand gibt es ihn.
+- **GitHub.** Nach GitHubs eigener Anleitung zum Entfernen sensibler Daten kann ein Commit, den
+  kein Zweig mehr erreicht, über seine Kennung und in zwischengespeicherten Ansichten erreichbar
+  bleiben; endgültig entfernt ihn der Support. Für ein privates Depot ohne Forks ist das eine
+  Frage an den, der Zugriff hat, also an Konrad selbst.
+- **Verworfene Abgaben desselben Teams.** Verwerfen (§4.9) ist ein Commit, der Verzeichnisse
+  löscht; die Geschichte behält sie. Der Mülleimer sitzt an einer Abgabe, die noch im Baum liegt.
+  Die Seite sagt, wie viele verworfene eines Teams nur noch in der Geschichte liegen; einen
+  Knopf „alles von diesem Team“ gibt es nicht. `rewrite_without()` nimmt jeden Pfad, auch das
+  Verzeichnis eines Teams.
+- **Die Bestenliste im Netz** bis zum nächsten Bau, andere Klone, Sicherungen von Konrads Rechner.
+
+### §23.4 Was die Sitzung festgelegt hat
+
+Von Konrad zu kippen:
+
+- **Gelöscht wird bei Konrad, nicht auf dem Server.** Er sah die Seite im Netz an, als er den
+  Mülleimer vermisste; dort gibt es ihn nicht. Seine Entscheidung aus §22 gilt weiter (der Server
+  liest), und ein Knopf im Netz hieße: ein `POST` durch Caddy, ein Dienst mit Schreibrecht und
+  Schlüssel, eine Sperre gegen fremde Formulare hinter `basic_auth`. Die Seite im Netz sagt, wo
+  gelöscht wird.
+- **Ein Mülleimer je Abgabe, ein Link, kein Knopf**, und die Bestätigung auf einer eigenen Seite.
+- **Kein Test hält die Dauer fest.** Je Commit nach der gelöschten Abgabe laufen vier
+  git-Aufrufe; bei tausend Abgaben sind das Sekunden, nicht gemessen.
+
+### §23.5 Wie es geprüft ist
+
+Sieben Tests in `tests/test_mod.py`, jeder gegen temporäre Depots: die Geschichte ohne die Abgabe
+und sonst Wort für Wort und Sekunde für Sekunde dieselbe, die Dateien der anderen dieselben
+Bytes, die Objekte im Klon weg, die Tabelle neu; der Worker folgt bei leerer und bei voller
+Schlange; Häkchen, falsche Bestätigung, erfundener Pfad, fremdes Token; kein Mülleimer ohne
+Schreibtisch; ein gescheiterter Push lässt den Klon, wie er war; ein Verwerfen-Commit übersteht
+das Löschen eines anderen Teams. Im Browser am Probierstand: Liste, Mülleimer, Bestätigung,
+Löschen einer Test-Abgabe, hell und dunkel.
+
+**Nicht geprüft:** das echte Depot bei GitHub (Push mit Zwang über SSH, ob GitHub ihn annimmt,
+was dort danach noch abrufbar ist), der Worker auf dem Server, mehr als acht Abgaben.
+

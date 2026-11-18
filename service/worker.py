@@ -24,6 +24,12 @@ with a failure, so that somebody looks.
 
 Nothing of a submission reaches the journal: a failed git call is reported by its step and its
 status, never with its arguments, which carry the team's name.
+
+**It follows the repository, also backwards** (§23). The owner can erase a submission from the
+history of the branch and push that with force. This clone then must neither bring it back nor
+keep it: only what was committed here and not yet pushed is put on top of the new history
+(prepare), and after every run whatever no branch reaches any more is thrown away at once
+(forget). A run with an empty queue does just that.
 """
 
 from __future__ import annotations
@@ -93,10 +99,18 @@ def prepare(clone: Path, remote: str, branch: str) -> None:
         clone.mkdir(parents=True, exist_ok=True)
         git(clone, "init", "--quiet", "--initial-branch", branch)
         git(clone, "remote", "add", "origin", remote)
+    tracking = f"refs/remotes/origin/{branch}"
+    # Where the remote stood when this clone last looked: everything up to there has been pushed.
+    before = git(clone, "rev-parse", "--verify", "--quiet", tracking, check=False).stdout.strip()
     git(clone, "fetch", "--quiet", "origin")
-    if has(clone, f"refs/remotes/origin/{branch}"):
-        if has(clone, "HEAD"):
-            # The moderation discards on the same branch; its commits come first.
+    if has(clone, tracking):
+        if has(clone, "HEAD") and before:
+            # The moderation works on the same branch; its commits come first. Put on top is
+            # only what was committed here since the last look, never the whole old history:
+            # if a submission was erased from the branch, a plain rebase would find its commit
+            # missing over there and bring it back.
+            git(clone, "rebase", "--quiet", "--onto", f"origin/{branch}", before)
+        elif has(clone, "HEAD"):
             git(clone, "rebase", "--quiet", f"origin/{branch}")
         else:
             git(clone, "checkout", "--quiet", "-B", branch, f"origin/{branch}")
@@ -104,6 +118,16 @@ def prepare(clone: Path, remote: str, branch: str) -> None:
         (clone / ".gitignore").write_text(GITIGNORE, encoding="utf-8")
         git(clone, "add", "--", ".gitignore")
         git(clone, "commit", "--quiet", "-m", "Abgabe-Depot angelegt")
+
+
+def forget(clone: Path) -> None:
+    """Throw away what no branch reaches any more, now. git keeps old commits in the reflog and
+    as loose objects for weeks; a submission that was erased from the history would lie here
+    until then, readable for whoever reads this directory."""
+    for leftover in ("ORIG_HEAD", "FETCH_HEAD"):
+        (clone / ".git" / leftover).unlink(missing_ok=True)
+    git(clone, "reflog", "expire", "--expire=now", "--expire-unreachable=now", "--all")
+    git(clone, "gc", "--quiet", "--prune=now")
 
 
 # Nothing in the queue is reached through a path twice. A directory is opened once, as a
@@ -306,6 +330,11 @@ def run(queue: Path, clone: Path, remote: str, branch: str = "submissions") -> l
     try:
         waiting = sorted(name for name in os.listdir(handle) if not name.startswith("."))
         if not waiting:
+            # Nothing to commit, but the clone still follows the repository: what was erased
+            # or discarded there must not stay here until somebody happens to submit.
+            if (clone / ".git").is_dir():
+                prepare(clone, remote, branch)
+                forget(clone)
             return []
         prepare(clone, remote, branch)
         pushed = []
@@ -323,6 +352,7 @@ def run(queue: Path, clone: Path, remote: str, branch: str = "submissions") -> l
             pushed.append(name)
         if pushed:
             git(clone, "push", "--quiet", "origin", f"HEAD:refs/heads/{branch}")
+        forget(clone)
         for name in pushed:
             # Relative to the open queue, like the reading. A link that was swapped in for the
             # directory is not followed (rmtree refuses it) but set aside for whoever looks.

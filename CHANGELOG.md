@@ -2,6 +2,23 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-18: Abgaben löschen, auch aus der Versionsgeschichte
+
+Dein Wunsch nach dem ersten Blick auf die Moderationsseite (`DEVELOPMENT_PLAN.md` §23). Gebaut und
+lokal geprüft, **nicht ausgeliefert**.
+
+- **Mülleimer je Abgabe**, bei dir (`tools/moderate.py --serve`): eine Seite, die fragt, ein
+  Häkchen, dann wird der Zweig ohne die Abgabe neu geschrieben und mit Zwang gepusht. Dein Klon
+  wirft die alten Commits sofort weg, die Punktetabelle wird neu geschrieben.
+- **Der Worker folgt jetzt einer umgeschriebenen Geschichte.** Bisher hätte er eine gelöschte
+  Abgabe mit der nächsten Abgabe zurück ins Depot gebracht.
+- **Scrollleisten** folgen dem hellen oder dunklen Modus und sind schmal; die Liste der Moderation
+  passt ohne Leiste.
+- Nicht erreicht der Knopf: den Server bis zum nächsten Lauf des Workers (in der Rolle läuft er
+  nur bei voller Schlange), das Hauptbuch des Dienstes, GitHubs eigene Aufbewahrung, verworfene
+  Abgaben in der Geschichte. Die Seite sagt es.
+- 367 Tests, dazu eine Gegenprobe mit dem alten Worker.
+
 ## 2026-11-18: Moderationsseite
 
 **In `main` seit dem Merge `cd0dc86`** (dein Wort), zusammen mit dem Datensatz: 360 Tests, auf den

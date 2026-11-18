@@ -64,6 +64,26 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
    Prüfmeldungen). Vor dem
    Weiterbauen lesen: **§16.3**, ein Seed ist ein Rezept, eine Datei ist die Wahrheit.
 
+9. **Das Löschen zu Ende bringen** (`DEVELOPMENT_PLAN.md` §23). Der Mülleimer ist gebaut und lokal
+   geprüft, nicht ausgeliefert. Von dir:
+   - **Ausliefern**, Dienst und Seite (`site/deploy-app.sh`, `site/deploy.sh`): der Worker, der
+     einer umgeschriebenen Geschichte folgt, und das Stylesheet. **Vor dem ersten Löschen**: Mit
+     dem Worker, der heute auf dem Server liegt, käme eine gelöschte Abgabe mit der nächsten
+     Abgabe zurück ins Depot.
+   - **Die Rolle `compete`:** ein Lauf des Workers nach der Uhr auch bei leerer Schlange, sonst
+     liegt eine gelöschte Abgabe auf dem Server, bis jemand etwas abgibt. Im Server-Repo steht
+     das als B43, nicht gebaut; es wartet auf dein Wort dort und darauf, dass der neue Worker
+     ausgeliefert ist (die Server-Sitzung will ein Zeichen).
+   - **Das Hauptbuch des Dienstes** behält nach dem Löschen eine Zeile mit Teamname, Zeit und
+     Größe. Ein Rückweg ist nicht gebaut (§19.4, §23.3).
+   - **GitHub** kann einen gelöschten Commit über seine Kennung noch vorhalten; endgültig
+     entfernt ihn der Support. Ob du das bei einer echten Löschbitte verlangst, entscheidest du.
+   - **Verworfene Abgaben** bleiben in der Geschichte; der Mülleimer nimmt nur, was noch im
+     Depot liegt. Einen Knopf „alles von diesem Team“ gibt es nicht.
+   - **Ob der Mülleimer auch im Netz stehen soll.** Vorgabe der Sitzung: nein, gelöscht wird bei
+     dir (§23.4). Du hast ihn auf der Seite im Netz vermisst.
+   - **Den Push mit Zwang gegen das echte Depot** hat niemand ausgeführt.
+
 8. **Die Moderationsseite im Netz ansehen** (`DEVELOPMENT_PLAN.md` §22). Seit dem 2026-11-18,
    02:53 liegt `service/mod.py` auf dem Server und `compete-mod` läuft; unter
    `https://compete.konradvoelkel.com/geomforms1/mod/` fragt Caddy nach der Anmeldung. Dahinter

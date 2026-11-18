@@ -18,7 +18,7 @@ service that takes submissions through a form.
 | `tools/make_data.py` | Draws a training and a test set with the generator into a directory of its own; `--verify` draws a set again and compares; `--install` puts one in place |
 | `geomforms1/data/geomforms1.npz`, `manifest.json` | The pictures of the competition and where they come from; shipped is the `.npz` only |
 | `service/` | The submit service: `web.py`/`app.py` take the form, count and check; `store.py` keeps counters and the queue; `worker.py` commits each submission to the submissions repository |
-| `tools/moderate.py` | Scores the submissions repository against the hidden labels and writes `geomforms1/data/scores.json`, the table the leaderboard is built from |
+| `tools/moderate.py` | Scores the submissions repository against the hidden labels and writes `geomforms1/data/scores.json`, the table the leaderboard is built from. With `--serve` it is the moderation page on 127.0.0.1, with buttons to score, to discard, and a bin that erases one submission from the history of the repository |
 | `tools/dev.py` | The whole submission path on one machine, to try it |
 | `tools/app_files.py`, `site/deploy-app.sh` | What of the service goes to the server (an allowlist by name), and the script that ships it and installs `service/requirements.txt` |
 | `tools/rules.py` | Every number of the submission rules; the page prints them, the service enforces them |

@@ -33,6 +33,10 @@
 }
 
 * { box-sizing: border-box; }
+/* The browser draws what the page does not: scrollbars, the file chooser, a tick box. Told that
+   the page has a light and a dark side, it draws them in the one that is showing; untold, it
+   drew light scrollbars into the dark page. */
+html { color-scheme: light dark; }
 body {
   margin: 0;
   background: var(--bg);
@@ -115,6 +119,9 @@ pre {
   overflow-x: auto;
 }
 pre code { overflow-wrap: normal; }
+/* A box that scrolls sideways gets a thin bar in the soft tone of the page: findable on the
+   light card and on the dark one, and never the loudest thing in the box. */
+pre, .card { scrollbar-width: thin; scrollbar-color: var(--soft) transparent; }
 ol li { margin: .3rem 0; }
 
 footer { margin-top: 3rem; color: var(--muted); font-size: .85rem; }
@@ -206,6 +213,15 @@ form.submit button {
 
 /* Names wrap at every width, so one long file name cannot push the scores out of view. */
 td.name { white-space: normal; overflow-wrap: anywhere; min-width: 7rem; }
+
+/* The list of the moderation page has eight columns and, at the owner's desk, a ninth with the
+   bin. Tighter cells and a narrower reason, so that it fits the page without a bar. */
+table.tight th, table.tight td { padding: .55rem .55rem; }
+table.tight td.err { min-width: 9rem; }
+td.act, th.act { width: 1%; text-align: right; }
+.icon { display: block; }
+a.bin { display: inline-flex; align-items: center; gap: .4rem; padding: .15rem; border-radius: 6px; color: var(--muted); }
+a.bin:hover, a.bin:focus-visible { color: var(--err); }
 
 /* Narrow screens. Kept last: a media query only overrides rules that stand above it.
    The scores must be readable without scrolling the table sideways, so the submission

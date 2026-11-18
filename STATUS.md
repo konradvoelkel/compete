@@ -315,6 +315,12 @@ Bau zurückgelesen (Stand `964c033`). Vom Dienst liegen 18 Dateien auf dem Serve
 
 - **Vom Abgabeweg nicht gebaut** (§19.4): der Rückweg vom Verwerfen zum Zähler des Dienstes,
   der statische Prüfer, Variante B und das Grandfathering.
+- **Das Löschen einer Abgabe ist nur an temporären Depots gelaufen** (§23): sieben Tests, eine
+  Gegenprobe mit dem alten Worker, und einmal im eingebauten Browser am Probierstand (Liste mit
+  Mülleimern, Bestätigungsseite, Löschen einer Test-Abgabe, hell und dunkel). Den Push mit Zwang
+  gegen GitHub hat niemand ausgeführt, der Worker auf dem Server ist noch der alte, und was der
+  Knopf nicht erreicht, steht in `TODO.md`. **Solange der alte Worker dort liegt, darf niemand
+  löschen:** Er brächte die Abgabe zurück.
 - **Die Moderationsseite hat hinter der Anmeldung noch niemand gesehen.** Seit dem 2026-11-18,
   02:53 ist sie ausgeliefert (siehe „Was geprüft ist“), und `compete-mod` läuft. Von außen ist
   nur das Tor gemessen: 401 mit Aufforderung zur Anmeldung. Was Caddy einem Angemeldeten

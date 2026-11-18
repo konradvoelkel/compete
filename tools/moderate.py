@@ -20,6 +20,11 @@ With --serve the same is a page on 127.0.0.1 (service/mod.py, DEVELOPMENT_PLAN.m
 of submissions, their code to read, one button that pulls and scores, and one that discards after
 the list of what goes has been confirmed. The page gets its numbers from the Desk below and never
 opens the label file itself.
+
+Discarding and erasing are two things. Discarding (§4.9) is a commit that deletes directories;
+the history keeps them. Erasing (erase(), the bin on the page, §23) takes one submission out of
+the history itself: the branch is written anew without it and pushed with force. That is what a
+request for deletion needs, and it is not undone.
 """
 
 from __future__ import annotations
@@ -27,8 +32,10 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -148,6 +155,124 @@ def moderate(
     return rows, dropped
 
 
+def raw_git(repo: Path, *args: str, env: dict | None = None, data: bytes | None = None) -> bytes:
+    done = subprocess.run(
+        ["git", "-C", str(repo), *args], env={**os.environ, **(env or {})}, input=data, capture_output=True, check=True
+    )
+    return done.stdout
+
+
+def rewrite_without(repo: Path, tip: str, path: str) -> tuple[str, int, int]:
+    """The history up to *tip* once more, without anything under *path*.
+
+    Returns (new tip, commits left out, commits written anew). A commit that did nothing but
+    bring the path in or take it out is left out. Every other commit keeps its author, its
+    dates and its message byte for byte; only its tree and its parent are new, and so is its
+    name. Commits before the path first appeared stay the very same objects.
+    """
+    listed = [line.split() for line in git(repo, "rev-list", "--reverse", "--parents", tip).splitlines()]
+    if any(len(entry) > 2 for entry in listed):
+        raise SystemExit("moderate.py: the history has a merge in it; nothing erased")
+    touching = set(git(repo, "rev-list", tip, "--", path).split())
+    tree_of: dict[str, str] = {}
+
+    def tree(commit: str) -> str:
+        if commit not in tree_of:
+            tree_of[commit] = git(repo, "rev-parse", f"{commit}^{{tree}}")
+        return tree_of[commit]
+
+    new_of: dict[str, str] = {}
+    left_out = written = 0
+    seen = False
+    with tempfile.TemporaryDirectory(prefix="erase-", dir=repo / ".git") as scratch:
+        index = {"GIT_INDEX_FILE": str(Path(scratch) / "index")}
+        for commit, *parents in listed:
+            seen = seen or commit in touching
+            if not seen:
+                new_of[commit] = commit
+                continue
+            parent = new_of[parents[0]] if parents else None
+            raw_git(repo, "read-tree", commit, env=index)
+            raw_git(repo, "rm", "-r", "--cached", "--quiet", "--ignore-unmatch", "--", path, env=index)
+            cleaned = raw_git(repo, "write-tree", env=index).decode().strip()
+            if parent is not None and cleaned == tree(parent):
+                new_of[commit] = parent
+                left_out += 1
+                continue
+            header, _, message = raw_git(repo, "cat-file", "commit", commit).partition(b"\n\n")
+            kept = [line for line in header.split(b"\n") if not line.startswith((b"tree ", b"parent "))]
+            if any(line.startswith((b"gpgsig", b"mergetag", b" ")) for line in kept):
+                raise SystemExit("moderate.py: a commit carries a signature; nothing erased")
+            lines = [b"tree " + cleaned.encode()] + ([b"parent " + parent.encode()] if parent else []) + kept
+            fresh = raw_git(
+                repo, "hash-object", "-t", "commit", "-w", "--stdin", data=b"\n".join(lines) + b"\n\n" + message
+            )
+            new_of[commit] = fresh.decode().strip()
+            tree_of[new_of[commit]] = cleaned
+            written += 1
+    return new_of[tip], left_out, written
+
+
+def purge(repo: Path) -> None:
+    """Throw away what no branch reaches any more, now: a clone keeps old commits in its reflog
+    and in loose objects for weeks, and an erased submission would lie there."""
+    for leftover in ("ORIG_HEAD", "FETCH_HEAD"):
+        (repo / ".git" / leftover).unlink(missing_ok=True)
+    git(repo, "reflog", "expire", "--expire=now", "--expire-unreachable=now", "--all")
+    git(repo, "gc", "--quiet", "--prune=now")
+
+
+def erase(repo: Path, slug: str, key: str, sid: str, push: bool = True) -> dict:
+    """Take one submission out of the repository and out of its history.
+
+    The clone must stand on the branch, clean, and where the remote stands. The branch is written
+    anew without `<slug>/submissions/<key>/<sid>/` (rewrite_without), pushed with a lease on the
+    state that was rewritten -- a submission that arrived meanwhile makes the push fail, and then
+    nothing has happened -- and the clone forgets the old commits at once (purge).
+
+    What this cannot reach: the worker's clone on the server follows at its next run and purges
+    there (service/worker.py); the service's ledger keeps its row; and the host of the repository
+    may keep unreachable commits for a while. The page says all three.
+    """
+    path = f"{slug}/submissions/{key}/{sid}"
+    if git(repo, "status", "--porcelain"):
+        raise SystemExit("moderate.py: the clone has changes of its own; nothing erased")
+    branch = git(repo, "symbolic-ref", "--short", "HEAD")
+    old = git(repo, "rev-parse", "HEAD")
+    remote = f"refs/remotes/origin/{branch}"
+    if push and git(repo, "rev-parse", remote) != old:
+        raise SystemExit("moderate.py: the clone is not where the repository is; pull first. Nothing erased")
+    # What is to go, by content: every file that ever lay under the path.
+    doomed = set()
+    for commit in git(repo, "rev-list", old, "--", path).split():
+        for line in git(repo, "ls-tree", "-r", commit, "--", path).splitlines():
+            doomed.add(line.split()[2])
+    new, left_out, written = rewrite_without(repo, old, path)
+    if new == old:
+        raise SystemExit("moderate.py: nothing of this submission is in the history; nothing erased")
+    git(repo, "update-ref", f"refs/heads/{branch}", new, old)
+    git(repo, "reset", "--hard", "--quiet", new)
+    if push:
+        try:
+            git(repo, "push", "--quiet", f"--force-with-lease={branch}:{old}", "origin", f"{new}:refs/heads/{branch}")
+        except subprocess.CalledProcessError:
+            # The repository moved (a submission arrived): back to where the clone was.
+            git(repo, "update-ref", f"refs/heads/{branch}", old, new)
+            git(repo, "reset", "--hard", "--quiet", old)
+            raise
+        purge(repo)
+        # Held against the clone itself: no commit of any branch knows the path, and no file
+        # that only this submission had is still an object.
+        if git(repo, "rev-list", "--all", "--", path):
+            raise SystemExit("moderate.py: pushed, but the clone still has a commit with this submission")
+        alive = set(git(repo, "rev-list", "--all", "--objects", "--no-object-names").split())
+        still = [blob for blob in doomed - alive if not subprocess.run(
+            ["git", "-C", str(repo), "cat-file", "-e", blob], capture_output=True).returncode]  # fmt: skip
+        if still:
+            raise SystemExit(f"moderate.py: pushed, but {len(still)} file(s) of this submission are still objects here")
+    return {"key": key, "id": sid, "left_out": left_out, "written": written, "old": old, "new": new}
+
+
 def report(slug: str, rows: list[dict], dropped: list[dict], pruned: bool) -> None:
     teams = {row["key"] for row in rows}
     print(f"[moderate] {slug}: {len(rows)} submission(s) of {len(teams)} team(s) in the table")
@@ -217,25 +342,65 @@ class Desk:
                 "writes them; nothing was scored:\n  " + "\n  ".join(odd)
             )
 
-    def run(self, slug: str, prune: bool, confirmed: str | None = None) -> tuple[list[dict], list[dict], bool]:
-        """(rows in the table, what the rule drops, whether it was dropped)."""
+    def past(self, slug: str, key: str) -> int:
+        """How many submissions of this team are no longer in the tree and still in the history:
+        what was discarded. The bin on one submission does not take them."""
+        root = f"{slug}/submissions/{key}"
+        added = git(self.repo, "log", "--diff-filter=A", "--name-only", "--format=", "--", root).splitlines()
+        ever = {line.removeprefix(root + "/").split("/")[0] for line in added if line.startswith(root + "/")}
+        now = {p.name for p in (self.repo / root).iterdir()} if (self.repo / root).is_dir() else set()
+        return len(ever - now)
+
+    def said(self, step):
+        """Run one step; what goes wrong in it is said on the terminal before it is passed on."""
         try:
-            self.fetch()
-            self.sound(slug)
-            rows, dropped = moderate(
-                self.repo, slug, self.truth(slug), self.table(slug), prune=prune, push=self.push, confirmed=confirmed
-            )
+            return step()
         except subprocess.CalledProcessError as failure:
-            step = next((arg for arg in failure.cmd[1:] if not arg.startswith("-") and arg != str(self.repo)), "")
-            print(f"moderate.py: git {step} failed with status {failure.returncode}", file=sys.stderr)
-            print((failure.stderr or "").rstrip(), file=sys.stderr, flush=True)
+            name = next((arg for arg in failure.cmd[1:] if not arg.startswith("-") and arg != str(self.repo)), "")
+            print(f"moderate.py: git {name} failed with status {failure.returncode}", file=sys.stderr)
+            stderr = failure.stderr.decode(errors="replace") if isinstance(failure.stderr, bytes) else failure.stderr
+            print((stderr or "").rstrip(), file=sys.stderr, flush=True)
             raise
         except SystemExit as stop:
             print(stop.code, file=sys.stderr, flush=True)
             raise
+
+    def run(self, slug: str, prune: bool, confirmed: str | None = None) -> tuple[list[dict], list[dict], bool]:
+        """(rows in the table, what the rule drops, whether it was dropped)."""
+
+        def step():
+            self.fetch()
+            self.sound(slug)
+            return moderate(
+                self.repo, slug, self.truth(slug), self.table(slug), prune=prune, push=self.push, confirmed=confirmed
+            )
+
+        rows, dropped = self.said(step)
         gone = bool(prune and dropped) and confirmed in (None, fingerprint(dropped))
         self.done(slug, dropped if gone else [])
         return rows, dropped, gone
+
+    def erase(self, slug: str, key: str, sid: str, confirmed: str) -> dict | None:
+        """Pull, and if the submission that was confirmed is still there, take it out of the
+        repository and its history (erase()), then score again: the commits after it have new
+        names, and the table names commits. Returns what erase() says, or None if there was
+        nothing to do (the set had changed or the submission is gone)."""
+
+        def step():
+            self.fetch()
+            self.sound(slug)
+            if confirmed != fingerprint([{"key": key, "id": sid}]):
+                return None
+            if not (self.repo / slug / "submissions" / key / sid).is_dir():
+                return None
+            result = erase(self.repo, slug, key, sid, push=self.push)
+            moderate(self.repo, slug, self.truth(slug), self.table(slug), prune=False)
+            return result
+
+        result = self.said(step)
+        if result:
+            self.done(slug, [{"key": key, "id": sid}])
+        return result
 
     def evaluate(self, slug: str) -> tuple[list[dict], list[dict]]:
         """Pull, score, write the table. Returns (rows, what the rule would discard)."""

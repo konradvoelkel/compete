@@ -198,6 +198,12 @@ uv run python tools/moderate.py --repo DIR --serve
     oder wohin er es gibt, ändert am selben Tag diese Datei. Für die
     Formularseiten gilt dasselbe wie für die Prüfseiten: nur mit Schrägstrich verlinken, nie
     tiefer als zwei Ebenen, eingetragen in `FORM_PAGES` in `tests/test_build.py`.
+25. **Auf dem Server sehen `compete-web` und `compete-mod` von `/proc` nur Prozesse**
+    (`ProcSubset=pid` in der Rolle, seit dem 2026-11-18, 03:14; Server-Sitzung). Kein
+    `/proc/cpuinfo`, kein `/proc/meminfo`. Erprobt ist dort der Stand `55e3dc2` mit pandas und
+    numpy: Start, eine gültige Abgabe bis zum Push, eine kaputte CSV mit 422, die
+    Moderationsseite. Ein neues Paket oder eine neue Fassung, die beim Laden die Maschine
+    befragt, fällt zuerst dort auf und nicht in einem Test hier.
 17. **Der Dienst braucht auf dem Server nur pandas.** `evaluate.py` lädt scikit-learn erst beim
     Bewerten; ein Import oben in der Datei bricht den Dienst auf dem Server, und
     `tests/test_deploy.py` startet ihn deshalb aus den ausgelieferten Dateien mit gesperrtem
@@ -259,6 +265,15 @@ uv run python tools/moderate.py --repo DIR --serve
     Formular mit `Origin: null` (Playbook §3.10). Die Punktetabelle
     geht nur mit `MOD_TABLE=1` auf den Server, und das erst, wenn sie dort nicht in der
     Sicherung liegt oder der Datenschutztext es sagt.
+24. **Das Depot der Abgaben kann rückwärts gehen, und wer es klont, muss folgen**
+    (`DEVELOPMENT_PLAN.md` §23). Der Mülleimer der Moderationsseite schreibt den Zweig ohne eine
+    Abgabe neu und pusht mit Zwang. Der Worker setzt deshalb nie seine ganze Geschichte auf den
+    neuen Stand (`rebase` ohne `--onto` brächte die gelöschte Abgabe zurück und pushte sie),
+    sondern nur, was er seit dem letzten Blick selbst committet hat, und wirft nach jedem Lauf
+    weg, was kein Zweig mehr erreicht. Wer einen weiteren Klon des Depots einführt, gibt ihm
+    dieselbe Regel. Gelöscht wird nur bei Konrad; was der Knopf nicht erreicht (Server bis zum
+    nächsten Lauf des Workers, Hauptbuch, GitHub, verworfene Abgaben in der Geschichte), sagt
+    die Seite selbst, und wer eines davon schließt, streicht dort den Satz.
 
 ## Nur lokal, gitignored
 

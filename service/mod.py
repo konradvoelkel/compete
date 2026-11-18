@@ -13,7 +13,8 @@ One page, two places:
   basic_auth, so this process only ever hears from Caddy. Started as above, it cannot be anything
   else: this file has no way to score.
 * **On the owner's machine** tools/moderate.py --serve (or tools/dev.py serve) hands it a desk,
-  the two steps that need the labels: scoring and discarding. Then the page has two buttons.
+  the steps that need the labels or change the repository: scoring, discarding, and erasing one
+  submission from the history (the bin, DEVELOPMENT_PLAN.md §23). Then the page has buttons.
   The labels stay with the desk; the page gets numbers and never opens the label file.
 
 What it shows is a stranger's code, so:
@@ -99,7 +100,7 @@ SAYS = {
     "description": "Abgaben lesen. Nur für den Betreiber.",
     "count": "{n} Abgabe(n) von {teams} Team(s) im Klon, {scored} davon in der Punktetabelle.",
     "empty": "Im Klon liegt keine Abgabe.",
-    "reading": "Diese Seite liest nur. Ausgewertet und verworfen wird dort, wo die Labels liegen:",
+    "reading": "Diese Seite liest nur. Ausgewertet, verworfen und gelöscht wird dort, wo die Labels liegen:",
     "reading.command": "uv run python tools/moderate.py --repo DIR --serve",
     "reading.stale": "Gezeigt wird der Klon des Workers, und der steht auf dem Stand der letzten Abgabe: Was "
     "danach verworfen wurde, steht hier noch, bis die nächste Abgabe eintrifft.",
@@ -163,7 +164,47 @@ SAYS = {
     "failed.odd": "Im Klon liegt etwas, das keine Abgabe ist (unten unter „Nicht lesbar“).",
     "step.evaluate": "Holen und Auswerten",
     "step.discard": "Verwerfen",
+    "step.erase": "Löschen",
+    "th.erase": "Löschen",
+    "erase.link": "Löschen: {team}, {sid}",
+    "erase.one": "Diese Abgabe löschen",
+    "erase.title": "Löschen · {team}",
+    "erase.intro": "Diese Abgabe wird aus dem Depot genommen, und zwar auch aus seiner Versionsgeschichte: "
+    "für den Fall, dass jemand die Löschung verlangt.",
+    "erase.files": "{n} Datei(en), zusammen {size}:",
+    "erase.what": "Löschen heißt: Der Zweig wird ohne diese Abgabe neu geschrieben und mit Zwang gepusht. Ihr "
+    "Commit verschwindet, alle Commits danach bekommen neue Kennungen; ihr Inhalt, ihre Zeit und ihr Text "
+    "bleiben. Dieser Klon wirft die alten Commits sofort weg, die Punktetabelle wird neu geschrieben. Vorher "
+    "wird noch einmal geholt. Zurücknehmen lässt es sich nicht.",
+    "erase.others": "Von diesem Team liegen {listed} weitere Abgabe(n) im Depot und {past} verworfene nur noch "
+    "in der Versionsgeschichte. Die löscht dieser Knopf nicht.",
+    "erase.beyond.heading": "Was dieser Knopf nicht erreicht",
+    "erase.beyond.server": "Die Arbeitskopie auf dem Server. Sie folgt beim nächsten Lauf des Workers und wirft "
+    "die alten Commits dann weg; bis dahin zeigt die Moderationsseite im Netz die Abgabe noch.",
+    "erase.beyond.ledger": "Das Hauptbuch des Dienstes auf dem Server. Dort steht für die Kontingente weiter "
+    "eine Zeile mit Teamname, Zeit und Größe.",
+    "erase.beyond.host": "GitHub. Ein Commit, den kein Zweig mehr erreicht, kann dort über seine Kennung noch "
+    "eine Zeit lang abrufbar sein; endgültig entfernt ihn nur GitHub selbst.",
+    "erase.beyond.board": "Die Bestenliste im Netz. Sie ändert sich mit dem nächsten Bau und seiner Auslieferung.",
+    "erase.beyond.copies": "Andere Klone des Depots und Sicherungen dieses Rechners.",
+    "erase.confirm": "Ja: diese Abgabe des Teams {team} aus dem Depot und aus seiner Versionsgeschichte "
+    "löschen und das pushen. Das lässt sich nicht zurücknehmen.",
+    "button.erase": "Endgültig löschen",
+    "done.erased": "Gelöscht: die Abgabe {sid} des Teams {team}. {left_out} Commit(s) entfernt, {written} danach "
+    "neu geschrieben, die Punktetabelle neu geschrieben.",
+    "done.erased.beyond": "Nicht erreicht hat das die Arbeitskopie und das Hauptbuch auf dem Server, GitHubs "
+    "eigene Aufbewahrung und andere Klone.",
+    "done.erase.unconfirmed": "Nichts gelöscht: Das Häkchen fehlte.",
+    "done.erase.changed": "Nichts gelöscht: Die bestätigte Abgabe gibt es im Depot nicht (mehr), oder die "
+    "Bestätigung galt einer anderen.",
 }
+
+# The bin. Drawn here, in the colour of the text around it; no file, no script, no style.
+BIN = (
+    '<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" '
+    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+    '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>'
+)
 
 
 def owns(path: str) -> bool:
@@ -350,6 +391,14 @@ class Mod:
     def token_field(self) -> str:
         return f'<input type="hidden" name="token" value="{esc(self.token)}">'
 
+    def bin_link(self, slug: str, record: dict, words: bool = False) -> str:
+        """The way to the page that asks before it erases. A link, not a button: nothing happens
+        until that page's box is ticked."""
+        label = say("erase.link", team=record["team"], sid=record["id"])
+        text = f" {say('erase.one')}" if words else ""
+        href = f"/{slug}/mod/?step=erase&amp;id={esc(record['id'])}"
+        return f'<a class="bin" href="{href}" title="{label}" aria-label="{label}">{BIN}{text}</a>'
+
     def shape_cell(self, problems: list[Problem]) -> str:
         if not problems:
             return f"<td>{say('shape.ok')}</td>"
@@ -385,6 +434,8 @@ class Mod:
                 f'<td class="num">{esc(number(scored.get("accuracy")))}</td>',
                 f'<td class="num">{esc(number(scored.get("macro_f1")))}</td>',
             ]
+            if self.desk:
+                cells.append(f'<td class="act">{self.bin_link(slug, record)}</td>')
             rows.append(f"<tr>{''.join(cells)}</tr>")
 
         heads = [
@@ -398,9 +449,12 @@ class Mod:
             ("th.f1", "num"),
         ]
         head = "".join(th(key, css) for key, css in heads)
+        if self.desk:
+            # The column of the bins has no heading to read, only one to hear.
+            head += f'<th class="act" aria-label="{say("th.erase")}"></th>'
         if rows:
             listing = (
-                f'<div class="card">\n<table>\n<thead><tr>{head}</tr></thead>\n<tbody>\n'
+                f'<div class="card">\n<table class="tight">\n<thead><tr>{head}</tr></thead>\n<tbody>\n'
                 + "\n".join(rows)
                 + "\n</tbody>\n</table>\n</div>"
             )
@@ -499,6 +553,8 @@ class Mod:
                 f'<h2>{say("files.heading")}</h2>\n<p class="note">{say("files.note")}</p>\n'
                 f'<div class="files">\n{files}\n</div>'
             )
+        if self.desk:
+            parts.extend(f"<p>{self.bin_link(slug, entry.record, words=True)}</p>" for entry in entries)
         parts.append(f'<p><a href="/{slug}/mod/">{say("back")}</a></p>')
         first = entries[0].record
         return self.shell(slug, SAYS["one.title"].format(team=first["team"], sid=sid), "\n\n".join(parts))
@@ -524,6 +580,57 @@ class Mod:
             f"<details{opened}>\n<summary>{say('file.summary', name=name, size=kb(len(data)), lines=lines)}</summary>\n"
             f"{note}<pre>{text}</pre>\n</details>"
         )
+
+    def erase_page(self, slug: str, sid: str) -> Answer:
+        """What will go, what that means, what it does not reach, and a box to tick."""
+        module = self.competitions[slug]
+        everything = [entry for entry in read_clone(self.clone, slug) if entry.record]
+        entries = [entry for entry in everything if entry.record["id"] == sid]
+        back = f'<p><a href="/{slug}/mod/">{say("back")}</a></p>'
+        if not entries:
+            body = (
+                f"<header>\n{self.crumbs(slug, leaf=False)}\n<h1>{say('one.missing.title')}</h1>\n</header>\n"
+                f"<p>{say('one.missing')}</p>\n{back}"
+            )
+            return self.shell(slug, SAYS["one.missing.title"], body, status=404)
+        parts = [f"<header>\n{self.crumbs(slug, leaf=False)}\n</header>"]
+        for number_, entry in enumerate(entries):
+            record = entry.record
+            facts = [
+                ("dt.team", esc(record["team"])),
+                ("dt.key", f"<code>{esc(record['key'])}</code>"),
+                ("dt.id", f"<code>{esc(record['id'])}</code>"),
+                ("dt.received", esc(when(module, record["received"]))),
+            ]
+            listed = "\n".join(f'<tr><th>{say(key)}</th><td class="name">{value}</td></tr>' for key, value in facts)
+            names = [*self.reading_order(entry.files), shape.META]
+            weight = sum(len(data) for data in entry.files.values())
+            files = "\n".join(f"<li><code>{esc(name)}</code></li>" for name in names)
+            others = sum(1 for other in everything if other.record["key"] == record["key"]) - 1
+            past = self.desk.past(slug, record["key"])
+            more = f"<p>{say('erase.others', listed=others, past=past)}</p>\n" if others or past else ""
+            beyond = "\n".join(
+                f"<li>{say(f'erase.beyond.{what}')}</li>" for what in ("server", "ledger", "host", "board", "copies")
+            )
+            box = f"confirm-{number_}"
+            parts.append(
+                f"<h1>{say('erase.title', team=record['team'])}</h1>\n<p>{say('erase.intro')}</p>\n"
+                f'<div class="card">\n<table>\n<tbody>\n{listed}\n</tbody>\n</table>\n</div>\n'
+                f"<p>{say('erase.files', n=len(names), size=kb(weight))}</p>\n<ul>\n{files}\n</ul>\n"
+                f"<p>{say('erase.what')}</p>\n{more}"
+                f"<h2>{say('erase.beyond.heading')}</h2>\n<ul>\n{beyond}\n</ul>\n"
+                f'<form class="submit" method="post" action="/{slug}/mod/">\n{self.token_field()}\n'
+                f'<input type="hidden" name="id" value="{esc(record["id"])}">\n'
+                f'<input type="hidden" name="key" value="{esc(record["key"])}">\n'
+                f'<input type="hidden" name="set" value="{esc(self.desk.fingerprint([record]))}">\n'
+                f'<p class="consent"><input id="{box}" name="confirm" type="checkbox" value="1" required>'
+                f'<label for="{box}">{say("erase.confirm", team=record["team"])}</label></p>\n'
+                f'<p><button type="submit" name="action" value="erase">{say("button.erase")}</button></p>\n'
+                "</form>"
+            )
+        parts.append(back)
+        title = SAYS["erase.title"].format(team=entries[0].record["team"])
+        return self.shell(slug, title, "\n\n".join(parts))
 
     def discard_page(self, slug: str) -> Answer:
         module = self.competitions[slug]
@@ -569,10 +676,13 @@ class Mod:
             return self.one_page(slug, query["id"][0])
         if self.desk and query == {"step": ["discard"]}:
             return self.discard_page(slug)
+        if self.desk and set(query) == {"step", "id"} and query["step"] == ["erase"]:
+            if len(query["id"]) == 1 and shape.SID.fullmatch(query["id"][0]):
+                return self.erase_page(slug, query["id"][0])
         return None
 
     def post(self, slug: str, fields: dict[str, list[str]]) -> Answer | None:
-        """One of the two buttons. Only ever reached with a desk, and only by a form of this
+        """One of the buttons. Only ever reached with a desk, and only by a form of this
         process (the handler has checked Host and Origin, this checks the token)."""
         if self.desk is None or slug not in self.competitions:
             return None
@@ -580,12 +690,42 @@ class Mod:
         if len(one) != len(fields) or not hmac.compare_digest(one.get("token", "").encode(), self.token.encode()):
             return Answer(403, "")
         action = one.get("action")
-        if action not in ("evaluate", "discard") or set(one) - {"token", "action", "set", "confirm"}:
+        fields_of = {
+            "evaluate": {"token", "action"},
+            "discard": {"token", "action", "set", "confirm"},
+            "erase": {"token", "action", "set", "confirm", "id", "key"},
+        }
+        if action not in fields_of or set(one) - fields_of[action]:
             return None
         if action == "discard" and one.get("confirm") != "1":
             return self.list_page(slug, (False, [say("done.unconfirmed")]))
+        if action == "erase":
+            if one.get("confirm") != "1":
+                return self.list_page(slug, (False, [say("done.erase.unconfirmed")]))
+            # The key is used as a path. It is taken from what the reader found in the clone,
+            # never from the form: the form only says which of them is meant.
+            meant = [
+                entry.record
+                for entry in read_clone(self.clone, slug)
+                if entry.record and (entry.record["key"], entry.record["id"]) == (one.get("key"), one.get("id"))
+            ]
+            if len(meant) != 1:
+                return self.list_page(slug, (False, [say("done.erase.changed")]))
         with self.busy:
             try:
+                if action == "erase":
+                    record = meant[0]
+                    result = self.desk.erase(slug, record["key"], record["id"], one.get("set", ""))
+                    if result is None:
+                        return self.list_page(slug, (False, [say("done.erase.changed")]))
+                    done = say(
+                        "done.erased",
+                        sid=record["id"],
+                        team=record["team"],
+                        left_out=result["left_out"],
+                        written=result["written"],
+                    )
+                    return self.list_page(slug, (True, [done, say("done.erased.beyond"), self.what_next()]))
                 if action == "evaluate":
                     rows, dropped = self.desk.evaluate(slug)
                     lines = [say("done.evaluated", n=len(rows), teams=len({row["key"] for row in rows}))]
