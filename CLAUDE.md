@@ -114,8 +114,13 @@ DRY_RUN=1 site/deploy-app.sh
   `konradvoelkel/compete-submissions`, Zweig `submissions`.
 - `geomforms1/generator.py` ist die Verteilung des Wettbewerbs: unsere eigene Fassung des Samplers
   aus dem EiDL-Skript, mit Kreisen vor und hinter der Form und verringertem Kontrast
-  (`DEVELOPMENT_PLAN.md` §21). Nur NumPy; ausgeliefert wird er nirgendwohin. Daten erzeugt er
-  noch keine, die Werte in `Config` sind nicht gewählt.
+  (`DEVELOPMENT_PLAN.md` §21). Nur NumPy; ausgeliefert wird er nirgendwohin. Die Werte in
+  `Config` hat Konrad unter gemessenen Fassungen gewählt (§21.3, §21.4).
+  `tools/make_data.py` zieht damit einen Trainings- und einen Testsatz in ein eigenes Verzeichnis
+  (`--out`), prüft einen gezogenen Satz gegen sein Rezept (`--verify`) und legt ihn an seinen
+  Platz (`--install`). In `geomforms1/data/` liegt der Satz vom 2026-11-18: `geomforms1.npz`
+  (16 384 Trainings- und 4 000 Testbilder, ausgeliefert), `manifest.json` (Herkunft, nicht
+  ausgeliefert) und, gitignored, `ground_truth.csv` mit `ground_truth.seed.json`.
 - `tools/brand.py` hält die Form des Logos und schreibt `web/brand/` (Favicon in drei Formaten,
   Logo). Der Bau liefert drei davon aus und bricht ab, wenn das Verzeichnis nicht die Ausgabe des
   Generators ist; `sitelib.mark()` zeichnet dasselbe Zeichen inline vor zwei Überschriften.
@@ -125,7 +130,8 @@ DRY_RUN=1 site/deploy-app.sh
 ## Was beißt
 
 1. **Die verborgenen Labels dürfen nie ins Repo und nie in `dist/`.** `*/data/ground_truth.csv` ist
-   gitignored, also auch nicht wiederherstellbar: nie überschreiben. Der Build bricht ab, wenn die
+   gitignored, also auch nicht wiederherstellbar: nie überschreiben. Dasselbe gilt für den Seed
+   daneben (`ground_truth.seed.json`) und für `data/retired/`. Der Build bricht ab, wenn die
    öffentliche Beispielabgabe mehr als ein Label trägt oder der Inhalt der Labels im Baum auftaucht.
 2. **`dist/` entsteht aus einer Allowlist.** Jede Datei schreibt `tools/build.py` beim Namen. Abgaben
    werden nicht ausgeliefert, nur die Rangliste. Wer eine Datei ausliefern will, trägt sie dort ein
@@ -210,9 +216,31 @@ DRY_RUN=1 site/deploy-app.sh
     immer unmittelbar nacheinander hinaus.
 16. **Die Bytes einer Abgabe werden nicht angefasst.** Vom Formular bis in den Commit bleibt jede
     Datei Byte für Byte, auch CRLF; ein Test mit `curl` hält das.
+21. **Ein Seed ist ein Rezept, die erzeugte Datei ist die Wahrheit** (`DEVELOPMENT_PLAN.md`
+    §16.3). Jedes Feld von `Config` in `geomforms1/generator.py`, jede Zeile dort, die eine
+    Zufallszahl zieht, und `BLOCK` in `tools/make_data.py` ändern alle künftigen Ziehungen; ein
+    schon erzeugter Satz bleibt, wie er ist, und `--verify` meldet dann, dass sein Rezept ihn
+    nicht mehr gibt. **Solange ein Satz eingebaut ist, ist `geomforms1/generator.py` eingefroren**,
+    auch für Kommentare und Formatierung: Ein Test hält die Datei gegen den Hash im Manifest.
+    Ändern heißt neu ziehen, und das geschieht zwischen zwei Wettbewerben. Beim Ziehen schreibt
+    `tools/make_data.py` nie nach `geomforms1/data/`; nur `--install` tut es, prüft den Satz
+    vorher, legt die verborgenen Dateien, die dort liegen, nach `data/retired/` und löscht
+    nichts. `ground_truth.seed.json` ist so geheim wie die Labels: Wer den Seed hat, zieht sie
+    neu. Im Manifest steht deshalb weder er noch ein Hash der Labels, und das Manifest wird
+    nicht ausgeliefert, weil es `Config` nennt.
+22. **Die Bilddatei ist öffentlich, und der Bau hält sie an drei Toren fest**
+    (`check_public_data` in `evaluate.py`): nur die drei Felder `x_train`, `y_train`, `x_test`
+    (ein viertes könnten die Antworten sein), je ID ein Testbild mit der ID als Zeilennummer, und
+    neben einem Manifest genau die Datei, die es nennt. Die Größe des Testsatzes steht damit an
+    vier Stellen: Labels, Beispielabgabe, Bilddatei und `EXPECTED_ROWS` im Validator; Tests und
+    Bau halten sie zusammen. Wer sie ändert, macht jede frühere Abgabe ungültig und liefert
+    Dienst und Seite zusammen aus: Der Dienst prüft IDs gegen die Beispielabgabe, die er
+    mitbringt. Test-Bauten nehmen eine kleine Ersatzdatei (`small_data` in `tests/conftest.py`),
+    sonst kopierte jeder von ihnen neun Megabyte.
 
 ## Nur lokal, gitignored
 
 `site/deploy.local.env` (trägt `VPS_HOST`; fehlt sie, nachfragen statt raten),
-`geomforms1/data/ground_truth.csv`, `BRANDING.md` (Farbton und sein Stand), `.dev/` (der lokale
+`geomforms1/data/ground_truth.csv`, `geomforms1/data/ground_truth.seed.json`,
+`geomforms1/data/retired/` (abgelöste Labels), `BRANDING.md` (Farbton und sein Stand), `.dev/` (der lokale
 Probierstand mit seinem Abgabe-Depot), dazu die erzeugten `dist/`, `.venv/`, `node_modules/`, `.claude/`.

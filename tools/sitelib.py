@@ -115,7 +115,7 @@ STRINGS = {
         "Entscheidung war. Höchstens {kb} kB.",
         "submit.send": "Abgeben",
         "option.data": "Daten",
-        "option.data.training": "Trainingsdaten",
+        "option.data.training": "Bilder für Training und Test ({name})",
         "option.data.sample": "Beispielabgabe (sample_submission.csv)",
         "option.data.pending": "Trainingsdaten und Testbilder gibt es hier noch nicht.",
         "option.submit": "Abgeben",
@@ -251,7 +251,7 @@ STRINGS = {
         "At most {kb} kB.",
         "submit.send": "Submit",
         "option.data": "Data",
-        "option.data.training": "Training data",
+        "option.data.training": "Images for training and test ({name})",
         "option.data.sample": "Sample submission (sample_submission.csv)",
         "option.data.pending": "Training data and test images are not here yet.",
         "option.submit": "Submit",
@@ -617,9 +617,9 @@ def options(site: Site, *, competition: dict, lang: str) -> str:
     slug = competition["slug"]
     links = []
     if competition.get("training"):
-        links.append(
-            f'<a href="/{slug}/{esc(competition["training"])}" download>{esc(t(lang, "option.data.training"))}</a>'
-        )
+        name = competition["training"].rsplit("/", 1)[-1]
+        label = esc(t(lang, "option.data.training", name=name))
+        links.append(f'<a href="/{slug}/{esc(competition["training"])}" download>{label}</a>')
     links.append(f'<a href="/{slug}/data/sample_submission.csv" download>{esc(t(lang, "option.data.sample"))}</a>')
     items = "\n".join(f"<li>{link}</li>" for link in links)
     pending = "" if competition.get("training") else f'\n<p class="hint">{esc(t(lang, "option.data.pending"))}</p>'

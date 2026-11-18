@@ -2,7 +2,8 @@
 
 Stand 2026-11-18, nachts: Die Seite ist als Vorschau live, und man kann über das Formular
 abgeben, seit 01:08 mit dem neuen Ablauf und den Nutzungsbedingungen (§20). Eine Abgabe gab es
-noch nicht. Der eigene Generator für die Bilder (§21) steht, Daten gibt es noch keine. Was es gibt, was davon geprüft ist und was nicht. Offene Aufgaben stehen in `TODO.md`, Entscheidungen samt Begründung in
+noch nicht. Im Depot liegt der echte Datensatz aus dem eigenen Generator (§21) und ist eingebaut;
+**ausgeliefert ist er nicht**, live sind noch 200 Platzhalter-IDs ohne Bilder. Was es gibt, was davon geprüft ist und was nicht. Offene Aufgaben stehen in `TODO.md`, Entscheidungen samt Begründung in
 `DEVELOPMENT_PLAN.md`, größere Änderungen datiert in `CHANGELOG.md`.
 
 „Nicht geprüft“ in `TODO.md` führt nur, was davon eine Aufgabe ist; die vollständige Liste steht
@@ -28,7 +29,10 @@ Abgabewegs: was gebaut ist, was die Sitzung dabei festgelegt hat, was für den B
 | Seitenhülle, `STRINGS`, `site.env` | `tools/sitelib.py` | 9,9 kB |
 | Prüfer, Kern plus Node- und Browser-Schale | `tools/validate.js` | 13 kB |
 | Browser-Schale der Prüfseite | `web/check.js` | 3,6 kB |
-| Platzhalterdaten | `tools/placeholder_data.py` | 1,4 kB |
+| Platzhalter-Labels für einen Checkout ohne die echten | `tools/placeholder_data.py` | überschreibt nie |
+| Verteilung des Wettbewerbs | `geomforms1/generator.py` | eigene Fassung des Samplers aus dem Skript, nur NumPy |
+| Daten erzeugen, nachprüfen, einbauen | `tools/make_data.py` | zieht in ein eigenes Verzeichnis; `--install` legt alte Labels zur Seite |
+| Der Datensatz | `geomforms1/data/geomforms1.npz`, `manifest.json` | 9,3 MB; Labels und Seed daneben, gitignored |
 | Tests | `tests/test_build.py`, `test_evaluate.py`, `test_i18n.py`, `test_parity.py`, `test_palette.py`, `test_hook.py`, `test_brand.py`, `test_service.py`, `test_workflow.py`, `test_deploy.py`, `conftest.py` | |
 | Stylesheet | `web/style.css` | Farbblöcke aus `tools/palette.py` |
 | Farben und ihre Kontraste | `tools/palette.py` | 12 Textpaare je Modus |
@@ -48,14 +52,15 @@ Abgabewegs: was gebaut ist, was die Sitzung dabei festgelegt hat, was für den B
 | Auslieferung des Dienstes | `site/deploy-app.sh` | rsync, `uv pip sync`, Neustart |
 | Datenschutz zur Abgabe | `texte/datenschutz-abgabe-an.html`, `-aus.html` | am Schalter `SUBMIT` |
 
-Gebaut werden zwanzig Dateien, ohne `SUBMIT=1` siebzehn (`EXPECTED_FILES` in
+Gebaut werden einundzwanzig Dateien, ohne `SUBMIT=1` achtzehn (`EXPECTED_FILES` in
 `tests/test_build.py`): Stylesheet, Prüfer, Browser-Schale, drei Bilder des Zeichens, Startseite,
 `geomforms1` und die Prüfseite je deutsch und englisch, `leaderboard.json`, die öffentliche
-Beispielabgabe, Impressum, Datenschutz, `robots.txt`; mit dem Schalter dazu die Abgabeseite
+Beispielabgabe, die Bilder (`geomforms1.npz`, 9,3 MB), Impressum, Datenschutz, `robots.txt`; mit dem Schalter dazu die Abgabeseite
 deutsch und englisch und die Nutzungsbedingungen.
 
-**Ausgeliefert sind alle zwanzig**, seit dem 2026-11-18, 01:08, und bytegleich mit dem Bau
-zurückgelesen.
+**Ausgeliefert sind zwanzig**, der Stand vom 2026-11-18, 01:08: ohne die Bilder, mit der
+Beispielabgabe über 200 Platzhalter-IDs und dem Aufgabentext von davor. Der heutige Bau weicht
+davon ab, und der Dienst auf dem Server prüft noch gegen die 200 IDs.
 
 ## Was geprüft ist
 
@@ -150,6 +155,12 @@ zurückgelesen.
   Nutzungsbedingungen (vor dem Zählen, gespeichert wird dabei nichts); der alte Dienst kannte
   diese Antwort nicht. Im eingebauten Browser: Die Abgabeseite lädt `validate.js` und `check.js`,
   die Konsole bleibt leer.
+  **Gegengeprüft von der Server-Sitzung** (01:11 bis 01:15, eigene Messung von innen):
+  `compete-web` aktiv seit 01:08:53 ohne automatischen Neustart, 74 MB von 512; die Wache lief um
+  01:10:07 nach dem Neustart und endete erfolgreich; `/api/health` innen 204, außen 404. Im
+  Browser dort: Eine Probedatei, per Skript ins Feld gesetzt und nicht abgeschickt, wurde sofort
+  geprüft (zwei Fehler wie erwartet), und die Seite holte dafür `sample_submission.csv` per
+  `fetch`; `connect-src` trägt also. Das Journal von `compete-web` hat niemand gelesen.
 - **Das Formular ist online und zurückgelesen** (2026-11-17, 22:39, von dieser Sitzung, auf
   Konrads Wort): Probelauf und echter Lauf von `site/deploy.sh` zeigten dieselben Zeilen (fünf
   neue Dateien, neun geänderte, keine Löschung). Alle 19 Dateien sind per GET bytegleich mit dem
@@ -209,10 +220,9 @@ zurückgelesen.
 - **Die Nutzungsbedingungen sind nicht juristisch geprüft** und von Konrad nicht gelesen. Sie
   folgen dem Muster von hAInrich2; ob CC0 für Code von Studierenden trägt und ob die Klauseln
   halten, hat niemand beurteilt, der es könnte.
-- **Die Prüfung beim Wählen einer Datei hat im Netz noch niemand ausgelöst.** Ausgeliefert ist
-  der neue Ablauf (siehe „Was geprüft ist“), die Abgabeseite lädt ihre zwei Skripte ohne Meldung
-  in der Konsole; eine Datei gewählt hat dort noch niemand, und eine Abgabe mit Häkchen ist nicht
-  geschickt worden.
+- **Über den Dateidialog hat im Netz noch niemand eine Datei gewählt**, und eine Abgabe mit
+  Häkchen ist nicht geschickt worden. Die Prüfung beim Wählen selbst lief dort, mit einer per
+  Skript ins Feld gesetzten Datei (siehe „Was geprüft ist“).
 - **Der Worker ist auf dem Server noch nie gelaufen**, und der Schlüssel hat noch nie gepusht:
   Es gab keine Abgabe.
 - **`/api/health` ist noch nicht in der Wache.** Gebaut, nicht ausgespielt.
@@ -232,13 +242,28 @@ zurückgelesen.
 - **Die Regeln des Abgabetexts hat niemand gegengelesen**, auch nicht die sieben Festlegungen der
   Sitzung in `DEVELOPMENT_PLAN.md` §19.3.
 
-- **Die Kennzahlen auf der Seite sind bedeutungslos.** `geomforms1/data/ground_truth.csv` ist
-  Zufall aus `tools/placeholder_data.py` (200 IDs 0–199, Seed 20261117, geschrieben am 2026-11-17).
-  Es gibt keine Bilder im Repo und keinen echten Testsatz. Der Sampler für den echten Satz liegt
-  **in einem anderen Depot**: `devnotes/formen.py` im EiDL-Skript
-  (`/home/konrad/Sciebo/hhu/eidl-26/eidl-skript`), reines NumPy, 32×32, Klassen 50:50,
-  `DREIECK, QUADRAT = 0, 1`. Hier ist er nicht eingebunden und soll es nach §16.4 auch nicht
-  werden; nachgesehen am 2026-11-17, nicht ausprobiert.
+- **Den echten Datensatz hat außer einer Sitzung niemand angesehen**, und kein Mensch hat
+  Testbilder gegen ihre Labels gehalten. Seit dem 2026-11-18
+  liegen in `geomforms1/data/` 16 384 Trainings- und 4 000 Testbilder aus
+  `geomforms1/generator.py` (3 bis 8 Kreise, verringerter Kontrast, `DEVELOPMENT_PLAN.md` §21),
+  gezogen mit `tools/make_data.py`, zweimal und verglichen, danach mit `--verify` aus Manifest
+  und Seed neu gezogen: dieselben Bytes. Geprüft ist die Form (Schlüssel, Größen, je Klasse die
+  Hälfte, IDs 0 bis 3999) und dass Bau, Prüfer und Beispielabgabe dazu passen. **Einmal den Weg
+  eines Teilnehmers gegangen** (torch aus der Umgebung des Skripts, nichts verließ den Rechner):
+  das CNN aus §21.3 nur auf `x_train` trainiert (2500 Schritte, auf den Trainingsbildern 0,999),
+  `x_test` vorhergesagt, als CSV geschrieben; `tools/validate.js` nennt sie gültig, der Evaluator
+  gibt gegen die echten Labels Accuracy 0,9193 (323 von 4 000 falsch). Das ist die Zahl, die die
+  Messung der Verteilung vorhergesagt hat (0,916), also passen Bilder und Labels zusammen. Ein
+  Lauf, eine Architektur.
+- **Die verborgenen Labels und ihr Seed gibt es genau einmal**, auf diesem Rechner, gitignored
+  und in keiner Sicherung, von der diese Sitzung weiß. Die Platzhalter-Labels von davor liegen
+  unter `geomforms1/data/retired/`.
+- **Die Seite mit den Daten ist nur lokal gesehen**, im eingebauten Browser bei Pane-Breite und
+  bei 375 px: Datenbox mit zwei Links, Abschnitt „Die Bilder“, kein seitliches Rollen. Den
+  Download von 9,3 MB hat niemand ausgelöst, und `np.load` auf der ausgelieferten Datei auch
+  nicht.
+- **Wie schwer die Verteilung ist, hat ein Lauf je Fassung gemessen** (§21.3), mit einer
+  Architektur. Wie weit ein besseres Netz kommt, weiß niemand.
 - **Die Rechtstexte hat niemand außer einer Sitzung gelesen.** `texte/impressum.html` und
   `texte/datenschutz.html` sind Entwürfe nach dem Muster `assess`; `RECHTSTEXTE_FREIGEGEBEN` ist
   nicht gesetzt, also baut nur die Vorschau.

@@ -10,8 +10,26 @@ Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 - **Deine Entscheidung daraufhin** (§21): schwerer machen, mit Kreisen davor und dahinter und
   verringertem Kontrast, in einer eigenen Fassung des Generators.
 - **`geomforms1/generator.py`**, abgeleitet von `devnotes/formen.py` im EiDL-Skript, nur NumPy,
-  13 Tests. Nichts verspricht, dass die Form sichtbar bleibt. Welche Werte die Stellschrauben
-  bekommen, ist offen; Daten gibt es noch keine.
+  13 Tests. Nichts verspricht, dass die Form sichtbar bleibt.
+- **Sieben Fassungen gemessen** (§21.3), **gewählt hast du „viele Kreise“**: 3 bis 8, sechs von
+  zehn vor der Form. Das CNN, das ohne Kreise fehlerfrei war, kommt damit auf 0,942 (aus 16 384
+  Trainingsbildern auf 0,916); das MLP aus Kapitel 10 des Skripts bleibt beim Raten, mit
+  Normalisierung je Bild erreicht es etwa 0,6.
+- **`tools/make_data.py`** zieht Trainings- und Testsatz in ein eigenes Verzeichnis, prüft einen
+  Satz gegen sein Rezept (`--verify`) und baut ihn ein (`--install`: erst prüfen, dann die alten
+  Labels nach `data/retired/` legen, nichts löschen).
+- **Der echte Datensatz ist gezogen und eingebaut** (dein Wort: „Ja“ zu 16 384 Trainings- und
+  4 000 Testbildern): `geomforms1/data/geomforms1.npz` (9,3 MB) mit Manifest, dazu gitignored die
+  Labels und ihr Seed. Die Platzhalter-Labels liegen unter `data/retired/`.
+- **Seite, Bau und Prüfer nehmen ihn:** Datenbox mit der Bilddatei, Abschnitt „Die Bilder“ im
+  Aufgabentext (deutsch und englisch), 21 Dateien im Bau, `EXPECTED_ROWS = 4000`. Der Bau hat
+  drei neue Tore für die Bilddatei (nur die drei Felder, je ID ein Testbild, die Datei des
+  Manifests). `tools/placeholder_data.py` schreibt jetzt Platzhalter-Labels für einen Checkout
+  ohne die echten.
+- **Einmal den Weg eines Teilnehmers gegangen:** ein CNN nur auf der Bilddatei trainiert, seine
+  CSV vom Prüfer für gültig erklärt und vom Evaluator gegen die echten Labels mit 0,9193 bewertet.
+- 342 Tests. Lokal im Browser angesehen, **nicht ausgeliefert**: Live ist der Stand von 01:08
+  mit 200 Platzhalter-IDs, und der Dienst dort prüft noch gegen sie.
 
 ## 2026-11-17, abends: Neuer Ablauf der Abgabe und Nutzungsbedingungen
 

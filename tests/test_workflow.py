@@ -35,7 +35,7 @@ class Clock:
 
 
 @pytest.fixture
-def stack(tmp_path, staging_site, truth_file, monkeypatch):
+def stack(tmp_path, staging_site, truth_file, small_data, monkeypatch):
     # The moderation's discard commit is the owner's own commit, made with his identity. A CI
     # runner has none.
     for who in ("AUTHOR", "COMMITTER"):
@@ -43,7 +43,11 @@ def stack(tmp_path, staging_site, truth_file, monkeypatch):
         monkeypatch.setenv(f"GIT_{who}_EMAIL", "moderation@example.invalid")
     empty = tmp_path / "no-flat-files"
     empty.mkdir()
-    sources = {"ground_truth": {"geomforms1": truth_file}, "submissions": {"geomforms1": empty}}
+    sources = {
+        "ground_truth": {"geomforms1": truth_file},
+        "submissions": {"geomforms1": empty},
+        "training": {"geomforms1": small_data},
+    }
     stack = dev.Stack(tmp_path / "stack", staging_site, sources=sources, now=Clock())
     stack.rebuild()
     server = stack.server(0)
@@ -88,9 +92,12 @@ def tag_and_after(page: str) -> str:
 
 
 def predictions(labels: dict[str, str], wrong: int = 0) -> bytes:
-    """The truth, with the first *wrong* labels turned over."""
+    """The truth, with the first labels turned over: *wrong* of every 200, whatever the size of
+    the test set. So 40 is an accuracy of 0.8, and the numbers below do not move with the data."""
     other = {"triangle": "square", "square": "triangle"}
-    return csv_bytes((i, other[x] if n < wrong else x) for n, (i, x) in enumerate(labels.items()))
+    assert len(labels) % 200 == 0, len(labels)
+    turned = wrong * len(labels) // 200
+    return csv_bytes((i, other[x] if n < turned else x) for n, (i, x) in enumerate(labels.items()))
 
 
 def git(repo, *args: str) -> str:

@@ -1,6 +1,10 @@
 # Hidden test labels: never commit them. The repository may become public one day, and the
 # build has its own gate so they cannot reach dist/ either (tools/build.py, check_tree).
 */data/ground_truth.csv
+# The seed the test set was drawn with (tools/make_data.py): whoever has it has the labels.
+*/data/ground_truth.seed.json
+# Hidden labels and seeds that a newer set has replaced (tools/make_data.py --install).
+*/data/retired/
 
 # Built or installed
 dist/

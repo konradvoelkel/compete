@@ -51,7 +51,7 @@ def test_competition_texts_have_the_same_shape(ev):
 
     reference = ev.TEXT["en"]
     for lang, text in ev.TEXT.items():
-        assert placeholders(text) == placeholders(reference) == {"n_test"}, lang
+        assert placeholders(text) == placeholders(reference) == {"n_test", "n_train"}, lang
         assert shape(text) == shape(reference), lang
     # What is typed, not translated: the same commands and the same file format everywhere.
     for literal in ("id,label\n0,triangle\n1,square", 'to_csv("submission.csv", index=False)'):
@@ -67,10 +67,14 @@ def test_numbers_follow_the_language():
 
 
 @pytest.fixture
-def sources(tmp_path, truth_file):
+def sources(tmp_path, truth_file, small_data):
     subs = tmp_path / "submissions"
     subs.mkdir()
-    return {"ground_truth": {"geomforms1": truth_file}, "submissions": {"geomforms1": subs}}
+    return {
+        "ground_truth": {"geomforms1": truth_file},
+        "submissions": {"geomforms1": subs},
+        "training": {"geomforms1": small_data},
+    }
 
 
 def head(tree, rel):
@@ -316,7 +320,7 @@ def test_no_number_of_the_rules_is_typed_into_the_catalogue():
 
 def test_the_competition_page_offers_the_two_things_one_comes_for(tmp_path, public_site, sources):
     """Get the data, hand in a file: both on the page itself, before the leaderboard, in the
-    page's own language. Until there is training data the page says so instead of linking nothing."""
+    page's own language."""
     out = tmp_path / "dist"
     build_module.build(out, public_site, **sources)
     for rel, lang, go in (
@@ -326,22 +330,33 @@ def test_the_competition_page_offers_the_two_things_one_comes_for(tmp_path, publ
         text = (out / rel).read_text(encoding="utf-8")
         block = text.split('<div class="options">')[1].split("</div>")[0]
         assert text.index('<div class="options">') < text.index(f"<h2>{sitelib.STRINGS[lang]['board.heading']}</h2>")
+        pictures = sitelib.esc(sitelib.t(lang, "option.data.training", name="geomforms1.npz"))
+        assert f'<a href="/geomforms1/data/geomforms1.npz" download>{pictures}</a>' in block, rel
         assert 'href="/geomforms1/data/sample_submission.csv" download' in block, rel
         assert f'<a class="button" href="{go}">' in block, rel
-        for key in ("option.data", "option.data.sample", "option.data.pending", "option.submit", "option.submit.go"):
+        for key in ("option.data", "option.data.sample", "option.submit", "option.submit.go"):
             assert sitelib.esc(sitelib.STRINGS[lang][key]) in block, (rel, key)
-        # No link to training data, because there is none; only the sentence that says so.
-        assert block.count("<a ") == 2 and "train" not in "".join(re.findall(r'href="([^"]*)"', block)), rel
+        assert block.count("<a ") == 3 and sitelib.STRINGS[lang]["option.data.pending"] not in block, rel
+        # The pictures first, the sample submission second; and the file the link names is shipped.
+        assert block.index("geomforms1.npz") < block.index("sample_submission.csv")
+    assert (out / "geomforms1" / "data" / "geomforms1.npz").is_file()
 
 
-def test_training_data_is_offered_once_a_competition_names_it(public_site):
+def test_the_pictures_are_offered_by_the_name_of_their_file(public_site):
     competition = {"slug": "x", "languages": ("de", "en"), "training": "data/train.npz"}
     for lang in ("de", "en"):
         block = sitelib.options(public_site, competition=competition, lang=lang)
-        assert f'<a href="/x/data/train.npz" download>{sitelib.STRINGS[lang]["option.data.training"]}</a>' in block
+        label = sitelib.esc(sitelib.t(lang, "option.data.training", name="train.npz"))
+        assert "train.npz" in label and f'<a href="/x/data/train.npz" download>{label}</a>' in block
         assert sitelib.STRINGS[lang]["option.data.pending"] not in block
-        # Training data first, the sample submission second.
-        assert block.index("train.npz") < block.index("sample_submission.csv")
+
+
+def test_a_competition_without_pictures_says_so_instead_of_linking_nothing(public_site):
+    competition = {"slug": "x", "languages": ("de", "en"), "training": None}
+    for lang in ("de", "en"):
+        block = sitelib.options(public_site, competition=competition, lang=lang)
+        assert sitelib.esc(sitelib.STRINGS[lang]["option.data.pending"]) in block
+        assert "sample_submission.csv" in block and ".npz" not in block
 
 
 def test_the_landing_page_offers_both_per_competition(tmp_path, public_site, sources):

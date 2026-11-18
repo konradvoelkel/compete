@@ -1,40 +1,43 @@
 #!/usr/bin/env python3
-"""Create placeholder data for geomforms1 (200 ids, 0–199) until the real test set exists.
+"""Write placeholder labels for a checkout that has none: a fresh clone, a worktree.
 
     uv run python tools/placeholder_data.py
 
-Writes geomforms1/data/ground_truth.csv (random labels, git-ignored) and
-geomforms1/data/sample_submission.csv (all "triangle", public).
+The hidden labels are git-ignored, so a checkout other than the owner's has none, and without them
+neither the site builds nor the tools run. This writes random labels for the ids of the tracked
+sample submission into geomforms1/data/ground_truth.csv. Every score computed with them is
+meaningless.
 
-It never overwrites: the real ground truth is git-ignored, so a clobbered file would be gone.
+It never overwrites: the real labels are git-ignored too, so a clobbered file would be gone.
 """
 
 from __future__ import annotations
 
+import csv
+import random
 import sys
 from pathlib import Path
 
-import numpy as np
-import pandas as pd
-
 DATA = Path(__file__).resolve().parent.parent / "geomforms1" / "data"
 SEED = 20261117
-N = 200
 
 
-def main() -> int:
-    truth, sample = DATA / "ground_truth.csv", DATA / "sample_submission.csv"
-    existing = [p for p in (truth, sample) if p.exists()]
-    if existing:
-        names = ", ".join(p.name for p in existing)
-        print(f"placeholder_data.py: {names} already there, nothing written", file=sys.stderr)
+def main(data: Path = DATA) -> int:
+    truth, sample = data / "ground_truth.csv", data / "sample_submission.csv"
+    if truth.exists():
+        print(f"placeholder_data.py: {truth.name} is there already, nothing written", file=sys.stderr)
         return 1
-    DATA.mkdir(parents=True, exist_ok=True)
-    rng = np.random.default_rng(SEED)
-    ids = np.arange(N)
-    pd.DataFrame({"id": ids, "label": rng.choice(["triangle", "square"], N)}).to_csv(truth, index=False)
-    pd.DataFrame({"id": ids, "label": "triangle"}).to_csv(sample, index=False)
-    print(f"placeholder_data.py: wrote {truth.name} and {sample.name} ({N} ids, seed {SEED})")
+    if not sample.is_file():
+        print(f"placeholder_data.py: {sample} is missing; it names the ids", file=sys.stderr)
+        return 1
+    with sample.open(newline="", encoding="utf-8") as f:
+        ids = [row["id"] for row in csv.DictReader(f)]
+    rng = random.Random(SEED)
+    with truth.open("x", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f, lineterminator="\n")
+        writer.writerow(["id", "label"])
+        writer.writerows((i, rng.choice(["triangle", "square"])) for i in ids)
+    print(f"placeholder_data.py: wrote {truth.name} with random labels for {len(ids)} ids (seed {SEED})")
     return 0
 
 

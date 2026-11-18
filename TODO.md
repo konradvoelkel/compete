@@ -5,26 +5,30 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 
 ## Wartet auf Konrad
 
-1. **Die erste echte Abgabe schicken**, du, über
-   `https://compete.konradvoelkel.com/geomforms1/submit/`. Der Worker ist auf dem Server noch nie
-   gelaufen, der Deploy-Key hat noch nie gepusht, und die Prüfung beim Wählen einer Datei hat im
-   Netz noch niemand ausgelöst. Danach hier auswerten (`tools/moderate.py` gegen einen Klon von
-   `compete-submissions`, Zweig `submissions`), bauen und ausliefern; auch das lief gegen das
-   echte Depot noch nie. Eine Abgabe von jetzt ist ein Test des Wegs: Mit dem echten Testsatz
-   ändern sich die IDs, und sie wird ungültig.
+1. **Die Daten ausliefern, dann die erste echte Abgabe schicken.** In dieser Reihenfolge, mit
+   deinem Wort:
+   1. **Dienst und Seite unmittelbar nacheinander** (`site/deploy-app.sh`, dann `site/deploy.sh`).
+      Der echte Satz liegt seit dem 2026-11-18 im Depot (16 384 Trainings- und 4 000 Testbilder,
+      `DEVELOPMENT_PLAN.md` §21.6) und ist in Seite, Bau und Prüfer eingebaut; live ist noch der
+      Stand von 01:08 mit 200 Platzhalter-IDs und ohne Bilder. Der Dienst prüft die IDs einer
+      Abgabe gegen die Beispielabgabe, die er selbst mitbringt, deshalb gehen beide zusammen.
+   2. **Die erste Abgabe**, du, über `https://compete.konradvoelkel.com/geomforms1/submit/`. Der
+      Worker ist auf dem Server noch nie gelaufen, der Deploy-Key hat noch nie gepusht, und über
+      den Dateidialog hat im Netz noch niemand eine Datei gewählt. Danach hier auswerten
+      (`tools/moderate.py` gegen einen Klon von `compete-submissions`, Zweig `submissions`),
+      bauen und ausliefern; auch das lief gegen das echte Depot noch nie. Eine Abgabe vor
+      Schritt 1 prüft der Dienst gegen die 200 Platzhalter-IDs, und sie wäre danach ungültig.
    Bei der Server-Sitzung steht dazu aus, mit deinem Wort dort: `/api/health` in die Wache.
    Von dir zu lesen und zu entscheiden:
    - **Die Nutzungsbedingungen** (`texte/nutzungsbedingungen.html`). Ein Entwurf in einfacher
      Sprache nach dem Muster von hAInrich2, **nicht juristisch geprüft**. Deine vier Punkte
      stehen darin; ob das „rechtssicher“ ist, kann ich nicht beurteilen.
-   - **Die Trainingsdaten: die Stellschrauben des Generators sind nicht gewählt.** Du hast am
-     2026-11-18 entschieden: eigener Generator hier, Kreise davor und dahinter, verringerter
-     Kontrast, und alles korrekt zu labeln soll beinahe unmöglich sein (`DEVELOPMENT_PLAN.md`
-     §21). Der Generator steht (`geomforms1/generator.py`); seine Vorgaben sind ein Anfang, wie
-     schwer sie sind, ist nicht gemessen. Danach von dir: die Werte, die Größen von Trainings-
-     und Testsatz, und ob Generator und `Config` veröffentlicht werden. Im Depot liegen weder
-     Bilder noch ein Trainingssatz, auch die Testbilder nicht (Punkt 4). Mit dem echten Testsatz
-     ändern sich die IDs, jede Abgabe davor wird ungültig.
+   - **Die verborgenen Labels sichern.** `geomforms1/data/ground_truth.csv` und
+     `ground_truth.seed.json` gibt es genau einmal, auf diesem Rechner, gitignored. Gehen sie
+     verloren, kann niemand mehr bewerten. Wohin die Kopie kommt, entscheidest du; ins Depot oder
+     auf den Server gehört sie nicht.
+   - **Ob der Generator veröffentlicht wird.** Vorgabe der Sitzung: nein, die Seite beschreibt
+     die Bilder in Worten und ohne Zahlen (§21.5). Du hast dazu nichts gesagt.
    - **Die Absätze im Datenschutztext zur Abgabe** (`texte/datenschutz-abgabe-an.html`), als
      Vorschau im Netz und von dir nicht gelesen. Sie sagen zwei Dinge zu, die du dann halten
      musst: Löschen auf Wunsch auch aus der Versionsgeschichte des Depots, und dass der Zustand
@@ -39,18 +43,17 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
      es dir zu viel ist, fliegt es heraus.
    - **Die sieben Festlegungen der Sitzung** aus §19.3, vor allem: eine Abgabe ist ein eigenes
      Verzeichnis im Depot (teuer zu ändern, sobald es Abgaben hat).
-2. **Label-Probing.** Accuracy ist bei 200 Bildern genau k/200, und Abgaben sind unbegrenzt. Wer ein
-   Label nach dem anderen umdreht, hat nach etwa 200 Abgaben alle Labels. Dagegen: Public/Private-Split
-   des Testsets, ein Limit je Person, oder gröbere Anzeige. Aus der Cloud-Sitzung als offen übernommen.
-   Die Kontingente des Entwurfs halten es nicht auf, und zwar absichtlich (`DEVELOPMENT_PLAN.md` §4.6).
+2. **Label-Probing.** Accuracy ist bei 4 000 Bildern genau k/4000, und Abgaben sind unbegrenzt. Wer
+   ein Label nach dem anderen umdreht, hat nach etwa 4 000 Abgaben alle Labels; bei 500 Abgaben am
+   Tag für alle zusammen sind das acht Tage. Dagegen: der Testsatz lässt sich ohne neue IDs in einen
+   öffentlich bewerteten und einen zurückgehaltenen Teil teilen (`DEVELOPMENT_PLAN.md` §16.2),
+   gebaut ist das nicht. Die Kontingente halten es nicht auf, und zwar absichtlich (§4.6).
 3. **Rechtstexte freigeben** (`texte/impressum.html`, `texte/datenschutz.html`). Entwürfe nach `assess`, seit dem
    2026-11-17 als Vorschau im Netz. Übernommen ist der Satz „privat, keine Verbindung zur HHU“; die Startseite nennt zugleich die
    HHU als Ort der Vorlesung. Weggelassen ist der Satz aus `assess`, die Nutzung habe keinen Einfluss
    auf Prüfungen, weil das hier niemand entschieden hat. Die Anschrift in `site/site.env` folgt dem
    Muster der Geschwister und ist nicht bestätigt. Danach `RECHTSTEXTE_FREIGEGEBEN` setzen und die
    Seite in `~/files/work/RECHTSTEXTE.md` § 2 eintragen.
-4. **Echtes Testset** aus dem Dreiecke/Quadrate-Datensatz. Bis dahin sind die Labels Zufall
-   (`tools/placeholder_data.py`), und jede Kennzahl auf der Seite ist bedeutungslos.
 5. **Farbton 295** bestätigen oder einen eigenen aus dem Ledger vergeben (`DEVELOPMENT_PLAN.md` §1.9).
    Dazu das **Logo ansehen** (`web/brand/`, lokal mit `uv run python tools/dev.py serve`): Treppchen
    vor einem Dreieck nach deiner Vorgabe, Proportionen und Töne von einer Sitzung gewählt.

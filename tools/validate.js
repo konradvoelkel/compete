@@ -26,7 +26,7 @@
  */
 'use strict';
 
-const EXPECTED_ROWS = 200;
+const EXPECTED_ROWS = 4000;
 const CLASSES = ['triangle', 'square'];
 const ALIASES = { 0: 'triangle', 1: 'square' };
 const NULLISH = new Set(['', 'nan', 'null', 'none', 'na', 'n/a', 'undefined']);

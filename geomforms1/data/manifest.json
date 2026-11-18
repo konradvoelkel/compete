@@ -1,0 +1,73 @@
+{
+  "competition": "geomforms1",
+  "generator": {
+    "file": "geomforms1/generator.py",
+    "sha256": "60bb41b8cbaffb072e9aa7701b52d03d2a3df495c282f0e008591892c204b198"
+  },
+  "config": {
+    "size": 32,
+    "area_min": 60.0,
+    "area_max": 220.0,
+    "min_angle_deg": 28.0,
+    "stroke_min": 0.8,
+    "stroke_max": 2.2,
+    "p_filled": 0.5,
+    "bg_max": 0.25,
+    "min_contrast": 0.35,
+    "margin": 1.0,
+    "circles_min": 3,
+    "circles_max": 8,
+    "radius_min": 2.0,
+    "radius_max": 9.0,
+    "p_front": 0.6,
+    "min_visible": 0.0,
+    "contrast_min": 0.1,
+    "contrast_max": 1.0
+  },
+  "numpy": "2.5.5",
+  "block": 2048,
+  "classes": {
+    "0": "triangle",
+    "1": "square"
+  },
+  "train": {
+    "n": 16384,
+    "seed": "291693832394224552024962097299779025293"
+  },
+  "test": {
+    "n": 4000
+  },
+  "arrays": {
+    "x_train": {
+      "shape": [
+        16384,
+        32,
+        32
+      ],
+      "dtype": "uint8",
+      "sha256": "04ae3db4d8f182ab6e5524b5a377546147b513dff695369b3f06cd9e401fd2fa"
+    },
+    "y_train": {
+      "shape": [
+        16384
+      ],
+      "dtype": "uint8",
+      "sha256": "fede58cf4e7ef8b140b12dd2b24f3f1244c2c9dcded9b2d6481ceec4e530c2e2"
+    },
+    "x_test": {
+      "shape": [
+        4000,
+        32,
+        32
+      ],
+      "dtype": "uint8",
+      "sha256": "4753ac8bf26c23e891d960844103eb86cbe5c625b7ef6057cd11624a1620bedd"
+    }
+  },
+  "files": {
+    "geomforms1.npz": {
+      "bytes": 9318500,
+      "sha256": "e248836d3502175aa4d84320b44a6efd62d011ded463cb425c8153813bf79501"
+    }
+  }
+}

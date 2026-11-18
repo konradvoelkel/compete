@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import json
 import os
 import subprocess
@@ -38,6 +39,7 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 HERE = Path(__file__).resolve().parent
@@ -77,20 +79,37 @@ COMPETITION = {
     # The course's own name. It stays German on every page and is marked as such.
     "course": "Einführung in Deep Learning – HHU Düsseldorf",
     "course_lang": "de",
-    # The public training data, as a path below this directory, once there is a file; the build
-    # ships it and the page offers it. None: the page says that there is none yet.
-    "training": None,
+    # The public pictures, as a path below this directory: training pictures with their labels and
+    # the test pictures without. The build ships the file and the page offers it; None would make
+    # the page say that there is none yet. Drawn by tools/make_data.py (DEVELOPMENT_PLAN.md §21).
+    "training": "data/geomforms1.npz",
 }
 
-# The task and the file format, per language. Trusted HTML; {n_test} is filled in. How to get
+# The task and the file format, per language. Trusted HTML; {n_test} and {n_train} are filled in. How to get
 # the data and how to submit is not said here: that is the same for every competition and comes
 # from sitelib.options(). The shared words of the leaderboard (headings, columns, problems) live
 # in sitelib.STRINGS.
 TEXT = {
     "de": """<h2>Aufgabe</h2>
-<p>Ordne jedes Bild des verborgenen Testsets ({n_test} Bilder) einer der beiden Klassen
+<p>Ordne jedes der {n_test} Testbilder einer der beiden Klassen
 <code>triangle</code> oder <code>square</code> zu. Gewertet wird nach <strong>Accuracy</strong>;
 bei Gleichstand entscheidet Macro-F1, danach die frühere Abgabe.</p>
+
+<h2>Die Bilder</h2>
+<p>Jedes Bild zeigt ein Dreieck oder ein Quadrat, 32&nbsp;×&nbsp;32 Pixel in Graustufen. Im Bild liegen
+außerdem mehrere Kreise, manche hinter der Form und manche davor, und der Kontrast ist von Bild zu
+Bild verschieden stark verringert. Manche Formen sind fast ganz verdeckt: Alles richtig zu haben
+ist praktisch ausgeschlossen.</p>
+<p>Die Datei <code>geomforms1.npz</code> enthält {n_train} Trainingsbilder mit Labels und die
+{n_test} Testbilder ohne Labels, alle als <code>uint8</code> von 0 bis 255. Mit NumPy:</p>
+<pre>import numpy as np
+
+data = np.load("geomforms1.npz")
+x_train = data["x_train"]
+y_train = data["y_train"]
+x_test = data["x_test"]</pre>
+<p>In <code>y_train</code> steht 0 für <code>triangle</code> und 1 für <code>square</code>. Die Zeile
+<code>i</code> von <code>x_test</code> ist das Testbild mit der <code>id</code>&nbsp;<code>i</code>.</p>
 
 <h2>Format der Abgabe</h2>
 <p>Eine CSV-Datei mit den Spalten <code>id</code> und <code>label</code>, eine Zeile je Testbild:</p>
@@ -102,9 +121,25 @@ bei Gleichstand entscheidet Macro-F1, danach die frühere Abgabe.</p>
 (0&nbsp;=&nbsp;triangle, 1&nbsp;=&nbsp;square). Mit pandas:
 <code>df.to_csv("submission.csv", index=False)</code>.</p>""",
     "en": """<h2>Task</h2>
-<p>Classify each image of the hidden test set ({n_test} images) as
+<p>Classify each of the {n_test} test images as
 <code>triangle</code> or <code>square</code>. Submissions are ranked by
 <strong>accuracy</strong>; ties are broken by macro F1 and then by submission time.</p>
+
+<h2>The images</h2>
+<p>Each image shows a triangle or a square, 32&nbsp;×&nbsp;32 pixels in grey. There are several
+circles in it as well, some behind the shape and some in front of it, and the contrast is reduced
+by a different amount from image to image. Some shapes are almost entirely covered: getting
+everything right is practically out of reach.</p>
+<p>The file <code>geomforms1.npz</code> holds {n_train} training images with labels and the
+{n_test} test images without labels, all as <code>uint8</code> from 0 to 255. With NumPy:</p>
+<pre>import numpy as np
+
+data = np.load("geomforms1.npz")
+x_train = data["x_train"]
+y_train = data["y_train"]
+x_test = data["x_test"]</pre>
+<p>In <code>y_train</code>, 0 stands for <code>triangle</code> and 1 for <code>square</code>. Row
+<code>i</code> of <code>x_test</code> is the test image with the <code>id</code>&nbsp;<code>i</code>.</p>
 
 <h2>Format of a submission</h2>
 <p>A CSV file with the columns <code>id</code> and <code>label</code>, one row per test image:</p>
@@ -122,6 +157,8 @@ CLASSES = ("triangle", "square")
 ALIASES = {"0": "triangle", "1": "square"}
 
 SAMPLE = HERE / "data" / "sample_submission.csv"
+# What the published file of pictures holds, and nothing else.
+DATA_ARRAYS = ("x_train", "y_train", "x_test")
 # Written by tools/moderate.py, read by build(): one row per scored submission of a team.
 SCORES = HERE / "data" / "scores.json"
 
@@ -214,7 +251,7 @@ def load_ground_truth(path: Path) -> pd.Series:
     if not path.is_file():
         sys.exit(
             f"[evaluate] ground truth not found: {path}\n"
-            "  Set GROUND_TRUTH_PATH or pass --ground-truth. Until the real test set exists:\n"
+            "  Set GROUND_TRUTH_PATH or pass --ground-truth. In a checkout without the hidden labels:\n"
             "  uv run python tools/placeholder_data.py"
         )
     gt = read_label_csv(path)
@@ -257,6 +294,37 @@ def check_public_sample(sample_path: Path, truth: pd.Series) -> None:
             f"[evaluate] {sample_path.name} must carry one constant, valid label; found {sorted(labels)[:5]}.\n"
             "  It is public. Varying labels there could be the hidden answers."
         )
+
+
+def check_public_data(path: Path, truth: pd.Series) -> int:
+    """The file of pictures is published, and its test pictures are what a submission answers.
+
+    Three gates, and the number of training pictures as the result:
+    * it holds the three arrays and no fourth: one more could be the answers;
+    * it has one test picture for each id, and the ids are the row numbers, or a submission cannot
+      say which picture it means;
+    * where a manifest lies next to it (tools/make_data.py), it is the file the manifest names.
+      A seed is a recipe, the generated file is the truth.
+    """
+    if not path.is_file():
+        sys.exit(f"[evaluate] the file of pictures is missing: {path}\n  uv run python tools/make_data.py --help")
+    with np.load(path, allow_pickle=False) as archive:
+        if tuple(sorted(archive.files)) != tuple(sorted(DATA_ARRAYS)):
+            sys.exit(f"[evaluate] {path.name}: holds {sorted(archive.files)}, published are only {list(DATA_ARRAYS)}")
+        n_train, n_labels, n_test = (archive[name].shape[0] for name in DATA_ARRAYS)
+    if n_train != n_labels:
+        sys.exit(f"[evaluate] {path.name}: {n_train} training pictures, {n_labels} labels")
+    if set(truth.index) != {str(i) for i in range(n_test)}:
+        sys.exit(
+            f"[evaluate] {path.name}: {n_test} test pictures, but the ids of the ground truth are not "
+            f"0 to {n_test - 1} ({len(truth)} of them)"
+        )
+    manifest = path.with_name("manifest.json")
+    if manifest.is_file():
+        named = json.loads(manifest.read_text(encoding="utf-8"))["files"].get(path.name, {}).get("sha256")
+        if hashlib.sha256(path.read_bytes()).hexdigest() != named:
+            sys.exit(f"[evaluate] {path.name} is not the file {manifest.name} names")
+    return n_train
 
 
 def sample_ids(sample_path: Path = SAMPLE) -> list[str]:
@@ -393,7 +461,7 @@ def fmt_time(iso: str, lang: str = "en") -> str:
     return moment.strftime(t(lang, "time"))
 
 
-def render_page(results: list[Result], n_test: int, site: Site, lang: str) -> str:
+def render_page(results: list[Result], n_test: int, site: Site, lang: str, n_train: int = 0) -> str:
     valid = [r for r in results if r.valid]
     invalid = [r for r in results if not r.valid]
     c = COMPETITION
@@ -447,7 +515,7 @@ def render_page(results: list[Result], n_test: int, site: Site, lang: str) -> st
 {board}
 {invalid_html}
 
-{TEXT[lang].format(n_test=n_test)}"""
+{TEXT[lang].format(n_test=n_test, n_train=n_train)}"""
 
     return page(
         site,
@@ -471,6 +539,7 @@ def build(
     submissions: Path | None = None,
     sample: Path | None = None,
     scores: Path | None = None,
+    training: Path | None = None,
 ) -> tuple[list[Result], list[Path]]:
     """Score the flat files, read the score table, and write this competition's part of the site
     into *out_dir*.
@@ -480,6 +549,8 @@ def build(
     truth = load_ground_truth(ground_truth or default_ground_truth())
     sample = sample or SAMPLE
     check_public_sample(sample, truth)
+    training = training or (HERE / COMPETITION["training"] if COMPETITION["training"] else None)
+    n_train = check_public_data(training, truth) if training else 0
     files = sorted((submissions or HERE / "submissions").glob("*.csv"))
     scored = [score_submission(f, truth) for f in files] + load_scores(scores or SCORES, len(truth))
     results = rank(for_the_board(scored))
@@ -489,7 +560,7 @@ def build(
     for lang, path in competition_paths(slug, COMPETITION["languages"]).items():
         index = out_dir / path.removeprefix(f"/{slug}/") / "index.html"
         index.parent.mkdir(parents=True, exist_ok=True)
-        index.write_text(render_page(results, len(truth), site, lang), encoding="utf-8")
+        index.write_text(render_page(results, len(truth), site, lang, n_train), encoding="utf-8")
         written.append(index)
 
     sample_url = f"/{slug}/data/sample_submission.csv"
@@ -519,11 +590,11 @@ def build(
     public_sample.parent.mkdir(parents=True, exist_ok=True)
     public_sample.write_bytes(sample.read_bytes())
     written += [board, public_sample]
-    if COMPETITION["training"]:
-        training = out_dir / COMPETITION["training"]
-        training.parent.mkdir(parents=True, exist_ok=True)
-        training.write_bytes((HERE / COMPETITION["training"]).read_bytes())
-        written.append(training)
+    if training:
+        public_data = out_dir / COMPETITION["training"]
+        public_data.parent.mkdir(parents=True, exist_ok=True)
+        public_data.write_bytes(training.read_bytes())
+        written.append(public_data)
     return results, written
 
 

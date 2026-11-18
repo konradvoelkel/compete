@@ -138,6 +138,7 @@ def assemble(
     submissions: dict[str, Path] | None = None,
     samples: dict[str, Path] | None = None,
     scores: dict[str, Path] | None = None,
+    training: dict[str, Path] | None = None,
 ) -> tuple[list[str], dict[str, list]]:
     """Write the whole site into the empty directory *out*.
 
@@ -174,6 +175,7 @@ def assemble(
             (submissions or {}).get(slug),
             (samples or {}).get(slug),
             (scores or {}).get(slug),
+            (training or {}).get(slug),
         )
         written.extend(f.relative_to(out).as_posix() for f in files)
 

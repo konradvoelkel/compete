@@ -9,6 +9,7 @@ import hashlib
 import re
 
 import build as build_module
+import numpy as np
 import pytest
 import sitelib
 from conftest import SAMPLE, write_csv
@@ -22,6 +23,7 @@ EXPECTED_FILES = [
     "en/index.html",
     "favicon.ico",
     "geomforms1/check/index.html",
+    "geomforms1/data/geomforms1.npz",
     "geomforms1/data/sample_submission.csv",
     "geomforms1/en/check/index.html",
     "geomforms1/en/index.html",
@@ -65,7 +67,7 @@ def digest(tree) -> dict[str, str]:
 
 
 @pytest.fixture
-def sources(tmp_path, truth_file, labels):
+def sources(tmp_path, truth_file, labels, small_data):
     """One perfect, one constant and one broken submission, with their own ground truth."""
     subs = tmp_path / "submissions"
     subs.mkdir()
@@ -77,6 +79,7 @@ def sources(tmp_path, truth_file, labels):
         "ground_truth": {"geomforms1": truth_file},
         "submissions": {"geomforms1": subs},
         "scores": {"geomforms1": tmp_path / "no-scores.json"},
+        "training": {"geomforms1": small_data},
     }
 
 
@@ -470,3 +473,57 @@ def test_the_terms_say_what_the_owner_decided_and_every_page_leads_to_them(tmp_p
         form = (out / rel).read_text(encoding="utf-8").split("<form")[1].split("</form>")[0]
         box = f'<input id="terms" name="terms" type="checkbox" value="{rules.TERMS_VERSION}" required>'
         assert box in form and form.index("<details>") < form.index(box) < form.index("<button"), rel
+
+
+# ------------------------------------------------------------------ the published pictures
+
+
+def pictures(path, n_test, **more):
+    np.savez_compressed(
+        path,
+        x_train=np.zeros((4, 32, 32), np.uint8),
+        y_train=np.array([0, 1, 0, 1], np.uint8),
+        x_test=np.zeros((n_test, 32, 32), np.uint8),
+        **more,
+    )
+    return path
+
+
+def test_the_page_says_how_many_pictures_the_file_holds(tmp_path, staging_site, sources, ids):
+    out = tmp_path / "dist"
+    build_module.build(out, staging_site, **sources)
+    for rel in ("geomforms1/index.html", "geomforms1/en/index.html"):
+        text = (out / rel).read_text(encoding="utf-8")
+        assert "<code>geomforms1.npz</code>" in text and f" {len(ids)} " in text and " 6 " in text, rel
+    shipped = out / "geomforms1" / "data" / "geomforms1.npz"
+    assert shipped.read_bytes() == sources["training"]["geomforms1"].read_bytes()
+
+
+def test_gate_a_fourth_array_in_the_pictures(tmp_path, staging_site, sources, ids):
+    """The file is public. Whatever else is in it could be the answers."""
+    leaking = pictures(tmp_path / "geomforms1.npz", len(ids), y_test=np.zeros(len(ids), np.uint8))
+    with pytest.raises(SystemExit, match="published are only"):
+        build_module.build(tmp_path / "dist", staging_site, **{**sources, "training": {"geomforms1": leaking}})
+    assert not (tmp_path / "dist").exists()
+
+
+def test_gate_pictures_that_do_not_match_the_ids(tmp_path, staging_site, sources, ids):
+    """Row i of x_test is the picture with id i. One picture short, and nobody can answer."""
+    short = pictures(tmp_path / "geomforms1.npz", len(ids) - 1)
+    with pytest.raises(SystemExit, match="test pictures, but the ids of the ground truth"):
+        build_module.build(tmp_path / "dist", staging_site, **{**sources, "training": {"geomforms1": short}})
+
+
+def test_gate_pictures_that_are_not_the_file_their_manifest_names(tmp_path, staging_site, sources, ids):
+    """The generated file is the truth: next to its manifest, it has to be that file."""
+    changed = pictures(tmp_path / "geomforms1.npz", len(ids))
+    (tmp_path / "manifest.json").write_text('{"files": {"geomforms1.npz": {"sha256": "00"}}}', encoding="utf-8")
+    with pytest.raises(SystemExit, match="is not the file manifest.json names"):
+        build_module.build(tmp_path / "dist", staging_site, **{**sources, "training": {"geomforms1": changed}})
+
+
+def test_gate_a_competition_that_names_pictures_and_has_none(tmp_path, staging_site, sources):
+    with pytest.raises(SystemExit, match="the file of pictures is missing"):
+        build_module.build(
+            tmp_path / "dist", staging_site, **{**sources, "training": {"geomforms1": tmp_path / "no.npz"}}
+        )

@@ -9,6 +9,7 @@ import sys
 from dataclasses import replace
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -47,6 +48,20 @@ def write_csv(path: Path, rows, header: str = "id,label") -> Path:
 @pytest.fixture
 def truth_file(tmp_path, labels) -> Path:
     return write_csv(tmp_path / "ground_truth.csv", labels.items())
+
+
+@pytest.fixture(scope="session")
+def small_data(tmp_path_factory, ids) -> Path:
+    """A stand-in for the published file of pictures. The real one weighs megabytes and every
+    build copies it; this one has the same arrays, one test picture for each id, and no content."""
+    path = tmp_path_factory.mktemp("pictures") / "geomforms1.npz"
+    np.savez_compressed(
+        path,
+        x_train=np.zeros((6, 32, 32), np.uint8),
+        y_train=np.array([0, 1, 0, 1, 0, 1], np.uint8),
+        x_test=np.zeros((len(ids), 32, 32), np.uint8),
+    )
+    return path
 
 
 @pytest.fixture

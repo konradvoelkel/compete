@@ -979,7 +979,8 @@ offen** (2, 3, 4, 5, 8, 9, 15, 16, 17, 19).
 
 1. ~~**Nutzerkennzeichen**~~ — **entschieden: der Teamname, ein Freitextfeld** (§4.1, §13.1).
    Daraus neu: Punkt 9.
-2. **Größe des echten Testsatzes** (§9.4, §16.4). Mit §16 ist das ein Schalter im
+2. ~~**Größe des echten Testsatzes**~~ — **entschieden: 4 000** (§21.6, 2026-11-18). Der frühere
+   Text: (§9.4, §16.4). Mit §16 ist das ein Schalter im
    Moderations-Interface statt einer einmaligen Festlegung — aber der **erste Wert** ist zu wählen.
    Empfehlung: ≥ 1000. Jede Änderung erzeugt `ground_truth.csv` und `sample_submission.csv` neu,
    ändert `EXPECTED_ROWS` in `tools/validate.js` und macht alle bestehenden Abgaben ungültig; sie
@@ -2152,8 +2153,145 @@ Was die Sitzung dabei festgelegt hat, alles in `Config` und von Konrad zu kippen
   abweichen); festgehalten wird später der Hash der erzeugten Datei.
 - **Die Klassenzuordnung** `TRIANGLE, SQUARE = 0, 1` hält ein Test gegen `ALIASES` im Evaluator.
 
-### §21.3 Offen
+### §21.3 Gemessen: wie schwer die Fassungen sind
 
-Welche Werte die Stellschrauben bekommen. Die Vorgaben in `Config` sind ein Anfang, nicht
-gemessen; die Messung mit dem MLP des Skripts und einem CNN läuft und kommt hierher. Danach erst
-die Größen von Trainings- und Testsatz und das Werkzeug, das die Dateien schreibt.
+**Messung der Sitzung, 2026-11-18.** Je Fassung 65 536 Trainingsbilder aus dem Generator, als
+`uint8`, geprüft auf 10 000 frischen Bildern aus einem anderen Seed. Das MLP ist das aus Kapitel 10
+des Skripts (3000 Schritte Adam), das CNN dasselbe wie in §16.5 (fünf Faltungsschichten,
+BatchNorm, 2500 Schritte). Ein Lauf je Zeile; torch kam aus der Umgebung des Skripts, nicht aus
+diesem Depot.
+
+Ausgangspunkt jeder Zeile ist „wenige“: 1 bis 5 Kreise, Radius 2 bis 9, die Hälfte davor,
+Kontrastfaktor 0,1 bis 1. Das war bei der Messung die Vorgabe von `Config`; seit Konrads Wahl
+(§21.4) ist es „viele“.
+
+| Fassung | Abweichung von „wenige“ | MLP | CNN | falsch von 10 000 | Form unter 25 % sichtbar |
+|---|---|---|---|---|---|
+| ohne | keine Kreise, voller Kontrast | 0,897 | 1,000 | 0 | 0 |
+| wenige | keine | 0,500 | 0,981 | 186 | 133 |
+| blass | Kontrastfaktor 0,02 bis 0,4 | 0,500 | 0,953 | 472 | 133 |
+| schwer | Radius 3 bis 12, `p_front` 0,7 | 0,500 | 0,949 | 507 | 751 |
+| **viele** | 3 bis 8 Kreise, `p_front` 0,6 | 0,500 | 0,942 | 578 | 390 |
+| klein | wie schwer, Fläche 30 bis 120 | 0,500 | 0,932 | 682 | 1 009 |
+| alles | alle Abweichungen zusammen | 0,500 | 0,494 | 5 063 | 2 057 |
+
+Was die Zahlen sagen und was nicht:
+
+- **„ohne“ ist die Verteilung des Skripts und verhält sich so**: CNN fehlerfrei, MLP bei 0,897
+  (im Skript 0,879 aus 16 384 Bildern, 0,922 aus dem Strom). Die eigene Fassung hat die Aufgabe
+  also nicht nebenbei verändert.
+- **Das Ziel ist schon mit „wenige“ erreicht.** Dort verteilt sich der Fehler des
+  CNN so: 40 von 133 Bildern, deren Form zu weniger als einem Viertel frei liegt, 51 von 402 bei
+  einem Viertel bis zur Hälfte, 46 von 1 269 bei der Hälfte bis drei Vierteln, 49 von 8 196
+  darüber. Die fast verdeckten Bilder sind nahe am Münzwurf, und davon gibt es in 4 000
+  Testbildern etwa 50: Alles richtig zu labeln ist damit praktisch ausgeschlossen.
+- **Mehr und größere Kreise davor verschieben vor allem die Decke nach unten** (mehr Bilder, die
+  niemand lesen kann), mehr Kreise insgesamt eher den Teil, den ein besseres Netz noch holen kann
+  (Fehler bei „viele“ im mittleren Bereich: 191 von 1 103 und 187 von 2 608).
+- **„alles“ hat das CNN nicht gelernt** (auch auf den Trainingsbildern 0,511). Das ist ein
+  gescheitertes Training in 2500 Schritten und sagt nichts über die Decke dieser Fassung.
+- **Das MLP steht in jeder Fassung mit Kreisen oder verringertem Kontrast beim Raten**, das
+  Rezept aus Kapitel 10 lernt auf diesen Daten in 3000 Schritten nichts. Nachgemessen, woran es
+  liegt (32 768 Trainingsbilder, „wenige“ und ihre zwei Hälften):
+
+  | | roh, 3000 Schritte | je Bild normalisiert, 3000 | normalisiert, 15 000 |
+  |---|---|---|---|
+  | nur Kontrast, keine Kreise | 0,661 | 0,974 | 0,995 |
+  | nur Kreise, voller Kontrast | 0,541 | 0,628 | 0,625 |
+  | beides („wenige“) | 0,500 | 0,629 | 0,625 |
+
+  Den verringerten Kontrast hebt eine Normalisierung je Bild ganz auf (und sie hilft dem MLP
+  sogar über die 0,922 des Skripts hinaus). **Es sind die Kreise, die ein MLP aufhalten**: mit
+  Normalisierung 0,63, und längeres Training ändert daran nichts. Das ist die Zahl, die jemand
+  mit dem Stoff bis Kapitel 10 und einem naheliegenden Handgriff erreicht.
+- **Ein kleinerer Trainingssatz kostet das CNN deutlich**, bei gleichem Budget von 2500 Schritten
+  und ohne Augmentation:
+
+  | Fassung | 65 536 Bilder | 16 384 | 4 096 |
+  |---|---|---|---|
+  | wenige | 0,981 | 0,970 | 0,913 |
+  | schwer | 0,949 | 0,927 | nicht gemessen |
+  | **viele** | 0,942 | 0,916 | nicht gemessen |
+
+  Bei „viele“ und 16 384 Bildern trifft das Netz seine Trainingsbilder zu 0,999 und frische zu
+  0,916: Es lernt auswendig. Das ist der Abstand, den Augmentation und Regularisierung holen
+  können, und er entsteht nur, weil es gelabelte Bilder dieser Verteilung nicht beliebig gibt
+  (§21.2).
+- **Nicht gemessen:** die Decke (längeres Training, größere Netze, Augmentation), mehr als ein
+  Lauf je Zeile.
+
+### §21.4 Gewählt: viele Kreise
+
+**Konrad, 2026-11-18**, nach der Tabelle und drei Blättern mit Beispielbildern: **„Viele Kreise,
+3–8“**. Die Sitzung hatte „wenige“ empfohlen, weil es seine erste Beschreibung war (ein bis fünf
+Kreise), und die Schwierigkeit über die Größe des Trainingssatzes einstellen wollen. `Config()`
+ist seitdem diese Fassung: 3 bis 8 Kreise, sechs von zehn vor der Form, Radius 2 bis 9,
+Kontrastfaktor 0,1 bis 1. Für sie spricht nach §21.3, dass mehr Kreise vor allem Bilder
+hinzufügen, die ein besseres Netz noch lesen kann, und weniger solche, die niemand lesen kann,
+als größere Kreise es tun.
+
+### §21.5 Das Werkzeug, und was die Sitzung für die Größen vorschlägt
+
+`tools/make_data.py --out DIR` zieht einen Satz in ein eigenes, leeres Verzeichnis: `<slug>.npz`
+(`x_train`, `y_train`, `x_test`, alle `uint8`), `sample_submission.csv`, `manifest.json` und,
+verborgen, `ground_truth.csv` und `ground_truth.seed.json`. Festlegungen der Sitzung:
+
+- **Es schreibt nie in `geomforms1/data/` und überschreibt nichts.** Die Platzhalter-Labels dort
+  sind gitignored und nicht wiederherstellbar (`CLAUDE.md`, Was beißt 1); einen Satz an ihre
+  Stelle zu legen ist ein eigener Schritt mit Konrads Wort.
+- **Der Seed des Testsatzes sind 128 Zufallsbits** und kommt nie von der Kommandozeile. Im
+  Manifest steht weder er noch ein Hash der Labels; ein Hash ließe jemanden eine Vermutung prüfen.
+- **Gezogen wird zweimal und verglichen, bevor ein Byte geschrieben wird**, und `--verify DIR`
+  zieht einen Satz aus Manifest und Seed neu (§16.3). Das Archiv trägt ein festes Datum statt
+  der Schreibzeit, sonst gäbe derselbe Seed nie dieselbe Datei.
+- **Ein Testsatz, dessen Abgabe über dem Deckel aus `tools/rules.py` läge, wird abgelehnt.**
+  10 000 Bilder gäben mit CRLF 148 900 Bytes gegen 100 000.
+
+**Vorschlag der Sitzung, nicht entschieden: 16 384 Trainingsbilder, 4 000 Testbilder.** Einmal
+zur Probe gezogen und wieder gelöscht: 56 Sekunden, das Archiv wiegt 9,3 MB (die Kreise
+komprimieren schlechter als die leeren Bilder des Skripts), `--verify` danach grün.
+
+- 16 384 ist die größte Stufe der Abbildung zur Stichprobengröße im Skript, und nach §21.3 der
+  Punkt, an dem ein einfaches CNN bei 0,916 steht und auswendig lernt. Darunter liegen das MLP
+  mit Normalisierung (um 0,6) und das Raten, darüber, was Augmentation holt.
+- 4 000 Testbilder: eine Abgabe wiegt 55 bis 59 kB, ein Bild sind 0,025 Prozentpunkte, und der
+  Satz lässt sich später in einen öffentlich bewerteten und einen zurückgehaltenen Teil teilen,
+  ohne dass sich die IDs ändern (§16.2).
+- Den Generator nicht veröffentlichen, die Verteilung auf der Seite aber in Worten beschreiben.
+  Wer ihn hat, hat beliebig viele gelabelte Bilder, und die Größe des Trainingssatzes wäre
+  wieder ohne Wirkung.
+
+### §21.6 Gezogen und eingebaut
+
+**Konrad, 2026-11-18: „Ja“** auf die Frage, ob der Satz mit 16 384 Trainings- und 4 000
+Testbildern gezogen und eingebaut werden soll; gesagt war ihm dabei, dass die Platzhalter-Labels
+zur Seite gelegt und nicht gelöscht werden und dass jede Abgabe davor ungültig wird. Damit ist
+auch §14 Punkt 2 entschieden (Größe des Testsatzes: 4 000).
+
+Was geschah:
+
+- `tools/make_data.py --out` zog den Satz (zweimal, verglichen), `--install` prüfte ihn und legte
+  ihn nach `geomforms1/data/`; die Platzhalter liegen unter `data/retired/20261118T005747Z/`.
+  Danach `--verify geomforms1/data`: dieselben Bytes. Die Kopie außerhalb des Depots ist gelöscht.
+- **Die Bilddatei wird ausgeliefert, das Manifest nicht.** Es nennt `Config`, und nach §21.5
+  bleibt der Generator unveröffentlicht. Das ist die Vorgabe der Sitzung; Konrad hat dazu nichts
+  gesagt und kann sie kippen. Die Seite beschreibt die Bilder in Worten und ohne Zahlen.
+- **Der Bau bekam drei Tore für die Bilddatei** (`check_public_data`): nur `x_train`, `y_train`,
+  `x_test`; je ID ein Testbild, die ID ist die Zeilennummer; neben einem Manifest genau dessen
+  Datei. Der Aufgabentext nennt die Zahl der Trainingsbilder aus der Datei selbst.
+- **`geomforms1/generator.py` ist jetzt eingefroren**, ein Test hält es gegen das Manifest. Das
+  ist streng (auch ein Kommentar ändert den Hash) und so gemeint: Niemand soll glauben, der Seed
+  gebe noch diese Bilder, wenn die Datei sich bewegt hat.
+- **Test-Bauten nehmen eine kleine Ersatzdatei**, sonst kopierte jeder neun Megabyte.
+
+### §21.7 Offen
+
+- **Ausliefern**, Dienst und Seite zusammen: Der Dienst prüft IDs gegen die Beispielabgabe, die
+  er mitbringt, live also noch gegen 200.
+- **Eine Kopie der verborgenen Labels und des Seeds** an einem Ort, den Konrad wählt. Es gibt sie
+  genau einmal.
+- **Kein Mensch hat Testbilder gegen ihre Labels gehalten.** Ein Netz schon, einmal: Das CNN aus
+  §21.3, nur auf `x_train` dieser Datei trainiert, kommt mit dem Evaluator gegen die echten
+  Labels auf 0,9193 (323 von 4 000 falsch); die Messung der Verteilung hatte 0,916 gesagt. Das
+  ist zugleich die erste Zahl für die Bestenliste, an der sich eine Abgabe messen lässt.
+- **Der Generator bleibt unveröffentlicht, solange Konrad nichts anderes sagt.**

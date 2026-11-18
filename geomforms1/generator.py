@@ -47,12 +47,15 @@ class Config:
     min_contrast: float = 0.35
     margin: float = 1.0
     # Circles. Their number is uniform between the two bounds, the centre uniform over the picture.
-    circles_min: int = 1
-    circles_max: int = 5
+    # Three to eight, six in ten of them in front: the owner's choice among the measured variants
+    # (DEVELOPMENT_PLAN.md §21.3). More circles add pictures a better network can still read;
+    # larger ones in front mostly add pictures nobody can.
+    circles_min: int = 3
+    circles_max: int = 8
     radius_min: float = 2.0
     radius_max: float = 9.0
     # The share of circles drawn over the shape; the others lie behind it.
-    p_front: float = 0.5
+    p_front: float = 0.6
     # The share of the shape's ink that the circles in front must leave uncovered. 0: no promise.
     min_visible: float = 0.0
     # The factor the finished picture's contrast is multiplied with, uniform between the bounds.

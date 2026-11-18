@@ -13,7 +13,10 @@ service that takes submissions through a form.
 | `tools/validate.js` | Dependency-free validator for students, shipped with the site: one core, run by Node on the command line and by the browser on the check page |
 | `web/check.js` | Browser glue of the check page: reads the chosen file, shows the core's messages, uploads nothing |
 | `tools/build.py` | Assembles the site into `dist/` and checks it |
-| `tools/placeholder_data.py` | Placeholder test set until the real one exists |
+| `tools/placeholder_data.py` | Placeholder labels for a checkout without the hidden ones (a clone, a worktree) |
+| `geomforms1/generator.py` | The distribution of the competition: triangles and squares with circles behind and in front of them and a reduced contrast. NumPy only |
+| `tools/make_data.py` | Draws a training and a test set with the generator into a directory of its own; `--verify` draws a set again and compares; `--install` puts one in place |
+| `geomforms1/data/geomforms1.npz`, `manifest.json` | The pictures of the competition and where they come from; shipped is the `.npz` only |
 | `service/` | The submit service: `web.py`/`app.py` take the form, count and check; `store.py` keeps counters and the queue; `worker.py` commits each submission to the submissions repository |
 | `tools/moderate.py` | Scores the submissions repository against the hidden labels and writes `geomforms1/data/scores.json`, the table the leaderboard is built from |
 | `tools/dev.py` | The whole submission path on one machine, to try it |
@@ -33,6 +36,8 @@ Python 3.13 through [uv](https://docs.astral.sh/uv/); Node only for the validato
 ```bash
 uv sync --frozen
 ```
+
+Only in a checkout without the hidden labels (it never overwrites any):
 
 ```bash
 uv run python tools/placeholder_data.py
@@ -98,11 +103,32 @@ submitting is not open yet, so the built tree can be deployed at any time.
 
 ## The real test set
 
-Replace the two files in `geomforms1/data/`: `ground_truth.csv` (`id,label`; labels `triangle`/`square`
-or `0`/`1`) and `sample_submission.csv` with the same ids and one constant label. The build refuses
-a sample whose ids differ from the ground truth or whose labels vary, because that file is public.
-If the number of test images changes, update `EXPECTED_ROWS` in `tools/validate.js`; a test holds
-it against the sample.
+`geomforms1/data/` holds the set the competition runs on: `geomforms1.npz` (16384 training
+pictures with labels, 4000 test pictures without), `sample_submission.csv` and `manifest.json`,
+all tracked, and the two hidden, git-ignored files `ground_truth.csv` and
+`ground_truth.seed.json`. A clone has only the public half; `tools/placeholder_data.py` writes
+random labels for it, so that the site builds.
+
+A new set, between two competitions and never during one:
+
+```bash
+uv run python tools/make_data.py --out /some/empty/dir
+```
+
+```bash
+uv run python tools/make_data.py --install /some/empty/dir
+```
+
+Drawing writes into a directory of its own. Installing verifies the set, moves the hidden files
+that are in place into `geomforms1/data/retired/` (nothing is deleted) and copies the new ones
+in. Then update `EXPECTED_ROWS` in `tools/validate.js` if the number of test pictures changed; a
+test holds it against the sample. Every earlier submission is void, and service and site have to
+be delivered together, because the service checks ids against the sample it ships with.
+
+The build refuses a sample whose ids differ from the ground truth or whose labels vary, and a
+file of pictures that holds anything but the three arrays, that has not one test picture per id,
+or that is not the file its manifest names. `geomforms1/generator.py` is frozen while a set is
+installed: a test holds it against the manifest.
 
 ## Languages
 

@@ -1,0 +1,234 @@
+"""tools/make_data.py: what a generated set consists of, what stays hidden, and that the tool
+neither overwrites nor reaches into a competition's data directory."""
+
+from __future__ import annotations
+
+import csv
+import json
+
+import make_data
+import numpy as np
+import pytest
+from conftest import ROOT
+
+SLUG = "geomforms1"
+FILES = {"geomforms1.npz", "sample_submission.csv", "manifest.json", "ground_truth.csv", "ground_truth.seed.json"}
+
+
+@pytest.fixture(scope="module")
+def made(tmp_path_factory):
+    return make_data.make(SLUG, tmp_path_factory.mktemp("made") / "set", train=64, test=40, train_seed=1, test_seed=2)
+
+
+def rows(path):
+    with path.open(newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def test_a_set_is_five_files_and_the_archive_holds_pictures_and_training_labels_only(made, ev):
+    assert {p.name for p in made.iterdir()} == FILES
+    with np.load(made / "geomforms1.npz", allow_pickle=False) as archive:
+        assert set(archive.files) == {"x_train", "y_train", "x_test"}
+        x_train, y_train, x_test = archive["x_train"], archive["y_train"], archive["x_test"]
+    assert x_train.shape == (64, 32, 32) and x_test.shape == (40, 32, 32) and y_train.shape == (64,)
+    assert x_train.dtype == y_train.dtype == x_test.dtype == np.uint8
+    assert np.bincount(y_train).tolist() == [32, 32]
+
+    truth = rows(made / "ground_truth.csv")
+    assert [r["id"] for r in truth] == [str(i) for i in range(40)]
+    assert sorted(r["label"] for r in truth) == ["square"] * 20 + ["triangle"] * 20
+    assert set(ev.CLASSES) == {"triangle", "square"}
+    sample = rows(made / "sample_submission.csv")
+    assert [r["id"] for r in sample] == [r["id"] for r in truth] and {r["label"] for r in sample} == {"triangle"}
+
+
+def test_what_is_public_says_nothing_about_the_test_labels(made):
+    manifest = (made / "manifest.json").read_text(encoding="utf-8")
+    hidden = json.loads((made / "ground_truth.seed.json").read_text(encoding="utf-8"))
+    assert hidden["test_seed"] == "2" and set(hidden) == {"competition", "test_seed", "ground_truth_sha256"}
+    # Neither the seed of the test set nor a hash of its labels: a hash would let somebody test a guess.
+    assert (
+        "test_seed" not in manifest and "ground_truth" not in manifest and hidden["ground_truth_sha256"] not in manifest
+    )
+    assert json.loads(manifest)["test"] == {"n": 40}
+    assert json.loads(manifest)["train"] == {"n": 64, "seed": "1"}
+    assert set(make_data.HIDDEN) == {"ground_truth.csv", "ground_truth.seed.json"}
+
+
+def test_the_manifest_names_the_generator_the_configuration_and_the_file(made):
+    manifest = json.loads((made / "manifest.json").read_text(encoding="utf-8"))
+    generator, source = make_data.load_generator(SLUG)
+    assert manifest["generator"] == {"file": "geomforms1/generator.py", "sha256": make_data.sha256(source.read_bytes())}
+    assert manifest["config"]["circles_min"] == generator.Config().circles_min
+    assert manifest["classes"] == {"0": "triangle", "1": "square"}
+    archive = (made / "geomforms1.npz").read_bytes()
+    assert manifest["files"]["geomforms1.npz"] == {"bytes": len(archive), "sha256": make_data.sha256(archive)}
+    with np.load(made / "geomforms1.npz") as loaded:
+        for name, entry in manifest["arrays"].items():
+            assert entry["sha256"] == make_data.sha256(loaded[name].tobytes()) and entry["dtype"] == "uint8"
+
+
+def test_the_evaluator_takes_the_generated_sample_against_the_generated_labels(made, ev):
+    ids = [r["id"] for r in rows(made / "ground_truth.csv")]
+    predictions, problems = ev.check_submission(made / "sample_submission.csv", ids)
+    assert problems == [] and len(predictions) == 40
+
+
+def test_the_same_seeds_give_the_same_bytes_and_another_test_seed_another_test_set(made, tmp_path):
+    again = make_data.make(SLUG, tmp_path / "again", train=64, test=40, train_seed=1, test_seed=2)
+    assert all((again / name).read_bytes() == (made / name).read_bytes() for name in FILES)
+    other = make_data.make(SLUG, tmp_path / "other", train=64, test=40, train_seed=1, test_seed=3)
+    with np.load(made / "geomforms1.npz") as a, np.load(other / "geomforms1.npz") as b:
+        assert a["x_train"].tobytes() == b["x_train"].tobytes() and a["x_test"].tobytes() != b["x_test"].tobytes()
+
+
+def test_without_seeds_given_both_are_drawn_and_differ_from_run_to_run(tmp_path):
+    first = make_data.make(SLUG, tmp_path / "a", train=8, test=8)
+    second = make_data.make(SLUG, tmp_path / "b", train=8, test=8)
+    seeds = [
+        json.loads((d / "ground_truth.seed.json").read_text(encoding="utf-8"))["test_seed"] for d in (first, second)
+    ]
+    assert seeds[0] != seeds[1] and all(int(s) > 2**64 for s in seeds)
+
+
+def test_nothing_is_overwritten(made):
+    before = {name: (made / name).read_bytes() for name in FILES}
+    with pytest.raises(SystemExit, match="is not empty"):
+        make_data.make(SLUG, made, train=8, test=8)
+    assert {name: (made / name).read_bytes() for name in FILES} == before
+
+
+def test_nothing_goes_into_the_competitions_data_directory():
+    data = ROOT / SLUG / "data"
+    listed = sorted(p.name for p in data.iterdir())
+    for out in (data, data / "new", data / "a" / "b"):
+        with pytest.raises(SystemExit, match="data directory|is not empty"):
+            make_data.make(SLUG, out, train=8, test=8)
+    assert sorted(p.name for p in data.iterdir()) == listed
+
+
+def test_a_test_set_too_large_for_one_submission_is_refused(tmp_path):
+    with pytest.raises(SystemExit, match="the cap is"):
+        make_data.make(SLUG, tmp_path / "large", train=8, test=10_000)
+    assert not (tmp_path / "large").exists()
+
+
+def test_training_and_test_set_never_share_a_seed(tmp_path):
+    with pytest.raises(SystemExit, match="must not share a seed"):
+        make_data.make(SLUG, tmp_path / "same", train=8, test=8, train_seed=5, test_seed=5)
+
+
+def test_verify_accepts_a_fresh_set_and_names_what_was_changed(tmp_path):
+    made = make_data.make(SLUG, tmp_path / "set", train=16, test=12, train_seed=1, test_seed=2)
+    assert make_data.verify(made) == []
+
+    truth = made / "ground_truth.csv"
+    original = truth.read_bytes()
+    lines = original.decode().splitlines()
+    lines[1] = "0,square" if lines[1] == "0,triangle" else "0,triangle"
+    truth.write_bytes(("\n".join(lines) + "\n").encode())
+    assert make_data.verify(made) == ["ground_truth.csv differs from a fresh draw"]
+    truth.write_bytes(original)
+
+    archive = made / "geomforms1.npz"
+    packed = archive.read_bytes()
+    archive.write_bytes(packed[:-1] + bytes([packed[-1] ^ 1]))
+    assert make_data.verify(made) == ["geomforms1.npz is not the file the manifest names"]
+    archive.write_bytes(packed)
+
+    manifest = made / "manifest.json"
+    recipe = json.loads(manifest.read_text(encoding="utf-8"))
+    recipe["config"]["circles_max"] += 1
+    recipe["train"]["seed"] = "7"
+    manifest.write_text(json.dumps(recipe), encoding="utf-8")
+    problems = make_data.verify(made)
+    assert "Config() is not the configuration these data were drawn with" in problems
+    assert "the array x_train differs from a fresh draw" in problems
+    assert "the array x_test differs from a fresh draw" not in problems
+
+
+def test_install_moves_the_old_labels_aside_and_deletes_nothing(tmp_path):
+    made = make_data.make(SLUG, tmp_path / "set", train=16, test=12, train_seed=1, test_seed=2)
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "ground_truth.csv").write_bytes(b"id,label\n0,square\n")
+    (data / "sample_submission.csv").write_bytes(b"id,label\n0,triangle\n")
+    (data / "scores.json").write_bytes(b"{}")
+
+    moved = make_data.install(made, data=data, now=make_data.datetime(2026, 11, 18, 2, 30, tzinfo=make_data.UTC))
+    assert moved == ["retired/20261118T023000Z/ground_truth.csv"]
+    assert (data / "retired" / "20261118T023000Z" / "ground_truth.csv").read_bytes() == b"id,label\n0,square\n"
+    assert all((data / name).read_bytes() == (made / name).read_bytes() for name in FILES)
+    assert (data / "scores.json").read_bytes() == b"{}"  # nothing but the set's own files is touched
+
+    # A second set: now the seed is there too, and both hidden files go aside together.
+    other = make_data.make(SLUG, tmp_path / "other", train=16, test=12, train_seed=1, test_seed=3)
+    moved = make_data.install(other, data=data, now=make_data.datetime(2026, 11, 19, tzinfo=make_data.UTC))
+    assert moved == [f"retired/20261119T000000Z/{name}" for name in make_data.HIDDEN]
+    assert (data / "retired" / "20261119T000000Z" / "ground_truth.csv").read_bytes() == (
+        made / "ground_truth.csv"
+    ).read_bytes()
+    with pytest.raises(SystemExit, match="exists already"):
+        make_data.install(made, data=data, now=make_data.datetime(2026, 11, 19, tzinfo=make_data.UTC))
+
+
+def test_a_set_that_is_not_what_its_recipe_gives_is_not_installed(tmp_path):
+    made = make_data.make(SLUG, tmp_path / "set", train=16, test=12, train_seed=1, test_seed=2)
+    (made / "sample_submission.csv").write_bytes(b"id,label\n0,triangle\n")
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "ground_truth.csv").write_bytes(b"id,label\n0,square\n")
+    with pytest.raises(SystemExit, match="not installed"):
+        make_data.install(made, data=data)
+    assert sorted(p.name for p in data.iterdir()) == ["ground_truth.csv"]
+
+
+def test_git_ignores_everything_hidden():
+    ignored = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert {"*/data/ground_truth.csv", "*/data/ground_truth.seed.json", "*/data/retired/"} <= set(ignored)
+
+
+# ------------------------------------------------------------- the set in the repository
+
+
+def test_the_pictures_in_the_repository_are_what_their_manifest_names(ev, ids):
+    """Public half of the installed set: tracked, shipped, and held against its manifest. The
+    hidden half is not in a clone, so the labels here are the tests' own."""
+    data = ROOT / SLUG / "data"
+    manifest = json.loads((data / "manifest.json").read_text(encoding="utf-8"))
+    archive = data / "geomforms1.npz"
+    assert manifest["files"]["geomforms1.npz"]["sha256"] == make_data.sha256(archive.read_bytes())
+    assert ids == [str(i) for i in range(manifest["test"]["n"])]
+    with np.load(archive, allow_pickle=False) as loaded:
+        assert set(loaded.files) == set(ev.DATA_ARRAYS)
+        assert loaded["x_test"].shape == (len(ids), 32, 32)
+        assert loaded["x_train"].shape == (manifest["train"]["n"], 32, 32)
+        assert np.bincount(loaded["y_train"]).tolist() == [manifest["train"]["n"] // 2] * 2
+        for name, entry in manifest["arrays"].items():
+            assert entry["sha256"] == make_data.sha256(loaded[name].tobytes()), name
+
+
+def test_the_generator_is_still_the_one_the_pictures_were_drawn_with():
+    """While a set is installed, geomforms1/generator.py is frozen: any line of it may move the
+    stream of random numbers, and then the seed no longer gives these pictures (§16.3). Whoever
+    has to change it draws a new set, between two competitions."""
+    manifest = json.loads((ROOT / SLUG / "data" / "manifest.json").read_text(encoding="utf-8"))
+    generator, source = make_data.load_generator(SLUG)
+    assert manifest["generator"]["sha256"] == make_data.sha256(source.read_bytes())
+    assert manifest["config"] == make_data.asdict(generator.Config())
+    assert manifest["block"] == make_data.BLOCK
+
+
+def test_placeholder_labels_are_written_for_the_tracked_ids_and_never_over_anything(tmp_path, capsys):
+    import placeholder_data
+
+    data = tmp_path / "data"
+    data.mkdir()
+    assert placeholder_data.main(data) == 1  # no sample submission: nothing names the ids
+    (data / "sample_submission.csv").write_text("id,label\n0,triangle\n1,triangle\n2,triangle\n", encoding="utf-8")
+    assert placeholder_data.main(data) == 0
+    written = rows(data / "ground_truth.csv")
+    assert [r["id"] for r in written] == ["0", "1", "2"] and {r["label"] for r in written} <= {"triangle", "square"}
+    before = (data / "ground_truth.csv").read_bytes()
+    assert placeholder_data.main(data) == 1 and (data / "ground_truth.csv").read_bytes() == before
+    assert "nothing written" in capsys.readouterr().err
