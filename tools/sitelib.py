@@ -486,8 +486,9 @@ class Site:
     # scorer runs; off, the board is what the owner built and delivered.
     board_on_server: bool = False
     # Whether the submit page can make the predictions itself, from the code, in Pyodide
-    # (PYODIDE=1 in site.env, DEVELOPMENT_PLAN.md §26). Off unless the role sends the headers
-    # the page and its worker need; on, the build ships the pinned distribution (25 MB).
+    # (PYODIDE=1 in site.env, DEVELOPMENT_PLAN.md §26). The worker starts only where the role
+    # sends its script the line with 'wasm-unsafe-eval'; on, the build ships the pinned
+    # distribution (25 MB).
     pyodide: bool = False
 
     @property

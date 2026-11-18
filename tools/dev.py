@@ -59,8 +59,8 @@ SPECIAL = re.compile(r"/[^/]+(?:/[^/]+)?/(check|submit)/")
 # With Pyodide (DEVELOPMENT_PLAN.md §26) the submit page starts a worker, and a worker is held
 # to the policy its own script came with, not to the page's (measured in Chromium on
 # 2026-11-18, both ways round). So the page keeps its line, and WebAssembly is allowed in
-# exactly one place: the worker, which also loads Pyodide's files and the pictures. Not yet in
-# the role; nothing of this is delivered.
+# exactly one place: the worker, which also loads Pyodide's files and the pictures. Without
+# this line the live page says that Pyodide could not be started (seen on 2026-11-18, §26.7).
 WORKER = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'"
 
 

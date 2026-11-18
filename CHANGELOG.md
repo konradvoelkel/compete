@@ -2,6 +2,22 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-18: Variante B im Netz, zum Ausprobieren in der Vorschau
+
+Dein Wort vom Nachmittag: Schalter `PYODIDE` an, „wir wollen es live ausprobieren“, weil die
+Seite noch Vorschau ist und kein Student die Adresse hat (`DEVELOPMENT_PLAN.md` §26.7).
+
+- **Seit 16:20 im Netz** (`site/deploy.sh`): der Knopf auf den zwei Abgabeseiten,
+  `assets/run.js`, `assets/runner.js` und Pyodide 0.26.4 mit numpy unter `/pyodide/` (sechs
+  Dateien, 25,7 MB). Alles andere blieb Byte für Byte; der Dienst ging nicht hinaus.
+- **Der Schalter hängt an der Vorschau:** Ein Test verlangt `STAGING`, solange `PYODIDE` an
+  ist. Vor der öffentlichen Fassung fehlen die Lizenztexte.
+- **Jeder Bau braucht jetzt `vendor/pyodide/`**; ohne die Dateien bricht `tools/build.py` ab.
+- **Über die Leitung:** beim ersten Lauf rund 18 MB für Pyodide und numpy und 9,3 MB für die
+  Bilder, danach nur Nachfragen (304).
+- **Die Zeile der Rolle für `/assets/runner.js`** ist bei der Server-Sitzung angefragt. Ohne
+  sie meldet der Knopf „Pyodide konnte nicht gestartet werden.“; so im Netz gesehen.
+
 ## 2026-11-18: Variante B lokal gebaut: Vorhersagen im Browser, aus dem Code
 
 Dein Auftrag vom selben Tag (`DEVELOPMENT_PLAN.md` §26): eine Abgabe, die die Labels

@@ -6,15 +6,18 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 ## Wartet auf Konrad
 
 10. **Variante B: Vorhersagen im Browser, aus dem Code** (`DEVELOPMENT_PLAN.md` §26, dein
-    Auftrag vom 2026-11-18). Lokal gebaut und durchgespielt, Schalter `PYODIDE` aus, nichts
-    ausgeliefert. Zum Ansehen: `uv run python tools/dev.py serve`, dann auf der Abgabeseite
-    unter „Code“ `geomforms1/examples/guess.py` wählen und den Knopf drücken. Von dir:
+    Auftrag vom 2026-11-18; zum Ausprobieren im Netz, solange die Seite Vorschau ist, §26.7).
+    Zum Ansehen: auf der Abgabeseite unter „Code“ `geomforms1/examples/guess.py` wählen und
+    den Knopf drücken. Von dir:
+    - **Dein Wort in der Server-Sitzung** für die CSP-Zeile der Rolle zu `/assets/runner.js`
+      (angefragt am 2026-11-18). Bis sie im Netz ist, meldet der Knopf „Pyodide konnte nicht
+      gestartet werden.“
     - **Die Festlegungen der Sitzung lesen** (§26.3): Einstieg `main.py` oder die einzige
       Python-Datei, nur numpy, 300 Sekunden, kein COOP und kein COEP, der Seed im Quelltext.
-    - **Ob und wann es ins Netz geht.** Dazu gehören (§26.5): eine CSP-Zeile der Rolle für
-      `/assets/runner.js` (Server-Sitzung), 25,7 MB mehr unter `/srv/compete/www` und in der
-      Sicherung, die Lizenztexte für Pyodide, CPython und numpy auf der Seite, und ob der
-      Datenschutztext den Lauf im Browser nennt.
+      Dazu §26.7: Der Schalter hängt per Test an `STAGING`.
+    - **Vor der öffentlichen Fassung** (§26.5): die Lizenztexte für Pyodide, CPython und numpy
+      auf der Seite, und ob der Datenschutztext den Lauf im Browser nennt. Die 25,7 MB liegen
+      jetzt unter `/srv/compete/www` und damit in der Sicherung.
     - **polars gibt es in Pyodide 0.26.4 nicht.** Die Zeile der Wettbewerbsseite, die die Datei
       mit polars schreibt, läuft in Variante B also nicht. Eine zweite Zeile für diesen Weg
       oder eine neuere Fassung von Pyodide (nicht nachgesehen, ob eine polars mitbringt).
@@ -153,11 +156,13 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 - **Vom ersten Lauf des Auswerters auf dem Server** (§24.11) sind die Kennzahlen auf der
   Moderationsseite im Netz nicht gesehen (nur mit deiner Anmeldung). Mehr als eine Abgabe hat
   er dort noch nicht ausgewertet.
-- **Variante B ist nur in Chromium und nur lokal gelaufen** (§26.6): nicht in Firefox oder
-  Safari (ob sie den Worker an die CSP seines eigenen Skripts halten wie Chromium, ist nicht
-  gemessen), nicht über den Dateidialog, nicht über eine echte Leitung mit 25,7 MB beim ersten
-  Laden, und mit keinem Programm, das länger als eine Sekunde rechnet. `web/run.js` hat keinen
-  automatischen Test; das Depot hat keinen Browser in seinen Tests.
+- **Variante B ist nur in Chromium gelaufen, und bis zum Ende nur lokal** (§26.6, §26.7): Im
+  Netz ist ohne die Zeile der Rolle nur der Fehlweg gesehen. Nicht in Firefox oder Safari (ob
+  sie den Worker an die CSP seines eigenen Skripts halten wie Chromium, ist nicht gemessen),
+  nicht über den Dateidialog, und mit keinem Programm, das länger als eine Sekunde rechnet.
+  Das erste Laden ist nur mit `curl` gemessen (rund 18 MB und 9,3 MB Bilder), nicht im Browser
+  über eine langsame Leitung. `web/run.js` hat keinen automatischen Test; das Depot hat keinen
+  Browser in seinen Tests.
 - **Zwölf Tests laufen nur, wo `vendor/pyodide/` liegt**, also nicht in der CI, und ein Skip
   liest sich wie ein Erfolg (§26.5). Der Workflow bräuchte einen Schritt, der die sechs Dateien
   nach Hash holt, und der Hook denselben.

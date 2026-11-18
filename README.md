@@ -90,12 +90,13 @@ a process of its own, without network and without a key, reads the hidden labels
 submission in the worker's clone and writes the leaderboard anew, with the same code and to the
 same bytes as the build. The local stack below runs it after every submission.
 
-A second way to make the predictions is built but switched off (`PYODIDE` in `site/site.env`,
-`DEVELOPMENT_PLAN.md` §26): a button on the submit page runs the chosen code in the browser, in
-Pyodide with NumPy and the pictures next to it, and puts the `submission.csv` it wrote into the
-form. `geomforms1/examples/guess.py`, a program that guesses every class, is what the path is
-tested with. The local stack has the button once the pinned distribution lies in
-`vendor/pyodide/`, which is not part of the repository:
+A second way to make the predictions is on the live site as a trial, while the site is a
+preview (`PYODIDE` in `site/site.env`, `DEVELOPMENT_PLAN.md` §26): a button on the submit page
+runs the chosen code in the browser, in Pyodide with NumPy and the pictures next to it, and puts
+the `submission.csv` it wrote into the form. `geomforms1/examples/guess.py`, a program that
+guesses every class, is what the path is tested with. With the switch on, the build needs the
+pinned distribution in `vendor/pyodide/`, which is not part of the repository, and the local
+stack has the button once it lies there:
 
 ```bash
 uv run python tools/pyodide_files.py --install DIR

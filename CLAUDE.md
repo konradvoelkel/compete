@@ -48,8 +48,9 @@ uv run python tools/palette.py --check
 uv run python tools/brand.py --check
 ```
 
-Liegt die festgenagelte Pyodide-Distribution in `vendor/pyodide/`? Ohne sie überspringen zwölf
-Tests, und der Probierstand hat keinen Knopf „Vorhersagen hier aus dem Code erzeugen“:
+Liegt die festgenagelte Pyodide-Distribution in `vendor/pyodide/`? Ohne sie bricht
+`tools/build.py` ab (der Schalter `PYODIDE` ist an), zwölf Tests überspringen, und der
+Probierstand hat keinen Knopf „Vorhersagen hier aus dem Code erzeugen“:
 
 ```bash
 uv run python tools/pyodide_files.py --check
@@ -118,7 +119,8 @@ uv run python tools/moderate.py --repo DIR --serve
   Dienst, Auswerter und `tools/make_data.py` lesen ihn von dort; auch die verborgenen Labels
   sind eine Datei unter demselben Vertrag.
 - **Variante B: Die Vorhersagen entstehen im Browser, aus dem Code** (`DEVELOPMENT_PLAN.md` §26;
-  lokal gebaut, Schalter `PYODIDE` in `site/site.env` aus, nichts davon ausgeliefert).
+  Schalter `PYODIDE` in `site/site.env`, seit dem 2026-11-18, 16:20 zum Ausprobieren im Netz,
+  solange die Seite Vorschau ist).
   `web/runner.js` führt ein Programm in Pyodide aus und gibt zurück, was es geschrieben hat: ein
   Kern mit zwei Schalen, im Browser ein Web Worker (`assets/runner.js`), unter Node die
   Kommandozeile der Tests. `web/run.js` ist der Knopf auf der Abgabeseite; er legt
@@ -397,8 +399,12 @@ uv run python tools/moderate.py --repo DIR --serve
     anderes ist; wer Pyodide anhebt oder ein Paket dazunimmt, ändert dort Hashes, `PACKAGES`
     und `DOWNLOAD_MB` und misst im Browser neu. Ein Worker wird an der CSP gemessen, mit der
     sein eigenes Skript kam (gemessen in Chromium): Die Abgabeseite behält ihre Zeile, und
-    `'wasm-unsafe-eval'` steht nur in der Antwort auf `/assets/runner.js`. Die Rolle hat diese
-    Zeile noch nicht; `PYODIDE=1` erst am selben Tag wie sie, auf Konrads Wort. Der Läufer lädt
+    `'wasm-unsafe-eval'` steht nur in der Antwort auf `/assets/runner.js`. Ohne diese Zeile
+    der Rolle startet der Worker und lädt nichts: Die Seite meldet „Pyodide konnte nicht
+    gestartet werden“ (so am 2026-11-18 im Netz gesehen, §26.7). Der Schalter ist seit dem
+    2026-11-18 an, auf Konrads Wort und zum Ausprobieren, solange die Seite Vorschau ist: Ein
+    Test hält `PYODIDE` an `STAGING`, denn vor der öffentlichen Fassung fehlen die Lizenztexte
+    (`TODO.md`). Seitdem braucht jeder Bau `vendor/pyodide/`. Der Läufer lädt
     nichts von fremden Servern: im Browser hält das `connect-src 'self'`, unter Node lädt er
     nur die Pakete aus dem Auftrag. `web/run.js` und `web/runner.js` haben wie `web/check.js`
     kein eigenes Wort (alles aus `STRINGS` über `data-*`) und nie `innerHTML`: Was ein Programm

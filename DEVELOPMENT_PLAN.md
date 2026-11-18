@@ -3413,10 +3413,15 @@ dabei mitnähme, hat die Seite nicht.
 
 Nichts davon hat die Sitzung angefasst; jedes braucht Konrads Wort.
 
+**Nachtrag vom selben Tag:** Seit 16:20 ist der Weg zum Ausprobieren im Netz (§26.7). Die
+ersten zwei Punkte sind damit entschieden; die übrigen fehlen weiter, die Lizenztexte bis zur
+öffentlichen Fassung.
+
 - **Die Rolle `compete`:** ein Matcher für `/assets/runner.js` mit der Zeile aus §26.4, und
-  für `/pyodide/*` kein `immutable` (§10: Die Namen tragen keine Fassung).
+  für `/pyodide/*` kein `immutable` (§10: Die Namen tragen keine Fassung). Am 2026-11-18 bei
+  der Server-Sitzung angefragt.
 - **25,7 MB mehr unter `/srv/compete/www`**, also auch in der Sicherung und in jedem
-  `site/deploy.sh`.
+  `site/deploy.sh`. Seit dem 2026-11-18 liegen sie dort.
 - **Lizenztexte** für Pyodide (MPL 2.0), CPython (PSF) und numpy, auf der Seite. Für die ersten
   zwei liegen sie in `futurecoder/deploy/lizenztexte/`.
 - **Der Datenschutztext:** ob er sagt, dass Code im Browser läuft und dabei nichts hochgeladen
@@ -3466,3 +3471,47 @@ zu große Datei, und dass ein gescheiterter Lauf die Datei des vorigen zurückni
 **Nicht geprüft:** Firefox und Safari; der Dateidialog (die Dateien legte ein Skript ins Feld);
 das erste Laden über eine echte Leitung; ein Programm, das länger rechnet als eine Sekunde;
 `web/run.js` hat keinen automatischen Test, weil das Depot keinen Browser in seinen Tests hat.
+
+### §26.7 Im Netz, zum Ausprobieren (2026-11-18)
+
+**Konrads Wort**, am Nachmittag desselben Tages: „Schalter PYODIDE in site/site.env umlegen: wir
+wollen es live ausprobieren. Die ganze Domain compete.konradvoelkel.com ist noch in staging,
+kein student hat den link, sehr geringes risiko insgesamt.“
+
+**Was die Sitzung dazu festgelegt hat:**
+
+- **Der Schalter hängt an der Vorschau.** `tests/test_build.py` verlangt, dass `PYODIDE` in
+  `site/site.env` nur an ist, solange `STAGING` an ist. Konrads Grund war die Vorschau, und vor
+  der öffentlichen Fassung fehlen die Lizenztexte (§26.5); der Test sagt es an dem Tag, an dem
+  jemand `STAGING=0` setzt.
+- **Nur die Website ging hinaus, der Dienst nicht.** Am Dienst ändert Variante B nichts, und
+  die Seiten, die der Auswerter auf dem Server rendert, sind Byte für Byte die des Baus.
+- **Die Website ging vor der Zeile der Rolle hinaus.** Die Rolle ändert nur die Server-Sitzung,
+  auf Konrads Wort bei ihr; angefragt ist die Zeile aus §26.4 für genau `/assets/runner.js`,
+  heraus aus dem Matcher der skriptfreien Adressen (zwei CSP-Zeilen gälten beide). Bis dahin
+  zeigt die Abgabeseite den Knopf, und er meldet einen Fehler.
+- **Jeder Bau braucht jetzt `vendor/pyodide/`.** Ohne die Dateien bricht `tools/build.py` ab.
+  Die Tests bauen mit ihren eigenen Schaltern und laufen ohne sie (in einer sauberen Kopie
+  ohne `vendor/` geprüft: 514 bestanden, 12 übersprungen).
+
+**Ausgeliefert um 16:20** mit `site/deploy.sh`, nach dem Probelauf. Geändert: `assets/check.js`
+und die zwei Abgabeseiten. Neu: `assets/run.js`, `assets/runner.js` und `pyodide/` mit sechs
+Dateien. Jede andere Datei des Baus war vorher Byte für Byte, was im Netz stand.
+
+**Gemessen im Netz, mit `curl`:**
+
+- Jede ausgelieferte Datei kommt Byte für Byte zurück, `pyodide.asm.wasm` als
+  `application/wasm`, die Skripte als `text/javascript` (die Rolle schickt `nosniff`).
+- **Über die Leitung gehen beim ersten Lauf rund 18 MB für Pyodide und numpy**, dazu 9,3 MB
+  für die Bilder. Caddy packt das WebAssembly von 10,1 auf 3,3 MB (zstd) und
+  `pyodide.asm.js` von 1,2 auf 0,24 MB; das numpy-Wheel (12,0 MB), die Standardbibliothek
+  (2,3 MB) und die Bilddatei sind ZIP-Dateien und gehen, wie sie sind.
+- Danach fragt der Browser nur nach: `Cache-Control: no-cache`, und auf `If-None-Match`
+  antwortet der Server mit 304 ohne Inhalt.
+
+**Gesehen im Netz, in Chromium, vor der Zeile der Rolle:** Die Seite zeigt den Knopf, der
+Worker startet (die Zeile der Abgabeseite erlaubt ihn), und unter der engen Zeile, mit der
+sein Skript kam, sperrt der Browser `importScripts` und `fetch` (`default-src 'none'`). Die
+Seite meldet „Pyodide konnte nicht gestartet werden.“ und zeigt die Meldung des Browsers als
+Text. Das ist §26.4 noch einmal, diesmal am echten Server, und zugleich das, was ein Besucher
+sieht, wenn die Zeile je fehlt.

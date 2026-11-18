@@ -603,6 +603,9 @@ def test_gate_a_distribution_that_is_not_the_pinned_one(tmp_path, staging_site, 
     assert digest(out) == before
 
 
-def test_the_repo_site_env_runs_no_code() -> None:
-    """The switch goes on with the role's line for the worker's script, on the owner's word."""
-    assert sitelib.load_site().pyodide is False
+def test_the_repo_site_env_runs_code_only_as_a_preview() -> None:
+    """The owner turned the switch on to try the run on the live site, on 2026-11-18, for a site
+    nobody has the address of. The public version waits for what is still missing (TODO.md:
+    the licence texts of what Pyodide brings), so the one switch does not outlive the other."""
+    site = sitelib.load_site()
+    assert site.staging or not site.pyodide
