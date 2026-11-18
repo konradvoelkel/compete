@@ -33,6 +33,11 @@ SERVICE = (
     # to be erased. What scores (tools/moderate.py) is not on this list and must not get onto it.
     "service/mod.py",
     "service/multipart.py",
+    # The scorer: the one process that reads the hidden labels, and scoring.py, the rows it
+    # writes (DEVELOPMENT_PLAN.md §24). The labels themselves are never on this list: the
+    # role puts them where only the scorer reads.
+    "service/score.py",
+    "service/scoring.py",
     "service/shape.py",
     "service/store.py",
     "service/teams.py",

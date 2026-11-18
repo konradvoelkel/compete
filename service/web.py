@@ -44,7 +44,7 @@ HEADERS = {
 
 
 def make_handler(app: App, base: type[BaseHTTPRequestHandler] = BaseHTTPRequestHandler):
-    class Handler(base):
+    class Handler(base):  # type: ignore[valid-type,misc]  # the base class is the caller's choice
         def version_string(self) -> str:
             # Not the library's name and version: a visitor has no use for them.
             return "compete"

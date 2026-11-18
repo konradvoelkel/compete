@@ -26,7 +26,7 @@ import dev
 import moderate as moderation
 import pytest
 import rules
-from conftest import ROOT, form
+from conftest import ROOT, first, form
 from test_workflow import Clock, git, predictions
 
 from service import erasure, mod, worker
@@ -60,6 +60,7 @@ def submit(stack, team: str, data: bytes, code: tuple[tuple[str, bytes], ...] = 
     files = [("submission", "s.csv", data), *(("code", name, content) for name, content in code)]
     content_type, body = form({"team": team, "terms": rules.TERMS_VERSION}, files)
     response = App(stack.store, stack.site, now=stack.now).submit(SLUG, content_type, body)
+    assert response is not None
     assert response.status == 200, response.html
     assert stack.work()
 
@@ -82,7 +83,7 @@ class Served:
             return error.code, error.headers, error.read().decode("utf-8")
 
     def token(self) -> str:
-        return re.search(r'<input type="hidden" name="token" value="([^"]*)">', self.ask(HERE)[2]).group(1)
+        return first(r'<input type="hidden" name="token" value="([^"]*)">', self.ask(HERE)[2])
 
     def press(self, action: str, **more: str):
         return self.ask(HERE, {"token": self.token(), "action": action, **more})
@@ -158,7 +159,7 @@ def test_the_list_shows_what_arrived_before_anybody_scored_it(stack, labels, on_
 def test_a_strangers_code_is_text_and_nothing_else(stack, labels, on_the_server):
     submit(stack, "Mallory", predictions(labels, 5), (("evil.py", HOSTILE),))
     served = on_the_server()
-    link = re.search(r'href="(/[^"]*\?id=[^"]*)"', served.ask(HERE)[2]).group(1)
+    link = first(r'href="(/[^"]*\?id=[^"]*)"', served.ask(HERE)[2])
     status, headers, page = served.ask(link)
     assert status == 200
     shown = main_of(page)
@@ -268,7 +269,7 @@ def test_what_the_service_did_not_write_is_listed_and_never_shown(stack, labels,
             status, _, answer = served.ask(f"{HERE}?id={sid}")
             assert status == 404 and "<pre>" not in answer, place
             answers.append(answer)
-    honest = re.search(r'href="(/[^"]*\?id=[^"]*)"', page).group(1)
+    honest = first(r'href="(/[^"]*\?id=[^"]*)"', page)
     answers.append(served.ask(honest)[2])
     assert answers[-1].count("<pre>") == 2
     assert all(needle not in answer for answer in answers)
@@ -541,7 +542,7 @@ def test_scoring_is_a_button_and_only_this_pages_own(stack, labels, at_home):
     assert scored[0]["commit"] == git(stack.remote, "log", "--format=%H", "submissions").splitlines()[1]
     assert not (ROOT / SLUG / "data" / "scores.json").exists() or table != ROOT / SLUG / "data" / "scores.json"
     # The detail page knows the numbers and the commit now; the board was rebuilt by the desk.
-    one = at_home.ask(re.search(r'href="(/[^"]*\?id=[^"]*)">Ada', page).group(1))[2]
+    one = at_home.ask(first(r'href="(/[^"]*\?id=[^"]*)">Ada', page))[2]
     assert "0,9500 / " in one and scored[0]["commit"] in one and "print(&#x27;ada&#x27;)" in one
     assert ">Ada</td>" in at_home.ask(f"/{SLUG}/")[2]
     # No answer carried the labels (both files are wrong somewhere, so neither is the labels).
@@ -571,7 +572,7 @@ def test_discarding_needs_the_box_and_exactly_the_list_that_was_shown(stack, lab
     assert status == 200 and [row[2] for row in rows_of(confirm)] == ["0,7000", "0,7500"]
     box = '<input id="confirm" name="confirm" type="checkbox" value="1" required>'
     assert box in confirm and "löschen und das pushen" in confirm
-    shown = re.search(r'<input type="hidden" name="set" value="([0-9a-f]{64})">', confirm).group(1)
+    shown = first(r'<input type="hidden" name="set" value="([0-9a-f]{64})">', confirm)
     before, seven = head(), kept()
     assert len(seven) == 7
 
@@ -595,7 +596,7 @@ def test_discarding_needs_the_box_and_exactly_the_list_that_was_shown(stack, lab
     # The table was written as scored, so the next look shows the new list: four now.
     confirm = at_home.ask(f"{HERE}?step=discard")[2]
     assert sorted(row[2] for row in rows_of(confirm)) == ["0,6500", "0,7000", "0,7500", "0,8000"]
-    shown = re.search(r'name="set" value="([0-9a-f]{64})"', confirm).group(1)
+    shown = first(r'name="set" value="([0-9a-f]{64})"', confirm)
 
     counted = stack.store.totals(SLUG)[0]
     status, _, page = at_home.press("discard", set=shown, confirm="1")
@@ -678,7 +679,11 @@ def tree_of(repo, team: str, rev: str = "submissions") -> str:
 def history(repo, rev: str = "submissions") -> list[tuple[str, str, str]]:
     """(subject, author date, committer date) of every commit, oldest first."""
     lines = git(repo, "log", "--reverse", "--format=%s%x09%aI%x09%cI", rev).splitlines()
-    return [tuple(line.split("\t")) for line in lines]
+    found = []
+    for line in lines:
+        subject, authored, committed = line.split("\t")
+        found.append((subject, authored, committed))
+    return found
 
 
 def knows(repo, name: str) -> bool:
@@ -874,7 +879,7 @@ def test_a_discarding_commit_survives_the_erasing_of_another_team(stack, labels,
     submit(stack, "Bob", predictions(labels, 40), (("geheim.py", SECRET),))
     at_home.press("evaluate")
     confirm = at_home.ask(f"{HERE}?step=discard")[2]
-    shown = re.search(r'name="set" value="([0-9a-f]{64})"', confirm).group(1)
+    shown = first(r'name="set" value="([0-9a-f]{64})"', confirm)
     assert "Verworfen: 2 Abgabe(n)" in at_home.press("discard", set=shown, confirm="1")[2]
     before = history(stack.remote)
     bob = git(stack.remote, "ls-tree", "-d", "--name-only", f"submissions:{SLUG}/submissions/bob").strip()
@@ -990,7 +995,7 @@ def seven_and_one(stack, labels, at_home) -> None:
     submit(stack, "Bob", predictions(labels, 40))
     at_home.press("evaluate")
     confirm = at_home.ask(f"{HERE}?step=discard")[2]
-    shown = re.search(r'name="set" value="([0-9a-f]{64})"', confirm).group(1)
+    shown = first(r'name="set" value="([0-9a-f]{64})"', confirm)
     assert "Verworfen: 2 Abgabe(n)" in at_home.press("discard", set=shown, confirm="1")[2]
 
 

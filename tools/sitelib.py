@@ -13,11 +13,29 @@ checks that the sets are reciprocal and resolve to pages it built.
 from __future__ import annotations
 
 import html
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TypedDict
 
 import brand
 import rules
+
+
+class Competition(TypedDict):
+    """What a competition says about itself: COMPETITION in its evaluate.py. The keys are
+    declared here, so that the type checker knows them wherever a page is rendered from one."""
+
+    slug: str
+    # The first language sits at /<slug>/, every further one at /<slug>/<lang>/.
+    languages: tuple[str, ...]
+    title: dict[str, str]
+    summary: dict[str, str]
+    course: str
+    course_lang: str
+    # The public pictures as a path below the competition's directory, or None while there are none.
+    training: str | None
+
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE_ENV = ROOT / "site" / "site.env"
@@ -375,6 +393,11 @@ class Site:
     # Whether the submit form is built. Off unless site.env says SUBMIT=1: a form that posts to
     # a service that is not there must not ship by accident (DEVELOPMENT_PLAN.md §19.7).
     submit: bool = False
+    # Whether the server scores by itself and writes the leaderboard (BOARD=server in site.env,
+    # DEVELOPMENT_PLAN.md §24). The switch changes what the site says, not what it does: the
+    # privacy text names the place where submissions are scored. Set on the day the role's
+    # scorer runs; off, the board is what the owner built and delivered.
+    board_on_server: bool = False
 
     @property
     def host(self) -> str:
@@ -416,6 +439,7 @@ def load_site(path: Path = SITE_ENV) -> Site:
         anschrift=tuple(part.strip() for part in env["SITE_ANSCHRIFT"].split("|")),
         staging=staging,
         submit=env.get("SUBMIT", "0") == "1",
+        board_on_server=env.get("BOARD", "") == "server",
     )
 
 
@@ -544,7 +568,7 @@ CLI_EXAMPLE = "node validate.js deinname.csv --sample sample_submission.csv"
 def check_page(
     site: Site,
     *,
-    competition: dict,
+    competition: Competition,
     lang: str,
     n_test: int,
     sample_url: str,
@@ -612,17 +636,18 @@ def check_attributes(lang: str, *, sample_url: str, n_test: int, bad_note: str =
     return " ".join(f'data-{key}="{esc(value)}"' for key, value in data.items())
 
 
-def options(site: Site, *, competition: dict, lang: str) -> str:
+def options(site: Site, *, competition: Competition, lang: str) -> str:
     """The two things a participant comes for, side by side: get the data, hand in a file."""
     slug = competition["slug"]
     links = []
-    if competition.get("training"):
-        name = competition["training"].rsplit("/", 1)[-1]
+    pictures = competition["training"]
+    if pictures:
+        name = pictures.rsplit("/", 1)[-1]
         label = esc(t(lang, "option.data.training", name=name))
-        links.append(f'<a href="/{slug}/{esc(competition["training"])}" download>{label}</a>')
+        links.append(f'<a href="/{slug}/{esc(pictures)}" download>{label}</a>')
     links.append(f'<a href="/{slug}/data/sample_submission.csv" download>{esc(t(lang, "option.data.sample"))}</a>')
     items = "\n".join(f"<li>{link}</li>" for link in links)
-    pending = "" if competition.get("training") else f'\n<p class="hint">{esc(t(lang, "option.data.pending"))}</p>'
+    pending = "" if pictures else f'\n<p class="hint">{esc(t(lang, "option.data.pending"))}</p>'
     if site.submit:
         go = submit_paths(slug, competition["languages"])[lang]
         handing_in = (
@@ -645,7 +670,7 @@ def options(site: Site, *, competition: dict, lang: str) -> str:
 </div>"""
 
 
-def submit_page(site: Site, *, competition: dict, lang: str, n_test: int, sample_url: str) -> str:
+def submit_page(site: Site, *, competition: Competition, lang: str, n_test: int, sample_url: str) -> str:
     """The submit page of one competition, in one language.
 
     A form that works without script and posts to the service (api_path). With script, the
@@ -753,11 +778,11 @@ def submit_page(site: Site, *, competition: dict, lang: str, n_test: int, sample
 def result_page(
     site: Site,
     *,
-    competition: dict,
+    competition: Competition,
     lang: str,
     accepted: bool,
     lines: list[str],
-    problems: list[Problem] = (),
+    problems: Sequence[Problem] = (),
 ) -> str:
     """What the service answers to a submission. *lines* are finished sentences from STRINGS.
 

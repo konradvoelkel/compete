@@ -38,6 +38,29 @@ def test_scores_match_the_oracle(ev, tmp_path, truth_file, labels, seed):
     accuracy, macro_f1 = oracle(labels, pred)
     assert res.accuracy == pytest.approx(accuracy, abs=1e-12)
     assert res.macro_f1 == pytest.approx(macro_f1, abs=1e-12)
+    # A second oracle that nobody here wrote. The evaluator itself counts without scikit-learn,
+    # because the scorer on the server has only pandas.
+    metrics = pytest.importorskip("sklearn.metrics")
+    order = list(labels)
+    truth, said = [labels[i] for i in order], [pred[i] for i in order]
+    assert res.accuracy == pytest.approx(metrics.accuracy_score(truth, said), abs=1e-12)
+    wanted = metrics.f1_score(truth, said, average="macro", labels=["triangle", "square"], zero_division=0)
+    assert res.macro_f1 == pytest.approx(wanted, abs=1e-12)
+    # Scored from the bytes it gives the same result as from the file.
+    from_bytes = ev.score_bytes((tmp_path / "s.csv").read_bytes(), ev.load_ground_truth(truth_file), "x", "2026-01-01")
+    assert (from_bytes.accuracy, from_bytes.macro_f1, from_bytes.valid) == (res.accuracy, res.macro_f1, True)
+
+
+def test_the_evaluator_does_not_load_scikit_learn(ev):
+    """The scorer on the server runs with pandas alone; a later import at the top of evaluate.py
+    or inside scoring would break it there and nowhere else (tests/test_deploy.py runs it so)."""
+    import ast
+    import inspect
+
+    tree = ast.parse(inspect.getsource(ev))
+    names = {alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names}
+    names |= {node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.module}
+    assert not any(name.split(".")[0] in ("sklearn", "scipy") for name in names)
 
 
 def test_perfect_and_inverted(ev, tmp_path, truth_file, labels):

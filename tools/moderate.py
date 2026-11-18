@@ -35,6 +35,7 @@ import json
 import os
 import subprocess
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -43,7 +44,7 @@ sys.path.insert(1, str(Path(__file__).resolve().parent.parent))  # the package s
 import rules  # noqa: E402
 from build import COMPETITIONS, load_competition  # noqa: E402
 
-from service import erasure, history  # noqa: E402
+from service import erasure, history, scoring  # noqa: E402
 
 
 def git(repo: Path, *args: str) -> str:
@@ -62,31 +63,18 @@ def read_submissions(repo: Path, slug: str) -> list[tuple[dict, Path]]:
     return sorted(found, key=lambda pair: (pair[0]["received"], pair[0]["id"]))
 
 
-def score(repo: Path, slug: str, truth) -> list[dict]:
-    """One row of the table per submission (§15.6): who, which commit, when, the two scores,
-    valid or why not, and its size."""
+def score(repo: Path, slug: str, truth: Mapping[str, str]) -> list[dict]:
+    """One row of the table per submission in the clone (§15.6), built where the scorer on the
+    server builds its rows (service/scoring.py), so that a row means the same in both tables.
+    Here the row also names the commit that brought the submission in: it names exactly the
+    bytes that were scored."""
     module = load_competition(slug)
     rows = []
     for meta, directory in read_submissions(repo, slug):
-        result = module.score_submission(
-            directory / "submission.csv", truth, participant=meta["team"], submitted=meta["received"]
-        )
         relative = directory.relative_to(repo).as_posix()
-        rows.append(
-            {
-                "team": meta["team"],
-                "key": meta["key"],
-                "id": meta["id"],
-                # The commit that brought the directory in names exactly the bytes that were scored.
-                "commit": git(repo, "log", "--diff-filter=A", "--format=%H", "-1", "--", relative),
-                "submitted": meta["received"],
-                "accuracy": result.accuracy,
-                "macro_f1": result.macro_f1,
-                "valid": result.valid,
-                "problems": [{"key": p.key, "params": p.params} for p in result.problems],
-                "bytes": meta["bytes"],
-            }
-        )
+        commit = git(repo, "log", "--diff-filter=A", "--format=%H", "-1", "--", relative)
+        data = (directory / "submission.csv").read_bytes()
+        rows.append(scoring.row(module, meta, data, truth, commit=commit))
     return rows
 
 
@@ -109,14 +97,6 @@ def to_drop(rows: list[dict]) -> list[dict]:
         keep = {r["id"] for r in ranked[: rules.KEEP_BEST]} | {newest["id"]}
         dropped += [r for r in group if r["id"] not in keep]
     return sorted(dropped, key=lambda r: (r["key"], r["id"]))
-
-
-def write_table(path: Path, slug: str, n_test: int, rows: list[dict]) -> None:
-    payload = {"competition": slug, "n_test": n_test, "scored": sorted(rows, key=lambda r: (r["key"], r["id"]))}
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    tmp.replace(path)
 
 
 # A name for exactly one set of submissions: the page shows a list, somebody confirms it, and
@@ -150,7 +130,7 @@ def moderate(
             git(repo, "push", "--quiet", "origin", "HEAD")
         gone = {row["id"] for row in dropped}
         rows = [row for row in rows if row["id"] not in gone]
-    write_table(table, slug, len(truth), rows)
+    scoring.write_table(table, slug, len(truth), rows)
     return rows, dropped
 
 

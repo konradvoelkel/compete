@@ -171,6 +171,9 @@ SAYS = {
     "th.erase": "Löschen",
     "reading.erasing": "Diese Seite liest, und sie kann eine Löschung anfordern (der Mülleimer). Ausgewertet "
     "und verworfen wird dort, wo die Labels liegen:",
+    "reading.scored": "Bewertet wird auf diesem Server nach jeder Abgabe von selbst; die Zahlen hier und "
+    "die Bestenliste im Netz kommen aus derselben Tabelle. Verworfen wird weiter dort, wo du mit deinem "
+    "Klon arbeitest.",
     "asked": "Löschung angefordert",
     "erase.link": "Löschen: {team}, {sid}",
     "erase.one": "Diese Abgabe löschen",
@@ -257,6 +260,15 @@ class Entry:
     files: dict[str, bytes] = field(default_factory=dict)
     refused: str = ""
 
+    @property
+    def submission(self) -> dict:
+        """The record of an entry that is a submission. Whoever asks has sorted out the entries
+        that are none; asking one of those is a mistake in the caller and raises LookupError.
+        The message names no place: a place carries a team's key."""
+        if self.record is None:
+            raise LookupError("not a submission")
+        return self.record
+
 
 def read_clone(clone: Path, slug: str) -> list[Entry]:
     """Everything below <slug>/submissions/ in the clone's working tree: the submissions newest
@@ -294,7 +306,11 @@ def read_clone(clone: Path, slug: str) -> list[Entry]:
     finally:
         for descriptor in reversed(open_ones):
             os.close(descriptor)
-    good = sorted((e for e in found if e.record), key=lambda e: (e.record["received"], e.record["id"]), reverse=True)
+    good = sorted(
+        (e for e in found if e.record),
+        key=lambda e: (e.submission["received"], e.submission["id"]),
+        reverse=True,
+    )
     return good + sorted((e for e in found if not e.record), key=lambda e: e.where)
 
 
@@ -365,6 +381,7 @@ class Mod:
         scores: dict[str, Path] | None = None,
         desk=None,
         requests: Path | None = None,
+        scored_here: bool = False,
         slugs: tuple[str, ...] = site_build.COMPETITIONS,
     ):
         if desk is not None and requests is not None:
@@ -373,6 +390,9 @@ class Mod:
         # Where a request to erase is left for the worker (service/erasure.py). Without a desk
         # and without this the page only reads.
         self.requests = requests
+        # Whether the tables this page reads are written next to it, by the scorer on the server
+        # (service/score.py, §24). Only changes what the page says about itself.
+        self.scored_here = scored_here
         # The banner and the noindex of the preview belong to the public pages. This one is never
         # public; it says so in a header of its own.
         self.site = replace(site, staging=False)
@@ -463,7 +483,7 @@ class Mod:
 
         rows = []
         for entry in good:
-            record = entry.record
+            record = entry.submission
             scored = table.get((record["key"], record["id"]), {})
             code = sum(1 for name in entry.files if name.startswith(f"{shape.CODE_DIR}/"))
             # What the rule would take is said under the name: one column less, and the scores
@@ -511,8 +531,8 @@ class Mod:
         else:
             listing = f'<div class="card"><p class="empty">{say("empty")}</p></div>'
 
-        scored_here = sum(1 for entry in good if (entry.record["key"], entry.record["id"]) in table)
-        count = say("count", n=len(good), teams=len({entry.record["key"] for entry in good}), scored=scored_here)
+        scored_here = sum(1 for entry in good if (entry.submission["key"], entry.submission["id"]) in table)
+        count = say("count", n=len(good), teams=len({entry.submission["key"] for entry in good}), scored=scored_here)
         body = [
             f"<header>\n{self.crumbs(slug, leaf=True)}\n"
             f"<h1>{sitelib.mark()}{say('title', slug=slug)}</h1>\n<p>{count}</p>\n</header>"
@@ -546,7 +566,8 @@ class Mod:
     def reading_note(self) -> str:
         command = f"<code>{say('reading.command')}</code>"
         reading = say("reading.erasing" if self.can_erase else "reading")
-        return f'<p class="note">{reading} {command}</p>\n<p class="note">{say("reading.stale")}</p>'
+        scored = f'\n<p class="note">{say("reading.scored")}</p>' if self.scored_here else ""
+        return f'<p class="note">{reading} {command}</p>{scored}\n<p class="note">{say("reading.stale")}</p>'
 
     def controls(self, slug: str, dropped: list[dict]) -> str:
         after = (
@@ -574,7 +595,7 @@ class Mod:
         # Two teams can, once in millions, draw the same id in the same second: then both are shown.
         parts = [f"<header>\n{self.crumbs(slug, leaf=False)}\n</header>"]
         for entry in entries:
-            record = entry.record
+            record = entry.submission
             scored = table.get((record["key"], record["id"]), {})
             problems = self.shape_of(slug, entry)
             facts = [
@@ -605,9 +626,9 @@ class Mod:
                 f'<div class="files">\n{files}\n</div>'
             )
         if self.can_erase:
-            parts.extend(f"<p>{self.bin_link(slug, entry.record, words=True)}</p>" for entry in entries)
+            parts.extend(f"<p>{self.bin_link(slug, entry.submission, words=True)}</p>" for entry in entries)
         parts.append(f'<p><a href="/{slug}/mod/">{say("back")}</a></p>')
-        first = entries[0].record
+        first = entries[0].submission
         return self.shell(slug, SAYS["one.title"].format(team=first["team"], sid=sid), "\n\n".join(parts))
 
     @staticmethod
@@ -644,7 +665,7 @@ class Mod:
         everything of the team this submission belongs to."""
         module = self.competitions[slug]
         everything = [entry for entry in read_clone(self.clone, slug) if entry.record]
-        entries = [entry for entry in everything if entry.record["id"] == sid]
+        entries = [entry for entry in everything if entry.submission["id"] == sid]
         back = f'<p><a href="/{slug}/mod/">{say("back")}</a></p>'
         if not entries:
             body = (
@@ -656,8 +677,8 @@ class Mod:
         kind = "erase.team" if whole else "erase"
         parts = [f"<header>\n{self.crumbs(slug, leaf=False)}\n</header>"]
         for number_, entry in enumerate(entries):
-            record = entry.record
-            team = [other.record for other in everything if other.record["key"] == record["key"]]
+            record = entry.submission
+            team = [other.submission for other in everything if other.submission["key"] == record["key"]]
             past = self.desk.past(slug, record["key"]) if acting else None
             facts = [("dt.team", esc(record["team"])), ("dt.key", f"<code>{esc(record['key'])}</code>")]
             if whole:
@@ -712,7 +733,7 @@ class Mod:
                 "</form>"
             )
         parts.append(back)
-        title = SAYS[f"{kind}.title"].format(team=entries[0].record["team"])
+        title = SAYS[f"{kind}.title"].format(team=entries[0].submission["team"])
         return self.shell(slug, title, "\n\n".join(parts))
 
     def discard_page(self, slug: str) -> Answer:
@@ -792,7 +813,7 @@ class Mod:
                 return self.list_page(slug, (False, [say("done.erase.unconfirmed")]))
             # The key becomes a path. It is taken from what the reader found in the clone, never
             # from the form: the form only says which of them is meant.
-            records = [entry.record for entry in read_clone(self.clone, slug) if entry.record]
+            records = [entry.submission for entry in read_clone(self.clone, slug) if entry.record]
             meant = [r for r in records if (r["key"], r["id"]) == (one.get("key"), one.get("id"))]
             if len(meant) != 1:
                 return self.list_page(slug, (False, [say("done.erase.changed")]))
@@ -834,6 +855,8 @@ class Mod:
     def ask(self, slug: str, record: dict, whole: bool, team: list[dict], one: dict) -> Answer:
         """Without a desk: leave the request for the worker, if what was confirmed is what is
         there. The worker has the key; this process has none."""
+        if self.requests is None:
+            raise RuntimeError("ask(): this page was started without a place for requests")
         shown = self.team_print(slug, record["key"], team) if whole else erasure.fingerprint([record])
         if not hmac.compare_digest(one.get("set", "").encode(), shown.encode()):
             return self.list_page(slug, (False, [say("done.erase.changed")]))
@@ -854,7 +877,7 @@ def make_handler(mod: Mod, base: type[BaseHTTPRequestHandler] = BaseHTTPRequestH
     puts the site and the submit service there); *assets* is the repository, for a start that has
     neither and must serve the stylesheet itself."""
 
-    class Handler(base):
+    class Handler(base):  # type: ignore[valid-type,misc]  # the base class is the caller's choice
         timeout = 30
 
         def version_string(self) -> str:
@@ -915,7 +938,7 @@ def make_handler(mod: Mod, base: type[BaseHTTPRequestHandler] = BaseHTTPRequestH
                 if base is not BaseHTTPRequestHandler:
                     return super().do_GET()
                 if assets is not None and self.path in ASSETS:
-                    return self.asset(*ASSETS[self.path])
+                    return self.asset(assets, *ASSETS[self.path])
                 return self.bare(404)
             if not self.local():
                 return self.bare(403)
@@ -955,9 +978,9 @@ def make_handler(mod: Mod, base: type[BaseHTTPRequestHandler] = BaseHTTPRequestH
                 return self.bare(400, {"Connection": "close"})
             self.page(mod.post(found.group(1), fields))
 
-        def asset(self, rel: str, kind: str) -> None:
+        def asset(self, root: Path, rel: str, kind: str) -> None:
             try:
-                data = (assets / rel).read_bytes()
+                data = (root / rel).read_bytes()
             except OSError:
                 return self.bare(404)
             self.send_response(200)
@@ -1005,7 +1028,7 @@ def serve(mod: Mod, port: int = PORT, socket_path: Path | None = None, assets: P
     if socket_path is not None:
         if mod.desk is not None:
             raise ValueError("serve(): the buttons are for this machine's own address, not for a socket")
-        return SocketServer(str(socket_path), handler)
+        return SocketServer(str(socket_path), handler)  # type: ignore[arg-type]  # a socket file has a path, no port
     return Server(("127.0.0.1", port), handler)
 
 
@@ -1016,9 +1039,13 @@ def main(argv: list[str] | None = None) -> int:
     where.add_argument("--port", type=int, default=PORT, help="on 127.0.0.1")
     where.add_argument("--socket", type=Path, help="a socket file instead of a port")
     p.add_argument("--requests", type=Path, help="where to leave requests to erase, for the worker to carry out")
+    p.add_argument("--tables", type=Path, help="where the scorer writes its tables, <slug>.json (service/score.py)")
     args = p.parse_args(argv)
     # No desk: started like this, the page reads, and with --requests it can ask for an erasure.
-    server = serve(Mod(args.clone, sitelib.load_site(), requests=args.requests), args.port, args.socket)
+    # With --tables it shows the numbers the scorer on this server counted.
+    scores = {slug: args.tables / f"{slug}.json" for slug in site_build.COMPETITIONS} if args.tables else None
+    page = Mod(args.clone, sitelib.load_site(), requests=args.requests, scores=scores, scored_here=bool(args.tables))
+    server = serve(page, args.port, args.socket)
     place = args.socket or f"127.0.0.1:{args.port}"
     asking = f", requests to erase go to {args.requests}" if args.requests else ""
     print(f"service.mod: {place}, reading {args.clone}{asking}", flush=True)

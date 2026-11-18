@@ -22,6 +22,7 @@ import shutil
 import sys
 import tempfile
 from pathlib import Path
+from types import ModuleType
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -63,8 +64,12 @@ HEAD_LINK = re.compile(r'<link rel="(canonical|alternate)"(?: hreflang="([^"]*)"
 
 
 @functools.cache
-def load_competition(slug: str):
+def load_competition(slug: str) -> ModuleType:
+    """The competition's evaluate.py as a module, loaded once. Requires the directory *slug*
+    with that file; raises ImportError where there is none to load."""
     spec = importlib.util.spec_from_file_location(f"compete_{slug}", ROOT / slug / "evaluate.py")
+    if spec is None or spec.loader is None:
+        raise ImportError(f"no evaluate.py to load for {slug}")
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module  # dataclasses look their module up while it is being executed
     spec.loader.exec_module(module)
@@ -123,6 +128,10 @@ def legal_page(site: Site, name: str) -> str:
     # the form and the paragraphs about what it stores go online together or not at all.
     part = ROOT / "texte" / f"datenschutz-abgabe-{'an' if site.submit else 'aus'}.html"
     text = text.replace("__ABGABE__", part.read_text(encoding="utf-8").rstrip("\n"))
+    # Where submissions are scored, and with it whether anybody looks before a team name is
+    # public, hangs on the switch that hands the leaderboard to the server (§24).
+    where = ROOT / "texte" / f"datenschutz-auswertung-{'server' if site.board_on_server else 'rechner'}.html"
+    text = text.replace("__AUSWERTUNG__", where.read_text(encoding="utf-8").rstrip("\n"))
     text = text.replace("__BEHALTEN__", str(rules.KEEP_PER_TEAM))
     text = text.replace("__KONTAKT__", esc(site.kontakt))
     text = text.replace("__ANSCHRIFT__", "".join(f"<br>{esc(line)}" for line in site.anschrift))
@@ -294,12 +303,29 @@ def build(dest: Path, site: Site, **sources) -> dict[str, list]:
     return results
 
 
+def board_paths() -> list[str]:
+    """Every competition's board files, by their paths in the built tree: what the scorer on
+    the server writes again after every submission, and so what the web server takes from the
+    scorer's tree where it lies there (DEVELOPMENT_PLAN.md §24)."""
+    return [f"{slug}/{name}" for slug in COMPETITIONS for name in load_competition(slug).board_names()]
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--out", type=Path, default=ROOT / "dist")
+    p.add_argument(
+        "--board-files",
+        action="store_true",
+        help="print the files the server's scorer writes again, one per line, and build nothing",
+    )
     args = p.parse_args(argv)
 
     site = load_site()
+    if args.board_files:
+        # For the server's role: the paths its web server looks up in the scorer's tree first.
+        for rel in board_paths():
+            print(rel)
+        return 0
     results = build(args.out, site)
     for slug in COMPETITIONS:
         load_competition(slug).report(results[slug])

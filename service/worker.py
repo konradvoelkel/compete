@@ -290,19 +290,29 @@ def read_open_item(sid_of_directory: str, root: int) -> tuple[dict, dict[str, by
         raise Refused("not a team key")
     if not isinstance(team, str) or teams.normalise(team)[1] != key:
         raise Refused("the team name does not belong to the key")
+    if not isinstance(received, str):
+        raise Refused("no time of receipt")
     try:
         moment = dt.datetime.fromisoformat(received)
-    except (TypeError, ValueError):
+    except ValueError:
         raise Refused("no time of receipt") from None
     if moment.tzinfo is None:
         raise Refused("a time of receipt without a zone")
     # Which wording of the terms was accepted goes into the repository with the submission.
     if not isinstance(terms, str) or not shape.TERMS.fullmatch(terms):
         raise Refused("no accepted terms")
-    listed_ok = isinstance(names, list) and all(isinstance(name, str) for name in names)
-    if not listed_ok or len(set(names)) != len(names) or "submission.csv" not in names:
+    if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
         raise Refused("no proper list of files")
-    if any(shape.cap_of(name) is None for name in names) or len(names) > len(shape.STORED) + rules.CODE_FILES_MAX:
+    if len(set(names)) != len(names) or "submission.csv" not in names:
+        raise Refused("no proper list of files")
+    # How long each file may be. A name without a cap is a name no submission has.
+    caps: dict[str, int] = {}
+    for name in names:
+        cap = shape.cap_of(name)
+        if cap is None:
+            raise Refused("a file name no submission has")
+        caps[name] = cap
+    if len(names) > len(shape.STORED) + rules.CODE_FILES_MAX:
         raise Refused("a file name no submission has")
 
     present, code = lying_there(root)
@@ -312,9 +322,12 @@ def read_open_item(sid_of_directory: str, root: int) -> tuple[dict, dict[str, by
         files = {}
         for name in names:
             if name in shape.STORED:
-                files[name] = plain_file(name, shape.cap_of(name), root)
+                files[name] = plain_file(name, caps[name], root)
+            elif code is None:
+                # Cannot be, after the comparison above: a listed file of code/ without code/.
+                raise Refused("what lies there is not what is listed")
             else:
-                files[name] = plain_file(name.partition("/")[2], shape.cap_of(name), code)
+                files[name] = plain_file(name.partition("/")[2], caps[name], code)
     finally:
         if code is not None:
             os.close(code)
@@ -457,7 +470,7 @@ def run(
                 shutil.rmtree(name, dir_fd=handle)
             except OSError:
                 set_aside(name, handle)
-        if asked and has(clone, "HEAD"):
+        if asking is not None and asked and has(clone, "HEAD"):
             carry_out(clone, branch, asking)
         forget(clone)
         if ledger is not None:

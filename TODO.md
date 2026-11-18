@@ -5,23 +5,42 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 
 ## Wartet auf Konrad
 
-1. **Eine Abgabe mit 4 000 Zeilen schicken und sie auswerten.** Der Weg vom Formular bis ins Depot
-   hat einmal getragen: Am 2026-11-18 um 01:15 kam eine Abgabe des Teams „test“ an (CSV,
-   `UMGEBUNG.md`, ein Notebook), der Worker lief, der Deploy-Key pushte (Server-Sitzung; im Depot
-   nachgesehen). Von dieser Sitzung kam sie nicht. Sie hat die 200 Platzhalter-IDs von damals und
-   ist gegen den Testsatz von 02:44 ungültig. Offen, du:
-   `https://compete.konradvoelkel.com/geomforms1/submit/` mit einer Datei über 4 000 Zeilen,
-   danach hier auswerten (`tools/moderate.py` gegen einen Klon von `compete-submissions`, Zweig
-   `submissions`), bauen und ausliefern. Das Auswerten lief gegen das echte Depot noch nie.
-   Bei der Server-Sitzung steht dazu aus, mit deinem Wort dort: `/api/health` in die Wache.
+1. **Auswerten auf dem Server einschalten** (`DEVELOPMENT_PLAN.md` §24, deine Entscheidung vom
+   2026-11-18: automatisch nach jeder Abgabe, und die Bestenliste folgt). Gebaut und getestet,
+   **nicht committet, nicht ausgeliefert**; im Netz ändert sich nichts, bis diese Schritte
+   getan sind, jeder mit deinem Wort:
+   - **Committen und pushen**, was im Arbeitsbaum liegt (Auswerter, polars statt pandas, mypy).
+   - **Die Rolle `compete`** bekommt den Auswerter (§24.5), dein Wort bei der Server-Sitzung:
+     eine Einheit `compete-score` mit eigenem Benutzer und ohne Netz, zwei Verzeichnisse zum
+     Schreiben, Caddy nimmt die drei Dateien der Bestenliste aus dem Verzeichnis des Auswerters.
+     Dort als B44 geführt. Die CPU des Servers reicht für polars (ihre Messung); ob es unter
+     `ProcSubset=pid` lädt, prüft sie in der VM, sobald dieser Stand committet ist.
+   - **Die Bestenliste in der Sicherung?** Die Server-Sitzung schlägt `/srv/compete/board` vor;
+     `/srv` wird gesichert, und dort bliebe der Teamname einer später gelöschten Abgabe, bis die
+     Sicherung ihn vergisst (§24.5). Aus der Sicherung nehmen oder im Datenschutztext sagen.
+   - **Die Labels auf den Server bringen**, du selbst, an den Ort, den die Rolle nennt
+     (`geomforms1.csv`). Kein Skript dieses Depots fasst sie an; der Seed bleibt hier.
+   - **Ausliefern**, Dienst und Seite zusammen (§24.4): `site/deploy-app.sh` (22 Dateien,
+     polars und numpy statt pandas), dann `BOARD=server` in `site/site.env` und `site/deploy.sh`.
+     Der Dienst mit polars kann auch vor der Rolle hinaus; dann wertet dort noch niemand aus.
+   - **Zwei Folgen, die du kennen sollst** (§24.8): Eine Kennzahl steht dann Sekunden nach der
+     Abgabe im Netz (Label-Probing, Punkt 2, wird schneller), und Teamnamen erscheinen, ohne
+     dass du sie vorher gesehen hast. Der Datenschutztext sagt beides, sobald der Schalter
+     steht (`texte/datenschutz-auswertung-server.html`, von dir ungelesen).
+   - Bis dahin gilt der alte Weg: Die Abgabe von 04:16 (Team „Sample“) ist hier ausgewertet
+     (Accuracy 0,5000, Macro-F1 0,3333); die Punktetabelle `geomforms1/data/scores.json` liegt
+     lokal und ist nicht committet, und im Netz ist die Bestenliste leer, bis `site/deploy.sh`
+     läuft. Ob diese Datei ins Depot gehört, wenn der Server selbst auswertet, ist offen.
+   Bei der Server-Sitzung steht außerdem aus, mit deinem Wort dort: `/api/health` in die Wache.
    Von dir zu lesen und zu entscheiden:
    - **Die Nutzungsbedingungen** (`texte/nutzungsbedingungen.html`). Ein Entwurf in einfacher
      Sprache nach dem Muster von hAInrich2, **nicht juristisch geprüft**. Deine vier Punkte
      stehen darin; ob das „rechtssicher“ ist, kann ich nicht beurteilen.
    - **Die verborgenen Labels sichern.** `geomforms1/data/ground_truth.csv` und
      `ground_truth.seed.json` gibt es genau einmal, auf diesem Rechner, gitignored. Gehen sie
-     verloren, kann niemand mehr bewerten. Wohin die Kopie kommt, entscheidest du; ins Depot oder
-     auf den Server gehört sie nicht.
+     verloren, kann niemand mehr bewerten. Wohin die Kopie kommt, entscheidest du; ins Depot
+     gehört sie nicht. Mit §24 liegen die Labels auch auf dem Server, der Seed nicht; ob das
+     Verzeichnis dort in die Sicherung kommt, ist deine Entscheidung bei der Rolle.
    - **Ob der Generator veröffentlicht wird.** Vorgabe der Sitzung: nein, die Seite beschreibt
      die Bilder in Worten und ohne Zahlen (§21.5). Du hast dazu nichts gesagt.
    - **Die Absätze im Datenschutztext zur Abgabe** (`texte/datenschutz-abgabe-an.html`), als
@@ -38,7 +57,9 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
      es dir zu viel ist, fliegt es heraus.
    - **Die sieben Festlegungen der Sitzung** aus §19.3, vor allem: eine Abgabe ist ein eigenes
      Verzeichnis im Depot (teuer zu ändern, sobald es Abgaben hat).
-2. **Label-Probing.** Accuracy ist bei 4 000 Bildern genau k/4000, und Abgaben sind unbegrenzt. Wer
+2. **Label-Probing.** Mit dem Auswerten auf dem Server (§24) kommt die Antwort in Sekunden statt
+   nach deinem nächsten Ausliefern; das macht diesen Punkt dringender.
+   Accuracy ist bei 4 000 Bildern genau k/4000, und Abgaben sind unbegrenzt. Wer
    ein Label nach dem anderen umdreht, hat nach etwa 4 000 Abgaben alle Labels; bei 500 Abgaben am
    Tag für alle zusammen sind das acht Tage. Dagegen: der Testsatz lässt sich ohne neue IDs in einen
    öffentlich bewerteten und einen zurückgehaltenen Teil teilen (`DEVELOPMENT_PLAN.md` §16.2),
@@ -79,7 +100,11 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
      Lesen.
    - **GitHub** kann einen gelöschten Commit über seine Kennung noch vorhalten; endgültig
      entfernt ihn der Support. Ob du das bei einer echten Löschbitte verlangst, entscheidest du.
-   - **Den Push mit Zwang gegen das echte Depot** hat niemand ausgeführt, von keiner Seite.
+   - **GitHub hält den gelöschten Commit noch vor, das ist jetzt gemessen.** Du hast die Abgabe
+     von 01:15 gelöscht (auf welchem Weg, hast du nicht gesagt); im Zweig `submissions` steht sie
+     nicht mehr. Über seine Kennung `3bbc5ea` gab GitHubs API den Commit am 2026-11-18 gegen 04:18 weiter heraus.
+     Für dein eigenes Testteam ist das gleich; bei einer echten Löschbitte ist es der Punkt, an
+     dem nur der GitHub-Support hilft.
    - **Die Texte der Löschseiten** hat nur die Sitzung gelesen (`SAYS` in `service/mod.py`).
 
 8. **Die Moderationsseite im Netz ansehen** (`DEVELOPMENT_PLAN.md` §22). Seit dem 2026-11-18,
@@ -92,13 +117,11 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
      Satz, die Dateien lägen auf dem Server nur bis zur Weitergabe, stimmt seit dem Start des
      Dienstes nicht: Der Klon des Workers behält sie. Der berichtigte Satz steht seit dem
      2026-11-18, 02:53 im Netz, von dir ungelesen.
-   - **Kennzahlen auf der Seite im Netz?** Dafür müsste die Punktetabelle auf den Server, und
-     `/srv` liegt in der Sicherung (§22.5). Der Schalter `MOD_TABLE` in `site/site.env` ist aus.
-     Entweder nimmt die Rolle die Datei aus der Sicherung, oder der Datenschutztext sagt es
-     anders, oder die Seite im Netz bleibt ohne Kennzahlen.
+   - **Kennzahlen auf der Seite im Netz** kommen mit dem Auswerter (§24): Er schreibt die
+     Tabelle auf dem Server, außerhalb der Sicherung, und `compete-mod` liest sie mit
+     `--tables`. Der Schalter `MOD_TABLE` bleibt aus.
    - **Die Festlegungen der Sitzung** aus §22.2, vor allem: eine Adresse mit `?id=`, Texte nur
      deutsch, Socket-Datei statt Port auf dem Server.
-   - **Der Zweig `claude/eloquent-perlman-d004ea`** ist nicht in `main`.
 
 ## Nicht geprüft
 
@@ -116,6 +139,14 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   `tools/moderate.py --serve` hat das echte Depot nie gesehen, und der Schritt für `compete-mod`
   in `site/deploy-app.sh` ist nie gelaufen. Angesehen ist die Seite nur in Chromium.
 
+- **Der Auswerter lief nie auf dem Server** (§24.9): nicht die Einheit, nicht die Leserechte,
+  nicht Caddys Vorrang für das Verzeichnis der Bestenliste. **Polars ist dort nicht erprobt**
+  (unter `ProcSubset=pid`; die CPU reicht nach der Messung der Server-Sitzung); mit dem nächsten
+  `site/deploy-app.sh` ersetzt es pandas auch im Web-Prozess, der die Abgaben annimmt.
+- **Polars gegen kaputte Dateien ist gemessen, nicht bewiesen** (§24.6): 40 000 verstümmelte
+  CSV-Dateien, kein Absturz. Ein Abbruch im nativen Code schriebe seine eigene Meldung ins
+  Journal, und in ihr könnte ein Stück der Datei stehen.
+
 ## Noch zu bauen
 
 - Open-Graph-Karte je Seite, erzeugt und nicht gezeichnet (Playbook §3.10). Ohne sie ist ein
@@ -132,11 +163,17 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 - **Zum Start der öffentlichen Fassung: die Sitemap in der Search Console einreichen.** Die
   Property `sc-domain:compete.konradvoelkel.com` gibt es seit dem 2026-11-17; eingereicht ist
   nichts, weil die Vorschau nicht indexierbar ist und es keine `sitemap.xml` gibt.
-- Am Abgabeweg (`DEVELOPMENT_PLAN.md` §19.4): der Rückweg vom Verwerfen zum Zähler des Dienstes
-  (bis dahin läuft er zu früh in den Error-State, nie zu spät); Verwerfen nach der Zählgrenze 1000
-  und der Platzgrenze; der statische Prüfer;
-  Variante B mit Pyodide; eine Formatprüfung für `margins.csv`; scikit-learn aus dem Dienst
-  herausnehmen.
+- Am Abgabeweg (`DEVELOPMENT_PLAN.md` §19.4): Verwerfen nach der Zählgrenze 1000 und der
+  Platzgrenze; der statische Prüfer; Variante B mit Pyodide; eine Formatprüfung für
+  `margins.csv`.
+- Stil nach dem EiPy-Skript, was noch fehlt (`DEVELOPMENT_PLAN.md` §24.7):
+  - **Zeilenlänge 80.** Das Depot ist mit 120 geschrieben; umstellen formatiert jede Datei neu
+    und gehört in einen eigenen Commit ohne inhaltliche Änderung. `geomforms1/generator.py` ist
+    eingefroren (Nr. 21) und muss davon ausgenommen werden, mit Begründung in `pyproject.toml`.
+  - **367 Funktionen ohne Annotationen**, 316 davon in den Tests. mypy prüft ihre Rümpfe nicht;
+    mit `--check-untyped-defs` meldet es dort 21 Stellen in sechs Dateien.
+  - **`COMPETITION` als Dataclass** statt als `TypedDict`, wenn du die Regel des Skripts
+    wörtlich willst: 45 Stellen in ausgeliefertem Code.
 - An der Moderationsseite (§22.4): Der Stand im Netz hinkt nach dem Verwerfen, bis die nächste
   Abgabe eintrifft, weil der Worker nur mit voller Schlange holt (ein Lauf, der nur holt, und in
   der Rolle eine Uhr dafür); die zwei Knöpfe aus §6 samt Protokollanzeige.

@@ -72,7 +72,10 @@ CASE_NAMES = sorted(cases({"0": "triangle", "1": "square", "2": "triangle", "3":
 
 def run_validator(path) -> subprocess.CompletedProcess:
     return subprocess.run(
-        [NODE, str(VALIDATOR), str(path), "--sample", str(SAMPLE)], capture_output=True, text=True, timeout=30
+        [NODE or "node", str(VALIDATOR), str(path), "--sample", str(SAMPLE)],
+        capture_output=True,
+        text=True,
+        timeout=30,
     )
 
 
@@ -125,7 +128,10 @@ def run_core(tmp_path, path) -> dict:
     driver = tmp_path / "core_driver.js"
     driver.write_text(CORE_DRIVER, encoding="utf-8")
     run = subprocess.run(
-        [NODE, str(driver), str(VALIDATOR), str(path), str(SAMPLE)], capture_output=True, text=True, timeout=30
+        [NODE or "node", str(driver), str(VALIDATOR), str(path), str(SAMPLE)],
+        capture_output=True,
+        text=True,
+        timeout=30,
     )
     assert run.returncode == 0, run.stdout + run.stderr
     return json.loads(run.stdout)

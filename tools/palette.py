@@ -27,7 +27,9 @@ BRAND_L_DARK = 0.75
 GROUND_L, GROUND_C = 0.95, 0.03
 
 # name -> (L, C, hue) or a hex string. HUE is written as var(--h), so one line moves the site.
-LIGHT = {
+Colour = tuple[float, float, float] | str
+
+LIGHT: dict[str, Colour] = {
     "bg": (0.985, 0.005, HUE),
     "fg": (0.25, 0.02, HUE),
     "muted": (0.46, 0.02, HUE),
@@ -40,7 +42,7 @@ LIGHT = {
     "gold": (0.5, 0.11, GOLD),
     "err": (0.5, 0.16, RED),
 }
-DARK = {
+DARK: dict[str, Colour] = {
     "bg": (0.19, 0.012, HUE),
     "fg": (0.93, 0.01, HUE),
     "muted": (0.72, 0.02, HUE),
@@ -90,7 +92,8 @@ def linear_rgb(colour) -> tuple[float, float, float]:
         digits = colour.lstrip("#")
         if len(digits) == 3:
             digits = "".join(d * 2 for d in digits)
-        return tuple(decode(int(digits[n : n + 2], 16) / 255) for n in (0, 2, 4))
+        red, green, blue = (decode(int(digits[n : n + 2], 16) / 255) for n in (0, 2, 4))
+        return red, green, blue
     lightness, chroma, hue = colour
     a, b = chroma * math.cos(math.radians(hue)), chroma * math.sin(math.radians(hue))
     long = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3
@@ -113,7 +116,8 @@ def decode(x: float) -> float:
 
 def rgb8(colour) -> tuple[int, int, int]:
     """The three bytes a screen gets: clipped to sRGB and rounded."""
-    return tuple(round(encode(min(1.0, max(0.0, c))) * 255) for c in linear_rgb(colour))
+    red, green, blue = (round(encode(min(1.0, max(0.0, c))) * 255) for c in linear_rgb(colour))
+    return red, green, blue
 
 
 def to_hex(colour) -> str:

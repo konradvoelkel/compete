@@ -36,7 +36,7 @@ import build as site_build  # noqa: E402
 import moderate as moderation  # noqa: E402
 import sitelib  # noqa: E402
 
-from service import mod, worker  # noqa: E402
+from service import mod, score, worker  # noqa: E402
 from service.app import App, utc_now  # noqa: E402
 from service.store import Store  # noqa: E402
 from service.web import QuietServer, make_handler  # noqa: E402
@@ -140,6 +140,21 @@ class Stack:
             ledger=self.store.forget,
         )
 
+    def score(self) -> dict:
+        """The scorer's turn, as on the server: table and board from the worker's clone, with
+        the labels at hand. On the server the board goes into a tree of the scorer's own that
+        the web server prefers; here it goes straight into the served tree, which shows the
+        same. Returns what service/score.py's run() returns."""
+        labels, tables = self.base / "labels", self.base / "tables"
+        for place in (labels, tables):
+            place.mkdir(exist_ok=True)
+        for slug in site_build.COMPETITIONS:
+            # A link, not a copy: the hidden labels stay the one file they are.
+            link = labels / f"{slug}.csv"
+            link.unlink(missing_ok=True)
+            link.symlink_to(self.truth(slug).resolve())
+        return score.run(self.base / "worker-clone", labels, tables, www=self.dist, board=self.dist, site=self.site)
+
     def moderation_page(self) -> mod.Mod:
         """The moderation page over this stack, with the desk: here the labels are at hand."""
         desk = StackDesk(self)
@@ -156,6 +171,7 @@ class Stack:
                 response = super().submit(slug, content_type, body)
                 if work_after_submit and response is not None and response.status == 200:
                     stack.work()
+                    stack.score()
                 return response
 
         class Files(SimpleHTTPRequestHandler):
@@ -196,9 +212,14 @@ class Stack:
 def serve(port: int) -> int:
     stack = Stack(DEV, sitelib.load_site())
     stack.rebuild()
+    # As on the server after a delivery: the board shows what lies in the worker's clone.
+    stack.score()
     server = stack.server(port)
     print(f"dev.py: http://127.0.0.1:{port}/geomforms1/submit/   (Ctrl-C ends it)", flush=True)
-    print(f"dev.py: after submitting, moderate at http://127.0.0.1:{port}/geomforms1/mod/", flush=True)
+    print(
+        "dev.py: a submission is scored at once and stands on the leaderboard, as the server is meant to do", flush=True
+    )
+    print(f"dev.py: to read and discard, moderate at http://127.0.0.1:{port}/geomforms1/mod/", flush=True)
     print("dev.py: or, in a second terminal:  uv run python tools/dev.py moderate", flush=True)
     try:
         server.serve_forever()

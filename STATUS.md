@@ -3,7 +3,11 @@
 Stand 2026-11-18, nachts: Die Seite ist als Vorschau live, und man kann über das Formular
 abgeben, seit 01:08 mit dem neuen Ablauf und den Nutzungsbedingungen (§20). Eine Abgabe gab es
 noch nicht. Seit 02:44 ist der echte Datensatz aus dem eigenen Generator (§21) live: 16 384
-Trainings- und 4 000 Testbilder in einer Datei, und der Dienst prüft gegen die 4 000 IDs. Was es gibt, was davon geprüft ist und was nicht. Offene Aufgaben stehen in `TODO.md`, Entscheidungen samt Begründung in
+Trainings- und 4 000 Testbilder in einer Datei, und der Dienst prüft gegen die 4 000 IDs.
+**Im Arbeitsbaum, nicht committet und nicht ausgeliefert** (2026-11-18): der Auswerter für den
+Server (`service/score.py`, §24), der Evaluator auf polars, mypy in CI und Hook. Im Netz läuft
+weiter der Stand `bc46e39` mit pandas, und ausgewertet wird nur bei Konrad.
+Was es gibt, was davon geprüft ist und was nicht. Offene Aufgaben stehen in `TODO.md`, Entscheidungen samt Begründung in
 `DEVELOPMENT_PLAN.md`, größere Änderungen datiert in `CHANGELOG.md`.
 
 „Nicht geprüft“ in `TODO.md` führt nur, was davon eine Aufgabe ist; die vollständige Liste steht
@@ -63,6 +67,12 @@ deutsch und englisch und die Nutzungsbedingungen.
 Bau zurückgelesen (Stand `bc46e39`). Vom Dienst liegen 20 Dateien auf dem Server.
 
 ## Was geprüft ist
+
+- **Der Auswerter** (2026-11-18, `tests/test_score.py`, 14 Tests über Formular, Worker und
+  Auswerter im Temp-Verzeichnis): Tabelle und Bestenliste nach einer Abgabe, dieselben Bytes wie
+  der Bau, kein Label in einer geschriebenen Datei, ein Klon mit einem Link wird nicht
+  ausgewertet, eine gelöschte Abgabe verschwindet, der Lauf aus den ausgelieferten Dateien ohne
+  scikit-learn und pandas. Dazu `ruff`, `mypy` und alle 394 Tests grün.
 
 - **306 Tests grün** (`uv run pytest`, 28 s, keiner übersprungen, Node, `curl` und `uv` vorhanden). Die
   zehn Testdateien prüfen: Kennzahlen gegen eine unabhängige Nachrechnung ohne gemeinsamen Code;
@@ -161,6 +171,13 @@ Bau zurückgelesen (Stand `bc46e39`). Vom Dienst liegen 20 Dateien auf dem Serve
   Browser dort: Eine Probedatei, per Skript ins Feld gesetzt und nicht abgeschickt, wurde sofort
   geprüft (zwei Fehler wie erwartet), und die Seite holte dafür `sample_submission.csv` per
   `fetch`; `connect-src` trägt also. Das Journal von `compete-web` hat niemand gelesen.
+- **Das Auswerten ist einmal gegen das echte Depot gelaufen** (2026-11-18, auf Konrads Wort „Ja,
+  auswerten“): Klon von `compete-submissions` nach `~/files/work/compete-submissions`, dann der
+  Weg des Knopfs „Holen und auswerten“ (`Desk.evaluate`: holen, den Klon auf Fremdes prüfen,
+  bewerten, Tabelle schreiben). Ergebnis: eine Abgabe, Team „Sample“, gültig, Accuracy 0,5000,
+  Macro-F1 0,3333; das ist, was die Beispielabgabe (alles `triangle`) bei 2 000 Dreiecken unter
+  4 000 Testbildern bekommen muss. Der Bau danach zeigt sie auf Platz 1, deutsch mit Komma,
+  englisch mit Punkt, und in `leaderboard.json`. Verworfen wurde nichts, gepusht nichts.
 - **Die Korrektur am Hauptbuch ist ausgeliefert** (2026-11-18, 04:09, Stand `bc46e39`, auf
   Konrads Wort „Ja, alles drei“, nach grüner CI und Probelauf): `site/deploy-app.sh` brachte
   `service/store.py`, `service/worker.py` und `service/erasure.py` (20 Dateien, keine Löschung),
@@ -266,21 +283,29 @@ Bau zurückgelesen (Stand `bc46e39`). Vom Dienst liegen 20 Dateien auf dem Serve
 
 ## Was nicht geprüft ist
 
+- **Der Auswerter für den Server** (§24) ist nur hier gelaufen, in Tests und im Probierstand:
+  nicht als Einheit, nicht mit den Rechten der Rolle, nicht hinter Caddy. **Polars** ist auf dem
+  Server nicht erprobt; die CPU reicht nach der Messung der Server-Sitzung (x86-64-v3 mit
+  AVX-512), `ProcSubset=pid` steht aus. Gegen 40 000 verstümmelte CSV-Dateien stürzte der
+  neue Leser nicht ab; bewiesen ist damit nichts.
 - **Die Nutzungsbedingungen sind nicht juristisch geprüft** und von Konrad nicht gelesen. Sie
   folgen dem Muster von hAInrich2; ob CC0 für Code von Studierenden trägt und ob die Klauseln
   halten, hat niemand beurteilt, der es könnte.
 - **Über den Dateidialog hat im Netz noch niemand eine Datei gewählt**, und eine Abgabe mit
   Häkchen ist nicht geschickt worden. Die Prüfung beim Wählen selbst lief dort, mit einer per
   Skript ins Feld gesetzten Datei (siehe „Was geprüft ist“).
-- **Eine Abgabe ist durch den ganzen Weg gegangen, ausgewertet hat sie niemand.** Am 2026-11-18
-  um 01:15:42 kam über das Formular eine Abgabe des Teams „test“ an; `compete-worker.service`
-  lief um 01:15:45 und endete erfolgreich (Server-Sitzung), und im Depot `compete-submissions`
-  stehen seitdem zwei Commits auf `submissions`: „Abgabe-Depot angelegt“ und die Abgabe mit
-  `submission.csv` (2 499 Bytes), `UMGEBUNG.md`, einem Notebook unter `code/` und `meta.json`
-  (von dieser Sitzung über die GitHub-API nachgesehen, Inhalte nicht gelesen). Von dieser Sitzung
-  kam sie nicht. Der Worker und der Deploy-Key sind damit einmal gelaufen. `tools/moderate.py`
-  hat das echte Depot nie gesehen, und die Abgabe trägt die 200 Platzhalter-IDs: Gegen den
-  Testsatz von 02:44 ist sie ungültig.
+- **Die Bestenliste im Netz ist leer, obwohl eine Abgabe bewertet ist.** Zwei kamen über das
+  Formular an (2026-11-18, 01:15 mit 200 Zeilen, 04:16 mit 4 000 Zeilen und 54 899 Bytes); der
+  Worker lief und pushte jedes Mal. Die von 04:16 ist bewertet (siehe „Was geprüft ist“), die
+  Punktetabelle nicht committet, die Seite damit nicht ausgeliefert.
+- **Das Löschen aus der Geschichte hat am echten Depot getragen, und GitHub hält den Commit noch
+  vor.** Konrad hat die Abgabe von 01:15 gelöscht und danach „ok, getestet“ gesagt; auf welchem
+  Weg (Seite im Netz oder sein Rechner), hat er nicht gesagt. Von dieser Sitzung über die
+  GitHub-API nachgesehen: Der Zweig `submissions` besteht aus „Abgabe-Depot angelegt“ (derselbe
+  Commit wie vorher) und der Abgabe von 04:16; die von 01:15 kommt in seiner Geschichte nicht
+  mehr vor. **Ihr alter Commit `3bbc5ea` ist über seine Kennung weiter abrufbar**, wie GitHubs
+  Anleitung es beschreibt. Nicht nachgesehen: der Klon des Workers und das Hauptbuch auf dem
+  Server.
 - **`/api/health` ist noch nicht in der Wache.** Gebaut, nicht ausgespielt.
 - **Dass ein gescheiterter Push oder ein `.refused`-Eintrag jemanden erreicht**, hängt an der
   Wache des Servers. Sie kennt die vier Einheiten von compete seit 22:09; ausgelöst hat sie für

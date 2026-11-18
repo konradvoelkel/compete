@@ -20,6 +20,7 @@ service that takes submissions through a form.
 | `service/` | The submit service: `web.py`/`app.py` take the form, count and check; `store.py` keeps counters and the queue; `worker.py` commits each submission to the submissions repository |
 | `tools/moderate.py` | Scores the submissions repository against the hidden labels and writes `geomforms1/data/scores.json`, the table the leaderboard is built from. With `--serve` it is the moderation page on 127.0.0.1, with buttons to score, to discard, and a bin that erases one submission from the history of the repository |
 | `tools/dev.py` | The whole submission path on one machine, to try it |
+| `service/score.py`, `service/scoring.py` | The scorer for the server: after every submission it scores what lies in the worker's clone and writes the score table and the leaderboard into directories of its own. The one process there that reads the hidden labels (`DEVELOPMENT_PLAN.md` §24); built, not deployed |
 | `service/history.py`, `service/erasure.py` | Erasing from the history of the submissions repository: the branch written anew without a submission or a team, and the requests the moderation page on the server leaves for the worker |
 | `tools/app_files.py`, `site/deploy-app.sh` | What of the service goes to the server (an allowlist by name), and the script that ships it and installs `service/requirements.txt` |
 | `tools/rules.py` | Every number of the submission rules; the page prints them, the service enforces them |
@@ -56,7 +57,7 @@ python3 -m http.server 8771 --bind 127.0.0.1 -d dist
 uv run pytest
 ```
 
-Once per checkout, so that a push runs lint and tests first:
+Once per checkout, so that a push runs lint, the type check and the tests first:
 
 ```bash
 git config core.hooksPath .githooks
@@ -83,13 +84,21 @@ repository of its own, one commit each. Scoring happens on the owner's machine:
 `tools/moderate.py` writes the score table, and the next build shows each team once, with its best
 submission. `DEVELOPMENT_PLAN.md` §19 has the decisions.
 
+The server is meant to score by itself as well (`service/score.py`, §24): a process of its own,
+without network and without a key, reads the hidden labels, scores every submission in the
+worker's clone and writes the leaderboard anew, with the same code and to the same bytes as the
+build. It is built and tested, and the local stack below runs it after every submission; on the
+server it waits for its unit and for the labels.
+
 Try the whole path locally; everything stays under `.dev/`:
 
 ```bash
 uv run python tools/dev.py serve
 ```
 
-Then open `http://127.0.0.1:8772/geomforms1/submit/`, submit, and in a second terminal:
+Then open `http://127.0.0.1:8772/geomforms1/submit/` and submit. The local stack scores at once
+and the leaderboard follows, as the server is meant to. To score and discard the way the owner's
+desk does, in a second terminal:
 
 ```bash
 uv run python tools/dev.py moderate

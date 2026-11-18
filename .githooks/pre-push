@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Vor jedem Push dasselbe wie .github/workflows/tests.yml: Abhängigkeiten wie im Lockfile, Lint,
-# Node vorhanden, Tests. Etwa zehn Sekunden. tests/test_hook.py hält die Befehle gegen den Workflow.
+# Typen, Node vorhanden, Tests. Etwa zehn Sekunden. tests/test_hook.py hält die Befehle gegen den Workflow.
 #
 #   Einrichten, einmal je Checkout:   git config core.hooksPath .githooks
 #   Überspringen:                     git push --no-verify
@@ -17,6 +17,9 @@ uv sync --frozen --quiet
 echo "pre-push: Lint"
 uv run ruff check .
 uv run ruff format --check .
+
+echo "pre-push: Typen"
+uv run mypy .
 
 # tests/test_parity.py überspringt ohne Node, und ein Skip liest sich wie ein Erfolg.
 echo "pre-push: Node"

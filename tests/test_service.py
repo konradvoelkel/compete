@@ -804,7 +804,7 @@ def test_the_worker_says_how_many_it_set_aside_and_fails_so_that_somebody_looks(
 
 
 def test_an_error_in_the_web_process_is_named_by_its_kind_only(store, staging_site, good, capfd):
-    """pandas likes to quote the value it failed on. Whatever is printed stays in the journal for
+    """A parser likes to quote the value it failed on. Whatever is printed stays in the journal for
     months, so what is printed is the kind of the error and not a word of it."""
     import threading
     import urllib.error

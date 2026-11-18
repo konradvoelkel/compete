@@ -1,0 +1,55 @@
+"""One row of the score table per submission, and the table itself (DEVELOPMENT_PLAN.md §15.6).
+
+Two places score. The owner's desk (tools/moderate.py) does, and since §24 the scorer on the
+server (service/score.py). Both build their rows here, so a row means the same wherever it was
+written, and the build reads either table the same way (load_scores() in evaluate.py).
+
+A row is scored from the bytes of the submission's CSV as the reader returned them, never from a
+path a second time.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from collections.abc import Mapping
+from pathlib import Path
+from types import ModuleType
+
+
+def row(module: ModuleType, record: dict, data: bytes, truth: Mapping[str, str], commit: str = "") -> dict:
+    """Who, when, the two scores, valid or why not, and the size. *record* is the submission's
+    own (meta.json, checked by its reader), *data* its submission.csv. *commit* names the commit
+    that brought it into the repository, where the caller can ask git; the scorer on the server
+    reads a working tree that is another user's and leaves it empty."""
+    result = module.score_bytes(data, truth, participant=record["team"], submitted=record["received"])
+    return {
+        "team": record["team"],
+        "key": record["key"],
+        "id": record["id"],
+        "commit": commit,
+        "submitted": record["received"],
+        "accuracy": result.accuracy,
+        "macro_f1": result.macro_f1,
+        "valid": result.valid,
+        "problems": [{"key": p.key, "params": p.params} for p in result.problems],
+        "bytes": record["bytes"],
+    }
+
+
+def write_table(path: Path, slug: str, n_test: int, rows: list[dict], mode: int | None = None) -> bool:
+    """Write the table in one step, so that a reader never sees half of it. Returns whether the
+    file changed. *mode*, where another user has to read it: set on the file itself, not left to
+    the umask."""
+    payload = {"competition": slug, "n_test": n_test, "scored": sorted(rows, key=lambda r: (r["key"], r["id"]))}
+    content = (json.dumps(payload, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    if path.is_file() and path.read_bytes() == content:
+        return False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fresh = path.with_suffix(".json.tmp")
+    with open(fresh, "wb") as out:
+        if mode is not None:
+            os.fchmod(out.fileno(), mode)
+        out.write(content)
+    fresh.replace(path)
+    return True

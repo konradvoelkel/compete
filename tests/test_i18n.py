@@ -54,7 +54,7 @@ def test_competition_texts_have_the_same_shape(ev):
         assert placeholders(text) == placeholders(reference) == {"n_test", "n_train"}, lang
         assert shape(text) == shape(reference), lang
     # What is typed, not translated: the same commands and the same file format everywhere.
-    for literal in ("id,label\n0,triangle\n1,square", 'to_csv("submission.csv", index=False)'):
+    for literal in ("id,label\n0,triangle\n1,square", 'write_csv("submission.csv")'):
         assert all(literal in text for text in ev.TEXT.values()), literal
 
 

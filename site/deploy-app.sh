@@ -82,7 +82,7 @@ stand "der Code ist übertragen, die Umgebung $VPS_VENV vielleicht nicht vollst�
   export UV_PYTHON_DOWNLOADS=never
   '$VPS_UV' venv --quiet --allow-existing --python /usr/bin/python3 '$VPS_VENV'
   '$VPS_UV' pip sync --quiet --require-hashes --no-build --python '$VPS_VENV/bin/python' '$VPS_APP/service/requirements.txt'
-  cd '$VPS_APP' && PYTHONDONTWRITEBYTECODE=1 '$VPS_VENV/bin/python' -c 'import service.app, service.mod, service.web, service.worker'"
+  cd '$VPS_APP' && PYTHONDONTWRITEBYTECODE=1 '$VPS_VENV/bin/python' -c 'import service.app, service.mod, service.score, service.web, service.worker'"
 
 schritt='Neustart'
 stand "Code und Umgebung sind übertragen, aber compete-web ist nicht neu gestartet oder läuft nicht stabil: ssh $VPS_HOST sudo systemctl restart compete-web"
@@ -100,4 +100,16 @@ if "${SSH[@]}" "$VPS_HOST" 'systemctl cat compete-mod >/dev/null 2>&1'; then
   echo 'deploy-app.sh: compete-mod neu gestartet, nach fünf Sekunden aktiv und ohne automatischen Neustart'
 else
   echo 'deploy-app.sh: compete-mod gibt es auf dem Server noch nicht, die Moderationsseite ist geliefert, aber nicht gestartet'
+fi
+
+schritt='Lauf des Bewerters'
+stand "Code und Umgebung sind uebertragen und die Dienste laufen neu, aber der Bewerter ist nicht gelaufen: ssh $VPS_HOST sudo systemctl start compete-score"
+# Der Bewerter (service/score.py, DEVELOPMENT_PLAN.md §24) schreibt die Seiten des Wettbewerbs.
+# Nach neuem Code laeuft er einmal, damit sie mit diesem Code geschrieben sind. Die Unit gibt
+# es erst, wenn die Rolle sie eingerichtet hat.
+if "${SSH[@]}" "$VPS_HOST" 'systemctl cat compete-score >/dev/null 2>&1'; then
+  "${SSH[@]}" "$VPS_HOST" 'sudo systemctl start compete-score'
+  echo 'deploy-app.sh: compete-score ist einmal gelaufen'
+else
+  echo 'deploy-app.sh: compete-score gibt es auf dem Server noch nicht, bewertet wird dort nicht'
 fi

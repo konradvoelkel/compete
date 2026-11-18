@@ -58,6 +58,8 @@ HIDDEN = ("ground_truth.csv", "ground_truth.seed.json")
 def load_generator(slug: str):
     path = ROOT / slug / "generator.py"
     spec = importlib.util.spec_from_file_location(f"compete_{slug}_generator", path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"no generator.py to load for {slug}")
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module  # dataclasses look their module up while it is being executed
     spec.loader.exec_module(module)

@@ -20,7 +20,7 @@ import urllib.request
 import dev
 import pytest
 import rules
-from conftest import csv_bytes, form
+from conftest import csv_bytes, first, form
 
 from service import web
 
@@ -71,14 +71,14 @@ def send(stack, page_path: str, team: str, files: list[tuple[str, str, bytes]]):
     status, _, page = get(stack, page_path)
     assert status == 200
     (tag,) = re.findall(r"<form\b[^>]*>", page)
-    action = re.search(r'action="([^"]*)"', tag).group(1)
+    action = first(r'action="([^"]*)"', tag)
     assert 'method="post"' in tag and 'enctype="multipart/form-data"' in tag
     names = set(re.findall(r'<input[^>]*\bname="([^"]*)"', page))
     assert {"team", "lang"} | {name for name, _, _ in files} <= names
     hidden = dict(re.findall(r'<input type="hidden" name="([^"]*)" value="([^"]*)">', page))
     # The box somebody ticks: required by the page, and its value is what the browser sends.
-    ticked = re.search(r'<input id="terms" name="terms" type="checkbox" value="([^"]*)" required>', tag_and_after(page))
-    content_type, body = form({**hidden, "team": team, "terms": ticked.group(1)}, files)
+    ticked = first(r'<input id="terms" name="terms" type="checkbox" value="([^"]*)" required>', tag_and_after(page))
+    content_type, body = form({**hidden, "team": team, "terms": ticked}, files)
     request = urllib.request.Request(stack.url + action, data=body, headers={"Content-Type": content_type})
     try:
         with urllib.request.urlopen(request, timeout=20) as response:
@@ -130,10 +130,12 @@ def test_somebody_submits_and_ends_up_on_the_leaderboard(stack, labels):
         == 200
     )
 
-    # Received is not ranked: the board waits for the evaluation (§15.6.1).
-    assert board(stack) == []
+    # Received is ranked at once: the scorer runs behind the worker, and nobody has to press
+    # anything (DEVELOPMENT_PLAN.md §24; until 2026-11-18 the board waited for the owner).
+    assert board(stack) == [("1", "Ada Lovelace", "1,0000"), ("2", "Bob", "0,8000")]
     assert len(git(stack.remote, "log", "--format=%H", "submissions").splitlines()) == 4  # three and the first commit
 
+    # The owner's desk scores the same submissions the same way, and knows their commits.
     outcome = stack.moderate()
     rows, dropped = outcome["geomforms1"]
     # In the order they arrived; both spellings are one team.

@@ -2,6 +2,29 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-18: Auswerten auf dem Server, polars, Typprüfung
+
+Deine drei Ansagen vom selben Tag (`DEVELOPMENT_PLAN.md` §24): auch auf dem Server auswerten,
+automatisch, und die Bestenliste folgt; polars statt pandas; die Stilregeln des EiPy-Skripts.
+**Gebaut und getestet, nicht ausgeliefert.** Im Netz wertet noch niemand aus: Dafür fehlen die
+Rolle (`compete-score`) und die Labels auf dem Server.
+
+- **Der Auswerter** (`service/score.py`): ein eigener Prozess, der als einziger auf dem Server
+  die Labels liest. Nach jeder Abgabe wertet er aus, was im Klon des Workers liegt, und schreibt
+  Punktetabelle und Bestenliste in zwei eigene Verzeichnisse. Die Website liest er nur.
+- **Eine Definition für Tabelle und Bestenliste**, bei dir und auf dem Server
+  (`service/scoring.py`, `board_files()`): Bau und Auswerter schreiben aus derselben Tabelle
+  dieselben Bytes.
+- **Die Moderationsseite im Netz** zeigt mit `--tables` die Kennzahlen des Auswerters.
+- **polars statt pandas** im Evaluator, Accuracy und Macro-F1 selbst gezählt. Der Dienst
+  braucht auf dem Server polars und numpy; scikit-learn ist nur noch das Orakel der Tests.
+- **mypy in CI und im Hook**, mit der Konfiguration aus dem EiPy-Skript. 118 Meldungen im
+  bestehenden Code behoben, drei mit Grund unterdrückt.
+- **Der Datenschutztext** nennt den Ort der Auswertung nach dem Schalter `BOARD=server`.
+- **Der Probierstand** (`tools/dev.py serve`) wertet sofort aus, wie später der Server.
+- 394 Tests, 14 davon neu für den Auswerter; dazu 40 000 verstümmelte CSV-Dateien gegen den
+  neuen Leser, ohne Absturz. Auf den Server gehen 22 statt 20 Dateien.
+
 ## 2026-11-18: Abgaben löschen, auch aus der Versionsgeschichte
 
 Dein Wunsch nach dem ersten Blick auf die Moderationsseite (`DEVELOPMENT_PLAN.md` §23). Der erste

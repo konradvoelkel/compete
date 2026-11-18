@@ -33,6 +33,10 @@ uv run ruff check . && uv run ruff format --check .
 ```
 
 ```bash
+uv run mypy .
+```
+
+```bash
 uv run python tools/build.py
 ```
 
@@ -110,17 +114,19 @@ uv run python tools/moderate.py --repo DIR --serve
   `service/app.py` nehmen das Formular an, zählen und prüfen; `service/store.py` hält Zähler,
   Hauptbuch und Warteschlange; `service/worker.py` schreibt je Abgabe einen Commit in das
   Abgabe-Depot und hält als einziger den Schlüssel. `GET /api/health` ist das Lebenszeichen für
-  die Wache des Servers (204, liest nichts). Bewertet wird bei Konrad:
-  `tools/moderate.py` schreibt die Punktetabelle `<slug>/data/scores.json`, aus der der Bau die
-  Bestenliste macht. `tools/dev.py` spielt alle Teile lokal, `tools/rules.py` hält jede Zahl der
-  Regeln.
+  die Wache des Servers (204, liest nichts). Bewertet wird an zwei Orten mit denselben Zeilen
+  (`service/scoring.py`): bei Konrad schreibt `tools/moderate.py` die Punktetabelle
+  `<slug>/data/scores.json`, aus der der Bau die Bestenliste macht; auf dem Server soll es
+  `service/score.py` nach jeder Abgabe von selbst tun (Nr. 27, gebaut, dort noch nicht im
+  Betrieb). `tools/dev.py` spielt alle Teile lokal, `tools/rules.py` hält jede Zahl der Regeln.
 - **Die Moderationsseite** (`DEVELOPMENT_PLAN.md` §22) ist `service/mod.py`, eine Adresse je
   Wettbewerb: `/<slug>/mod/`, die einzelne Abgabe mit `?id=`. Auf dem Server liest sie den Klon
   des Workers und hat keinen Knopf (`python -m service.mod`, hinter Caddys `basic_auth`); bei
   Konrad gibt ihr `Desk` in `tools/moderate.py` die zwei Knöpfe Auswerten und Verwerfen. Im Netz
   ist sie noch nicht (`TODO.md`).
-- **Auf den Server** geht vom Dienst nur, was `tools/app_files.py` beim Namen nennt (20 Dateien,
-  seit dem Löschen aus der Geschichte auch `service/erasure.py` und `service/history.py`),
+- **Auf den Server** geht vom Dienst nur, was `tools/app_files.py` beim Namen nennt (22 Dateien,
+  seit dem Löschen aus der Geschichte auch `service/erasure.py` und `service/history.py`, seit
+  §24 `service/score.py` und `service/scoring.py`; die Labels nie),
   geliefert von `site/deploy-app.sh` nach `/srv/compete/app`; installiert wird dort
   `service/requirements.txt`. Was die Rolle `compete` dafür bereitstellt, steht in
   `DEVELOPMENT_PLAN.md` §19.8. Die Abgaben liegen im privaten Depot
@@ -185,9 +191,11 @@ uv run python tools/moderate.py --repo DIR --serve
     schreiben. Ein Test verbietet Hex-Werte und Farbfunktionen im übrigen Stylesheet.
 11. **Ein neuer Schritt im CI-Workflow gehört am selben Tag in `.githooks/pre-push`.**
     `tests/test_hook.py` hält beide gegeneinander.
-12. **Der Dienst sieht nie ein Label, und er bekommt keinen eigenen Parser.** Die Form einer CSV
-    prüft er mit `check_submission()` aus `evaluate.py` gegen die öffentlichen IDs. Wer dort eine
-    Regel ändert, ändert sie für Dienst, Bewertung und (über `tests/test_parity.py`) den Validator.
+12. **Web-Prozess, Worker und Moderationsseite sehen nie ein Label, und der Dienst bekommt
+    keinen eigenen Parser.** Die Form einer CSV prüft er mit `check_submission()` aus
+    `evaluate.py` gegen die öffentlichen IDs. Wer dort eine Regel ändert, ändert sie für Dienst,
+    Bewertung und (über `tests/test_parity.py`) den Validator. Die Labels liest auf dem Server
+    nur der Auswerter (Nr. 27).
 13. **Keine Zahl einer Regel in einem Satz.** Deckel und Kontingente stehen in `tools/rules.py`;
     Seite und Dienst lesen sie dort. Ein Test verbietet Ziffern in den Regelsätzen des Katalogs.
 14. **Prüfen und Zählen sind eine Transaktion** (`service/store.py`). Ein Kontingent, das erst
@@ -213,11 +221,14 @@ uv run python tools/moderate.py --repo DIR --serve
     `/proc/cpuinfo`, kein `/proc/meminfo`. Erprobt ist dort der Stand `55e3dc2` mit pandas und
     numpy: Start, eine gültige Abgabe bis zum Push, eine kaputte CSV mit 422, die
     Moderationsseite. Ein neues Paket oder eine neue Fassung, die beim Laden die Maschine
-    befragt, fällt zuerst dort auf und nicht in einem Test hier.
-17. **Der Dienst braucht auf dem Server nur pandas.** `evaluate.py` lädt scikit-learn erst beim
-    Bewerten; ein Import oben in der Datei bricht den Dienst auf dem Server, und
-    `tests/test_deploy.py` startet ihn deshalb aus den ausgelieferten Dateien mit gesperrtem
-    scikit-learn. `service/requirements.txt` ist Ausgabe: `uv lock`, dann der Befehl aus ihrem Kopf.
+    befragt, fällt zuerst dort auf und nicht in einem Test hier. **Polars (seit §24) ist dort
+    nicht erprobt**: Es befragt beim Laden die CPU.
+17. **Der Dienst braucht auf dem Server nur polars und numpy.** `evaluate.py` zählt Accuracy
+    und Macro-F1 selbst und importiert weder scikit-learn noch scipy (ein Test verbietet es;
+    scikit-learn ist nur das Orakel der Tests). `tests/test_deploy.py` und `tests/test_score.py`
+    starten Dienst und Auswerter aus den ausgelieferten Dateien, mit gesperrtem scikit-learn und
+    pandas. `service/requirements.txt` ist Ausgabe: `uv lock`, dann der Befehl aus ihrem Kopf.
+    CSV liest polars (`read_label_csv`), dieselbe Hauptversion wie im EiPy-Skript.
     Ein neues Modul unter `service/` oder ein neuer Import aus `tools/` gehört in
     `tools/app_files.py`.
 18. **Der Worker traut der Warteschlange nicht** (`DEVELOPMENT_PLAN.md` §19.10). Er hält den
@@ -291,6 +302,23 @@ uv run python tools/moderate.py --repo DIR --serve
     `Host` der Website, `Sec-Fetch-Site: same-origin` und das Token. Was nach einem Lauf nicht
     mehr im Baum des Workers liegt, nimmt er aus dem Hauptbuch. Was der Knopf nicht erreicht,
     sagt die Seite selbst; wer eines davon schließt, streicht dort den Satz.
+27. **Auf dem Server liest nur der Auswerter die Labels, und er schreibt nur in zwei eigene
+    Verzeichnisse** (`service/score.py`, `DEVELOPMENT_PLAN.md` §24). Er liest die Abgaben wie die
+    Moderationsseite (`mod.read_clone`, nie über einen Pfad ein zweites Mal) und wertet einen
+    Klon mit etwas darin, das keine Abgabe ist, gar nicht aus: Ein Link könnte auf die Labels
+    zeigen. Was ihn verlässt, sind Kennzahlen und die Anzahl hinter einem Ablehnungsgrund; wer
+    einer Zeile der Tabelle oder der Bestenliste ein Feld gibt, das aus den Labels kommt, gibt
+    die Labels heraus. Die Bestenliste hat eine Definition (`board_files()` in `evaluate.py`),
+    für den Bau und den Auswerter; ein Test hält beide Byte für Byte gegeneinander. Die Seiten
+    des Wettbewerbs rendert auf dem Server der Code des Dienstes: Wer ihren Text oder ihre Hülle
+    ändert, liefert `site/deploy-app.sh` und `site/deploy.sh` zusammen aus. `BOARD=server` in
+    `site/site.env` erst an dem Tag, an dem der Auswerter läuft: Am Schalter hängt, was der
+    Datenschutztext über den Ort der Auswertung sagt (`texte/datenschutz-auswertung-*.html`).
+28. **mypy läuft in CI und im Hook, nicht `strict`.** Es prüft jede Funktion, die Annotationen
+    trägt; neuer Code trägt sie, auch in Tests (`-> None`). Kein `# type: ignore` und kein
+    `# noqa` ohne Grund in derselben Zeile. Ein Feld, das auch `None` sein darf, bekommt einen
+    Zugriff, der den Fall prüft (`Entry.submission`, `Result.scores`), statt an jeder Stelle
+    eine Annahme.
 
 ## Nur lokal, gitignored
 

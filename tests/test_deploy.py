@@ -22,10 +22,12 @@ SCRIPT = ROOT / "site" / "deploy-app.sh"
 REQUIREMENTS = ROOT / "service" / "requirements.txt"
 
 # Run inside a copy of the shipped files only. scikit-learn is installed on this machine, so it
-# is made unimportable: the server does not have it, and the service must not want it.
+# is made unimportable: the server does not have it, and the service must not want it. The same
+# for pandas, which the server had until the evaluator moved to polars.
 ISOLATED = """
 import json, sys
 sys.modules["sklearn"] = None
+sys.modules["pandas"] = None
 from pathlib import Path
 import service.mod, service.web, service.worker
 from service.app import App
@@ -118,7 +120,7 @@ def test_the_requirements_are_the_lockfiles_service_group():
     current = REQUIREMENTS.read_text(encoding="utf-8")
     assert fresh.splitlines()[2:] == current.splitlines()[2:]
     names = re.findall(r"^([a-z0-9_-]+)==", current, re.MULTILINE)
-    assert "pandas" in names and "scikit-learn" not in names and "scipy" not in names
+    assert {"polars", "numpy"} <= set(names) and not {"pandas", "scikit-learn", "scipy"} & set(names)
     # Every requirement is pinned by hash, or `uv pip sync --require-hashes` would refuse it.
     assert all("--hash=sha256:" in block for block in current.split("\n\n") if "==" in block)
     assert current.count("==") == len(names)
@@ -141,5 +143,7 @@ def test_the_script_is_sound_and_refuses_a_dry_run_that_is_not_one(tmp_path):
     assert "tools/app_files.py --copy" in text and "--require-hashes" in text and "UV_PYTHON_DOWNLOADS=never" in text
     # The moderation page is loaded in the same check as the rest, and restarted only where the
     # role has set it up: before that, the unit does not exist and the script must not fail on it.
-    assert "import service.app, service.mod, service.web, service.worker" in text
+    assert "import service.app, service.mod, service.score, service.web, service.worker" in text
+    # The scorer runs once with the new code, where the role has set its unit up.
+    assert "sudo systemctl start compete-score" in text and "systemctl cat compete-score" in text
     assert "systemctl cat compete-mod" in text and "sudo systemctl restart compete-mod" in text

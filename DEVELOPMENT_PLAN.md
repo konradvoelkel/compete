@@ -2722,3 +2722,221 @@ hängt:
 Modus der Datenbank über den aller Nebendateien, und ein Leser ohne Schreibrecht kann einen
 Schreiber aussperren.
 
+
+## §24 Auswerten auf dem Server, die Bestenliste folgt von selbst (2026-11-18)
+
+**Konrad, 2026-11-18**, nach der ersten Auswertung von Hand: „ich beschließe hiermit, dass ich
+auch auf dem server das auswerteskript gegen das csv laufen lassen will um accuracy und f1
+auszurechnen.“ Auf die zwei Rückfragen der Sitzung: **automatisch** nach jeder angenommenen
+Abgabe (in einem eigenen Prozess, der als einziger die Labels liest), und **auch die
+Bestenliste** ändert sich damit von selbst. Dazu, am selben Tag: „benutz doch nicht pandas.
+polars!“ und „berücksichtige die coding style guidelines von meinem eipy skript“.
+
+Das kippt drei frühere Festlegungen: „bewertet wird bei Konrad“ (§5, §6, §15.6.1, §22), „der
+Dienst sieht nie ein Label“ (für den Dienst als Ganzes; für Web-Prozess, Worker und
+Moderationsseite gilt es weiter) und „die Labels gibt es nur auf Konrads Rechner“.
+
+**Gebaut und getestet, nicht ausgeliefert.** Auf dem Server ändert sich erst etwas, wenn die
+Rolle den Auswerter hat (§24.5) und Konrad die Labels dorthin gebracht hat.
+
+### §24.1 Was gebaut ist
+
+- **`service/score.py`, der Auswerter**: ein eigener Prozess, ein Lauf für alle Wettbewerbe. Er
+  liest die Abgaben aus dem Klon des Workers (`mod.read_clone`, also über `worker.read_item`:
+  jeder Name geprüft, kein Link gefolgt), wertet jede gegen `<labels>/<slug>.csv` aus, schreibt
+  die Punktetabelle `<tables>/<slug>.json` und danach die Seiten des Wettbewerbs je Sprache samt
+  `leaderboard.json` nach `<board>/<slug>/`. Jede Datei in einem Umbenennen, und nur, wenn sie
+  sich geändert hat; ein zweiter Lauf ohne neue Abgabe fasst nichts an.
+- **Ein Klon mit etwas darin, das keine Abgabe ist, wird gar nicht ausgewertet.** Ein Link an
+  der Stelle einer Abgabe könnte auf die Labels selbst zeigen und sie als fehlerfreie Abgabe
+  auf die Bestenliste bringen. Weil der Worker gerade schreiben kann, sieht der Auswerter nach
+  zwei Sekunden noch einmal hin, bevor er aufgibt.
+- **`service/scoring.py`**: eine Zeile der Punktetabelle und das Schreiben der Tabelle, für
+  beide Orte, an denen ausgewertet wird. `tools/moderate.py` baut seine Zeilen jetzt dort; nur
+  bei Konrad trägt eine Zeile zusätzlich den Commit.
+- **`board_files()` in `geomforms1/evaluate.py`**: die eine Stelle, die aus Ergebnissen die drei
+  Dateien der Bestenliste macht. Der Bau benutzt sie, der Auswerter auch; ein Test hält fest,
+  dass beide aus derselben Tabelle Byte für Byte dasselbe schreiben.
+- **Die Moderationsseite** bekommt mit `--tables DIR` die Tabelle des Auswerters und zeigt
+  dessen Kennzahlen. Damit ist die Frage aus §22.5 (Punktetabelle von Konrads Rechner auf den
+  Server) für den Betrieb mit Auswerter erledigt; `MOD_TABLE` bleibt aus.
+- **`tools/dev.py`** lässt den Auswerter nach jedem Lauf des Workers laufen: Im Probierstand
+  steht eine Abgabe sofort auf der Bestenliste, wie später im Netz.
+- **`site/deploy-app.sh`** startet `compete-score` einmal, wenn es die Einheit gibt: Nach einer
+  Lieferung sind die Seiten des Wettbewerbs mit dem neuen Code neu geschrieben.
+
+### §24.2 Wer was sieht
+
+- **Die Labels liest nur der Auswerter.** Web-Prozess, Worker und Moderationsseite bekommen sie
+  nicht zu sehen; `tools/app_files.py` liefert sie nicht, und die Rolle legt sie so ab, dass nur
+  der Benutzer des Auswerters sie lesen kann. Der Auswerter hat keinen Schlüssel und braucht
+  kein Netz.
+- **Er liest fremde Dateien**, und zwar in dem Prozess, der die Labels hält. Was ihn verlässt,
+  sind je Abgabe zwei Kennzahlen, gültig oder nicht, und bei einer abgelehnten die Anzahl hinter
+  dem Grund. Ein Test hält fest, dass der Inhalt der Labels in keiner geschriebenen Datei steht.
+- **In die Website schreibt er nicht.** Die Bestenliste geht in ein eigenes Verzeichnis
+  (`--board`), die Website (`--www`) liest er nur, für die veröffentlichten Bilder. Der erste
+  Entwurf schrieb nach `/srv/compete/www`; dafür hätte der Auswerter Schreibrecht in den
+  Verzeichnissen der Website gebraucht, und `rsync --chmod=D755` aus `site/deploy.sh` hätte es
+  ihm bei jedem Ausliefern genommen. So bleibt `site/deploy.sh` die kanonische Zeile, und was
+  Konrad baut und ausliefert, ist der Rückfall, solange der Auswerter nichts geschrieben hat.
+- **Nichts von einer Abgabe ins Journal** (CLAUDE.md Nr. 19): Der Auswerter meldet je Wettbewerb
+  eine Zeile mit zwei Zahlen oder die Art des Fehlers, nie einen Teamnamen; ein Test hält den
+  Wortlaut.
+
+### §24.3 Der Schalter `BOARD=server`
+
+`BOARD=server` in `site/site.env` ändert, was die Seite sagt, nicht was sie tut: Der
+Datenschutztext nennt den Ort der Auswertung (`texte/datenschutz-auswertung-server.html` statt
+`-rechner.html`), samt dem Satz, dass vorher niemand die Abgabe ansieht und auch der Teamname
+ungeprüft erscheint. Gesetzt wird er an dem Tag, an dem der Auswerter auf dem Server läuft, und
+nicht vorher; er steht noch nicht in der Datei.
+
+### §24.4 Die Reihenfolge beim Einschalten
+
+1. Die Rolle `compete` bekommt den Auswerter (§24.5), Konrads Wort bei der Server-Sitzung.
+2. **Konrad bringt die Labels selbst auf den Server**, an den Ort, den die Rolle nennt, als
+   `geomforms1.csv`. Kein Skript dieses Depots fasst die Labels an, und der Seed bleibt hier.
+3. `site/deploy-app.sh` (liefert 22 statt 20 Dateien, installiert polars und numpy statt
+   pandas, startet am Ende den Auswerter), unmittelbar danach `BOARD=server` setzen und
+   `site/deploy.sh`.
+4. Ansehen: eine Abgabe, dann die Bestenliste im Netz und die Kennzahlen auf der
+   Moderationsseite.
+
+Was der Auswerter rendert, kommt aus den Dateien des Dienstes (`tools/sitelib.py`,
+`geomforms1/evaluate.py`, `site/site.env` unter `/srv/compete/app`). Wer einen Text oder die
+Hülle der Wettbewerbsseite ändert, liefert deshalb Dienst und Seite zusammen aus; `site/deploy.sh`
+allein ändert die Wettbewerbsseite im Netz dann nicht mehr.
+
+### §24.5 Was die Rolle `compete` dafür braucht
+
+Vorgabe von dieser Seite, wie §19.8, §22.3 und §23.7; die Rolle gehört dem Server-Repo, und wo
+sie abweicht, gilt sie. **Der Sitzung dort mitgeteilt; gebaut ist nichts, es braucht Konrads
+Wort dort.**
+
+- **Eine Einheit `compete-score`**, einmal je Lauf (`oneshot`), mit eigenem Benutzer:
+  `python -m service.score --clone <Klon des Workers> --labels <Verzeichnis> --tables
+  <Verzeichnis> --www /srv/compete/www --board <Verzeichnis>`, Arbeitsverzeichnis
+  `/srv/compete/app` wie die anderen Dienste. Kein Netz (`PrivateNetwork=yes` oder
+  `IPAddressDeny=any`), kein Schlüssel.
+- **Lesen** darf sie: den Klon des Workers (Arbeitsbaum genügt, wie `compete-mod`), die Labels,
+  `/srv/compete/app`, `/srv/compete/www` (nur `<slug>/data/geomforms1.npz`). **Schreiben** nur
+  in die Verzeichnisse hinter `--tables` und `--board`.
+- **Die Labels**: ein Verzeichnis mit `geomforms1.csv`, lesbar nur für den Benutzer des
+  Auswerters, nicht für `compete-web`, `compete-worker` oder `compete-mod`. Die Datei legt Konrad
+  dort ab. Ob sie in die Sicherung gehört, entscheidet Konrad (sie ist kein Personenbezug, aber
+  das Geheimnis des Wettbewerbs).
+- **Die Tabellen** (`--tables`): der Auswerter schreibt `<slug>.json` mit `0640`; `compete-mod`
+  liest sie über die Gruppe und startet mit `--tables <dasselbe Verzeichnis>`. **Nicht in der
+  Sicherung**: Die Tabelle nennt Teamname, Zeitpunkt und Größe jeder Abgabe, und der
+  Datenschutztext sagt, davon komme nichts hinein.
+- **Die Bestenliste** (`--board`): der Auswerter schreibt `<slug>/index.html`,
+  `<slug>/<lang>/index.html` und `<slug>/leaderboard.json` mit `0644`. **Caddy nimmt genau
+  diese Pfade aus diesem Verzeichnis, wenn die Datei dort liegt, sonst wie bisher aus
+  `/srv/compete/www`.** Die Liste druckt `uv run python tools/build.py --board-files`; heute
+  `geomforms1/index.html`, `geomforms1/en/index.html`, `geomforms1/leaderboard.json`. Header und
+  CSP dieser Adressen bleiben, wie sie sind.
+- **Auslöser**: nach jedem Lauf des Workers, **auch nach einem gescheiterten** (auch nach
+  einem, der nur gelöscht oder nur geholt hat: Dann verschwindet die Zeile von der
+  Bestenliste), und `site/deploy-app.sh` startet die Einheit über `sudo systemctl start
+  compete-score`; das braucht denselben Eintrag in `sudoers` wie die Neustarts.
+- **Die zwei Verzeichnisse zum Schreiben legt die Rolle an.** Fehlt eines, wertet der Auswerter
+  nicht aus und sagt, welches. Was er darunter anlegt (`<slug>/`, `<slug>/<lang>/`), bekommt
+  `0755` unabhängig von der UMask.
+- **Pakete**: `service/requirements.txt` nennt jetzt polars (mit `polars-runtime-32`) und numpy
+  statt pandas. Zu prüfen in der VM: ob polars unter `ProcSubset=pid` lädt (Nr. 25 in
+  CLAUDE.md; es befragt beim Laden die CPU).
+- **Zu messen**: dass ein Lauf des Auswerters keine Zeile mit einem Teamnamen im Journal lässt.
+
+**Antwort der Server-Sitzung, 2026-11-18** (dort als B44 geführt, nicht gebaut):
+
+- **Die CPU reicht** (ihre Messung aus `/proc/cpuinfo` des Servers, AMD EPYC-Genoa): x86-64-v3
+  samt AVX-512. Ihre VM hat x86-64-v3 ohne AVX-512 und ist damit die strengere Probe. Ob polars
+  unter `ProcSubset=pid` lädt, prüft sie dort, sobald dieser Stand committet ist.
+- **Orte, ihr Vorschlag**: Labels in `/var/lib/compete-score/labels` (`0700`, nicht gesichert),
+  Tabellen in `/var/lib/compete-score/tables` (Gruppe für `compete-mod`), Bestenliste in
+  `/srv/compete/board`. Im Code spricht nichts dagegen: Er nimmt jeden Pfad. Unter `/srv` liegt
+  die Bestenliste in der Sicherung, und dort bleibt der Teamname einer später gelöschten Abgabe,
+  bis die Sicherung sie vergisst. Das gilt für die Bestenliste unter `/srv/compete/www` schon
+  heute; neu ist, dass jeder Name ohne Konrads Zutun dorthin kommt. Die Bestenliste lässt sich
+  aus Klon und Labels jederzeit neu schreiben, eine Sicherung braucht sie nicht. **Offen
+  (Konrad):** aus der Sicherung nehmen oder im Datenschutztext sagen.
+- **Auslöser, ihr Vorschlag war `OnSuccess=` am Worker.** Dagegen spricht zweierlei. Der Worker
+  endet mit Fehler, sobald er etwas beiseitegelegt hat, und zwar bei jedem Lauf, bis jemand
+  nachgesehen hat (§19.10); die übrigen Abgaben hat er dann trotzdem gepusht, und die
+  Bestenliste stünde für alle still. Und nach einem Löschen, dessen letzter Schritt scheitert
+  (das Hauptbuch, §23.10), ist die Abgabe aus dem Depot, stünde aber weiter auf der
+  Bestenliste. Ein halber Klon schadet dem Auswerter nicht: Liegt dort etwas, das keine ganze
+  Abgabe ist, schreibt er nichts und endet mit 1. Also nach jedem Lauf, gelungen oder nicht.
+
+### §24.6 polars statt pandas
+
+`evaluate.py` liest CSV jetzt mit polars (dieselbe Hauptversion, die das EiPy-Skript lehrt) und
+zählt Accuracy und Macro-F1 selbst; scikit-learn ist nur noch das Orakel der Tests. Damit
+braucht der Dienst auf dem Server polars und numpy, und die Regel „scikit-learn erst beim
+Bewerten laden“ ist gegenstandslos: Ein Test verbietet dem Evaluator den Import ganz.
+
+Polars liest eine kaputte Datei anders als pandas, und der Paritätstest gegen den Validator
+(`tests/test_parity.py`) hält weiter beide an denselben Fällen: Leerzeilen sind Zeilen ohne
+Inhalt und werden übergangen, zu viele Felder in einer Zeile sind ein Lesefehler, zwei Spalten
+gleichen Namens werden abgelehnt. Die Angabe hinter `err.parse` ist jetzt der Name einer
+polars-Ausnahme.
+
+**Gemessen, nicht bewiesen:** 40 000 zufällig verstümmelte CSV-Dateien gegen
+`check_submission()`, jede endete als gewöhnliche Antwort, keine als Absturz. Polars ist
+nativer Code; bricht er doch einmal mit einer eigenen Meldung ab, schreibt er sie selbst auf den
+Fehlerkanal, und in ihr kann ein Stück der Datei stehen. Das betrifft seit diesem Stand auch den
+Web-Prozess, der dieselbe Prüfung fährt.
+
+### §24.7 Stil nach dem EiPy-Skript
+
+Übernommen aus `part-tools/code-quality` und `part-appdev/skill-python-tdd`:
+
+- **`pyproject.toml`** trägt den Block des Skripts für ruff (`ignore = ["E501"]`,
+  `tests/*` ohne `B011`, `quote-style = "double"`) und mypy (`python_version = "3.13"`,
+  `ignore_missing_imports`, `warn_redundant_casts`, `warn_unused_ignores`, nicht `strict`).
+- **mypy läuft in CI und im Hook**, zwischen Lint und Tests. Der Stand war 118 Meldungen in 15
+  Dateien; alle sind behoben, keine ist unterdrückt außer drei mit Grund in derselben Zeile
+  (eine Basisklasse, die der Aufrufer wählt, zweimal; ein Socket-Pfad, wo typeshed Host und
+  Port erwartet). Die meisten waren von einer Art: ein Feld, das auch `None` sein darf, wird
+  nach einem Filter benutzt. Dafür gibt es jetzt je einen Zugriff, der den Fall prüft
+  (`Entry.submission`, `Result.scores`).
+- **`COMPETITION` hat erklärte Schlüssel** (`Competition` in `tools/sitelib.py`, ein
+  `TypedDict`). Das Skript rät zur Dataclass statt zum Wörterbuch mit vereinbarten Schlüsseln;
+  das hieße 45 Stellen in ausgeliefertem Code ändern. Das `TypedDict` gibt dem Prüfer dasselbe
+  Wissen, ohne dass sich eine Zeile anders verhält. Festlegung der Sitzung.
+- **Neuer Code** (`service/score.py`, `service/scoring.py`, `tests/test_score.py`) ist
+  durchgehend annotiert, jede öffentliche Funktion sagt, was sie tut, verlangt und zurückgibt,
+  und die Tests heißen nach dem Verhalten.
+
+**Nicht übernommen, offen (`TODO.md`):** die Zeilenlänge 80 (das Depot ist mit 120 geschrieben;
+umstellen formatiert jede Datei neu und ist nach dem Skript ein eigener Commit, und
+`geomforms1/generator.py` ist eingefroren und müsste ausgenommen werden), und die 367 Funktionen
+ohne Annotationen, davon 316 in den Tests, deren Rümpfe mypy deshalb nicht prüft.
+
+### §24.8 Was damit schlechter wird
+
+- **Label-Probing wird schneller** (§14 Punkt 8, §16.2). Bisher kam eine Kennzahl erst, wenn
+  Konrad auswertete und auslieferte; jetzt steht sie Sekunden nach der Abgabe im Netz. Der
+  geteilte Testsatz ist nicht gebaut.
+- **Teamnamen erscheinen ungeprüft.** Bisher sah Konrad jeden Namen, bevor er öffentlich wurde.
+  Die Nutzungsbedingungen verbieten Personenbezug im Namen; entfernen kann ihn der Mülleimer.
+- **Eine Abgabe, an der der Auswerter scheitert, hält die Bestenliste für alle an**, bis sie
+  entfernt ist: Er schreibt nichts, wenn ein Lauf mit einer Ausnahme endet, und meldet deren
+  Art. Lieber eine stehengebliebene Bestenliste als eine, in der eine Zeile fehlt.
+- **Die Labels liegen auf einem Server im Netz**, neben einem Dienst, der fremde Dateien
+  annimmt. Dagegen stehen der eigene Benutzer, kein Netz und die Leserechte der Rolle.
+
+### §24.9 Wie es geprüft ist
+
+`tests/test_score.py`, 14 Tests gegen den ganzen Weg im Temp-Verzeichnis (Formular, Worker,
+Auswerter): Tabelle und Bestenliste nach einer Abgabe; die beste Abgabe eines Teams; ein zweiter
+Lauf ändert nichts; dieselben Bytes wie der Bau; eine gelöschte Abgabe verschwindet; kein Label
+in einer geschriebenen Datei; die Rechte von Dateien und Verzeichnissen unabhängig von der
+UMask; ein Klon mit einem Link wird nicht ausgewertet; ohne Labels, mit Labels eines anderen
+Testsatzes und ohne eines der zwei Verzeichnisse wird nichts geschrieben; das Kommando meldet
+Art und Zahl und keinen Teamnamen; der Lauf aus den
+ausgelieferten Dateien mit gesperrtem scikit-learn und pandas, der die Website unberührt lässt.
+
+Nicht geprüft: nichts davon auf dem Server. Die Einheit, die Rechte, Caddys Vorrang für das
+Verzeichnis der Bestenliste, polars unter `ProcSubset=pid`.

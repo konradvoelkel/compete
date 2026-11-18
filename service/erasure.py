@@ -90,7 +90,7 @@ def ask(directory: Path, slug: str, key: str, sid: str | None) -> bool:
 def asked(directory: Path) -> list[dict]:
     """What is asked and not yet done, for the page to say so. What is not a request is not
     listed here; the worker deals with it."""
-    found = []
+    found: list[dict] = []
     try:
         names = sorted(os.listdir(directory))
     except OSError:

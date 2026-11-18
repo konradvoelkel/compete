@@ -18,6 +18,7 @@ from __future__ import annotations
 import datetime as dt
 import secrets
 import zoneinfo
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import build as site_build
@@ -55,9 +56,10 @@ def read_code(parts: list[multipart.Part]) -> tuple[dict[str, bytes], list[Probl
     problems: list[Problem] = []
     seen: set[str] = set()
     for part in parts:
-        name = part.filename
+        # A part without a file name was refused before this is called; "" is no name either.
+        name = part.filename or ""
         shown = name[:60]
-        if not shape.code_name_ok(name or ""):
+        if not shape.code_name_ok(name):
             problems.append(Problem("sub.code.name", {"name": shown}))
         elif name.lower().endswith(rules.REFUSED_SUFFIXES):
             problems.append(Problem("sub.code.type", {"name": shown}))
@@ -111,7 +113,7 @@ class App:
         competition = module.COMPETITION
         lang = competition["languages"][0]
 
-        def answer(status: int, lines: list[str], problems: list[Problem] = (), accepted: bool = False) -> Response:
+        def answer(status: int, lines: list[str], problems: Sequence[Problem] = (), accepted: bool = False) -> Response:
             html = sitelib.result_page(
                 self.site, competition=competition, lang=lang, accepted=accepted, lines=lines, problems=problems
             )

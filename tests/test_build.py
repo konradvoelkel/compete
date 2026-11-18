@@ -434,6 +434,13 @@ def test_the_privacy_text_speaks_of_submitting_exactly_when_the_form_is_built(tm
     assert "nicht in\nseinem Systemprotokoll fest (gemessen am 17.11.2026)" in with_form
     assert "speichert Ihre\nIP-Adresse nicht" not in with_form and "Systemprotokoll" not in without
     assert "Namen der\nAbgabedatei" in without and "Abgabedatei" not in with_form
+    # Where it is scored hangs on the switch that hands the board to the server (§24): on the
+    # owner's machine, or here and by itself, and then the text says that nobody looks first.
+    by_itself = privacy("by-itself", replace(staging_site, board_on_server=True))
+    assert "auf einem Rechner des\nVerantwortlichen" in with_form and "von selbst" not in with_form
+    assert "Ausgewertet wird auf diesem Server, und zwar von selbst" in by_itself
+    assert "auch der Teamname\nerscheint ungeprüft" in by_itself and "In eine Sicherung kommt sie nicht" in by_itself
+    assert "Wo ausgewertet wird" not in without and "__" not in by_itself
     hoster = "Zugriffsprotokolle werden nicht geführt."
     for text in (with_form, without):
         assert text.count(hoster) == 1 and "setzt keine Cookies" in text and "__" not in text

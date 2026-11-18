@@ -40,6 +40,7 @@ def test_the_workflow_is_read_at_all():
         "uv sync --frozen",
         "uv run ruff check .",
         "uv run ruff format --check .",
+        "uv run mypy .",
         "node --version",
         "uv run pytest",
     ]

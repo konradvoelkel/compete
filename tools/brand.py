@@ -211,6 +211,9 @@ def rasterise(size: int, stack: list[Layer]) -> list[bytes]:
 # ---- PNG and ICO
 
 # RFC 1951, 3.2.5: a length of 3..258 and a distance of 1..32768 are a code plus extra bits.
+# Declared as of any length: each table is written in two lines.
+LENGTH_BASE: tuple[int, ...]
+DISTANCE_BASE: tuple[int, ...]
 LENGTH_BASE = (3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195)
 LENGTH_BASE += (227, 258)
 LENGTH_EXTRA = (0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0)

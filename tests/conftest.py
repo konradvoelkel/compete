@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import csv
 import random
+import re
 import sys
 from dataclasses import replace
 from pathlib import Path
@@ -75,6 +76,14 @@ def staging_site() -> Site:
 @pytest.fixture
 def public_site(staging_site) -> Site:
     return replace(staging_site, staging=False)
+
+
+def first(pattern: str, text: str) -> str:
+    """What the pattern's first group matched at its first place in *text*. A page without such
+    a place fails the test here, with the pattern in the message, and not later as a None."""
+    found = re.search(pattern, text)
+    assert found is not None, pattern
+    return found.group(1)
 
 
 def form(
