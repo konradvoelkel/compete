@@ -3085,8 +3085,10 @@ von dort, mit denselben Kopfzeilen wie zuvor.
 - Der ganze Weg lief damit einmal auf dem Server: Formular, Dienst, Worker, Push, Auswerter,
   Bestenliste.
 
-**Nicht gesehen:** die Zeile des Auswerters im Journal (nur root liest sie) und die Kennzahlen
-auf der Moderationsseite im Netz (nur mit Konrads Anmeldung).
+**Das Journal** hat Konrad als root gelesen (Nachricht der Server-Sitzung): Vom Auswerter steht
+dort genau eine Zeile, „service.score: geomforms1: 1 submission(s) scored, 4 file(s) changed“,
+ohne Teamnamen. **Nicht gesehen:** die Kennzahlen auf der Moderationsseite im Netz (nur mit
+Konrads Anmeldung).
 
 **Ein Fehler der Sitzung dabei, und was er zeigt.** Um nachzusehen, was im Depot liegt, habe
 ich in Konrads Klon `git fetch` aufgerufen. `history.follow()` hält einen Klon für „ohne
@@ -3098,7 +3100,9 @@ und schrieb die Tabelle neu. Die Regel steht in `CLAUDE.md` (Nr. 24), die Schwä
 
 **Was bleibt:** Die Bestenliste in der Website (`/srv/compete/www`) ist nur noch der Rückfall,
 trägt aber, was der letzte Bau wusste, und liegt in der Sicherung. Nach einem Löschen bleibt
-dort ein Name, bis wieder gebaut und ausgeliefert ist (`TODO.md`).
+dort ein Name, bis wieder gebaut und ausgeliefert ist (`TODO.md`). Für „Sample“ ist das am
+2026-11-18 um 12:14 geschehen, auf Konrads Wort: drei Dateien ersetzt, ein Probelauf danach
+zeigte keinen Unterschied mehr zwischen Bau und Server.
 
 ## §25 Der Vertrag einer Abgabedatei: `index,class`, nur Zahlen (2026-11-18)
 

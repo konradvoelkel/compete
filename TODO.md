@@ -17,12 +17,11 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
      Server-Fassung im Netz (`texte/datenschutz-auswertung-server.html`) und sagt unter anderem,
      dass niemand eine Abgabe vorher ansieht und der Teamname ungeprüft erscheint.
    - **Die Bestenliste in der Website ist nur noch der Rückfall**, und sie trägt, was dein
-     letzter Bau wusste: seit 11:27 „Sample“ als abgelehnt, obwohl die Abgabe aus dem Depot
-     gelöscht ist.
-     Zu sehen ist das nicht (Caddy nimmt die Fassung des Auswerters), aber es liegt unter
-     `/srv/compete/www` und damit in der Sicherung. Ein `site/deploy.sh` mit dem Bau von jetzt
-     behebt es für heute. Für später: Mit `BOARD=server` könnte der Bau dort eine leere
-     Bestenliste schreiben, dann bleibt nach einem Löschen nie ein Name zurück. Dein Wort.
+     letzter Bau wusste. Zu sehen ist sie nicht (Caddy nimmt die Fassung des Auswerters), aber
+     sie liegt unter `/srv/compete/www` und damit in der Sicherung: Nach einem Löschen bleibt
+     dort ein Name, bis wieder gebaut und ausgeliefert ist (§24.11). Vorschlag: Mit
+     `BOARD=server` schreibt der Bau dort eine leere Bestenliste, dann bleibt nie ein Name
+     zurück. Dein Wort.
    - **Ob bei dir noch ausgewertet wird.** `tools/moderate.py` schreibt weiter die lokale
      Punktetabelle `geomforms1/data/scores.json` (nicht committet), aus der dein Bau den
      Rückfall macht. Ob sie ins Depot gehört oder der Weg ganz entfällt, ist offen.
@@ -136,10 +135,9 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   `tools/moderate.py --serve` hat das echte Depot nie gesehen, und der Schritt für `compete-mod`
   in `site/deploy-app.sh` ist nie gelaufen. Angesehen ist die Seite nur in Chromium.
 
-- **Vom ersten Lauf des Auswerters auf dem Server** (§24.11) sind zwei Dinge nicht gesehen: seine
-  Zeile im Journal (nur root liest sie: `sudo journalctl -u compete-score --since 11:49 -o cat`;
-  sie darf keinen Teamnamen tragen) und die Kennzahlen auf der Moderationsseite im Netz (nur
-  mit deiner Anmeldung). Mehr als eine Abgabe hat er dort noch nicht ausgewertet.
+- **Vom ersten Lauf des Auswerters auf dem Server** (§24.11) sind die Kennzahlen auf der
+  Moderationsseite im Netz nicht gesehen (nur mit deiner Anmeldung). Mehr als eine Abgabe hat
+  er dort noch nicht ausgewertet.
 - **Die Prüfseite hat noch niemand über den Dateidialog bedient** (§25.6): in Chromium, lokal
   und im Netz, mit Dateien, die ein Skript ins Feld legte; nicht in Firefox oder Safari.
 
