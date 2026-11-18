@@ -5,19 +5,14 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 
 ## Wartet auf Konrad
 
-1. **Die Daten ausliefern, dann die erste echte Abgabe schicken.** In dieser Reihenfolge, mit
-   deinem Wort:
-   1. **Dienst und Seite unmittelbar nacheinander** (`site/deploy-app.sh`, dann `site/deploy.sh`).
-      Der echte Satz liegt seit dem 2026-11-18 im Depot (16 384 Trainings- und 4 000 Testbilder,
-      `DEVELOPMENT_PLAN.md` §21.6) und ist in Seite, Bau und Prüfer eingebaut; live ist noch der
-      Stand von 01:08 mit 200 Platzhalter-IDs und ohne Bilder. Der Dienst prüft die IDs einer
-      Abgabe gegen die Beispielabgabe, die er selbst mitbringt, deshalb gehen beide zusammen.
-   2. **Die erste Abgabe**, du, über `https://compete.konradvoelkel.com/geomforms1/submit/`. Der
-      Worker ist auf dem Server noch nie gelaufen, der Deploy-Key hat noch nie gepusht, und über
-      den Dateidialog hat im Netz noch niemand eine Datei gewählt. Danach hier auswerten
-      (`tools/moderate.py` gegen einen Klon von `compete-submissions`, Zweig `submissions`),
-      bauen und ausliefern; auch das lief gegen das echte Depot noch nie. Eine Abgabe vor
-      Schritt 1 prüft der Dienst gegen die 200 Platzhalter-IDs, und sie wäre danach ungültig.
+1. **Eine Abgabe mit 4 000 Zeilen schicken und sie auswerten.** Der Weg vom Formular bis ins Depot
+   hat einmal getragen: Am 2026-11-18 um 01:15 kam eine Abgabe des Teams „test“ an (CSV,
+   `UMGEBUNG.md`, ein Notebook), der Worker lief, der Deploy-Key pushte (Server-Sitzung; im Depot
+   nachgesehen). Von dieser Sitzung kam sie nicht. Sie hat die 200 Platzhalter-IDs von damals und
+   ist gegen den Testsatz von 02:44 ungültig. Offen, du:
+   `https://compete.konradvoelkel.com/geomforms1/submit/` mit einer Datei über 4 000 Zeilen,
+   danach hier auswerten (`tools/moderate.py` gegen einen Klon von `compete-submissions`, Zweig
+   `submissions`), bauen und ausliefern. Das Auswerten lief gegen das echte Depot noch nie.
    Bei der Server-Sitzung steht dazu aus, mit deinem Wort dort: `/api/health` in die Wache.
    Von dir zu lesen und zu entscheiden:
    - **Die Nutzungsbedingungen** (`texte/nutzungsbedingungen.html`). Ein Entwurf in einfacher
@@ -72,13 +67,16 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 8. **Die Moderationsseite ins Netz bringen** (`DEVELOPMENT_PLAN.md` §22). Gebaut und lokal
    geprüft ist sie; unter `https://compete.konradvoelkel.com/geomforms1/mod/` gibt es sie erst
    nach diesen Schritten, jeder mit deinem Wort:
-   - **Die Rolle `compete` im Server-Repo** (§22.3, der Sitzung dort mitgeteilt, nicht gebaut): Einheit `compete-mod`,
-     Lesen im Klon des Workers, `basic_auth` und Durchreichen in Caddy, Neustart-Recht für
-     `admin`. Das Passwort wählst du; sein Hash gehört in den Vault.
+   - **`site/deploy-app.sh`, damit `service/mod.py` auf den Server kommt.** Der Zweig ist seit
+     dem 2026-11-18 in `main` (Merge `cd0dc86`), und die Rolle `compete` ist laut der
+     Server-Sitzung seit 02:42 ausgespielt (`basic_auth`, Socket, Gruppen). Bis der Dienst dort
+     liegt, ist `compete-mod` inaktiv, und `/geomforms1/mod/` antwortet ohne Anmeldung mit 401 und
+     mit Anmeldung mit 502.
    - **Den Satz im Datenschutztext lesen** (`texte/datenschutz-abgabe-an.html`, §22.6). Der alte
      Satz, die Dateien lägen auf dem Server nur bis zur Weitergabe, stimmt seit dem Start des
      Dienstes nicht: Der Klon des Workers behält sie. Er steht so noch im Netz.
-   - **Danach** `site/deploy-app.sh` und `site/deploy.sh`, zuerst je der Probelauf.
+   - **Mit `site/deploy.sh` geht der berichtigte Satz im Datenschutztext hinaus**; zuerst je der
+     Probelauf.
    - **Kennzahlen auf der Seite im Netz?** Dafür müsste die Punktetabelle auf den Server, und
      `/srv` liegt in der Sicherung (§22.5). Der Schalter `MOD_TABLE` in `site/site.env` ist aus.
      Entweder nimmt die Rolle die Datei aus der Sicherung, oder der Datenschutztext sagt es

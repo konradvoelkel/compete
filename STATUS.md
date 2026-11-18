@@ -2,8 +2,8 @@
 
 Stand 2026-11-18, nachts: Die Seite ist als Vorschau live, und man kann über das Formular
 abgeben, seit 01:08 mit dem neuen Ablauf und den Nutzungsbedingungen (§20). Eine Abgabe gab es
-noch nicht. Im Depot liegt der echte Datensatz aus dem eigenen Generator (§21) und ist eingebaut;
-**ausgeliefert ist er nicht**, live sind noch 200 Platzhalter-IDs ohne Bilder. Was es gibt, was davon geprüft ist und was nicht. Offene Aufgaben stehen in `TODO.md`, Entscheidungen samt Begründung in
+noch nicht. Seit 02:44 ist der echte Datensatz aus dem eigenen Generator (§21) live: 16 384
+Trainings- und 4 000 Testbilder in einer Datei, und der Dienst prüft gegen die 4 000 IDs. Was es gibt, was davon geprüft ist und was nicht. Offene Aufgaben stehen in `TODO.md`, Entscheidungen samt Begründung in
 `DEVELOPMENT_PLAN.md`, größere Änderungen datiert in `CHANGELOG.md`.
 
 „Nicht geprüft“ in `TODO.md` führt nur, was davon eine Aufgabe ist; die vollständige Liste steht
@@ -59,9 +59,8 @@ Gebaut werden einundzwanzig Dateien, ohne `SUBMIT=1` achtzehn (`EXPECTED_FILES` 
 Beispielabgabe, die Bilder (`geomforms1.npz`, 9,3 MB), Impressum, Datenschutz, `robots.txt`; mit dem Schalter dazu die Abgabeseite
 deutsch und englisch und die Nutzungsbedingungen.
 
-**Ausgeliefert sind zwanzig**, der Stand vom 2026-11-18, 01:08: ohne die Bilder, mit der
-Beispielabgabe über 200 Platzhalter-IDs und dem Aufgabentext von davor. Der heutige Bau weicht
-davon ab, und der Dienst auf dem Server prüft noch gegen die 200 IDs.
+**Ausgeliefert sind alle einundzwanzig**, seit dem 2026-11-18, 02:44, und bytegleich mit dem
+Bau zurückgelesen (Stand `d3c13ad`).
 
 ## Was geprüft ist
 
@@ -162,6 +161,22 @@ davon ab, und der Dienst auf dem Server prüft noch gegen die 200 IDs.
   Browser dort: Eine Probedatei, per Skript ins Feld gesetzt und nicht abgeschickt, wurde sofort
   geprüft (zwei Fehler wie erwartet), und die Seite holte dafür `sample_submission.csv` per
   `fetch`; `connect-src` trägt also. Das Journal von `compete-web` hat niemand gelesen.
+- **Der Datensatz ist ausgeliefert** (2026-11-18, 02:44, Stand `d3c13ad`, auf Konrads Wort „Ja,
+  ausliefern“): erst `site/deploy-app.sh` (02:44:00 bis 02:44:07), drei Sekunden später
+  `site/deploy.sh`, je mit Probelauf davor, der dieselben Zeilen zeigte. Dienst: vier geänderte
+  Dateien (`evaluate.py`, die Beispielabgabe, `build.py`, `sitelib.py`), keine Löschung,
+  `compete-web` nach fünf Sekunden aktiv und ohne automatischen Neustart. Seite: neun geänderte
+  Dateien und neu `geomforms1/data/geomforms1.npz`; alle 21 per GET bytegleich mit dem Bau. Die
+  Bilddatei kommt als `application/zip` mit 9 318 500 Bytes, `nosniff` und einer CSP-Zeile. Die
+  Prüfseite trägt `data-rows="4000"`, die Beispielabgabe 4 000 Zeilen, der Aufgabentext nennt
+  16384 und 4000. `manifest.json`, `ground_truth.csv`, `ground_truth.seed.json` und
+  `generator.py` geben von außen 404. Eine Abgabe ohne Häkchen bekommt weiter 422.
+  **Gegengeprüft von der Server-Sitzung** (eigene Messung): acht von außen abgebrochene Downloads
+  der Bilddatei um 02:45:43 bis 02:45:45, über HTTP/2 und HTTP/1.1; danach hat Konrad als root
+  das Journal von Caddy ab 02:42:20 auslesen lassen: 52 Zeilen, keine mit fremder Adresse, keine
+  Warnung zu abgebrochenen Antworten, kein Zugriffsprotokoll. Im Fenster lagen auch die 401 der
+  Moderationsseite. Der Satz im Datenschutztext zur IP-Adresse hält damit auch für die große
+  Datei.
 - **Das Formular ist online und zurückgelesen** (2026-11-17, 22:39, von dieser Sitzung, auf
   Konrads Wort): Probelauf und echter Lauf von `site/deploy.sh` zeigten dieselben Zeilen (fünf
   neue Dateien, neun geänderte, keine Löschung). Alle 19 Dateien sind per GET bytegleich mit dem
@@ -224,8 +239,15 @@ davon ab, und der Dienst auf dem Server prüft noch gegen die 200 IDs.
 - **Über den Dateidialog hat im Netz noch niemand eine Datei gewählt**, und eine Abgabe mit
   Häkchen ist nicht geschickt worden. Die Prüfung beim Wählen selbst lief dort, mit einer per
   Skript ins Feld gesetzten Datei (siehe „Was geprüft ist“).
-- **Der Worker ist auf dem Server noch nie gelaufen**, und der Schlüssel hat noch nie gepusht:
-  Es gab keine Abgabe.
+- **Eine Abgabe ist durch den ganzen Weg gegangen, ausgewertet hat sie niemand.** Am 2026-11-18
+  um 01:15:42 kam über das Formular eine Abgabe des Teams „test“ an; `compete-worker.service`
+  lief um 01:15:45 und endete erfolgreich (Server-Sitzung), und im Depot `compete-submissions`
+  stehen seitdem zwei Commits auf `submissions`: „Abgabe-Depot angelegt“ und die Abgabe mit
+  `submission.csv` (2 499 Bytes), `UMGEBUNG.md`, einem Notebook unter `code/` und `meta.json`
+  (von dieser Sitzung über die GitHub-API nachgesehen, Inhalte nicht gelesen). Von dieser Sitzung
+  kam sie nicht. Der Worker und der Deploy-Key sind damit einmal gelaufen. `tools/moderate.py`
+  hat das echte Depot nie gesehen, und die Abgabe trägt die 200 Platzhalter-IDs: Gegen den
+  Testsatz von 02:44 ist sie ungültig.
 - **`/api/health` ist noch nicht in der Wache.** Gebaut, nicht ausgespielt.
 - **Dass ein gescheiterter Push oder ein `.refused`-Eintrag jemanden erreicht**, hängt an der
   Wache des Servers. Sie kennt die vier Einheiten von compete seit 22:09; ausgelöst hat sie für
@@ -259,10 +281,14 @@ davon ab, und der Dienst auf dem Server prüft noch gegen die 200 IDs.
 - **Die verborgenen Labels und ihr Seed gibt es genau einmal**, auf diesem Rechner, gitignored
   und in keiner Sicherung, von der diese Sitzung weiß. Die Platzhalter-Labels von davor liegen
   unter `geomforms1/data/retired/`.
-- **Die Seite mit den Daten ist nur lokal gesehen**, im eingebauten Browser bei Pane-Breite und
-  bei 375 px: Datenbox mit zwei Links, Abschnitt „Die Bilder“, kein seitliches Rollen. Den
-  Download von 9,3 MB hat niemand ausgelöst, und `np.load` auf der ausgelieferten Datei auch
-  nicht.
+- **Die Seite mit den Daten hat im Netz noch kein Browser gezeigt.** Gesehen ist sie lokal, im
+  eingebauten Browser bei Pane-Breite und bei 375 px (Datenbox mit zwei Links, Abschnitt „Die
+  Bilder“, kein seitliches Rollen); die ausgelieferten Seiten sind bytegleich mit diesem Bau.
+  Über den Link heruntergeladen und mit `np.load` geöffnet hat die Datei im Netz niemand; `curl`
+  bekam dieselben Bytes wie im Depot.
+- **Dass der Dienst auf dem Server gegen 4 000 IDs prüft, sagt das Protokoll der Auslieferung**
+  (die neue Beispielabgabe wurde übertragen, der Dienst neu gestartet) und der Test, der ihn aus
+  denselben 17 Dateien startet. Eine Abgabe mit Häkchen hat es nicht gezeigt.
 - **Wie schwer die Verteilung ist, hat ein Lauf je Fassung gemessen** (§21.3), mit einer
   Architektur. Wie weit ein besseres Netz kommt, weiß niemand.
 - **Die Rechtstexte hat niemand außer einer Sitzung gelesen.** `texte/impressum.html` und
@@ -280,9 +306,12 @@ davon ab, und der Dienst auf dem Server prüft noch gegen die 200 IDs.
 
 - **Vom Abgabeweg nicht gebaut** (§19.4): der Rückweg vom Verwerfen zum Zähler des Dienstes,
   der statische Prüfer, Variante B und das Grandfathering.
-- **Keine Moderationsseite im Netz.** Gebaut ist sie (§22); die Adresse `/geomforms1/mod/` gibt
-  es erst, wenn die Rolle `compete` sie hinter `basic_auth` durchreicht (§22.3). Geprüft ist sie
-  lokal: 18 Tests, 18 Gegenproben, Chromium am Probierstand. Hinter Caddy lief sie nie.
+- **Keine Moderationsseite im Netz.** Gebaut ist sie (§22) und seit dem 2026-11-18 in `main`
+  (Merge `cd0dc86`, 360 Tests). Die Rolle `compete` reicht die Adresse laut der Server-Sitzung
+  seit 02:42 hinter `basic_auth` durch; `service/mod.py` liegt aber nicht auf dem Server, die
+  Einheit `compete-mod` ist deshalb inaktiv, und `/geomforms1/mod/` antwortet ohne Anmeldung mit
+  401, mit Anmeldung mit 502. Geprüft ist die Seite lokal: 18 Tests, 18 Gegenproben, Chromium am
+  Probierstand. Hinter Caddy lief sie nie.
 - **Keinen Schutz gegen Force-Push.** Das Depot `konradvoelkel/compete-submissions` gibt es seit
   dem 2026-11-17, privat und leer; Rulesets lehnt GitHub auf einem privaten Depot ohne Pro ab
   (§19.9).

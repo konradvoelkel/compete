@@ -2289,8 +2289,9 @@ Was geschah:
 
 ### §21.7 Offen
 
-- **Ausliefern**, Dienst und Seite zusammen: Der Dienst prüft IDs gegen die Beispielabgabe, die
-  er mitbringt, live also noch gegen 200.
+- ~~**Ausliefern**~~ — geschehen am 2026-11-18 um 02:44 auf Konrads Wort, Dienst und Seite drei
+  Sekunden nacheinander; alle 21 Dateien bytegleich zurückgelesen, das Manifest und alles
+  Verborgene von außen 404.
 - **Eine Kopie der verborgenen Labels und des Seeds** an einem Ort, den Konrad wählt. Es gibt sie
   genau einmal.
 - **Kein Mensch hat Testbilder gegen ihre Labels gehalten.** Ein Netz schon, einmal: Das CNN aus

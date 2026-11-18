@@ -4,6 +4,10 @@ Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
 ## 2026-11-18: Moderationsseite
 
+**In `main` seit dem Merge `cd0dc86`** (dein Wort), zusammen mit dem Datensatz: 360 Tests, auf den
+Server gehen damit 18 statt 17 Dateien. Die Rolle `compete` ist laut der Server-Sitzung seit
+02:42 ausgespielt; ausgeliefert ist `service/mod.py` nicht.
+
 Dein Wunsch: eine Moderationsoberfläche unter `/geomforms1/mod/`. Deine zwei Entscheidungen dazu
 (`DEVELOPMENT_PLAN.md` §22): Der Server liest, gerechnet wird bei dir; das Tor ist `basic_auth`
 in Caddy. **Gebaut und lokal geprüft, nicht ausgeliefert**; im Netz gibt es die Adresse erst mit
@@ -55,8 +59,10 @@ der Rolle `compete` (§22.3).
   ohne die echten.
 - **Einmal den Weg eines Teilnehmers gegangen:** ein CNN nur auf der Bilddatei trainiert, seine
   CSV vom Prüfer für gültig erklärt und vom Evaluator gegen die echten Labels mit 0,9193 bewertet.
-- 342 Tests. Lokal im Browser angesehen, **nicht ausgeliefert**: Live ist der Stand von 01:08
-  mit 200 Platzhalter-IDs, und der Dienst dort prüft noch gegen sie.
+- 342 Tests. Lokal im Browser angesehen.
+- **Ausgeliefert um 02:44** (dein Wort), Dienst und Seite drei Sekunden nacheinander: alle 21
+  Dateien bytegleich zurückgelesen, die Bilddatei mit 9,3 MB dabei; Manifest, Labels, Seed und
+  Generator sind von außen nicht erreichbar.
 
 ## 2026-11-17, abends: Neuer Ablauf der Abgabe und Nutzungsbedingungen
 
