@@ -4220,7 +4220,7 @@ Konrad, auf die Frage aus §31.4: „Aktuell ist Pyodide 314.0.8 mit Python 3.14
 Heisst das, die wären miteinander kompatibel in die Anwendung auszuspielen? Wenn ja, dann nichts
 wie los!“
 
-**Ja, und umgestellt.** Die drei gehören zu einer Distribution. Offen war, ob tinygrad 0.14.0,
+**Ja, und umgestellt; seit dem 2026-11-19, 02:08 im Netz** (§33.5). Die drei gehören zu einer Distribution. Offen war, ob tinygrad 0.14.0,
 der Shim und das Rechenwerk darunter laufen; das ist geprüft (§33.3). Der Shim ist dasselbe
 Archiv mit demselben Pin.
 
@@ -4293,3 +4293,23 @@ Gewinn ist das Laden:** 18 statt 29 MB beim ersten Mal.
 Safari (wohl 15) und Firefox (wohl 114) ist die Fassung nicht bis zur Tabelle nachgeschlagen,
 und gesehen ist es in keinem von beiden. Das Faltungsnetz ist nicht neu gemessen.
 `code.konradvoelkel.com` bleibt bei 0.26.4 und ist davon nicht berührt.
+
+### §33.5 Ausgeliefert am 2026-11-19, 02:08
+
+Auf Konrads „Wenn ja, dann nichts wie los!“: Commit `3ec5bff`, CI grün, beide Probeläufe, dann
+`site/deploy-app.sh` (02:07:38 bis 02:07:51; `compete-web` und `compete-mod` neu gestartet,
+`compete-score` einmal gelaufen) und `site/deploy.sh` (02:08:21 bis 02:08:25). Der Probelauf
+zeigte den Tausch: vier Dateien gelöscht (`pyodide.js`, `pyodide.asm.js`, das Rad von numpy
+1.26.4, `sqlite3-1.0.0.zip`), drei neue, drei geänderte.
+
+Gemessen danach, von außen:
+
+- **38 von 43 Dateien** aus `dist/` kommen Byte für Byte (`pyodide.mjs` und `pyodide.asm.mjs`
+  mit ihrem Hash, die übrigen von Pyodide nach Länge); die fünf anderen schreibt der Auswerter.
+- **Der Server liefert `.mjs` als `text/javascript; charset=utf-8`**, mit `nosniff`. Daran
+  hängt der Lauf: Ein Modul unter einem anderen Typ lädt der Browser nicht. `/assets/runner.js`
+  trägt weiter die Zeile mit `'wasm-unsafe-eval'`; `/pyodide/pyodide.js` gibt 404.
+- **Im Browser, in Chromium, auf der Seite im Netz:** Die Seite nennt Pyodide 314.0.8 und
+  18 MB. Ein Netz 1024-64-2 mit einem Durchgang meldet `python 3.14.2 numpy 2.4.6`, braucht
+  14,0 s für den Durchgang und 16,3 s insgesamt, 1 428 Kernels mit numpy, keiner beim
+  Emulator; die Datei ist gültig, die Übergabe liegt bereit, die Konsole ist leer.

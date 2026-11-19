@@ -165,8 +165,10 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   lokal und im Netz, nicht in Firefox oder Safari, auf keinem echten Handy. Was das Skript
   zeichnet, hält kein automatischer Test; was es aus der Datei liest, schon. Dass die Seite
   ohne ihr Skript nur das Durchblättern verliert, ist gebaut, aber nicht gesehen.
-- **„Entwickeln“ hat die Sitzung nur in Chromium gesehen** (§27.7, §29.1, §31.6), lokal und
-  im Netz. Der Knopf „Kopieren“ ist nur mit leerem
+- **„Entwickeln“ hat die Sitzung nur in Chromium gesehen** (§27.7, §29.1, §31.6, §33.5), lokal
+  und im Netz. Seit Pyodide 314 ist der Läufer ein Modul-Worker: Ob Firefox und Safari ihn so
+  starten, ist nicht gesehen, und ein Browser ohne Modul-Worker bekommt nur „Pyodide konnte
+  nicht gestartet werden“. Der Knopf „Kopieren“ ist nur mit leerem
   Editor geklickt (in die Zwischenablage hat die Sitzung nichts gelegt). Nicht in Firefox oder
   Safari (ob sie den Worker an die CSP seines eigenen Skripts halten wie Chromium, ist nicht
   gemessen), nicht über den Dateidialog, „Code als Datei speichern“ ist nicht geklickt, und im

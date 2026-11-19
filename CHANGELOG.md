@@ -4,7 +4,7 @@ Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
 ## 2026-11-19: Pyodide 314.0.8 mit Python 3.14 und numpy 2.4
 
-Auf dein „nichts wie los“ (`DEVELOPMENT_PLAN.md` §33). **Nicht ausgeliefert.**
+Auf dein „nichts wie los“ (`DEVELOPMENT_PLAN.md` §33). Seit 02:08 im Netz (§33.5).
 
 - **„Entwickeln“ läuft auf Pyodide 314.0.8** (vorher 0.26.4): Python 3.14.2, numpy 2.4.6.
   Der Shim und tinygrad 0.14.0 sind dieselben; die Gegenprobe des Rechenwerks besteht, und
