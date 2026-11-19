@@ -7,7 +7,11 @@ from __future__ import annotations
 
 import hashlib
 import html
+import json
+import random
 import re
+import struct
+import zlib
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +25,7 @@ from sitelib import Site
 EXPECTED_FILES = [
     "404.html",
     "assets/apple-touch-icon.png",
+    "assets/browse.js",
     "assets/check.js",
     "assets/favicon.svg",
     "assets/remember.js",
@@ -31,8 +36,12 @@ EXPECTED_FILES = [
     "favicon.ico",
     "geomforms1/check/index.html",
     "geomforms1/data/geomforms1.npz",
+    "geomforms1/data/index.html",
+    "geomforms1/data/preview-0.png",
+    "geomforms1/data/preview-1.png",
     "geomforms1/data/sample_submission.csv",
     "geomforms1/en/check/index.html",
+    "geomforms1/en/data/index.html",
     "geomforms1/en/index.html",
     "geomforms1/en/submit/index.html",
     "geomforms1/index.html",
@@ -51,11 +60,25 @@ EXPECTED_FILES = [
 # else on the site stays script-free.
 SCRIPTED_PAGES = (
     "geomforms1/check/index.html",
+    "geomforms1/data/index.html",
     "geomforms1/en/check/index.html",
+    "geomforms1/en/data/index.html",
     "geomforms1/en/submit/index.html",
     "geomforms1/submit/index.html",
 )
 ALLOWED_SCRIPTS = {"/tools/validate.js", "/assets/check.js"}
+# The data pages (DEVELOPMENT_PLAN.md §32) load one script of their own and none of the others:
+# it pages through the published pictures. The role gives them the check pages' line.
+DATA_PAGES = ("geomforms1/data/index.html", "geomforms1/en/data/index.html")
+BROWSE = "/assets/browse.js"
+# The only pictures a page shows: the preview sheets of the training pictures, on the
+# competition's pages and on its data pages, from the own origin (img-src 'self').
+PREVIEWS = ("/geomforms1/data/preview-0.png", "/geomforms1/data/preview-1.png")
+PICTURE_PAGES = (
+    "geomforms1/index.html",
+    "geomforms1/en/index.html",
+    *DATA_PAGES,
+)
 # The submit pages load one more: it puts the last team name back into the form.
 REMEMBER = "/assets/remember.js"
 
@@ -70,6 +93,20 @@ WITH_THE_FORM = (
     "nutzungsbedingungen/index.html",
     "assets/remember.js",
 )
+
+
+def pictures_of(text: str) -> list[str]:
+    """Where the pictures of a page come from, in their order. Fails for a picture that does not
+    say its size and what it shows: the page must not jump when it loads, and it has readers
+    who do not see it."""
+    sources = []
+    for tag in re.findall(r"<img\b[^>]*>", text):
+        found = re.fullmatch(
+            r'<img src="([^"]*)" width="\d+" height="\d+" alt="[^"]+">', tag
+        )
+        assert found, tag
+        sources.append(found.group(1))
+    return sources
 
 
 def files(tree: Any) -> list[str]:
@@ -197,7 +234,7 @@ def test_preview_marks_every_page(
     out = tmp_path / "dist"
     build_module.build(out, staging_site, **sources)
     pages = [rel for rel in files(out) if rel.endswith(".html")]
-    assert len(pages) == 13
+    assert len(pages) == 15
     for rel in pages:
         text = (out / rel).read_text(encoding="utf-8")
         assert text.count(sitelib.ROBOTS_META) == 1, rel
@@ -235,9 +272,10 @@ def test_pages_load_nothing_but_the_own_stylesheet(
             continue
         text = (out / rel).read_text(encoding="utf-8")
         # Forbidden on every page, check page included.
-        assert not re.search(r"<style|\sstyle=|<img|<iframe|\son\w+=", text), (
-            rel
-        )
+        assert not re.search(r"<style|\sstyle=|<iframe|\son\w+=", text), rel
+        assert pictures_of(text) == (
+            list(PREVIEWS) if rel in PICTURE_PAGES else []
+        ), rel
         forms = re.findall(r"<form\b[^>]*>", text)
         if rel in FORM_PAGES:
             seen_forms.append(rel)
@@ -254,8 +292,11 @@ def test_pages_load_nothing_but_the_own_stylesheet(
             seen_scripted.append(rel)
             bodies = re.findall(r"<script[^>]*>(.*?)</script>", text, re.S)
             assert [body for body in bodies if body.strip()] == [], rel
-            wanted = ALLOWED_SCRIPTS | (
-                {REMEMBER} if rel in FORM_PAGES else set()
+            wanted = (
+                {BROWSE}
+                if rel in DATA_PAGES
+                else ALLOWED_SCRIPTS
+                | ({REMEMBER} if rel in FORM_PAGES else set())
             )
             assert (
                 set(re.findall(r'<script[^>]*\ssrc="([^"]*)"', text)) == wanted
@@ -991,6 +1032,7 @@ def test_with_pyodide_every_page_loads_exactly_its_scripts(
             rel: [*sorted(ALLOWED_SCRIPTS, reverse=True)]
             for rel in SCRIPTED_PAGES
         },
+        **{rel: [BROWSE] for rel in DATA_PAGES},
         **{
             rel: [
                 "/tools/validate.js",
@@ -1014,9 +1056,10 @@ def test_with_pyodide_every_page_loads_exactly_its_scripts(
         if not rel.endswith(".html"):
             continue
         text = (out / rel).read_text(encoding="utf-8")
-        assert not re.search(r"<style|\sstyle=|<img|<iframe|\son\w+=", text), (
-            rel
-        )
+        assert not re.search(r"<style|\sstyle=|<iframe|\son\w+=", text), rel
+        assert pictures_of(text) == (
+            list(PREVIEWS) if rel in PICTURE_PAGES else []
+        ), rel
         assert (len(re.findall(r"<form\b", text)) == 1) == (
             rel in FORM_PAGES
         ), rel
@@ -1182,7 +1225,7 @@ def test_with_pyodide_the_competition_page_has_three_panels_and_the_landing_page
         ("geomforms1/en/index.html", "en", "/geomforms1/en/"),
     ):
         text = (out / rel).read_text(encoding="utf-8")
-        block = text.split('<div class="options">')[1].split("</div>")[0]
+        block = text.split('<div class="options">')[1].split("<h2 id=")[0]
         assert re.findall(r'<section id="([a-z]+)">', block) == [
             "data",
             "develop",
@@ -1207,8 +1250,9 @@ def test_with_pyodide_the_competition_page_has_three_panels_and_the_landing_page
         home = (
             out / ("index.html" if lang == "de" else "en/index.html")
         ).read_text(encoding="utf-8")
+        # On the landing page the way to develop is a button, like the way to hand in.
         assert (
-            f'<a href="{comp}develop/">{sitelib.STRINGS[lang]["option.develop"]}</a>'
+            f'<a class="button" href="{comp}develop/">{sitelib.STRINGS[lang]["option.develop"]}</a>'
             in home
         ), rel
 
@@ -1262,3 +1306,266 @@ def test_the_repo_site_env_runs_code_only_as_a_preview() -> None:
     the licence texts of what Pyodide brings), so the one switch does not outlive the other."""
     site = sitelib.load_site()
     assert site.staging or not site.pyodide
+
+
+# ------------------------------------------------- the data page and the previews (§32)
+
+
+def decoded(png: bytes) -> tuple[int, int, bytes]:
+    """Width, height and the pixels (grey, alpha) of a PNG as sitelib.grey_png() writes it."""
+    assert png[:8] == b"\x89PNG\r\n\x1a\n"
+    chunks = {}
+    at = 8
+    while at < len(png):
+        (length,) = struct.unpack(">I", png[at : at + 4])
+        kind, data = png[at + 4 : at + 8], png[at + 8 : at + 8 + length]
+        (crc,) = struct.unpack(">I", png[at + 8 + length : at + 12 + length])
+        assert crc == zlib.crc32(kind + data), kind
+        chunks[kind] = data
+        at += 12 + length
+    assert list(chunks) == [b"IHDR", b"IDAT", b"IEND"]
+    width, height, depth, colour, *rest = struct.unpack(
+        ">IIBBBBB", chunks[b"IHDR"]
+    )
+    assert (depth, colour, rest) == (8, 4, [0, 0, 0])
+    raw = zlib.decompress(chunks[b"IDAT"])
+    line = 2 * width + 1
+    assert len(raw) == height * line
+    assert all(raw[row * line] == 0 for row in range(height))
+    return (
+        width,
+        height,
+        b"".join(
+            raw[row * line + 1 : (row + 1) * line] for row in range(height)
+        ),
+    )
+
+
+def test_a_preview_sheet_shows_the_pictures_in_order_with_gaps_between() -> (
+    None
+):
+    """Row by row, each picture where its number puts it, opaque; between them and where there
+    are fewer pictures than places the sheet is transparent. The size never depends on how many
+    pictures there are: the page names it without looking."""
+    rng = random.Random(7)
+    picture = (5, 4)  # height, width
+    pictures = [bytes(rng.randrange(256) for _ in range(20)) for _ in range(8)]
+    width, height, pixels = decoded(sitelib.preview_sheet(pictures, picture))
+    columns, rows, gap = (
+        sitelib.PREVIEW_COLUMNS,
+        sitelib.PREVIEW_ROWS,
+        sitelib.PREVIEW_GAP,
+    )
+    assert (width, height) == sitelib.preview_size(picture)
+    assert (width, height) == (
+        columns * 4 + (columns - 1) * gap,
+        rows * 5 + (rows - 1) * gap,
+    )
+
+    def at(x: int, y: int) -> tuple[int, int]:
+        return pixels[2 * (y * width + x)], pixels[2 * (y * width + x) + 1]
+
+    for place in range(columns * rows):
+        left = (place % columns) * (4 + gap)
+        top = (place // columns) * (5 + gap)
+        for row in range(5):
+            for column in range(4):
+                want = (
+                    (pictures[place][row * 4 + column], 255)
+                    if place < len(pictures)
+                    else (0, 0)
+                )
+                assert at(left + column, top + row) == want, place
+    assert at(4, 0) == (0, 0) and at(0, 5) == (0, 0)
+    # More pictures than places: the first ones, and the same size.
+    many = [bytes([n] * 20) for n in range(columns * rows + 3)]
+    assert decoded(sitelib.preview_sheet(many, picture))[:2] == (width, height)
+    with pytest.raises(ValueError, match="19 bytes"):
+        sitelib.preview_sheet([b"\0" * 19], picture)
+    with pytest.raises(ValueError, match="7 bytes"):
+        sitelib.grey_png(2, 2, b"\0" * 7)
+
+
+def test_the_previews_are_the_first_training_pictures_of_each_class(
+    tmp_path: Path,
+    staging_site: Site,
+    sources: dict[str, dict[str, Path]],
+    ids: list[int],
+) -> None:
+    """One sheet per class, from the published file, in its order. Only training pictures: a
+    test picture next to a class would be an answer."""
+    rng = np.random.default_rng(3)
+    x_train = rng.integers(0, 256, (7, 32, 32), dtype=np.uint8)
+    y_train = np.array([1, 0, 0, 1, 1, 0, 1], np.uint8)
+    x_test = rng.integers(0, 256, (len(ids), 32, 32), dtype=np.uint8)
+    pictures = tmp_path / "geomforms1.npz"
+    np.savez_compressed(
+        pictures, x_train=x_train, y_train=y_train, x_test=x_test
+    )
+    out = tmp_path / "dist"
+    build_module.build(
+        out, staging_site, **{**sources, "training": {"geomforms1": pictures}}
+    )
+    for cls, src in enumerate(PREVIEWS):
+        width, height, pixels = decoded((out / src.lstrip("/")).read_bytes())
+        assert (width, height) == sitelib.preview_size((32, 32))
+        mine = x_train[y_train == cls]
+        step = 32 + sitelib.PREVIEW_GAP
+        for place, picture in enumerate(mine):
+            left = (place % sitelib.PREVIEW_COLUMNS) * step
+            top = (place // sitelib.PREVIEW_COLUMNS) * step
+            for row in (0, 13, 31):
+                start = 2 * ((top + row) * width + left)
+                line = pixels[start : start + 64]
+                assert line[0::2] == picture[row].tobytes(), (cls, place, row)
+                assert line[1::2] == b"\xff" * 32
+        # No place shows anything else: after the class's pictures the sheet is empty.
+        assert sum(pixels[1::2]) == 255 * 32 * 32 * len(mine), cls
+
+
+def test_the_data_page_has_the_preview_the_format_and_a_browser_that_waits(
+    tmp_path: Path,
+    staging_site: Site,
+    sources: dict[str, dict[str, Path]],
+    small_data: Path,
+) -> None:
+    """Preview, files, the competition's own words about the file, and the browser: hidden
+    until its script shows it, with every address, name and sentence it needs. Nothing on the
+    page loads the pictures before somebody asks."""
+    out = tmp_path / "dist"
+    build_module.build(out, staging_site, **sources)
+    ev = build_module.load_competition("geomforms1")
+    competition = ev.COMPETITION
+    width, height = sitelib.preview_size(competition.picture)
+    megabytes = small_data.stat().st_size / 1e6
+    for rel, lang, comp in zip(
+        DATA_PAGES,
+        ("de", "en"),
+        ("/geomforms1/", "/geomforms1/en/"),
+        strict=True,
+    ):
+        text = (out / rel).read_text(encoding="utf-8")
+        said = sitelib.STRINGS[lang]
+        assert f'<a href="{comp}">geomforms1</a> / {said["data.crumb"]}' in text
+        zoom = sitelib.PREVIEW_ZOOM
+        for cls, src in enumerate(PREVIEWS):
+            name = competition.class_names[lang][cls]
+            caption = sitelib.t(lang, "option.data.class", cls=cls, name=name)
+            assert (
+                f'<img src="{src}" width="{zoom * width}" height="{zoom * height}" alt="'
+                in text
+            ), rel
+            assert f"<figcaption>{sitelib.esc(caption)}</figcaption>" in text
+        size = sitelib.t(
+            lang, "data.files.size", mb=sitelib.fmt_number(lang, megabytes, 1)
+        )
+        assert (
+            f'<a href="/geomforms1/data/geomforms1.npz" download>'
+            f"{sitelib.esc(sitelib.t(lang, 'option.data.training', name='geomforms1.npz'))}</a>, {size}"
+            in text
+        ), rel
+        assert '<h2 id="format">' in text
+        assert 'data = np.load("geomforms1.npz")' in text
+        assert (
+            "(6, 32, 32), uint8" in text
+            and f"({ev.CONTRACT.rows}, 32, 32)" in text
+        )
+        (block,) = re.findall(
+            r'<div id="browse" class="browse" hidden ([^>]*)>', text
+        )
+        given = {
+            key: html.unescape(value)
+            for key, value in re.findall(r'data-([a-z-]+)="([^"]*)"', block)
+        }
+        assert given["url"] == "/geomforms1/data/geomforms1.npz"
+        assert (given["x-train"], given["y-train"], given["x-test"]) == (
+            ev.DATA_ARRAYS
+        )
+        assert json.loads(given["names"]) == list(competition.class_names[lang])
+        assert int(given["page"]) == sitelib.BROWSE_PAGE
+        for key in ("unpacking", "failed", "unsupported", "broken", "none"):
+            assert given[key] == said[f"data.browse.{key}"], (rel, key)
+        assert given["loading"] == sitelib.t(
+            lang, "data.browse.loading", mb="{mb}"
+        )
+        assert '<div id="browse-tools" hidden>' in text
+        assert sitelib.esc(sitelib.t(lang, "data.browse.train", n=6)) in text
+        assert (
+            sitelib.esc(sitelib.t(lang, "data.browse.test", n=ev.CONTRACT.rows))
+            in text
+        )
+        for cls in range(ev.CONTRACT.classes):
+            assert f'<option value="{cls}">' in text
+        assert (
+            f"<noscript><p>{sitelib.esc(said['data.browse.noscript'])}</p></noscript>"
+            in text
+        )
+        # Without Pyodide the page says nothing about a page to develop on.
+        assert "float32" not in text, rel
+
+
+def test_the_landing_page_names_who_leads_next_to_the_leaderboard(
+    tmp_path: Path, staging_site: Site, sources: dict[str, dict[str, Path]]
+) -> None:
+    """First place by name, then the way to the board, at the end of the row. The name is what a
+    stranger typed: it is escaped, and braces in it are no placeholders."""
+    ev = build_module.load_competition("geomforms1")
+    hostile = "<img src=x onerror=alert(1)>&\"'{team}{0}"
+    for lang, comp in (("de", "/geomforms1/"), ("en", "/geomforms1/en/")):
+        board = f'<a href="{comp}#board">{sitelib.STRINGS[lang]["board.heading"]}</a>'
+        plain = build_module.landing(staging_site, lang, [ev.COMPETITION])
+        assert f'<span class="lead">{board}</span>' in plain
+        named = build_module.landing(
+            staging_site, lang, [ev.COMPETITION], {"geomforms1": hostile}
+        )
+        lead = sitelib.esc(sitelib.STRINGS[lang]["home.leader"]).format(
+            team=f"<strong>{sitelib.esc(hostile)}</strong>"
+        )
+        assert f'<span class="lead">{lead} · {board}</span>' in named
+        assert "<img" not in named and "onerror=alert(1)>" not in named
+    # The build names the leader of what it scored itself: here the perfect file.
+    out = tmp_path / "dist"
+    results = build_module.build(out, staging_site, **sources)
+    assert ev.leader(results["geomforms1"]) == "ada"
+    for rel in ("index.html", "en/index.html"):
+        assert "<strong>ada</strong>" in (out / rel).read_text(encoding="utf-8")
+    assert ev.leader([]) is None
+    assert build_module.home_names() == ["index.html", "en/index.html"]
+
+
+def test_gate_pictures_of_another_size_than_the_competition_names(
+    tmp_path: Path,
+    staging_site: Site,
+    sources: dict[str, dict[str, Path]],
+    ids: list[int],
+) -> None:
+    """The pages say 32 x 32 and the preview is cut to it. A file of other pictures stops the
+    build, and the scorer, which asks the same gate."""
+    odd = tmp_path / "geomforms1.npz"
+    np.savez_compressed(
+        odd,
+        x_train=np.zeros((2, 16, 16), np.uint8),
+        y_train=np.array([0, 1], np.uint8),
+        x_test=np.zeros((len(ids), 16, 16), np.uint8),
+    )
+    with pytest.raises(SystemExit, match=r"pictures of \[\(16, 16\)\]"):
+        build_module.build(
+            tmp_path / "dist",
+            staging_site,
+            **{**sources, "training": {"geomforms1": odd}},
+        )
+
+
+def test_the_published_file_is_what_the_data_page_says_it_is() -> None:
+    """The sentences of the data page about the file that is shipped: three arrays of uint8,
+    pictures of 32 x 32, labels 0 and 1, and both classes equally often."""
+    ev = build_module.load_competition("geomforms1")
+    with np.load(ev.HERE / ev.COMPETITION.training) as archive:
+        x_train, y_train, x_test = (archive[name] for name in ev.DATA_ARRAYS)
+    assert {x_train.dtype, y_train.dtype, x_test.dtype} == {np.dtype("uint8")}
+    assert x_train.shape[1:] == x_test.shape[1:] == ev.COMPETITION.picture
+    assert y_train.shape == (len(x_train),) and len(x_test) == ev.CONTRACT.rows
+    counts = np.bincount(y_train)
+    assert len(counts) == ev.CONTRACT.classes and len(set(counts)) == 1
+    for text in ev.DATA_TEXT.values():
+        assert "<code>uint8</code>" in text and "32" in text

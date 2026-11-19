@@ -483,6 +483,15 @@ def test_webassembly_is_allowed_in_the_worker_and_on_no_page() -> None:
         == dev.csp_for("/geomforms1/en/develop/")
         == dev.CHECK
     )
+    # So does the data page, whose script fetches the pictures (§32). The files next to it
+    # are no pages: they keep the narrow line.
+    assert (
+        dev.csp_for("/geomforms1/data/")
+        == dev.csp_for("/geomforms1/en/data/")
+        == dev.CHECK
+    )
+    assert dev.csp_for("/geomforms1/data/geomforms1.npz") == dev.NARROW
+    assert dev.csp_for("/geomforms1/data/preview-0.png") == dev.NARROW
     assert (
         "form-action 'none'" in dev.CHECK and "form-action 'self'" in dev.SUBMIT
     )

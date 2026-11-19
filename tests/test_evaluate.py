@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random
+import re
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -469,8 +470,13 @@ def test_file_names_are_escaped_in_the_page(
     ranked = ev.rank([good, bad])
     for lang in ev.COMPETITION.languages:
         html = ev.render_page(ranked, len(truth), staging_site, lang)
-        # The page has no script and no image of its own, so any such tag would be the file name's.
-        assert "<script" not in html and "<img" not in html, lang
+        # The page has no script, and its only pictures are the preview sheets: any other such
+        # tag would be the file name's.
+        assert "<script" not in html and "onerror=alert(1)>" not in html, lang
+        assert all(
+            tag.startswith('<img src="/geomforms1/data/preview-')
+            for tag in re.findall(r"<img\b[^>]*>", html)
+        ), lang
         assert (
             html.count(
                 "&lt;img src=x onerror=alert(1)&gt;&amp;&quot;&#x27;&lt;script&gt;"

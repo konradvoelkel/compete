@@ -13,6 +13,10 @@ One run, for every competition:
    web server takes these paths from it where a file lies there, and from the site otherwise.
    The site itself (`<www>`) is only read, for the published pictures.
 
+Then, once for the site: the landing pages, which name the team in first place of each
+competition, go into `<board>/` the same way (DEVELOPMENT_PLAN.md §32). Only after a run in
+which every competition was scored, so that they never say less than the boards do.
+
 **This is the one process on the server that reads the hidden labels.** It has no key and needs
 no way out; the web process, the worker and the moderation page do not get to see them. What it
 publishes is what the build would publish from the same table, with the same code (board_files()
@@ -48,6 +52,9 @@ DIR_MODE = 0o755
 # What a run says about one competition: (submissions in the table, files that changed), or the
 # reason why it was not scored.
 Outcome = tuple[int, int] | str
+# Under this name a run reports that the landing pages could not be written. No slug: a
+# competition is a directory, and this is none.
+HOME = "/"
 
 
 class NotScored(Exception):
@@ -146,6 +153,32 @@ def score(
     return len(rows), changed
 
 
+def first_place(slug: str, tables: Path) -> str | None:
+    """The team that leads *slug*, by its score table as it lies in *tables* after a run, or
+    None where no submission is valid. The same reading as the board's: one team, its best."""
+    module = site_build.load_competition(slug)
+    table = tables / f"{slug}.json"
+    results = module.rank(
+        module.for_the_board(module.load_scores(table, module.CONTRACT.rows))
+    )
+    return module.leader(results)
+
+
+def publish_home(
+    slugs: list[str], tables: Path, board: Path, site: sitelib.Site
+) -> int:
+    """Write the landing pages into the board's tree, with who leads each of *slugs*. Returns
+    how many files changed. What it publishes of a submission is the team's name in first
+    place, which the competition's own page shows already."""
+    leaders = {
+        slug: name for slug in slugs if (name := first_place(slug, tables))
+    }
+    return sum(
+        publish(board, rel, content)
+        for rel, content in site_build.home_files(site, leaders).items()
+    )
+
+
 def run(
     clone: Path,
     labels: Path,
@@ -173,6 +206,11 @@ def run(
             )
         except Exception as error:  # noqa: BLE001  (a traceback would quote what was submitted)
             done[slug] = type(error).__name__
+    if all(isinstance(outcome, tuple) for outcome in done.values()):
+        try:
+            publish_home(list(done), tables, board, site)
+        except (Exception, SystemExit) as error:  # noqa: BLE001  (a traceback would quote a team's name)
+            done[HOME] = type(error).__name__
     return done
 
 

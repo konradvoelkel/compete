@@ -13,6 +13,7 @@ service that takes submissions through a form.
 | `geomforms1/data/ground_truth.csv` | Hidden labels, a file under the same contract: **git-ignored**, never part of the site |
 | `tools/validate.js` | Dependency-free validator for students, shipped with the site: the same rules as `tools/contract.py`, one core, run by Node on the command line and by the browser on the check page |
 | `web/check.js` | Browser glue of the check page: reads the chosen file, shows the core's messages, uploads nothing |
+| `web/browse.js` | The data page's browser (`/geomforms1/data/`): reads the published `.npz` in the browser and pages through every picture with its index and label. Its reader runs under Node for the tests |
 | `tools/build.py` | Assembles the site into `dist/` and checks it |
 | `tools/placeholder_data.py` | Placeholder labels for a checkout without the hidden ones (a clone, a worktree) |
 | `geomforms1/generator.py` | The distribution of the competition: triangles and squares with circles behind and in front of them and a reduced contrast. NumPy only |
@@ -235,8 +236,9 @@ The site runs on the owner's own server behind Caddy, not on GitHub Pages. `site
 `dist/` by rsync; the server itself is managed in a separate repository. Until release the site is
 built as a preview: `noindex`, a banner on every page, `robots.txt` blocks everything.
 
-The server sends a Content-Security-Policy that allows script only under `/*/check/` and
-`/*/*/check/`. A check page is therefore always linked by its address with the trailing slash
+The server sends a Content-Security-Policy that allows script only on the check, develop and
+submit pages (`/*/check/`, `/*/*/check/` and so on); the data pages need the same line and do
+not have it yet (`TODO.md`). A check page is therefore always linked by its address with the trailing slash
 (`…/check/index.html` would get the script-free policy and stay silent) and never built deeper than
 that; two tests in `tests/test_build.py` hold both.
 

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -25,6 +26,8 @@ from test_workflow import Clock, predictions
 from service import score, worker
 
 BOARD = ("index.html", "en/index.html", "leaderboard.json")
+# The landing pages: the scorer writes them too, because they name who leads (§32).
+HOME = ("index.html", "en/index.html")
 
 
 @pytest.fixture
@@ -147,8 +150,15 @@ def test_the_scorer_writes_the_board_the_build_writes(
             tmp_path / "built" / SLUG / name
         ).read_bytes(), name
     assert build_module.load_competition(SLUG).board_names() == list(BOARD)
+    # The landing pages name who leads, so the scorer writes them as well, and the same bytes.
+    for name in HOME:
+        page = (stack.dist / name).read_bytes()
+        assert page == (tmp_path / "built" / name).read_bytes(), name
+        assert "<strong>Ada</strong>" in page.decode("utf-8"), name
     # The list the server's role gets for its web server (tools/build.py --board-files).
-    assert build_module.board_paths() == [f"{SLUG}/{name}" for name in BOARD]
+    assert build_module.board_paths() == [
+        f"{SLUG}/{name}" for name in BOARD
+    ] + list(HOME)
 
 
 def test_an_erased_submission_leaves_table_and_board(
@@ -269,6 +279,7 @@ def test_a_clone_with_something_strange_in_it_is_not_scored(
     submit(stack, "Ada", predictions(labels, 10))
     stack.score()
     before = table(stack)
+    home = {name: (stack.dist / name).read_bytes() for name in HOME}
     team = stack.base / "worker-clone" / SLUG / "submissions" / "mallory"
     team.mkdir()
     (team / "20261117T100900Z-abcdef").symlink_to(
@@ -281,6 +292,33 @@ def test_a_clone_with_something_strange_in_it_is_not_scored(
         SLUG: f"1 place(s) under {SLUG}/submissions/ are not submissions as the service writes them"
     }
     assert table(stack) == before and ranked(stack) == [("Ada", 1, 0.95)]
+    # And the landing pages stay what they were: they never say less than the board does.
+    assert home == {name: (stack.dist / name).read_bytes() for name in HOME}
+
+
+def test_the_landing_pages_follow_the_first_place(
+    stack: dev.Stack, labels: dict[int, int]
+) -> None:
+    """Nobody, then the first team, then the one that overtakes it: the landing pages name who
+    leads after every run, in each language, and nobody while no submission is valid."""
+
+    def leading() -> list[str]:
+        found = []
+        for name in HOME:
+            page = (stack.dist / name).read_text(encoding="utf-8")
+            found += re.findall(
+                r'<span class="lead">[^<]*<strong>([^<]*)</strong>', page
+            )
+        return found
+
+    stack.score()
+    assert leading() == []
+    submit(stack, "Ada", predictions(labels, 40))
+    stack.score()
+    assert leading() == ["Ada", "Ada"]
+    submit(stack, "Bob", predictions(labels, 10))
+    stack.score()
+    assert leading() == ["Bob", "Bob"]
 
 
 def test_without_labels_nothing_is_written(
@@ -473,7 +511,7 @@ def test_the_scorer_runs_from_the_shipped_files_with_polars_and_numpy_alone(
         path.relative_to(board).as_posix()
         for path in board.rglob("*")
         if path.is_file()
-    ) == sorted(f"{SLUG}/{name}" for name in BOARD)
+    ) == sorted([*(f"{SLUG}/{name}" for name in BOARD), *HOME])
     published = json.loads(
         (board / SLUG / "leaderboard.json").read_text(encoding="utf-8")
     )

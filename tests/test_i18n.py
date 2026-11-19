@@ -75,19 +75,29 @@ def test_competition_texts_have_the_same_shape(ev: ModuleType) -> None:
         assert (
             placeholders(text)
             == placeholders(reference)
-            == {"n_test", "n_train", "format"}
+            == {"n_test", "pictures", "data", "format"}
         ), lang
         assert shape(text) == shape(reference), lang
+    # The data page's own text: the same steps, the same code, the same numbers filled in.
+    for lang, text in ev.DATA_TEXT.items():
+        assert (
+            placeholders(text)
+            == placeholders(ev.DATA_TEXT["en"])
+            == {"pictures", "n_train", "n_test"}
+        ), lang
+        assert shape(text) == shape(ev.DATA_TEXT["en"]), lang
+        assert 'data = np.load("geomforms1.npz")' in text, lang
+    assert set(ev.DATA_TEXT) == set(ev.PICTURES) == set(ev.TEXT)
+    assert all(
+        shape(text) == shape(ev.PICTURES["en"]) for text in ev.PICTURES.values()
+    )
     # What is typed, not translated: the same command everywhere, and the same words for the
     # two classes' numbers.
     write = 'pl.DataFrame({{"index": range(len(pred)), "class": pred}}).write_csv("submission.csv")'
-    for literal in (
-        write,
-        "<code>0</code>",
-        "<code>1</code>",
-        "<code>index</code>",
-    ):
+    for literal in (write, "<code>0</code>", "<code>1</code>"):
         assert all(literal in text for text in ev.TEXT.values()), literal
+    for literal in ("<code>0</code>", "<code>1</code>", "<code>index</code>"):
+        assert all(literal in text for text in ev.DATA_TEXT.values()), literal
 
 
 def test_the_contract_reads_the_same_in_every_language(ev: ModuleType) -> None:
@@ -481,6 +491,7 @@ def test_the_browser_shell_has_no_words_of_its_own() -> None:
     """Every visible word lives in STRINGS. If a sentence appeared in web/check.js it would
     exist only in one language, and tests/test_i18n.py could not see it."""
     for name in (
+        "browse.js",
         "check.js",
         "develop.js",
         "handover.js",
@@ -634,10 +645,9 @@ def test_the_competition_page_offers_the_two_things_one_comes_for(
         ("geomforms1/en/index.html", "en", "/geomforms1/en/submit/"),
     ):
         text = (out / rel).read_text(encoding="utf-8")
-        block = text.split('<div class="options">')[1].split("</div>")[0]
-        assert text.index('<div class="options">') < text.index(
-            f"<h2>{sitelib.STRINGS[lang]['board.heading']}</h2>"
-        )
+        board = f'<h2 id="board">{sitelib.STRINGS[lang]["board.heading"]}</h2>'
+        block = text.split('<div class="options">')[1].split(board)[0]
+        assert text.index('<div class="options">') < text.index(board)
         pictures = sitelib.esc(
             sitelib.t(lang, "option.data.training", name="geomforms1.npz")
         )
@@ -649,6 +659,12 @@ def test_the_competition_page_offers_the_two_things_one_comes_for(
             'href="/geomforms1/data/sample_submission.csv" download' in block
         ), rel
         assert f'<a class="button" href="{go}">' in block, rel
+        # The way to look at the pictures: a button like the other panels', to the data page.
+        look = go.replace("submit/", "data/")
+        assert (
+            f'<a class="button" href="{look}">{sitelib.STRINGS[lang]["option.data.go"]}</a>'
+            in block
+        ), rel
         for key in (
             "option.data",
             "option.data.sample",
@@ -657,7 +673,7 @@ def test_the_competition_page_offers_the_two_things_one_comes_for(
         ):
             assert sitelib.esc(sitelib.STRINGS[lang][key]) in block, (rel, key)
         assert (
-            block.count("<a ") == 3
+            block.count("<a ") == 4
             and sitelib.STRINGS[lang]["option.data.pending"] not in block
         ), rel
         # The pictures first, the sample submission second; and the file the link names is shipped.
@@ -708,13 +724,19 @@ def test_the_landing_page_offers_both_per_competition(
     ):
         text = (out / rel).read_text(encoding="utf-8")
         assert (
-            f'<a href="{comp}#data">{sitelib.STRINGS[lang]["option.data"]}</a>'
+            f'<a href="{comp}data/">{sitelib.STRINGS[lang]["option.data"]}</a>'
             in text
         ), rel
         assert (
             f'<a class="button" href="{comp}submit/">{sitelib.STRINGS[lang]["option.submit"]}</a>'
             in text
         ), rel
-        assert 'id="data"' in (out / comp.strip("/") / "index.html").read_text(
+        assert (out / comp.strip("/") / "data" / "index.html").is_file()
+        # The leaderboard is one step away, at the end of the row.
+        assert (
+            f'<a href="{comp}#board">{sitelib.STRINGS[lang]["board.heading"]}</a></span></p>'
+            in text
+        ), rel
+        assert 'id="board"' in (out / comp.strip("/") / "index.html").read_text(
             encoding="utf-8"
         )

@@ -41,9 +41,11 @@ from sitelib import (  # noqa: E402
     ROOT,
     RUNNER_PATH,
     SITE_LANGS,
+    STRINGS,
     Competition,
     Site,
     competition_paths,
+    data_paths,
     develop_paths,
     develops,
     esc,
@@ -94,7 +96,15 @@ def load_competition(slug: str) -> ModuleType:
     return module
 
 
-def landing(site: Site, lang: str, competitions: list[Competition]) -> str:
+def landing(
+    site: Site,
+    lang: str,
+    competitions: list[Competition],
+    leaders: dict[str, str] | None = None,
+) -> str:
+    """The landing page in one language: a card for each competition with the ways into it.
+    *leaders* names the team in first place by the competition's slug, where there is one; the
+    card says it next to the link to the leaderboard. A team's name is what a stranger typed."""
     cards = []
     for c in competitions:
         paths = competition_paths(c.slug, c.languages)
@@ -107,19 +117,31 @@ def landing(site: Site, lang: str, competitions: list[Competition]) -> str:
             if foreign
             else ""
         )
-        actions = [
-            f'<a href="{paths[shown]}#data"{attrs}>{esc(t(lang, "option.data"))}</a>'
-        ]
+        look = (
+            data_paths(c.slug, c.languages)[shown]
+            if c.training
+            else f"{paths[shown]}#data"
+        )
+        actions = [f'<a href="{look}"{attrs}>{esc(t(lang, "option.data"))}</a>']
         if develops(site, c):
             editor = develop_paths(c.slug, c.languages)[shown]
             actions.append(
-                f'<a href="{editor}"{attrs}>{esc(t(lang, "option.develop"))}</a>'
+                f'<a class="button" href="{editor}"{attrs}>{esc(t(lang, "option.develop"))}</a>'
             )
         if site.submit:
             go = submit_paths(c.slug, c.languages)[shown]
             actions.append(
                 f'<a class="button" href="{go}"{attrs}>{esc(t(lang, "option.submit"))}</a>'
             )
+        # Who leads, and the way to the leaderboard: at the end of the row, after handing in.
+        board = f'<a href="{paths[shown]}#board"{attrs}>{esc(t(lang, "board.heading"))}</a>'
+        leading = (leaders or {}).get(c.slug)
+        if leading:
+            said = esc(STRINGS[lang]["home.leader"]).format(
+                team=f"<strong>{esc(leading)}</strong>"
+            )
+            board = f"{said} · {board}"
+        actions.append(f'<span class="lead">{board}</span>')
         cards.append(
             f'<div class="comp"><a href="{paths[shown]}"{attrs}>'
             f"<strong>{esc(c.slug)} · {esc(c.title[shown])}</strong></a>{note}"
@@ -138,6 +160,24 @@ def landing(site: Site, lang: str, competitions: list[Competition]) -> str:
         body=f"<header>\n<h1>{mark()}{esc(t(lang, 'home.title'))}</h1>\n<p>{course}</p>\n</header>\n"
         + "\n".join(cards),
     )
+
+
+def home_names() -> list[str]:
+    """The landing pages, by their paths in the built tree: one for each language of the site."""
+    return [f"{home_path(lang).lstrip('/')}index.html" for lang in SITE_LANGS]
+
+
+def home_files(
+    site: Site, leaders: dict[str, str] | None = None
+) -> dict[str, bytes]:
+    """The landing page in each language, by its path in the built tree. One definition for the
+    build and for the scorer on the server, which writes these pages again after every
+    submission, because they name who leads (*leaders*, by slug; see landing())."""
+    competitions = [load_competition(slug).COMPETITION for slug in COMPETITIONS]
+    return {
+        name: landing(site, lang, competitions, leaders).encode("utf-8")
+        for name, lang in zip(home_names(), SITE_LANGS, strict=True)
+    }
 
 
 def missing(site: Site, lang: str) -> str:
@@ -240,6 +280,11 @@ def assemble(
     write("tools/validate.js", (ROOT / "tools" / "validate.js").read_bytes())
     # The browser shell of the validator; the check page loads both (DEVELOPMENT_PLAN.md §18.1).
     write("assets/check.js", (ROOT / "web" / "check.js").read_bytes())
+    if any(
+        load_competition(slug).COMPETITION.training for slug in COMPETITIONS
+    ):
+        # The data page's own: it pages through the published pictures (web/browse.js).
+        write("assets/browse.js", (ROOT / "web" / "browse.js").read_bytes())
     if site.submit:
         # The submit page's own: it puts the team name of the last submission back into the form.
         write("assets/remember.js", (ROOT / "web" / "remember.js").read_bytes())
@@ -280,10 +325,9 @@ def assemble(
     write("assets/apple-touch-icon.png", icons["apple-touch-icon.png"])
 
     results = {}
-    meta = []
+    leaders = {}
     for slug in COMPETITIONS:
         module = load_competition(slug)
-        meta.append(module.COMPETITION)
         results[slug], files = module.build(
             out / slug,
             site,
@@ -294,12 +338,13 @@ def assemble(
             (training or {}).get(slug),
         )
         written.extend(f.relative_to(out).as_posix() for f in files)
+        first = module.leader(results[slug])
+        if first:
+            leaders[slug] = first
 
+    for name, content in home_files(site, leaders).items():
+        write(name, content)
     for lang in SITE_LANGS:
-        write(
-            f"{home_path(lang).lstrip('/')}index.html",
-            landing(site, lang, meta),
-        )
         write(missing_path(lang).lstrip("/"), missing(site, lang))
     for name in LEGAL | (TERMS if site.submit else {}):
         write(f"{name}/index.html", legal_page(site, name))
@@ -454,14 +499,15 @@ def build(dest: Path, site: Site, **sources: Any) -> dict[str, list]:
 
 
 def board_paths() -> list[str]:
-    """Every competition's board files, by their paths in the built tree: what the scorer on
-    the server writes again after every submission, and so what the web server takes from the
-    scorer's tree where it lies there (DEVELOPMENT_PLAN.md §24)."""
+    """Every competition's board files and the landing pages, by their paths in the built
+    tree: what the scorer on the server writes again after every submission, and so what the
+    web server takes from the scorer's tree where it lies there (DEVELOPMENT_PLAN.md §24; the
+    landing pages since §32, because they name who leads)."""
     return [
         f"{slug}/{name}"
         for slug in COMPETITIONS
         for name in load_competition(slug).board_names()
-    ]
+    ] + home_names()
 
 
 def main(argv: list[str] | None = None) -> int:

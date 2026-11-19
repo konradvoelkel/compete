@@ -4076,3 +4076,119 @@ Gemessen danach, von außen:
   den Lauf, fertig nach 3,5 s, die Datei ist gültig, die Übergabe liegt bereit. Die
   Abgabeseite lädt `remember.js`; abgeschickt hat die Sitzung nichts.
 - `/api/health` gibt von außen 404, wie es soll (§19: Caddy reicht nur `POST` durch).
+
+## §32 Daten ansehen, Platz 1 auf der Startseite, „Einreichen“ (2026-11-19)
+
+**Gebaut und lokal geprüft, nicht ausgeliefert.** Zwei Dinge brauchen dazu die Rolle `compete`
+(§32.5); bis dahin ist die Seite ganz, nur ohne das Durchblättern und ohne den Namen auf der
+Startseite.
+
+### §32.1 Die Bilder ansehen
+
+Konrad: „Bei ‚Daten‘ will ich eigentlich auch die Bilder angucken können, am liebsten erstmal
+eine schnell geladene Vorschau aber dann auch einen Browser durch alle Daten (mit Label) und es
+fehlt mir eine Erklärung zum Format der Daten (npz?) oder hab ich die überlesen?“
+
+**Überlesen, und das lag an der Seite:** Die Erklärung stand weit unten auf der Wettbewerbsseite
+unter „Die Bilder“, und das Panel „Daten“ hatte nur zwei Links zum Herunterladen.
+
+- **Die Vorschau** sind zwei kleine PNG-Dateien, eine je Klasse, mit den ersten zwölf
+  Trainingsbildern dieser Klasse in der Reihenfolge der Datei (`preview_sheet()` in
+  `tools/sitelib.py`, `preview_files()` in `evaluate.py`; je rund 7 kB). Sie stehen im Panel
+  „Daten“ der Wettbewerbsseite in ihrer eigenen Größe und auf der Datenseite doppelt so groß.
+  Zwischen den Bildern ist das Blatt durchsichtig; die Größe hängt nicht von den Daten ab,
+  weil auch der Auswerter die Seite rendert und dafür keine Bilder liest. Gezeigt werden nur
+  Trainingsbilder: Ein Testbild neben einer Klasse wäre eine Antwort.
+- **Die Datenseite** (`/<slug>/data/`, `data_page()`): Vorschau, die zwei Dateien (die
+  Bilddatei mit ihrer Größe), was ein Bild zeigt, das Format der Datei und der Browser. Das
+  Format sagt jetzt, was eine `.npz` ist (ein ZIP mit einer `.npy` je Feld), und nennt je Feld
+  Form und Typ. Die Wettbewerbsseite behält den Absatz, was ein Bild zeigt, und verweist für
+  alles andere hierher (`PICTURES`, `DATA_TEXT` in `evaluate.py`).
+- **Der Browser durch alle Bilder** ist `web/browse.js`. Er lädt auf einen Knopf hin dieselbe
+  Datei, die man herunterlädt (9,3 MB), liest sie im Browser (das ZIP-Verzeichnis, jedes Feld
+  mit `DecompressionStream`, den Kopf der `.npy`) und zeichnet je Seite 120 Bilder, jedes mit
+  seinem Index und, im Trainingssatz, seiner Klasse. Wählbar sind der Satz (Training, Test),
+  die Klasse und ein Index, zu dem die Seite springt; ein Klick vergrößert ein Bild auf das
+  Dreifache. Bei den Testbildern steht nur der Index: der `index` der Abgabe.
+- **Verworfen: alle Bilder vorab als Bildtafeln bauen.** Das ginge ohne Skript und ohne Zeile
+  in der Rolle, wären aber rund 10 MB mehr im Baum (und in der Sicherung), 160 Seiten und eine
+  zweite Fassung der Daten neben der Datei. Das Skript liest die eine Datei, die es ohnehin
+  gibt.
+
+**Festlegungen der Sitzung:** die Adresse `/<slug>/data/` neben den Dateien; zwölf Bilder je
+Klasse in der Vorschau; der Browser lädt erst auf den Knopf (die Datei ist groß, und wer nur das
+Format lesen will, soll sie nicht laden); 120 Bilder je Seite; auf der Startseite bleibt
+„Daten“ ein Link und führt jetzt auf die Datenseite. `COMPETITION` nennt dafür die Größe eines
+Bildes (`picture`) und die Klassen in Worten (`class_names`); der Bau hält die Datei an die
+Größe (`check_public_data()`).
+
+### §32.2 Die Startseite nennt den ersten Platz
+
+Konrad: „Auf https://compete.konradvoelkel.com/ könnte gut die bestplatzierte Abgabe namentlich
+erwähnt werden und ein Link auf ‚Bestenliste‘ dabei stehen. Rechts neben ‚Abgeben‘ was wir
+‚Einreichen‘ nennen sollten. Auch sollte ‚Entwickeln‘ so Button-mäßig aussehen wie
+‚Einreichen‘.“
+
+- Die Karte des Wettbewerbs hat jetzt in einer Reihe: „Daten“ (Link), „Entwickeln“ und
+  „Einreichen“ (beide als Knopf) und am Ende „Platz 1: *Team* · Bestenliste“. Der Link führt
+  auf `/<slug>/#board`. Ohne gültige Abgabe steht dort nur der Link.
+- **Den Namen kennt nur der Auswerter.** Die Startseite hat kein Skript, und der Bau bei
+  Konrad kennt die Bestenliste nicht mehr (§30.4). Also schreibt `service/score.py` nach jedem
+  Lauf auch die Startseiten in seinen Baum (`home_files()` in `tools/build.py`, eine Definition
+  für Bau und Auswerter, ein Test hält beide Byte für Byte gegeneinander). Nur nach einem Lauf,
+  in dem jeder Wettbewerb ausgewertet wurde: Die Startseite sagt nie weniger als die
+  Bestenliste. Was der Bau ausliefert, ist der Rückfall darunter und nennt keinen Namen.
+- Der Teamname ist fremder Text: Er geht durch `esc()`, und geschweifte Klammern in ihm sind
+  keine Platzhalter (Test).
+
+### §32.3 „Einreichen“ statt „Abgeben“
+
+Das Verb heißt auf den deutschen Seiten überall „einreichen“: Panel, Seitentitel, Knopf des
+Formulars, Krümelpfad, die Regelsätze, die Spalte „Eingereicht“. **Das Hauptwort bleibt
+„Abgabe“** (Konrad nennt sie selbst so), also auch „Zur Abgabe“ und „Format der Abgabe“.
+Englisch ändert sich nichts. Die Nutzungsbedingungen benutzen das Verb nicht und bleiben in
+ihrer Fassung.
+
+### §32.4 Datenschutz
+
+Der Teamname des ersten Platzes steht jetzt auch auf der Startseite; der Datenschutztext sagt
+es mit einem Satz (`texte/datenschutz-abgabe-an.html`). Die Nutzungsbedingungen sagen
+„Öffentlich sind der Teamname, die Kennzahlen und der Zeitpunkt auf der Bestenliste“: Das
+deckt den Namen, nennt die Startseite aber nicht. Geändert ist dort nichts, weil jede Änderung
+eine neue Fassung ist (`CLAUDE.md` Nr. 20); ob der Satz so reicht, ist Konrads Lesart.
+
+### §32.5 Was die Rolle `compete` dafür braucht
+
+1. **Die Zeile der Prüfseiten auf `/*/data/` und `/*/*/data/`.** Die Datenseite lädt ein
+   Skript (`/assets/browse.js`), und das holt die Bilddatei mit `fetch` von derselben Herkunft:
+   `script-src 'self'; connect-src 'self'`, kein Formular. Die Dateien daneben
+   (`/<slug>/data/*.npz`, `*.png`, `*.csv`) trifft das Muster nicht. Ohne die Zeile läuft das
+   Skript nicht, und der Block mit dem Browser bleibt verborgen: Die Seite ist dann ganz, nur
+   ohne das Durchblättern.
+2. **`/` und `/en/` aus dem Baum des Auswerters**, wenn die Datei dort liegt, wie heute die
+   Seiten des Wettbewerbs (`tools/build.py --board-files` nennt sie jetzt mit). Ohne das
+   liefert Caddy die Startseite aus dem Bau, ohne Namen.
+
+`tools/dev.py` spiegelt die erste Zeile schon; im Netz gibt es beides erst nach Konrads Wort
+in der Server-Sitzung.
+
+### §32.6 Was geprüft ist
+
+- **Tests:** der Leser von `web/browse.js` unter Node gegen NumPy (die ausgelieferte Datei
+  Feld für Feld und Byte für Byte, ein ungepacktes Archiv, breitere Zahlen, kaputte Dateien);
+  die Vorschau Pixel für Pixel; die Datenseite mit allem, was ihr Skript braucht; die
+  Startseite mit und ohne Namen; der Auswerter schreibt die Startseiten und lässt sie stehen,
+  wenn ein Lauf nichts auswertet; ein Tor für Bilder anderer Größe.
+- **Im Browser, lokal, in Chromium:** Startseite, Panel und Datenseite bei 1000 und 375 Pixeln
+  Breite ohne Querbalken; „Alle Bilder laden“, Blättern, der Filter nach Klasse, der Sprung zu
+  einem Index, das Vergrößern, der Wechsel zu den Testbildern. Ein Trainings- und ein Testbild
+  im Browser haben dieselbe Pixelsumme wie in NumPy, die ersten Labels stimmen.
+- **Nicht gesehen:** die Seiten im Netz; Firefox und Safari; ein echtes Handy; der Fall, dass
+  die Rolle das Skript sperrt (der Block mit dem Browser ist verborgen, bis das Skript ihn
+  zeigt; gesehen ist das nicht).
+- **Was ein Browser dafür können muss:** `DecompressionStream` mit dem Format `deflate-raw`.
+  Die Schnittstelle gibt es nach web.dev in Chrome seit 80, in Firefox seit 113 und in Safari
+  seit 16.4, das Format in Chromium seit 103 (caniuse). Ob Firefox und Safari das Format von
+  ihrer ersten Fassung an können, ist nicht bis zur Tabelle nachgeschlagen. Ein Browser, der es
+  nicht kann, bekommt den Satz, dass er die Datei nicht entpacken kann, und den Hinweis auf das
+  Herunterladen.

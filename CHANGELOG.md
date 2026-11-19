@@ -2,6 +2,20 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-19: Bilder ansehen, Platz 1 auf der Startseite, „Einreichen“
+
+Deine zwei Nachrichten vom frühen Morgen (`DEVELOPMENT_PLAN.md` §32). **Nicht ausgeliefert.**
+
+- **Daten:** Das Panel zeigt je Klasse zwölf Trainingsbilder als Vorschau. Neu ist die Seite
+  „Daten“ (`/geomforms1/data/`): Vorschau, die Dateien, das Format der `.npz` Feld für Feld,
+  und ein Browser durch alle 20 384 Bilder mit Index und Label, mit Filter nach Klasse und
+  Sprung zu einem Index. Der Browser lädt die Bilddatei erst auf einen Knopf.
+- **Startseite:** „Platz 1: *Team* · Bestenliste“ am Ende der Reihe, „Entwickeln“ als Knopf
+  wie „Einreichen“. Den Namen schreibt der Auswerter auf dem Server.
+- **„Einreichen“** heißt das Verb jetzt überall auf den deutschen Seiten; die „Abgabe“ bleibt.
+- **Die Rolle** braucht dafür zwei Zeilen (§32.5); bis dahin fehlen im Netz das Durchblättern
+  und der Name.
+
 ## 2026-11-19: „Entwickeln“ bequemer, Teamname gemerkt, 404-Seite
 
 Deine Wünsche vom frühen Morgen (`DEVELOPMENT_PLAN.md` §31). Seit 00:50 im Netz (§31.6).

@@ -21,6 +21,8 @@ Outputs (in ``dist/geomforms1/`` by default)
 * ``check/index.html``             – the check page, once per language (DEVELOPMENT_PLAN.md §18)
 * ``submit/index.html``            – the submit form, once per language (§19)
 * ``leaderboard.json``             – the same results in machine-readable form
+* ``data/index.html``              – the data page, once per language: preview, format, browser
+* ``data/preview-<class>.png``     – the first training pictures of each class, for a quick look
 * ``data/sample_submission.csv``   – the public format example
 
 The whole site (stylesheet, landing page, legal pages) is assembled by ``tools/build.py``,
@@ -48,6 +50,9 @@ sys.path.insert(0, str(HERE.parent / "tools"))
 
 from contract import Contract  # noqa: E402
 from sitelib import (  # noqa: E402
+    PICTURE_ARRAYS,
+    PREVIEW_COLUMNS,
+    PREVIEW_ROWS,
     ROOT,
     Competition,
     Problem,
@@ -55,6 +60,8 @@ from sitelib import (  # noqa: E402
     check_page,
     check_paths,
     competition_paths,
+    data_page,
+    data_paths,
     develop_page,
     develop_paths,
     develops,
@@ -67,10 +74,16 @@ from sitelib import (  # noqa: E402
     mark,
     options,
     page,
+    preview_names,
+    preview_sheet,
     submit_page,
     submit_paths,
     t,
 )
+
+# What the classes stand for, by their number. Only words for people: no file a participant
+# sends or gets carries them.
+CLASS_NAMES = ("triangle", "square")
 
 COMPETITION = Competition(
     slug="geomforms1",
@@ -100,17 +113,31 @@ COMPETITION = Competition(
     # page shows it and puts it into its editor. One model, its sentences in each language; a
     # test holds the code of the two together and runs both.
     example={"de": "examples/nullen.py", "en": "examples/zeros.py"},
+    # The classes in words, for the preview and the data page.
+    class_names={"de": ("Dreieck", "Quadrat"), "en": CLASS_NAMES},
+    # One picture: 32 rows of 32 pixels. check_public_data() holds the published file to it.
+    picture=(32, 32),
 )
 CONTRACT = COMPETITION.contract
-# What the classes stand for, by their number. Only words for people: no file a participant
-# sends or gets carries them.
-CLASS_NAMES = ("triangle", "square")
 
-# The task and the pictures, per language. Trusted HTML; {n_test} and {n_train} are filled in, and
-# {format} is the contract of the file in words, the same section for every competition
-# (sitelib.format_section()). How to get the data and how to submit is not said here either: that
-# comes from sitelib.options(). The shared words of the leaderboard (headings, columns, problems)
-# live in sitelib.STRINGS.
+# What a picture shows, per language: one paragraph, said on the competition's page and on its
+# data page. Trusted HTML.
+PICTURES = {
+    "de": """<p>Jedes Bild zeigt ein Dreieck oder ein Quadrat, 32&nbsp;×&nbsp;32 Pixel in Graustufen. Im Bild liegen
+außerdem mehrere Kreise, manche hinter der Form und manche davor, und der Kontrast ist von Bild zu
+Bild verschieden stark verringert. Manche Formen sind fast ganz verdeckt: Alles richtig zu haben
+ist praktisch ausgeschlossen.</p>""",
+    "en": """<p>Each image shows a triangle or a square, 32&nbsp;×&nbsp;32 pixels in grey. There are several
+circles in it as well, some behind the shape and some in front of it, and the contrast is reduced
+by a different amount from image to image. Some shapes are almost entirely covered: getting
+everything right is practically out of reach.</p>""",
+}
+
+# The task, per language. Trusted HTML; {n_test} is filled in, {pictures} is the paragraph
+# above, {data} the address of the data page, and {format} is the contract of the file in
+# words, the same section for every competition (sitelib.format_section()). How to get the data
+# and how to submit is not said here either: that comes from sitelib.options(). The shared
+# words of the leaderboard (headings, columns, problems) live in sitelib.STRINGS.
 TEXT = {
     "de": """<h2>Aufgabe</h2>
 <p>Sage für jedes der {n_test} Testbilder voraus, ob es ein Dreieck zeigt (Klasse <code>0</code>)
@@ -119,21 +146,9 @@ Testbildern; bei Gleichstand entscheidet Macro-F1, danach die frühere Abgabe. D
 beide Zahlen nur für die Hälfte der Testbilder.</p>
 
 <h2>Die Bilder</h2>
-<p>Jedes Bild zeigt ein Dreieck oder ein Quadrat, 32&nbsp;×&nbsp;32 Pixel in Graustufen. Im Bild liegen
-außerdem mehrere Kreise, manche hinter der Form und manche davor, und der Kontrast ist von Bild zu
-Bild verschieden stark verringert. Manche Formen sind fast ganz verdeckt: Alles richtig zu haben
-ist praktisch ausgeschlossen.</p>
-<p>Die Datei <code>geomforms1.npz</code> enthält {n_train} Trainingsbilder mit Labels und die
-{n_test} Testbilder ohne Labels, alle als <code>uint8</code> von 0 bis 255. Mit NumPy:</p>
-<pre>import numpy as np
-
-data = np.load("geomforms1.npz")
-x_train = data["x_train"]
-y_train = data["y_train"]
-x_test = data["x_test"]</pre>
-<p>In <code>y_train</code> steht <code>0</code> für ein Dreieck und <code>1</code> für ein Quadrat,
-genau wie in der Abgabe. Die Zeile <code>i</code> von <code>x_test</code> ist der Testfall mit dem
-<code>index</code>&nbsp;<code>i</code>.</p>
+{pictures}
+<p>Wie die Datei <code>geomforms1.npz</code> aufgebaut ist und wie du sie liest, steht auf der Seite
+<a href="{data}">Daten</a>. Dort kannst du auch alle Bilder durchblättern.</p>
 
 {format}
 
@@ -153,21 +168,9 @@ or a square (class <code>1</code>). Submissions are ranked by
 time. The leaderboard shows both numbers for half of the test images only.</p>
 
 <h2>The images</h2>
-<p>Each image shows a triangle or a square, 32&nbsp;×&nbsp;32 pixels in grey. There are several
-circles in it as well, some behind the shape and some in front of it, and the contrast is reduced
-by a different amount from image to image. Some shapes are almost entirely covered: getting
-everything right is practically out of reach.</p>
-<p>The file <code>geomforms1.npz</code> holds {n_train} training images with labels and the
-{n_test} test images without labels, all as <code>uint8</code> from 0 to 255. With NumPy:</p>
-<pre>import numpy as np
-
-data = np.load("geomforms1.npz")
-x_train = data["x_train"]
-y_train = data["y_train"]
-x_test = data["x_test"]</pre>
-<p>In <code>y_train</code>, <code>0</code> stands for a triangle and <code>1</code> for a square,
-exactly as in a submission. Row <code>i</code> of <code>x_test</code> is the test case with the
-<code>index</code>&nbsp;<code>i</code>.</p>
+{pictures}
+<p>How the file <code>geomforms1.npz</code> is built and how to read it is on the page
+<a href="{data}">Data</a>. There you can page through all images, too.</p>
 
 {format}
 
@@ -182,9 +185,62 @@ pl.DataFrame({{"index": range(len(pred)), "class": pred}}).write_csv("submission
 <code>True</code> and no word.</p>""",
 }
 
+# The file of pictures, per language, for the data page. Trusted HTML; {pictures} is the
+# paragraph above, {n_train} and {n_test} are filled in.
+DATA_TEXT = {
+    "de": """<h2>Die Bilder</h2>
+{pictures}
+
+<h2 id="format">Format der Datei</h2>
+<p><code>geomforms1.npz</code> ist ein NumPy-Archiv: eine ZIP-Datei, in der jedes Feld als eigene
+<code>.npy</code>-Datei liegt. <code>np.load</code> öffnet sie, und jedes Feld kommt als Array heraus:</p>
+<pre>import numpy as np
+
+data = np.load("geomforms1.npz")
+x_train = data["x_train"]  # ({n_train}, 32, 32), uint8
+y_train = data["y_train"]  # ({n_train},), uint8
+x_test = data["x_test"]  # ({n_test}, 32, 32), uint8</pre>
+<ul>
+<li><code>x_train</code> sind die {n_train} Trainingsbilder. <code>x_train[i]</code> ist ein Bild aus
+32 Zeilen und 32 Spalten; jeder Eintrag ist ein Grauwert von <code>0</code> (schwarz) bis
+<code>255</code> (weiß).</li>
+<li><code>y_train</code> sind ihre Labels, eines je Bild: <code>0</code> für ein Dreieck und
+<code>1</code> für ein Quadrat, genau wie in der Abgabe. Beide Klassen kommen gleich oft vor.</li>
+<li><code>x_test</code> sind die {n_test} Testbilder, aufgebaut wie <code>x_train</code>. Labels dazu
+gibt es nicht. <code>x_test[i]</code> ist der Testfall mit dem <code>index</code>&nbsp;<code>i</code>
+der Abgabe.</li>
+</ul>
+<p>Alle drei Felder sind <code>uint8</code>. Ein Netz rechnet mit Kommazahlen: Wandle die Bilder
+vorher um und teile sie durch 255.</p>""",
+    "en": """<h2>The images</h2>
+{pictures}
+
+<h2 id="format">Format of the file</h2>
+<p><code>geomforms1.npz</code> is a NumPy archive: a ZIP file that holds each array as a
+<code>.npy</code> file of its own. <code>np.load</code> opens it, and each array comes out of it:</p>
+<pre>import numpy as np
+
+data = np.load("geomforms1.npz")
+x_train = data["x_train"]  # ({n_train}, 32, 32), uint8
+y_train = data["y_train"]  # ({n_train},), uint8
+x_test = data["x_test"]  # ({n_test}, 32, 32), uint8</pre>
+<ul>
+<li><code>x_train</code> are the {n_train} training images. <code>x_train[i]</code> is one image of
+32 rows and 32 columns; each entry is a grey value from <code>0</code> (black) to
+<code>255</code> (white).</li>
+<li><code>y_train</code> are their labels, one for each image: <code>0</code> for a triangle and
+<code>1</code> for a square, exactly as in a submission. Both classes occur equally often.</li>
+<li><code>x_test</code> are the {n_test} test images, built like <code>x_train</code>. There are no
+labels for them. <code>x_test[i]</code> is the test case with the <code>index</code>&nbsp;<code>i</code>
+of a submission.</li>
+</ul>
+<p>All three arrays are <code>uint8</code>. A network computes with floating-point numbers: convert
+the images first and divide them by 255.</p>""",
+}
+
 SAMPLE = HERE / "data" / "sample_submission.csv"
 # What the published file of pictures holds, and nothing else.
-DATA_ARRAYS = ("x_train", "y_train", "x_test")
+DATA_ARRAYS = PICTURE_ARRAYS
 # Written by tools/moderate.py, read by build(): one row per scored submission of a team.
 SCORES = HERE / "data" / "scores.json"
 
@@ -352,10 +408,12 @@ def check_public_sample(
 def check_public_data(path: Path, truth: pl.Series) -> int:
     """The file of pictures is published, and its test pictures are what a submission answers.
 
-    Three gates, and the number of training pictures as the result:
+    Four gates, and the number of training pictures as the result:
     * it holds the three arrays and no fourth: one more could be the answers;
     * it has one test picture for each label, and the index is the row number, or a submission
       cannot say which picture it means;
+    * its pictures have the size the competition names (COMPETITION.picture): the pages say
+      it, and the preview is cut to it;
     * where a manifest lies next to it (tools/make_data.py), it is the file the manifest names.
       A seed is a recipe, the generated file is the truth.
     """
@@ -370,6 +428,14 @@ def check_public_data(path: Path, truth: pl.Series) -> int:
             )
         n_train, n_labels, n_test = (
             archive[name].shape[0] for name in DATA_ARRAYS
+        )
+        sizes = {
+            tuple(archive[name].shape[1:])
+            for name in (DATA_ARRAYS[0], DATA_ARRAYS[2])
+        }
+    if COMPETITION.picture and sizes != {COMPETITION.picture}:
+        sys.exit(
+            f"[evaluate] {path.name}: pictures of {sorted(sizes)}, the competition names {COMPETITION.picture}"
         )
     if n_train != n_labels:
         sys.exit(
@@ -512,6 +578,12 @@ def rank(results: list[Result]) -> list[Result]:
     return valid + invalid
 
 
+def leader(results: list[Result]) -> str | None:
+    """The team in first place among ranked *results*, by the name it gave itself, or None
+    while nobody has a valid submission. The landing page says it next to the competition."""
+    return next((r.participant for r in results if r.rank == 1), None)
+
+
 def for_the_board(results: list[Result]) -> list[Result]:
     """What a team shows on the page: its best valid submission, and its newest one if that one
     was rejected, so the reason stays readable (DEVELOPMENT_PLAN.md §4.9). A flat file is a team
@@ -634,14 +706,14 @@ def render_page(
 <p>{in_language(c.course, c.course_lang, lang)}</p>
 </header>
 
-{options(site, competition=c, lang=lang)}
+{options(site, competition=c, lang=lang, n_train=n_train)}
 
-<h2>{esc(t(lang, "board.heading"))}</h2>
+<h2 id="board">{esc(t(lang, "board.heading"))}</h2>
 {board}
 <p class="hint">{esc(t(lang, "board.note", shown=n_test // 2, all=n_test))}</p>
 {invalid_html}
 
-{TEXT[lang].format(n_test=n_test, n_train=n_train, format=format_section(CONTRACT, lang))}"""
+{TEXT[lang].format(n_test=n_test, pictures=PICTURES[lang], data=data_paths(c.slug, c.languages)[lang], format=format_section(CONTRACT, lang))}"""
 
     return page(
         site,
@@ -784,7 +856,51 @@ def build(
         public_data.parent.mkdir(parents=True, exist_ok=True)
         public_data.write_bytes(training.read_bytes())
         written.append(public_data)
+        for rel, sheet in preview_files(training).items():
+            target = out_dir / rel
+            target.write_bytes(sheet)
+            written.append(target)
+        size = training.stat().st_size
+        for lang, path in data_paths(slug, COMPETITION.languages).items():
+            about = DATA_TEXT[lang].format(
+                pictures=PICTURES[lang], n_train=n_train, n_test=len(truth)
+            )
+            target = out_dir / path.removeprefix(f"/{slug}/") / "index.html"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(
+                data_page(
+                    site,
+                    competition=COMPETITION,
+                    lang=lang,
+                    about=about,
+                    n_train=n_train,
+                    size=size,
+                ),
+                encoding="utf-8",
+            )
+            written.append(target)
     return results, written
+
+
+def preview_files(training: Path) -> dict[str, bytes]:
+    """The preview sheets, by their paths below the competition's directory: for each class
+    its first training pictures in the order of the file *training*, as a PNG. Only training
+    pictures are shown, with the labels that are published anyway. Requires the file to have
+    passed check_public_data()."""
+    names = preview_names(COMPETITION)
+    if not names or not COMPETITION.picture:
+        return {}
+    shown = PREVIEW_COLUMNS * PREVIEW_ROWS
+    with np.load(training, allow_pickle=False) as archive:
+        x_train, y_train = archive[DATA_ARRAYS[0]], archive[DATA_ARRAYS[1]]
+    sheets = {}
+    for cls, name in enumerate(names):
+        mine = x_train[y_train == cls] if CONTRACT.classes else x_train
+        sheets[name] = preview_sheet(
+            [picture.astype(np.uint8).tobytes() for picture in mine[:shown]],
+            COMPETITION.picture,
+        )
+    return sheets
 
 
 def report(results: list[Result]) -> None:

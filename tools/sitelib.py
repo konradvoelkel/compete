@@ -13,6 +13,9 @@ checks that the sets are reciprocal and resolve to pages it built.
 from __future__ import annotations
 
 import html
+import json
+import struct
+import zlib
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -48,6 +51,12 @@ class Competition:
     # the page "Develop" shows and puts into its editor. The same code in every language, with
     # its sentences in that language. Without one, the competition has no such page.
     example: dict[str, str] | None = None
+    # What the classes are called, per language, by their number. Words for people only: the
+    # preview and the data page say them next to the number.
+    class_names: dict[str, tuple[str, ...]] | None = None
+    # Height and width of one picture, in pixels. With it the page shows a preview of the
+    # training pictures (preview_sheet()); the build holds it against the published file.
+    picture: tuple[int, int] | None = None
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -84,6 +93,7 @@ STRINGS = {
         "umgezogen.",
         "missing.home": "Zu den Wettbewerben",
         "home.description": "Machine-Learning-Wettbewerbe zur Vorlesung {course}.",
+        "home.leader": "Platz 1: {team}",
         "board.title": "{title} · Bestenliste",
         "board.description": "Bestenliste zur Klassifikationsaufgabe „{title}“ ({course}).",
         "board.heading": "Bestenliste",
@@ -93,7 +103,7 @@ STRINGS = {
         "col.name": "Name",
         "col.accuracy": "Accuracy",
         "col.f1": "Macro-F1",
-        "col.submitted": "Abgegeben",
+        "col.submitted": "Eingereicht",
         "col.problem": "Problem",
         "rejected.heading": "Abgelehnte Abgaben",
         "last": "Letzte Abgabe: {time}.",
@@ -144,10 +154,10 @@ STRINGS = {
         "check.file": "Geprüft: {name}",
         "check.reading": "Wird gelesen …",
         "check.unreadable": "Die Datei konnte nicht gelesen werden.",
-        "submit.title": "{title} · Abgeben",
+        "submit.title": "{title} · Einreichen",
         "submit.description": "Abgabe für „{title}“: Teamname, Vorhersagen und Code.",
-        "submit.heading": "Abgeben",
-        "submit.crumb": "abgeben",
+        "submit.heading": "Einreichen",
+        "submit.crumb": "einreichen",
         "submit.intro": "Wähle deine Vorhersagen und gib einen Teamnamen an. Auf der Bestenliste erscheint "
         "die Abgabe, sobald sie ausgewertet ist.",
         "submit.team": "Teamname",
@@ -159,10 +169,10 @@ STRINGS = {
         "submit.terms.read": "Nutzungsbedingungen lesen",
         "submit.csv": "Vorhersagen (submission.csv)",
         "submit.csv.hint": "Kopfzeile {header}, dann eine Zeile je Testfall; höchstens {kb} kB. Die Datei wird "
-        "hier im Browser geprüft, sobald du sie gewählt hast; hochgeladen wird sie erst mit „Abgeben“.",
+        "hier im Browser geprüft, sobald du sie gewählt hast; hochgeladen wird sie erst mit „Einreichen“.",
         "submit.noscript": "Ohne JavaScript wird die Datei erst nach dem Abschicken geprüft.",
-        "submit.badnote": "Du kannst trotzdem abgeben. Eine abgelehnte Datei zählt aber gegen deine Abgaben pro Tag.",
-        "submit.checkonly": "Nur prüfen, ohne abzugeben",
+        "submit.badnote": "Du kannst trotzdem einreichen. Eine abgelehnte Datei zählt aber gegen deine Abgaben pro Tag.",
+        "submit.checkonly": "Nur prüfen, ohne einzureichen",
         "submit.optional": "Optional: Code und Umgebung",
         "submit.code": "Code",
         "submit.code.hint": "Dein Inferenzcode: höchstens {files} Textdateien, zusammen {kb} kB. Keine Unterordner, "
@@ -170,7 +180,7 @@ STRINGS = {
         "submit.env": "UMGEBUNG.md",
         "submit.env.hint": "Fassungen, Seed, Startbefehl und die Hardware, auf der du trainiert hast. "
         "Höchstens {kb} kB.",
-        "submit.send": "Abgeben",
+        "submit.send": "Einreichen",
         "run.empty": "Der Editor ist leer.",
         "run.loading": "Pyodide und torch werden geladen, beim ersten Mal etwa {mb} MB …",
         "run.running": "Dein Code läuft: erst train, dann predict …",
@@ -241,20 +251,66 @@ STRINGS = {
         "option.data.training": "Bilder für Training und Test ({name})",
         "option.data.sample": "Beispielabgabe (sample_submission.csv)",
         "option.data.pending": "Trainingsdaten und Testbilder gibt es hier noch nicht.",
+        "option.data.text": "{train} Trainingsbilder mit Labels und {test} Testbilder ohne, als NumPy-Archiv.",
+        "option.data.go": "Format und alle Bilder",
+        "option.data.class": "Klasse {cls}: {name}",
+        "option.data.preview": "{n} Trainingsbilder der Klasse {cls} ({name})",
+        "option.data.first": "Die ersten {n} Trainingsbilder",
+        "data.title": "{title} · Daten",
+        "data.description": "Die Bilder zu „{title}“: eine Vorschau, das Format der Datei und alle Bilder zum "
+        "Durchblättern.",
+        "data.heading": "Daten",
+        "data.crumb": "Daten",
+        "data.intro": "Zuerst ein Blick auf ein paar Bilder, dann die Dateien und ihr Format, und unten alle "
+        "Bilder zum Durchblättern.",
+        "data.preview": "Vorschau",
+        "data.preview.note": "Je Klasse die ersten {n} Trainingsbilder, vergrößert.",
+        "data.preview.plain": "Die ersten {n} Trainingsbilder, vergrößert.",
+        "data.files": "Dateien",
+        "data.files.size": "{mb} MB",
+        "data.develop": "Auf der Seite „Entwickeln“ bekommt dein Code dieselben Bilder als {xtype}, geteilt "
+        "durch {scale}, und die Labels als {ytype}.",
+        "data.browse": "Alle Bilder",
+        "data.browse.intro": "Zum Durchblättern lädt dein Browser die Datei mit allen Bildern, {mb} MB. "
+        "Hochgeladen wird dabei nichts.",
+        "data.browse.load": "Alle Bilder laden",
+        "data.browse.noscript": "Zum Durchblättern braucht diese Seite JavaScript.",
+        "data.browse.loading": "Wird geladen: {mb} MB …",
+        "data.browse.unpacking": "Wird entpackt …",
+        "data.browse.failed": "Die Datei konnte nicht geladen werden.",
+        "data.browse.unsupported": "Dein Browser kann die Datei nicht entpacken. Nimm einen aktuellen Browser "
+        "oder lade die Datei herunter.",
+        "data.browse.broken": "Die Datei ist nicht so aufgebaut wie erwartet.",
+        "data.browse.set": "Satz",
+        "data.browse.train": "Training ({n} Bilder, mit Label)",
+        "data.browse.test": "Test ({n} Bilder, ohne Label)",
+        "data.browse.class": "Klasse",
+        "data.browse.all": "alle",
+        "data.browse.prev": "Zurück",
+        "data.browse.next": "Weiter",
+        "data.browse.jump": "Zu Index",
+        "data.browse.where": "Seite {page} von {pages} ({n} Bilder)",
+        "data.browse.none": "Keine Bilder.",
+        "data.browse.legend.train": "Unter jedem Bild steht links sein Index in {x} und rechts seine Klasse aus "
+        "{y}. Ein Klick vergrößert ein Bild.",
+        "data.browse.legend.test": "Unter jedem Bild steht sein Index in {x}: der {index} der Abgabe. Labels "
+        "gibt es für die Testbilder nicht. Ein Klick vergrößert ein Bild.",
+        "data.browse.picture": "Bild {index}",
+        "data.browse.picture.class": "Bild {index}, Klasse {cls} ({name})",
         "option.develop": "Entwickeln",
         "option.develop.text": "Schreib dein Modell im Browser oder lade deine Datei: zwei Funktionen, train "
         "und predict. Trainiert und vorhergesagt wird in deinem Browser.",
         "option.develop.go": "Zum Editor",
         "option.develop.file": "Eigene Datei laden",
         "option.develop.example": "Mit dem Beispiel anfangen",
-        "option.submit": "Abgeben",
+        "option.submit": "Einreichen",
         "option.submit.text": "Vorhersagen als CSV und ein Teamname. Die Datei wird vor dem Abschicken im "
         "Browser geprüft.",
         "option.submit.go": "Zur Abgabe",
         "option.submit.closed": "Die Abgabe ist noch nicht freigeschaltet.",
         "submit.rules": "Regeln",
         "rule.name": "Unter demselben Teamnamen zählen alle deine Abgaben zusammen. Es gibt kein Passwort dazu: "
-        "Wer deinen Teamnamen kennt, kann unter ihm abgeben.",
+        "Wer deinen Teamnamen kennt, kann unter ihm einreichen.",
         "rule.quota": "Höchstens {team} Abgaben pro Tag und Teamname, {all} pro Tag für den ganzen Wettbewerb. "
         "Eine abgelehnte Datei zählt mit, außer der Grund liegt bei uns. Der Tag ist der Berliner Tag.",
         "rule.keep": "Je Teamname behalten wir höchstens {n} Abgaben: die {best} bestplatzierten und die zuletzt "
@@ -273,7 +329,7 @@ STRINGS = {
         "rule.nowarranty": "Der Wettbewerb ist ohne Gewähr und ohne Preise. Wir können Teamnamen ändern und "
         "Abgaben löschen, etwa bei Anhaltspunkten für Missbrauch.",
         "rule.winner": "Beim Gewinner prüfen wir von Hand, ob aus dem eingereichten Code die eingereichte Datei "
-        "herauskommt. Gib deshalb deinen Code mit ab, auch wenn er hier unter „Optional“ steht.",
+        "herauskommt. Reich deshalb deinen Code mit ein, auch wenn er hier unter „Optional“ steht.",
         "result.title": "{title} · Abgabe",
         "result.description": "Antwort auf eine Abgabe für „{title}“.",
         "result.accepted.heading": "Angekommen",
@@ -320,6 +376,7 @@ STRINGS = {
         "missing.text": "This page does not exist. Perhaps the address is mistyped, or the page has moved.",
         "missing.home": "Go to the competitions",
         "home.description": "Machine-learning competitions for the course {course}.",
+        "home.leader": "First place: {team}",
         "board.title": "{title} · Leaderboard",
         "board.description": "Leaderboard for the {title} classification challenge ({course}).",
         "board.heading": "Leaderboard",
@@ -471,6 +528,52 @@ STRINGS = {
         "option.data.training": "Images for training and test ({name})",
         "option.data.sample": "Sample submission (sample_submission.csv)",
         "option.data.pending": "Training data and test images are not here yet.",
+        "option.data.text": "{train} training images with labels and {test} test images without, as a NumPy archive.",
+        "option.data.go": "Format and all images",
+        "option.data.class": "Class {cls}: {name}",
+        "option.data.preview": "{n} training images of class {cls} ({name})",
+        "option.data.first": "The first {n} training images",
+        "data.title": "{title} · Data",
+        "data.description": "The images of {title}: a preview, the format of the file, and all images to "
+        "page through.",
+        "data.heading": "Data",
+        "data.crumb": "data",
+        "data.intro": "First a look at a few images, then the files and their format, and below all images "
+        "to page through.",
+        "data.preview": "Preview",
+        "data.preview.note": "The first {n} training images of each class, enlarged.",
+        "data.preview.plain": "The first {n} training images, enlarged.",
+        "data.files": "Files",
+        "data.files.size": "{mb} MB",
+        "data.develop": "On the page “Develop” your code gets the same images as {xtype}, divided by "
+        "{scale}, and the labels as {ytype}.",
+        "data.browse": "All images",
+        "data.browse.intro": "To page through them, your browser loads the file with all images, {mb} MB. "
+        "Nothing is uploaded.",
+        "data.browse.load": "Load all images",
+        "data.browse.noscript": "Paging through the images needs JavaScript.",
+        "data.browse.loading": "Loading: {mb} MB …",
+        "data.browse.unpacking": "Unpacking …",
+        "data.browse.failed": "The file could not be loaded.",
+        "data.browse.unsupported": "Your browser cannot unpack the file. Use a current browser or download "
+        "the file.",
+        "data.browse.broken": "The file is not built as expected.",
+        "data.browse.set": "Set",
+        "data.browse.train": "Training ({n} images, with labels)",
+        "data.browse.test": "Test ({n} images, no labels)",
+        "data.browse.class": "Class",
+        "data.browse.all": "all",
+        "data.browse.prev": "Back",
+        "data.browse.next": "Next",
+        "data.browse.jump": "Go to index",
+        "data.browse.where": "Page {page} of {pages} ({n} images)",
+        "data.browse.none": "No images.",
+        "data.browse.legend.train": "Under each image, its index in {x} on the left and its class from {y} on "
+        "the right. A click enlarges an image.",
+        "data.browse.legend.test": "Under each image, its index in {x}: the {index} of a submission. There are "
+        "no labels for the test images. A click enlarges an image.",
+        "data.browse.picture": "Image {index}",
+        "data.browse.picture.class": "Image {index}, class {cls} ({name})",
         "option.develop": "Develop",
         "option.develop.text": "Write your model in the browser or load your file: two functions, train and "
         "predict. Training and predicting happen in your browser.",
@@ -594,6 +697,16 @@ def develop_paths(slug: str, languages: tuple[str, ...]) -> dict[str, str]:
     """language -> path of the competition's page to develop on, one level under its page."""
     return {
         lang: f"{path}develop/"
+        for lang, path in competition_paths(slug, languages).items()
+    }
+
+
+def data_paths(slug: str, languages: tuple[str, ...]) -> dict[str, str]:
+    """language -> path of the competition's data page, one level under its page: what the
+    pictures look like, how their file is built, and all of them to page through. The published
+    files lie under the first of these paths, next to the page."""
+    return {
+        lang: f"{path}data/"
         for lang, path in competition_paths(slug, languages).items()
     }
 
@@ -1174,25 +1287,310 @@ def handover_block(site: Site, *, competition: Competition, lang: str) -> str:
     return f'<div id="handover" hidden {attrs}></div>\n'
 
 
-def options(site: Site, *, competition: Competition, lang: str) -> str:
-    """What a participant comes for, side by side: get the data, develop a model in the browser
-    (where the site runs code), hand in a file."""
+# The arrays of a competition's file of pictures: the training pictures, their labels, and the
+# test pictures. web/harness.py reads them under these names, and so does web/browse.js.
+PICTURE_ARRAYS = ("x_train", "y_train", "x_test")
+# The preview: one sheet per class with this many of its first training pictures, in rows,
+# and a transparent gap between them. A fixed size, so that a page can name the picture's
+# width and height without reading the pictures (the scorer renders the page, too).
+PREVIEW_COLUMNS = 6
+PREVIEW_ROWS = 2
+PREVIEW_GAP = 2
+# How much larger the data page shows a sheet, and how many pictures its browser shows at once.
+PREVIEW_ZOOM = 2
+BROWSE_PAGE = 120
+
+
+def grey_png(width: int, height: int, pixels: bytes) -> bytes:
+    """A PNG of 8-bit grey with alpha from *pixels*: two bytes for each pixel (grey, alpha),
+    row by row from the top. Requires exactly width * height of them; raises ValueError
+    otherwise. No chunk but the three a PNG needs, so the same pixels give the same file."""
+    if len(pixels) != 2 * width * height:
+        raise ValueError(
+            f"grey_png(): {len(pixels)} bytes are not {width} x {height} pixels of two"
+        )
+    raw = b"".join(
+        b"\0" + pixels[2 * width * row : 2 * width * (row + 1)]
+        for row in range(height)
+    )
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return (
+            struct.pack(">I", len(data))
+            + kind
+            + data
+            + struct.pack(">I", zlib.crc32(kind + data))
+        )
+
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 4, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(raw, 9))
+        + chunk(b"IEND", b"")
+    )
+
+
+def preview_size(picture: tuple[int, int]) -> tuple[int, int]:
+    """Width and height of a preview sheet for pictures of *picture* (height, width)."""
+    height, width = picture
+    return (
+        PREVIEW_COLUMNS * width + (PREVIEW_COLUMNS - 1) * PREVIEW_GAP,
+        PREVIEW_ROWS * height + (PREVIEW_ROWS - 1) * PREVIEW_GAP,
+    )
+
+
+def preview_sheet(pictures: Sequence[bytes], picture: tuple[int, int]) -> bytes:
+    """The preview sheet as a PNG: *pictures* side by side, row by row, each the grey bytes of
+    one picture of *picture* (height, width). Takes the first PREVIEW_COLUMNS * PREVIEW_ROWS;
+    where there are fewer, the remaining places stay transparent, so the sheet always has the
+    size preview_size() names. Raises ValueError for a picture of another size."""
+    height, width = picture
+    sheet_width, sheet_height = preview_size(picture)
+    sheet = bytearray(2 * sheet_width * sheet_height)
+    for place, grey in enumerate(pictures[: PREVIEW_COLUMNS * PREVIEW_ROWS]):
+        if len(grey) != width * height:
+            raise ValueError(
+                f"preview_sheet(): a picture of {len(grey)} bytes is not {width} x {height}"
+            )
+        left = (place % PREVIEW_COLUMNS) * (width + PREVIEW_GAP)
+        top = (place // PREVIEW_COLUMNS) * (height + PREVIEW_GAP)
+        for row in range(height):
+            start = 2 * ((top + row) * sheet_width + left)
+            line = bytearray(2 * width)
+            line[0::2] = grey[row * width : (row + 1) * width]
+            line[1::2] = b"\xff" * width
+            sheet[start : start + 2 * width] = line
+    return grey_png(sheet_width, sheet_height, bytes(sheet))
+
+
+def preview_names(competition: Competition) -> list[str]:
+    """The preview sheets of a competition, by their paths below its directory: one for each
+    class, or a single one where nothing is classified. None without pictures of a known size."""
+    if not (competition.training and competition.picture):
+        return []
+    classes = competition.contract.classes
+    if not classes:
+        return ["data/preview.png"]
+    return [f"data/preview-{cls}.png" for cls in range(classes)]
+
+
+def previews(competition: Competition, lang: str, zoom: int = 1) -> str:
+    """The preview sheets as figures, each with what it shows. *zoom* enlarges them by whole
+    pixels (the stylesheet keeps them from being smoothed). Empty where there are none."""
+    names = preview_names(competition)
+    if not names or not competition.picture:
+        return ""
+    width, height = preview_size(competition.picture)
+    shown = PREVIEW_COLUMNS * PREVIEW_ROWS
+    called = (competition.class_names or {}).get(lang)
+    figures = []
+    for cls, name in enumerate(names):
+        if competition.contract.classes and called:
+            alt = t(
+                lang, "option.data.preview", n=shown, cls=cls, name=called[cls]
+            )
+            caption = t(lang, "option.data.class", cls=cls, name=called[cls])
+        else:
+            alt = caption = t(lang, "option.data.first", n=shown)
+        figures.append(
+            f'<figure><img src="/{competition.slug}/{name}" width="{width * zoom}" height="{height * zoom}" '
+            f'alt="{esc(alt)}"><figcaption>{esc(caption)}</figcaption></figure>'
+        )
+    css = "previews large" if zoom > 1 else "previews"
+    return f'<div class="{css}">\n' + "\n".join(figures) + "\n</div>"
+
+
+def downloads(competition: Competition, lang: str, size: int = 0) -> str:
+    """The files a participant downloads, as list items: the pictures (with their size in MB
+    where *size*, in bytes, is given) and the sample submission."""
     slug = competition.slug
     links = []
     pictures = competition.training
     if pictures:
         name = pictures.rsplit("/", 1)[-1]
         label = esc(t(lang, "option.data.training", name=name))
-        links.append(f'<a href="/{slug}/{esc(pictures)}" download>{label}</a>')
+        weight = (
+            f", {esc(t(lang, 'data.files.size', mb=fmt_number(lang, size / 1e6, 1)))}"
+            if size
+            else ""
+        )
+        links.append(
+            f'<a href="/{slug}/{esc(pictures)}" download>{label}</a>{weight}'
+        )
     links.append(
         f'<a href="/{slug}/data/sample_submission.csv" download>{esc(t(lang, "option.data.sample"))}</a>'
     )
-    items = "\n".join(f"<li>{link}</li>" for link in links)
-    pending = (
-        ""
-        if pictures
-        else f'\n<p class="hint">{esc(t(lang, "option.data.pending"))}</p>'
+    return "\n".join(f"<li>{link}</li>" for link in links)
+
+
+def data_page(
+    site: Site,
+    *,
+    competition: Competition,
+    lang: str,
+    about: str,
+    n_train: int,
+    size: int,
+) -> str:
+    """The data page of one competition, in one language: a preview that loads at once, the
+    files, what the competition says about them (*about*, trusted HTML), and a browser through
+    every picture with its label.
+
+    The browser is web/browse.js: it loads the published file itself (*size* bytes, with
+    *n_train* training pictures), unpacks it in the browser and draws the pictures. Like the
+    other scripts it has no word of its own; everything it says is a data-* attribute from
+    STRINGS. Without the script the page is whole except for the browser, which stays hidden.
+    """
+    pictures = competition.training
+    if not pictures:
+        raise ValueError("data_page(): the competition has no pictures")
+    slug = competition.slug
+    title = competition.title[lang]
+    comp = competition_paths(slug, competition.languages)[lang]
+    paths = data_paths(slug, competition.languages)
+    contract = competition.contract
+    x_train, y_train, x_test = PICTURE_ARRAYS
+    called = (competition.class_names or {}).get(lang) or ()
+    mb = fmt_number(lang, size / 1e6, 1)
+    shown = PREVIEW_COLUMNS * PREVIEW_ROWS
+
+    said = {
+        "url": f"/{slug}/{pictures}",
+        "x-train": x_train,
+        "y-train": y_train,
+        "x-test": x_test,
+        "page": BROWSE_PAGE,
+        "decimal": STRINGS[lang]["decimal"],
+        "names": json.dumps(list(called), ensure_ascii=False),
+        "loading": t(lang, "data.browse.loading", mb="{mb}"),
+        "unpacking": t(lang, "data.browse.unpacking"),
+        "failed": t(lang, "data.browse.failed"),
+        "unsupported": t(lang, "data.browse.unsupported"),
+        "broken": t(lang, "data.browse.broken"),
+        "where": t(
+            lang, "data.browse.where", page="{page}", pages="{pages}", n="{n}"
+        ),
+        "none": t(lang, "data.browse.none"),
+        "picture": t(lang, "data.browse.picture", index="{index}"),
+        "picture-class": t(
+            lang,
+            "data.browse.picture.class",
+            index="{index}",
+            cls="{cls}",
+            name="{name}",
+        ),
+    }
+    attrs = " ".join(
+        f'data-{key}="{esc(value)}"' for key, value in said.items()
     )
+
+    by_class = ""
+    if contract.classes:
+        choices = [
+            f'<option value="">{esc(t(lang, "data.browse.all"))}</option>'
+        ]
+        for cls in range(contract.classes):
+            label = (
+                t(lang, "option.data.class", cls=cls, name=called[cls])
+                if called
+                else str(cls)
+            )
+            choices.append(f'<option value="{cls}">{esc(label)}</option>')
+        by_class = (
+            f'<label for="browse-class">{esc(t(lang, "data.browse.class"))}</label>\n'
+            f'<select id="browse-class">{"".join(choices)}</select>\n'
+        )
+
+    note = t(
+        lang,
+        "data.preview.note" if contract.classes else "data.preview.plain",
+        n=shown,
+    )
+    seen = previews(competition, lang, zoom=PREVIEW_ZOOM)
+    preview = (
+        f"<h2>{esc(t(lang, 'data.preview'))}</h2>\n{seen}\n"
+        f'<p class="hint">{esc(note)}</p>\n\n'
+        if seen
+        else ""
+    )
+    developing = (
+        "\n<p>"
+        + coded(
+            lang, "data.develop", xtype=X_DTYPE, scale=X_SCALE, ytype=Y_DTYPE
+        )
+        + "</p>"
+        if develops(site, competition)
+        else ""
+    )
+
+    crumb = esc(t(lang, "data.crumb"))
+    body = f"""<header>
+<p><a href="{home_path(lang)}">{esc(site.host)}</a> / <a href="{comp}">{esc(slug)}</a> / {crumb}</p>
+<h1>{esc(t(lang, "data.heading"))}</h1>
+<p>{esc(t(lang, "data.intro"))}</p>
+</header>
+
+{preview}<h2 id="files">{esc(t(lang, "data.files"))}</h2>
+<ul>
+{downloads(competition, lang, size)}
+</ul>
+
+{about}{developing}
+
+<noscript><p>{esc(t(lang, "data.browse.noscript"))}</p></noscript>
+
+<div id="browse" class="browse" hidden {attrs}>
+<h2>{esc(t(lang, "data.browse"))}</h2>
+<p>{esc(t(lang, "data.browse.intro", mb=mb))}</p>
+<p><button type="button" id="browse-load">{esc(t(lang, "data.browse.load"))}</button></p>
+<p id="browse-state" class="note" role="status" aria-live="polite"></p>
+<div id="browse-tools" hidden>
+<p class="tools"><label for="browse-set">{esc(t(lang, "data.browse.set"))}</label>
+<select id="browse-set"><option value="train">{esc(t(lang, "data.browse.train", n=n_train))}</option><option value="test">{esc(t(lang, "data.browse.test", n=contract.rows))}</option></select>
+{by_class}<label for="browse-jump">{esc(t(lang, "data.browse.jump"))}</label>
+<input id="browse-jump" type="number" min="0" step="1" inputmode="numeric"></p>
+<p class="tools"><button type="button" id="browse-prev">{esc(t(lang, "data.browse.prev"))}</button>
+<button type="button" id="browse-next">{esc(t(lang, "data.browse.next"))}</button>
+<span id="browse-where" role="status" aria-live="polite"></span></p>
+<p id="browse-legend-train" class="hint">{coded(lang, "data.browse.legend.train", x=x_train, y=y_train)}</p>
+<p id="browse-legend-test" class="hint" hidden>{coded(lang, "data.browse.legend.test", x=x_test, index=contract.header.split(",")[0])}</p>
+<div id="browse-grid"></div>
+</div>
+</div>"""
+
+    return page(
+        site,
+        lang=lang,
+        path=paths[lang],
+        alternates=paths,
+        title=t(lang, "data.title", title=title),
+        description=t(lang, "data.description", title=title),
+        body=body,
+        scripts=("/assets/browse.js",),
+    )
+
+
+def options(
+    site: Site, *, competition: Competition, lang: str, n_train: int = 0
+) -> str:
+    """What a participant comes for, side by side: get the data, develop a model in the browser
+    (where the site runs code), hand in a file. *n_train* is the number of training pictures
+    in the published file, where there is one."""
+    slug = competition.slug
+    pictures = competition.training
+    items = downloads(competition, lang)
+    if pictures:
+        look = data_paths(slug, competition.languages)[lang]
+        seen = previews(competition, lang)
+        about_data = (
+            f"\n<p>{esc(t(lang, 'option.data.text', train=n_train, test=competition.contract.rows))}</p>\n"
+            + (f"{seen}\n" if seen else "")
+            + f'<p><a class="button" href="{look}">{esc(t(lang, "option.data.go"))}</a></p>'
+        )
+        pending = ""
+    else:
+        about_data = ""
+        pending = f'\n<p class="hint">{esc(t(lang, "option.data.pending"))}</p>'
     if site.submit:
         go = submit_paths(slug, competition.languages)[lang]
         handing_in = (
@@ -1216,7 +1614,7 @@ def options(site: Site, *, competition: Competition, lang: str) -> str:
 """
     return f"""<div class="options">
 <section id="data">
-<h2>{esc(t(lang, "option.data"))}</h2>
+<h2>{esc(t(lang, "option.data"))}</h2>{about_data}
 <ul>
 {items}
 </ul>{pending}

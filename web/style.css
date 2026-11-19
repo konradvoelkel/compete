@@ -76,8 +76,9 @@ nav.lang [aria-current] { color: var(--fg); font-weight: 600; }
   margin: 1rem 0;
 }
 .comp .only { color: var(--muted); font-size: .85rem; }
-.comp .actions { margin: .8rem 0 0; }
-.comp .actions a { margin-right: .8rem; }
+/* The ways in, in a row; who leads and the leaderboard at its end, or below where it is narrow. */
+.comp .actions { margin: .8rem 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; }
+.comp .actions .lead { margin-left: auto; overflow-wrap: anywhere; }
 
 /* A link that is the next step. Same tones as the button of the form. */
 a.button {
@@ -150,6 +151,57 @@ details.how summary { cursor: pointer; font-weight: 600; }
   color: var(--fg);
   cursor: pointer;
 }
+
+/* The preview of the pictures: one sheet per class. Enlarged by whole pixels and never
+   smoothed: a picture is 32 pixels wide, and a blur would be all one saw. */
+.previews { display: flex; flex-wrap: wrap; gap: .6rem 1rem; margin: .6rem 0; }
+.previews figure { margin: 0; max-width: 100%; }
+.previews img { display: block; max-width: 100%; height: auto; image-rendering: pixelated; }
+.previews figcaption { margin-top: .2rem; color: var(--muted); font-size: .85rem; }
+
+/* The data page's browser: what to show, the way through, then the pictures. */
+.browse .tools { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; }
+.browse select, .browse input { font: inherit; max-width: 100%; }
+.browse input { width: 6rem; }
+.browse #browse-load {
+  font: inherit;
+  font-weight: 600;
+  padding: .5rem 1.2rem;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--bg);
+  cursor: pointer;
+}
+.browse .tools button {
+  font: inherit;
+  padding: .3rem .8rem;
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fg);
+  cursor: pointer;
+}
+.browse button:disabled { opacity: .6; cursor: default; }
+#browse-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr)); gap: .5rem; margin: .8rem 0; }
+/* One picture: its index on the left, its class on the right. A click makes it three times as large. */
+.pic {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  padding: .25rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--fg);
+  font: inherit;
+  font-size: .75rem;
+  text-align: left;
+  cursor: zoom-in;
+}
+.pic canvas { grid-column: 1 / -1; display: block; width: 100%; height: auto; margin-bottom: .2rem; image-rendering: pixelated; }
+.pic .index { color: var(--muted); }
+.pic .label { font-weight: 600; }
+.pic[aria-pressed="true"] { grid-column: span 3; grid-row: span 3; cursor: zoom-out; }
 
 /* Competition page: get the data, develop, hand in a file. Side by side where there is room. */
 .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; margin: 1.2rem 0; }

@@ -58,8 +58,9 @@ CHECK = NARROW.replace(
 # The submit page checks the chosen file with the check page's script before anything is sent.
 SUBMIT = CHECK.replace("form-action 'none'", "form-action 'self'")
 # The develop pages (DEVELOPMENT_PLAN.md §27) load script and no form: the check pages' line.
-# Not yet in the role.
-SPECIAL = re.compile(r"/[^/]+(?:/[^/]+)?/(check|develop|submit)/")
+# So do the data pages (§32), whose script fetches the pictures; for them the line is asked
+# of the role, not yet sent by it.
+SPECIAL = re.compile(r"/[^/]+(?:/[^/]+)?/(check|develop|data|submit)/")
 # With Pyodide (DEVELOPMENT_PLAN.md §26) the submit page starts a worker, and a worker is held
 # to the policy its own script came with, not to the page's (measured in Chromium on
 # 2026-11-18, both ways round). So the page keeps its line, and WebAssembly is allowed in
@@ -78,9 +79,13 @@ def csp_for(path: str) -> str:
     if path == sitelib.RUNNER_PATH:
         return WORKER
     found = SPECIAL.fullmatch(path)
-    return {None: NARROW, "check": CHECK, "develop": CHECK, "submit": SUBMIT}[
-        found.group(1) if found else None
-    ]
+    return {
+        None: NARROW,
+        "check": CHECK,
+        "develop": CHECK,
+        "data": CHECK,
+        "submit": SUBMIT,
+    }[found.group(1) if found else None]
 
 
 @dataclass

@@ -120,7 +120,7 @@ uv run python tools/moderate.py --repo DIR --serve
   sind eine Datei unter demselben Vertrag.
 - **Variante B: Die Vorhersagen entstehen im Browser, aus dem Code** (`DEVELOPMENT_PLAN.md` §26,
   §27; Schalter `PYODIDE` in `site/site.env`). Die Wettbewerbsseite hat damit drei Panels: Daten,
-  Entwickeln, Abgeben. **„Entwickeln“** (`/<slug>/develop/`, `develop_page` in `tools/sitelib.py`)
+  Entwickeln, Einreichen. **„Entwickeln“** (`/<slug>/develop/`, `develop_page` in `tools/sitelib.py`)
   ist ein Editor für eine Datei `model.py` mit `train(x, y)` und `predict(x)`, dazu ein
   aufklappbarer Text, was ein Modell können muss, und das kleinste gültige Modell als Beispiel
   (`COMPETITION.example`, je Sprache eine Datei unter `geomforms1/examples/`).
@@ -138,6 +138,16 @@ uv run python tools/moderate.py --repo DIR --serve
   dem Schalter nach `dist/pyodide/` gebaut. `geomforms1/examples/guess.py` ist das Modell, an
   dem der Weg geprüft wird: Es rät jede Klasse, mit einem Seed im Quelltext.
   Seit dem 2026-11-18, 23:21 im Netz, in der Vorschau (§29.1).
+- **Die Bilder ansehen** (`DEVELOPMENT_PLAN.md` §32): Das Panel „Daten“ zeigt je Klasse ein
+  Vorschaublatt mit den ersten zwölf Trainingsbildern (`preview_sheet()` in `tools/sitelib.py`,
+  `preview_files()` in `evaluate.py`, als `data/preview-<klasse>.png`). Die Datenseite
+  `/<slug>/data/` (`data_page()`) hat Vorschau, Dateien, das Format der `.npz` (`DATA_TEXT` in
+  `evaluate.py`) und einen Browser durch alle Bilder: `web/browse.js` (ausgeliefert als
+  `assets/browse.js`) liest die Bilddatei im Browser selbst, ein Kern mit zwei Schalen wie der
+  Validator, und `tests/test_browse.py` hält seinen Leser unter Node gegen NumPy.
+  `COMPETITION.picture` und `COMPETITION.class_names` sagen Größe und Klassen in Worten.
+- **Die Startseite nennt den ersten Platz** (§32.2): `landing()` und `home_files()` in
+  `tools/build.py`. Den Namen kennt nur der Auswerter, also schreibt er auch die Startseiten.
 - `tools/validate.js` ist der Validator für Studierende und dieselben Regeln ein zweites Mal: ein
   Kern mit zwei Schalen, Node für die Kommandozeile und der Browser für die Prüfseite
   `/<slug>/check/`. `web/check.js` (ausgeliefert als `assets/check.js`) liest dort die Bytes der
@@ -208,8 +218,13 @@ uv run python tools/moderate.py --repo DIR --serve
 4. **Vorschau ist die Vorgabe.** Nur ein ausdrückliches `STAGING=0` baut die öffentliche Fassung, und
    das verlangt `RECHTSTEXTE_FREIGEGEBEN=<Datum>` in `site/site.env`. Die Rechtstexte sind Entwürfe,
    bis Konrad sie freigibt.
-5. **Skript nur auf den Prüf-, Entwickeln- und Abgabeseiten; nirgends Inline-Skript, Inline-Style
-   oder etwas von fremden Servern.** Die Abgabeseite prüft die gewählte Datei mit denselben zwei
+5. **Skript nur auf den Prüf-, Entwickeln-, Daten- und Abgabeseiten; nirgends Inline-Skript, Inline-Style
+   oder etwas von fremden Servern.** Die Datenseiten (`/*/data/`, `/*/*/data/`, seit §32)
+   laden genau ein Skript, `web/browse.js`, und brauchen die Zeile der Prüfseiten; die Rolle
+   schickt sie noch nicht (`TODO.md`), und ohne sie bleibt nur das Durchblättern verborgen.
+   **Bilder zeigt eine Seite nur von der eigenen Herkunft und nur die Vorschaublätter**
+   (`PREVIEWS` und `PICTURE_PAGES` in `tests/test_build.py`), jedes mit Breite, Höhe und
+   `alt`. Die Abgabeseite prüft die gewählte Datei mit denselben zwei
    Skripten wie die Prüfseite. Die Rolle `compete` gibt die weite CSP mit `script-src 'self'` nur
    auf `/*/check/`, `/*/*/check/` und (mit `form-action 'self'`) auf den Abgabeseiten, überall
    sonst die enge ohne Skript. `/*/develop/` und `/*/*/develop/` tragen seit dem 2026-11-18,
@@ -370,8 +385,11 @@ uv run python tools/moderate.py --repo DIR --serve
     einer Zeile der Tabelle oder der Bestenliste ein Feld gibt, das aus den Labels kommt, gibt
     die Labels heraus. Die Bestenliste hat eine Definition (`board_files()` in `evaluate.py`),
     für den Bau und den Auswerter; ein Test hält beide Byte für Byte gegeneinander. Die Seiten
-    des Wettbewerbs rendert auf dem Server der Code des Dienstes: Wer ihren Text oder ihre Hülle
-    ändert, liefert `site/deploy-app.sh` und `site/deploy.sh` zusammen aus. `BOARD=server` in
+    des Wettbewerbs rendert auf dem Server der Code des Dienstes, und seit §32 auch die
+    Startseiten, weil sie den ersten Platz nennen (`home_files()` in `tools/build.py`, nur nach
+    einem Lauf, der jeden Wettbewerb ausgewertet hat): Wer ihren Text oder ihre Hülle
+    ändert, liefert `site/deploy-app.sh` und `site/deploy.sh` zusammen aus. Der Teamname auf
+    der Startseite ist fremder Text wie auf der Bestenliste: nur durch `esc()`. `BOARD=server` in
     `site/site.env` erst an dem Tag, an dem der Auswerter läuft: Am Schalter hängt, was der
     Datenschutztext über den Ort der Auswertung sagt (`texte/datenschutz-auswertung-*.html`).
 28. **mypy läuft in CI und im Hook, nicht `strict`, aber es verlangt Annotationen an jeder
