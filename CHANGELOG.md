@@ -2,6 +2,28 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-19: Das echte PyTorch auf „Entwickeln“
+
+Dein „Ja, umstellen“ (`DEVELOPMENT_PLAN.md` §38). **Nicht ausgeliefert**; vorher braucht die
+Rolle `'unsafe-eval'` am Worker.
+
+- **`import torch` ist das echte PyTorch 2.13**, ein experimenteller WebAssembly-Bau, statt des
+  Shims über tinygrad. Beim kleinen Netz sechsmal, beim Faltungsnetz rund vierzehnmal
+  schneller, mit denselben Zahlen wie PyTorch auf dem Rechner.
+- **48 statt 18 MB** beim ersten Laden.
+- Das eigene Rechenwerk und seine Gegenprobe sind weg.
+- Der Befehl für zu Hause nagelt torch auf dieselbe Fassung fest.
+
+## 2026-11-19: Die Seite „Über“
+
+Dein Wunsch (`DEVELOPMENT_PLAN.md` §36). **Nicht ausgeliefert.**
+
+- **`/ueber/` und `/en/about/`**, im Fuß jeder Seite verlinkt: der Weg einer Abgabe, was im
+  Browser läuft (Pyodide, Python, numpy mit ihren Fassungen, die Teilmenge von torch), was
+  nicht läuft, was auf dem Server läuft.
+- Die Fassungen kommen aus den festgenagelten Dateien, nicht aus den Sätzen.
+- Dazu, nur als Recherche: was es für PyTorch im Browser außer dem Shim gibt (§37).
+
 ## 2026-11-19: Dokumente aufgeräumt
 
 `TODO.md` ist neu geschrieben: Erledigtes heraus, Verstreutes zusammengelegt, der Stand vorher

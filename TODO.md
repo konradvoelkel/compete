@@ -7,6 +7,11 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 
 ### Entscheiden
 
+0. **Das echte PyTorch ausliefern** (§38, dein „Ja, umstellen“ vom 2026-11-19). Gebaut und
+   lokal geprüft, nicht committet und nicht ausgeliefert, zusammen mit der Seite „Über“ (§36).
+   Vorher braucht die Rolle `compete` `'unsafe-eval'` an `/assets/runner.js`: bei der
+   Server-Sitzung angefragt, dein Wort dort. Liefert compete vor der Rolle aus, meldet
+   „Entwickeln“ im Netz „Pyodide konnte nicht gestartet werden“.
 1. **Die verborgenen Labels sichern.** Den Seed (`geomforms1/data/ground_truth.seed.json`) gibt
    es genau einmal, auf diesem Rechner, gitignored. Die Labels (`ground_truth.csv`) liegen hier
    und seit dem 2026-11-18 auf dem Server, dort bewusst außerhalb der Sicherung. Geht dieser
@@ -45,6 +50,8 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 
 ### Lesen und freigeben
 
+- **Die Seite „Über“** (§36): gebaut, nicht committet und nicht ausgeliefert. Ihre Sätze
+  sagen, was technisch geschieht und was nicht läuft; lies sie, bevor sie hinausgeht.
 - **Die Rechtstexte**, alle Entwürfe und von niemandem außer einer Sitzung gelesen:
   - `texte/impressum.html` und `texte/datenschutz.html`, nach dem Muster von `assess`.
     Übernommen ist „privat, keine Verbindung zur HHU“; die Startseite nennt zugleich die HHU
@@ -71,7 +78,6 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   - §25.2: der Vertrag der Abgabedatei, überall das Strenge.
   - §27.5 und §26.7: „Entwickeln“ als eigene Seite, ein `<textarea>` ohne Highlighting, eine
     Datei `model.py`, der Code im `sessionStorage`; der Schalter hängt an `STAGING`.
-  - §28: das Rechenwerk (`web/npkernels.py`), dein „Hier“.
   - §30.2: wie die gezeigte Hälfte gewählt wird.
   - §32.1 bis §32.3: der Bild-Browser lädt erst auf einen Knopf, „Daten“ bleibt auf der
     Startseite ein Link, das Hauptwort bleibt „Abgabe“.
@@ -82,7 +88,8 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 Solange `STAGING=1` gilt, ist das alles nicht eilig; `STAGING=0` verlangt es.
 
 - Die Rechtstexte freigeben (oben).
-- **Lizenztexte** für Pyodide, CPython, numpy, tinygrad und den Shim auf der Seite. Ein Test
+- **Lizenztexte** für Pyodide, CPython, numpy, sympy, mpmath und PyTorch (dessen Rad nennt rund
+  hundert Lizenzdateien seiner Bestandteile) auf der Seite. Ein Test
   hält `PYODIDE` an `STAGING`, bis sie da sind.
 - **Der Datenschutztext sagt noch nichts zum Browser:** dass der Code dort läuft, und was der
   Browser sich merkt (Code und Übergabe im `sessionStorage`, der Teamname im `localStorage`).
@@ -119,14 +126,14 @@ Solange `STAGING=1` gilt, ist das alles nicht eilig; `STAGING=0` verlangt es.
   Zeitgrenze.
 - **23 Tests laufen nur, wo `vendor/pyodide/` liegt**, also nicht in der CI, und ein Skip liest
   sich wie ein Erfolg: alles, was ein Modell wirklich in Pyodide laufen lässt, und die ganze
-  Gegenprobe des Rechenwerks. Der Workflow bräuchte einen Schritt, der Pyodides Dateien nach
-  Hash holt; den Shim aus `futurecoder` erreicht die CI nicht.
-- **Das Rechenwerk ist nur an seinen 22 Fällen geprüft** (§28.3). Was ein Modell darüber hinaus
-  tut, rechnet richtig oder fällt an den Emulator zurück; ein stiller Fehler wäre ein Fall, den
-  die Gegenprobe noch nicht hat. Nicht gemessen: der Speicher im Browser bei sehr großen
-  Batches.
-- **Mit Pyodide 314 nicht neu gemessen** (§33.4): das Faltungsnetz, und das erste Laden über
-  eine Leitung (18 MB und 9,3 MB Bilder).
+  Probe, dass ein Modell lernt. Der Workflow bräuchte einen Schritt, der Pyodides Dateien und
+  das PyTorch-Rad nach Hash holt (48 MB je Lauf, oder ein Cache).
+- **Das echte PyTorch ist nur an dem geprüft, was die Tests und zwei Netze tun** (§37.4, §38):
+  ein Modell, das lernt, die Absagen der Schnittstelle, das Skript für zu Hause, die Zahlen
+  gegen PyTorch nativ. Was ein Modell darüber hinaus braucht und der Bau nicht kann, meldet
+  sich mit einem Fehler; welche Teile von PyTorch das sind, steht beim Bau (CAVEATS.md dort),
+  nicht bei uns. Nicht gemessen: der Speicher auf einem Handy (811 MB nach zwei Netzen auf
+  allen Bildern, auf diesem Rechner), das erste Laden über eine Leitung.
 - **`uv run --with numpy --with torch run.py`** hat niemand ausgeführt (§34.3): Die Zeile lädt
   PyTorch herunter. Das Skript selbst lief mit einem vorhandenen PyTorch 2.13.
 
@@ -149,4 +156,5 @@ Solange `STAGING=1` gilt, ist das alles nicht eilig; `STAGING=0` verlangt es.
 - **`SECURITY.md`** und **Tags zum Versionsschema**: Wir stehen bei 0.1.0 ohne Tag; der Schnitt
   zur veröffentlichten 1.0.0 kommt nach deinem Wort voraussichtlich bei 0.9.0.
 - **Lokal aufräumen**, auf dein Wort: `vendor/pyodide-0.26.4/` (die abgelöste Distribution,
-  29 MB) und `geomforms1/data/scores.json` (die Tabelle, die kein Bau mehr liest).
+  29 MB), `vendor/pyodide/torch-shim.tar` (der abgelöste Shim) und `geomforms1/data/scores.json`
+  (die Tabelle, die kein Bau mehr liest).

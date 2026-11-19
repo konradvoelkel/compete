@@ -16,11 +16,12 @@ values, or another shape is refused and said. Whether the classes are ones the c
 has is not decided here: the page checks the written file with tools/validate.js, like any
 other, and the service after it.
 
-`torch` is the owner's shim over tinygrad (tools/pyodide_files.py), a teaching subset. In
-Pyodide tinygrad has no compiler and would compute with its emulator, one number at a time;
-web/npkernels.py runs the same kernels with NumPy and is put in its place here, before a model
-is loaded. No word of this file reaches a visitor: what it refuses goes back as a kind and its
-values, and the page has the sentence (tools/sitelib.py).
+`torch` is the real PyTorch, a WebAssembly build pinned in tools/pyodide_files.py
+(DEVELOPMENT_PLAN.md §38): CPU only, one thread. The lines that load the pictures, call the model
+and write the file are the ones the page shows under "How your code is evaluated", for a
+participant to run at home (run_script() in tools/sitelib.py; a test holds the two together).
+No word of this file reaches a visitor: what it refuses goes back as a kind and its values, and
+the page has the sentence (tools/sitelib.py).
 """
 
 from __future__ import annotations
@@ -77,14 +78,16 @@ def classes(result: Any, rows: int) -> Any:
     shape = tuple(int(n) for n in result.shape)
     if shape != (rows,):
         raise Refused("shape", got=str(shape), want=str((rows,)))
-    values = result.numpy()
+    # detach(): a tensor of decimals that still carries its gradient would raise in numpy()
+    # before its type could be said. Nothing about the values changes.
+    values = result.detach().numpy()
     if not np.issubdtype(values.dtype, np.integer):
         raise Refused("dtype", got=str(values.dtype))
     return values
 
 
 def versions() -> dict[str, str]:
-    """What computed, by name: the interpreter, NumPy and the shim that answers to `torch`."""
+    """What computed, by name: the interpreter, NumPy and PyTorch."""
     import numpy as np
     import torch
 
@@ -92,7 +95,6 @@ def versions() -> dict[str, str]:
         "python": sys.version.split()[0],
         "numpy": np.__version__,
         "torch": torch.__version__,
-        "kernels": "numpy",
     }
 
 
@@ -104,17 +106,8 @@ def run(module: str, data: str, out: str, header: str) -> dict[str, Any]:
     failure: "error" with the traceback as "detail", "exit" with the status, or what Refused
     carries.
     """
-    # tinygrad reads these when it is first imported: no compiler and no processes in Pyodide,
-    # and kernels in their plain form, which is the one web/npkernels.py runs.
-    os.environ.setdefault("DEV", "PYTHON")
-    os.environ.setdefault("PARALLEL", "0")
-    os.environ.setdefault("NOOPT", "1")
-    import npkernels
     import numpy as np
-    import tinygrad_pyodide_patch  # noqa: F401  (must be imported before torch computes anything)
     import torch
-
-    npkernels.install()
 
     home = os.getcwd()
     with np.load(data, allow_pickle=False) as archive:

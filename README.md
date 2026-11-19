@@ -97,11 +97,10 @@ third panel, "Develop", and a page with an editor for one file, `model.py`, that
 `train(x, y)` and `predict(x)`. The browser trains and predicts in Pyodide, writes
 `submission.csv`, checks it, and takes code and file along to the submit form. What a model
 gets and returns is said in `web/harness.py`; `geomforms1/examples/` holds the smallest valid
-model and one that guesses. `import torch` is a teaching subset of PyTorch over tinygrad.
-tinygrad has no compiler in a browser and would compute with its emulator, one number at a
-time; `web/npkernels.py` runs the same kernels with NumPy, held against the emulator kernel by
-kernel in `tests/test_npkernels.py`. A small fully connected network trains on the whole data
-set in seconds per epoch, a convolutional one in minutes.
+model and one that guesses. `import torch` is the real PyTorch 2.13, an experimental
+WebAssembly build from github.com/mmtftr/pyodide-pytorch, CPU only and on one thread. A small
+fully connected network trains on the whole data set in a few seconds per epoch, a small
+convolutional one in under a minute (`DEVELOPMENT_PLAN.md` §37.4, §38).
 
 With the switch on, the build needs the pinned distribution in `vendor/pyodide/`, which is not
 part of the repository, and the local stack has the page once it lies there:
@@ -110,13 +109,8 @@ part of the repository, and the local stack has the page once it lies there:
 uv run python tools/pyodide_files.py --install DIR
 ```
 
-```bash
-uv run python tools/pyodide_files.py --shim REPO
-```
-
-`DIR` is a directory that already holds Pyodide 314.0.8 with its NumPy wheel, for
-example the files of the npm package `pyodide` plus the wheel its lock file names. `REPO` is a checkout of the futurecoder
-repository, from which the torch shim, tinygrad and one patch are packed into one archive. The
+`DIR` is a directory that already holds Pyodide 314.0.8 with the wheels its lock file names
+for numpy, typing-extensions, sympy and mpmath, and the torch wheel of the pinned release. The
 tool keeps only files whose hashes it knows and fetches nothing.
 
 Try the whole path locally; everything stays under `.dev/`:

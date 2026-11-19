@@ -34,7 +34,6 @@ ZEROS = EXAMPLES / "zeros.py"
 NULLEN = EXAMPLES / "nullen.py"
 RUNNER = ROOT / "web" / "runner.js"
 HARNESS = ROOT / "web" / "harness.py"
-KERNELS = ROOT / "web" / "npkernels.py"
 
 # Tests that run a model in real Pyodide, under Node. CI has no distribution (it is megabytes and
 # git-ignored), so they are skipped there, and a skip reads like a pass: TODO.md says so.
@@ -196,12 +195,10 @@ def run_model(
         str(vendor),
         "--harness",
         str(HARNESS),
-        "--kernels",
-        str(KERNELS),
     ]
     command += [
-        "--shim",
-        str(vendor / pyodide_files.SHIM),
+        "--torch",
+        str(vendor / pyodide_files.TORCH),
         "--data",
         str(pictures),
         "--header",
@@ -245,7 +242,7 @@ def fake_distribution(directory: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     }
     contents = {name: name.encode() for name in pyodide_files.PINS}
     contents[pyodide_files.LOCK] = json.dumps(lock).encode()
-    contents[pyodide_files.SHIM] = b"not a shim"
+    contents[pyodide_files.TORCH] = b"not a wheel"
     contents.update(dict(packages.values()))
     for name, data in contents.items():
         (directory / name).write_bytes(data)
@@ -256,8 +253,8 @@ def fake_distribution(directory: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(pyodide_files, "PINS", pins)
     monkeypatch.setattr(
         pyodide_files,
-        "SHIM_PIN",
-        hashlib.sha256(contents[pyodide_files.SHIM]).hexdigest(),
+        "TORCH_PIN",
+        hashlib.sha256(contents[pyodide_files.TORCH]).hexdigest(),
     )
     monkeypatch.setattr(pyodide_files, "DOWNLOAD_MB", 0)
     return directory

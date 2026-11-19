@@ -4433,3 +4433,188 @@ Dazu in `CLAUDE.md` und `README.md` berichtigt, was nicht mehr stimmte (die Mode
 sei nicht im Netz; polars habe auf dem Server noch keine Datei gelesen; der Auswerter sei
 gebaut, aber nicht im Betrieb; die Bestenliste entstehe aus der Tabelle von
 `tools/moderate.py`), und in §14 den Stand nachgezogen.
+
+## §36 Die Seite „Über“ (2026-11-19)
+
+Konrad: „Es gibt ja auch noch gar keine ‚Über‘ Seite, wo z.B. erklärt wird, was da technisch
+passiert, und z.B. welche Version von numpy im Browser läuft .. und was halt auch nicht läuft.“
+
+**Gebaut und getestet, nicht ausgeliefert.** `/ueber/` und `/en/about/` (`about_page()` in
+`tools/sitelib.py`), im Fuß jeder Seite verlinkt. Vier Teile: der Weg einer Abgabe, was im
+Browser läuft, was nicht läuft, was auf dem Server läuft.
+
+- **Jede Fassung kommt aus `tools/pyodide_files.py`** und aus der Lock-Datei der ausgelieferten
+  Distribution (Pyodide, Python, numpy, tinygrad, die Megabytes), die Zeitgrenze aus
+  `tools/rules.py`. Kein Satz trägt eine Zahl von Hand; ein Test hält das.
+- **Die Seite sagt nichts über das, was es nicht gibt:** ohne `PYODIDE` kein Wort zu Pyodide
+  und torch, ohne `SUBMIT` kein Server, der ein Formular annimmt.
+- **Zwei Sätze hängen an der Rolle des Servers:** „ein privates Depot bei GitHub“ und „ein
+  eigener Prozess ohne Netzzugang“ (nachgelesen in der Rolle: `PrivateNetwork=yes`,
+  `IPAddressDeny=any` an `compete-score`). Wer eines davon ändert, ändert den Satz.
+- **Festlegungen der Sitzung:** die Adressen `/ueber/` und `/en/about/`; die Seite gilt für
+  die ganze Website und nennt keinen einzelnen Wettbewerb; „Was nicht läuft“ als Liste von
+  sechs Punkten. Im Browser angesehen ist sie nicht, nur ihr Text gelesen.
+
+## §37 PyTorch im Browser: was es außer dem Shim gibt (2026-11-19)
+
+Konrads Frage, mit vier Links: ob wir besseres PyTorch anbieten können als den Shim über
+tinygrad. Zuerst nur gelesen; gemessen dann auf Konrads Wort (§37.4). **Die Wahl ist Konrads.**
+
+### §37.1 Was die Links sagen
+
+- **pyodide/pyodide-recipes#193** (offen seit 2021): Pyodide selbst liefert kein PyTorch und
+  will es nicht pflegen („Maintaining torch here would be a huge burden“, 2026-07-19). Zwei
+  Hinweise aus dem Sommer 2026: der Bau von mmtftr (unten), und ein PyTorch in JupyterLite
+  über emscripten-forge (anutosh491, 2026-09-03, mit Autograd und `torch.compile`), das ein
+  anderes Laufzeitsystem ist als Pyodide.
+- **mmtftr/pyodide-pytorch**: das echte PyTorch 2.13.0 als WebAssembly-Rad, 27,3 MB, gebaut
+  für Pyodide 314.0.2, CPython 3.14.2, `pyemscripten_2026_0_wasm32` (unsere Plattform; wir
+  haben 314.0.8). Letzte Fassung r7 vom 2026-08-10, drei Sterne, MIT, ausdrücklich
+  experimentell und inoffiziell. Ein Kern, keine Threads, kein `torch.compile`, kein
+  functorch; ein enges WebGPU-Backend nur für Inferenz. Geprüft sind dort 654 ausgewählte
+  Tests von PyTorch selbst (Formen, Typen, numpy, `linalg`); Training steht in den Beispielen,
+  nicht in dieser Liste. Das Rad ist gegen `libopenblas` 0.3.28 gebaut, 314.0.8 bringt 0.3.31:
+  außerhalb dessen, was dort geprüft ist.
+- **torch-pyodide** (PyPI, celsowm): eine Nachbildung der PyTorch-Schnittstelle in Python über
+  eine eigene JavaScript-Laufzeit mit WebGPU. 82 kB, 84 Fassungen zwischen dem 2026-05-17 und
+  dem 2026-06-07, kein Stern, „MVP“. **Ohne WebGPU läuft nichts**, auch nicht
+  `torch.tensor(...)`.
+- **source-academy/py-slang#313**: eine Brücke von Python auf eine Tensor-Bibliothek in
+  JavaScript (`@sourceacademy/torch` 0.1.0), aus dem Hauptzweig herausgenommen und „up for
+  grabs“; `torch.cat` kann dort nur `dim=0`.
+
+### §37.2 Die Optionen
+
+| | Was | Dafür | Dagegen |
+|---|---|---|---|
+| A | **Beim Shim bleiben** (tinygrad 0.14.0 und das eigene Rechenwerk) | 18 MB; gegen den Emulator geprüft; keine neue Lieferkette; läuft heute | eine Teilmenge, Zufallszahlen anders als lokal; Faltungsnetze langsam (1,8 s je Schritt), der nächste Hebel wäre zu bauen (§28.5); jede fehlende Funktion ist unsere |
+| B | **Das echte PyTorch als WebAssembly-Rad** (mmtftr, 2.13.0) an die Stelle des Shims | dieselbe Bibliothek wie auf dem eigenen Rechner: `run.py` und die Seite rechnen mit demselben Code; Faltungen in übersetztem C++; Shim und Rechenwerk entfallen | rund 34 MB mehr (Rad 27,3, sympy 4,6, `libopenblas` 2,2 und Kleines), also etwa 50 statt 18 MB beim ersten Laden; ein inoffizieller Bau einer Person, drei Monate alt; 27 MB fremder Binärcode auf unserer Seite und in unseren Tests unter Node; für 314.0.8 nicht geprüft |
+| C | **Beides**: der Shim als Vorgabe, das echte PyTorch auf Wunsch | wer nur ein kleines Netz will, lädt 18 MB; wer mehr braucht, bekommt es | zwei Rechenwege mit zwei Sätzen von Eigenheiten zu erklären, zu testen und zu pflegen |
+| D | **torch-pyodide** (WebGPU) | winzig; auf Geräten mit WebGPU vermutlich schnell | läuft nur mit WebGPU; ein sehr junges Einzelprojekt; wieder eine Nachbildung, nur eine andere |
+| E | **Abwarten**: emscripten-forge, oder dass der Bau zu PyTorch selbst wandert | nichts zu pflegen | heute nichts, und emscripten-forge hieße, Pyodide zu ersetzen |
+
+Die Brücke von Source Academy ist keine Option: Sie ist weniger als der Shim, den es schon gibt.
+
+### §37.3 Was vor einer Entscheidung für B zu messen war
+
+Gemessen in §37.4:
+
+1. Lädt es in Pyodide 314.0.8, oder muss Pyodide auf 314.0.2 zurück (das hieße, §33 zu
+   wiederholen)?
+2. Wie lange dauert `import torch`, und welche der Abhängigkeiten braucht es dafür wirklich
+   (sympy, networkx, jinja2, fsspec, filelock)? Pyodides Paket `networkx` zöge matplotlib nach.
+3. Die zwei Vergleichsmodelle aus §28.4: das Netz 1024-64-2 (heute 12 s je Durchgang) und das
+   Faltungsnetz (heute 1,8 s je Schritt). Geschätzt, nicht gemessen: deutlich schneller, das
+   Faltungsnetz um eine Größenordnung.
+4. Speicher im Browser, und Firefox und Safari.
+
+**Empfehlung der Sitzung:** B messen, im Browser am lokalen Stand (dort ist fremder Code in
+der Sandbox des Browsers, unter Node nicht). Wechseln, wenn es in 314.0.8 lädt und das
+Faltungsnetz klar schneller ist; sonst bei A bleiben und den Hebel aus §28.5 bauen. C nur,
+wenn die 50 MB zu viel sind.
+
+### §37.4 Gemessen: das echte PyTorch im Browser (2026-11-19)
+
+Auf Konrads „Ja, messen“. Geladen: das Rad `torch-2.13.0+pyodide314.0.2.r7` aus den Releases
+von mmtftr/pyodide-pytorch (27,3 MB; sein SHA-256 `074e9991…` ist der veröffentlichte), dazu
+die Pakete, die es verlangt, aus Pyodides CDN mit dem Hash unserer Lock-Datei und `filelock`
+3.32.0 von PyPI mit dem dortigen Hash. Gemessen auf einer Versuchsseite am lokalen Stand in
+Chromium: ein Modul-Worker wie auf „Entwickeln“, dieselben CSP-Zeilen wie die Rolle, unser
+Pyodide 314.0.8. Nichts davon liegt im Depot oder ist ausgeliefert.
+
+**Es läuft in unserem Pyodide 314.0.8**, obwohl für 314.0.2 gebaut. Das Rad bringt sein eigenes
+`libopenblas` mit (`torch.libs/`), das in §37.2 befürchtete Problem mit Pyodides 0.3.31 gibt es
+also nicht. `import torch` dauert 4,0 s, ein Thread, Autograd stimmt.
+
+**Es braucht `'unsafe-eval'` am Skript des Workers.** Ohne bricht das Laden von `torch/_C.so`
+ab („Evaluating a string as JavaScript violates the following Content Security Policy
+directive“). Das ist die eine Zeile der Rolle, die sich ändern müsste. Was sie öffnet: Der Code
+im Worker darf JavaScript aus Zeichenketten ausführen. Fremder Python-Code kann im Worker schon
+heute jede JavaScript-Funktion aufrufen, die dort steht, und `connect-src 'self'` bliebe; der
+Gewinn für einen Angreifer ist klein, aber es ist eine Lockerung, und die Seite selbst behielte
+ihre Zeile.
+
+**Von den acht verlangten Paketen braucht es zwei:** `typing-extensions` beim Import und `sympy`
+(mit `mpmath`) beim ersten Optimierer, weil `torch.optim` `torch._dynamo` lädt. networkx, jinja2,
+fsspec, filelock und setuptools hat keiner der Läufe geladen. Pyodides `networkx` zöge sonst
+matplotlib nach.
+
+| | Shim (heute) | echtes PyTorch im Browser | PyTorch nativ, ein Thread |
+|---|---|---|---|
+| erstes Laden | 18,4 MB | 48,5 MB | – |
+| bis zum ersten Schritt | etwa 3 s | etwa 8 s (Pyodide 1,3, Pakete 0,5, Rad 1,8, Import 4,1) | – |
+| Netz 1024-64-2, ein Durchgang (Batch 256) | 12,7 s | 2,1 s | 0,11 s |
+| Faltungsnetz 8/16, ein Schritt (Batch 128) | 2,0 s | 0,13 s | 0,013 s |
+| Faltungsnetz, ein Durchgang | rund 260 s | 16 s | 1,7 s |
+| WebAssembly-Speicher nach beiden Netzen | nicht gemessen | 811 MB | – |
+
+Der Shim beim Faltungsnetz ist unter Node mit Pyodide 314 gemessen, beim kleinen Netz in
+Chromium (§33.4); die zwei anderen Spalten in derselben Stunde auf diesem Rechner.
+
+**Es rechnet, was PyTorch rechnet.** Mit demselben Seed gibt das echte PyTorch auf diesem
+Rechner (2.13.0, ein Thread) dieselben Verluste auf vier Stellen (0,6917, 0,693, 0,6906) und
+dieselbe Trefferquote; beim Faltungsnetz weicht der zweite Durchgang in der dritten Stelle ab.
+Damit ginge auch, was §34 nur verspricht: `run.py` auf dem eigenen Rechner und die Seite rechnen
+mit derselben Bibliothek.
+
+**Nicht gemessen:** das Laden über eine Leitung (gemessen ist vom eigenen Rechner); Firefox und
+Safari; ein Handy, wo 811 MB zu viel sein können; ob der Speicher mit kleineren Batches sinkt.
+
+**Empfehlung der Sitzung, nach der Messung:** Option B. Sechsmal schneller beim kleinen Netz,
+vierzehnmal beim Faltungsnetz, und die Bibliothek, die die Vorlesung lehrt. Der Preis: 30 MB
+mehr beim ersten Laden, `'unsafe-eval'` am Worker, der Bau einer Einzelperson als festgenagelte
+Abhängigkeit (mit Hash, wie Pyodide), und ein Wechsel bricht Code, der auf Eigenheiten des Shims
+baut. Das Rechenwerk (§28) und seine Gegenprobe würden überflüssig.
+
+## §38 Das echte PyTorch auf „Entwickeln“ (2026-11-19)
+
+Konrad, auf „Soll ich auf das echte PyTorch umstellen?“: „Ja, umstellen“. **Gebaut und lokal
+geprüft, nicht committet und nicht ausgeliefert.** Vor dem Ausliefern braucht die Rolle
+`compete` die Zeile aus §38.2.
+
+### §38.1 Was sich ändert
+
+- **`tools/pyodide_files.py`** nagelt statt des Shim-Archivs das Rad
+  `torch-2.13.0+pyodide314.0.2.r7-…whl` fest (`TORCH`, `TORCH_PIN` = der veröffentlichte Hash)
+  und lädt als Pakete `numpy`, `typing-extensions`, `sympy` und `mpmath` (§37.4: mehr braucht
+  ein Training nicht). `DOWNLOAD_MB` ist 48 statt 18. `--shim` ist weg.
+- **`web/harness.py`** importiert nur noch numpy und torch; kein Rechenwerk, keine
+  tinygrad-Schalter. `predict` darf einen Tensor zurückgeben, der noch am Gradienten hängt:
+  Er wird mit `detach()` gelesen und, wenn er Kommazahlen trägt, wie bisher abgelehnt.
+- **`web/runner.js`** lädt das Rad über Pyodide (`loadPackage` mit der Adresse, unter Node mit
+  dem Pfad) und bricht ab, wenn ein Paket nicht lädt, statt das einem Modell anzulasten.
+  `--kernels` und `--shim` sind `--torch`.
+- **Weg:** `web/npkernels.py`, `tests/kernel_cases.py`, `tests/test_npkernels.py` (§28 bleibt
+  als Geschichte). Die Probe, dass ein Modell lernt, steht jetzt in `tests/test_run.py`.
+- **Das Skript für zu Hause** (§34) läuft im Test jetzt in Pyodide mit demselben PyTorch statt
+  mit dem Shim auf dem Rechner, und der Befehl nagelt torch fest:
+  `uv run --with numpy --with torch==2.13.0 run.py`.
+- **Die Sätze** auf „Entwickeln“ und „Über“: das echte PyTorch mit Fassung und Herkunft, was
+  nicht geht (`torch.cuda`, `torch.compile`, `torch.func`, torchvision), und die
+  Geschwindigkeit.
+
+### §38.2 Was die Rolle braucht
+
+`'unsafe-eval'` in der Zeile von `/assets/runner.js`, sonst lädt `torch/_C.so` nicht (§37.4).
+Angefragt bei der Server-Sitzung am 2026-11-19 mit Konrads Wortlaut; dort entscheidet er.
+`tools/dev.py` spiegelt die neue Zeile, ein Test hält sie Zeichen für Zeichen. Die Seite selbst
+behält ihre Zeile ohne eval, und `connect-src 'self'` bleibt: Ein Modell, das mit
+`pyodide.http.open_url` ins Netz greift, scheitert weiter (am lokalen Stand in Chromium
+gesehen, keine Anfrage verlässt den Rechner).
+
+### §38.3 Geprüft
+
+- Alle Tests, die ein Modell in Pyodide laufen lassen, mit dem echten PyTorch: Beispiel und
+  Ratemodell, die Absagen der Schnittstelle (neu: ein Tensor mit Gradient), Notebook-Zeilen,
+  das Netz, ein Modell lernt mit Adam und DataLoader, das Skript für zu Hause schreibt
+  dieselbe Datei wie die Seite.
+- **Am lokalen Stand in Chromium**, auf der echten Seite: ein Faltungsnetz mit einem
+  Durchgang, Datei gültig, Übergabe mit `torch: 2.13.0+pyodide314.0.2.r7`, Konsole leer; die
+  Netzsperre; die Seite „Über“.
+- **Die Geschwindigkeit schwankt mit dem Zustand des Browsers.** Derselbe Durchgang des
+  Faltungsnetzes brauchte am Vormittag 16 s, eine Stunde später 29 bis 31 s, auf der echten
+  Seite wie auf der Versuchsseite, bei verdecktem Fenster. Die Sätze sagen deshalb „in unter
+  einer Minute“ und „um ein Vielfaches langsamer als auf deinem Rechner“.
+
+**Nicht geprüft:** im Netz (die Zeile der Rolle fehlt noch); Firefox, Safari, ein Handy; das
+Laden der 48 MB über eine Leitung.

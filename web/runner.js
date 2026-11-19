@@ -8,13 +8,13 @@
  * worker, because Pyodide 314 runs in no other (DEVELOPMENT_PLAN.md §33). Under Node it is the
  * command line the tests use:
  *
- *   node web/runner.js --pyodide DIR --harness FILE --kernels FILE --shim FILE --data FILE
+ *   node web/runner.js --pyodide DIR --harness FILE --torch FILE --data FILE
  *                      --header LINE [--package NAME]... [--out DIR] MODEL.py
  *
- * Both do the same thing with the same lines: put the model and the competition's pictures
- * into one directory, unpack what answers to `import torch` next to them, and let
- * web/harness.py call train() and predict(). What a model gets and what it has to return is
- * said there, in Python, and nowhere in this file.
+ * Both do the same thing with the same lines: load Pyodide's packages and the PyTorch wheel,
+ * put the model and the competition's pictures into one directory, and let web/harness.py call
+ * train() and predict(). What a model gets and what it has to return is said there, in Python,
+ * and nowhere in this file.
  *
  * What this file does not do:
  * - It loads nothing from another server. In the browser the worker's CSP sees to that
@@ -32,8 +32,7 @@
   var LIB = '/lib/compete';
   // What a run may say before the page stops listening: a loop that prints must not fill the tab.
   var LOG_LINES_MAX = 400;
-  // tinygrad reads both when it is first imported: Pyodide has no compiler and no processes.
-  var ENVIRONMENT = { DEV: 'PYTHON', PARALLEL: '0', HOME: '/home/pyodide' };
+  var ENVIRONMENT = { HOME: '/home/pyodide' };
 
   var CALL = [
     'import os, sys',
@@ -44,8 +43,9 @@
   ].join('\n');
 
   /*
-   * job: { model: {name, bytes}, data: {name, bytes}, harness: bytes, kernels: bytes,
-   *        shim: bytes, packages: [name], header: 'index,class', output: {name, max} }
+   * job: { model: {name, bytes}, data: {name, bytes}, harness: bytes, torch: where the wheel
+   *        lies (an address in the browser, a path under Node), packages: [name],
+   *        header: 'index,class', output: {name, max} }
    * say(kind, line): 'out' and 'err' for what the model prints.
    * Resolves to { ok: true, files: {name: bytes}, versions, seconds } or, when the model did
    * not get to its predictions, { ok: false, kind, ... } as web/harness.py says it: 'error'
@@ -61,13 +61,15 @@
     pyodide.setStdout(listen('out'));
     pyodide.setStderr(listen('err'));
 
-    if (job.packages.length) await pyodide.loadPackage(job.packages, { messageCallback: function () {} });
+    // Pyodide reports a package it could not load and goes on; here that ends the run, before a
+    // model meets a half-loaded torch and is blamed for it.
+    var broken = [];
+    var loading = { messageCallback: function () {}, errorCallback: function (line) { broken.push(line); } };
+    await pyodide.loadPackage(job.packages.concat([job.torch]), loading);
+    if (broken.length) throw new Error(broken.join('\n'));
     pyodide.FS.mkdirTree(WORK);
     pyodide.FS.mkdirTree(LIB);
-    pyodide.unpackArchive(job.shim, 'tar', { extractDir: LIB });
     pyodide.FS.writeFile(LIB + '/harness.py', job.harness);
-    // What runs tinygrad's kernels with NumPy in place of its emulator (web/npkernels.py).
-    pyodide.FS.writeFile(LIB + '/npkernels.py', job.kernels);
     // The model first, the pictures over it: they are the competition's, whatever a file of
     // the same name would hold.
     pyodide.FS.writeFile(WORK + '/' + job.model.name, job.model.bytes);
@@ -109,8 +111,8 @@
           return response.arrayBuffer();
         }).then(function (buffer) { return new Uint8Array(buffer); });
       }
-      // The pictures, the shim, the harness and the kernels' runner travel while the interpreter starts.
-      var parts = Promise.all([fetched(job.data.url), fetched(job.shim), fetched(job.harness), fetched(job.kernels)]);
+      // The pictures and the harness travel while the interpreter starts; Pyodide fetches the wheels.
+      var parts = Promise.all([fetched(job.data.url), fetched(job.harness)]);
       // Where Pyodide lies, as a whole address: it joins the names of packages to it as it is.
       var home = new URL(job.pyodide, self.location.href).href;
       import(home + 'pyodide.mjs').then(function (loader) {
@@ -122,9 +124,8 @@
           return run(pyodide, {
             model: job.model,
             data: { name: job.data.name, bytes: loaded[0] },
-            shim: loaded[1],
-            harness: loaded[2],
-            kernels: loaded[3],
+            harness: loaded[1],
+            torch: new URL(job.torch, self.location.href).href,
             packages: job.packages,
             header: job.header,
             output: job.output,
@@ -145,16 +146,16 @@
       var fs = require('node:fs');
       var path = require('node:path');
       var options = { packages: [], out: '.', rest: [] };
-      var named = { '--pyodide': 'pyodide', '--harness': 'harness', '--kernels': 'kernels', '--shim': 'shim',
+      var named = { '--pyodide': 'pyodide', '--harness': 'harness', '--torch': 'torch',
         '--data': 'data', '--header': 'header', '--out': 'out' };
       for (var i = 0; i < args.length; i += 1) {
         if (named[args[i]]) options[named[args[i]]] = args[++i];
         else if (args[i] === '--package') options.packages.push(args[++i]);
         else options.rest.push(args[i]);
       }
-      var needed = ['pyodide', 'harness', 'kernels', 'shim', 'data', 'header'];
+      var needed = ['pyodide', 'harness', 'torch', 'data', 'header'];
       if (options.rest.length !== 1 || needed.some(function (name) { return !options[name]; })) {
-        process.stderr.write('usage: node runner.js --pyodide DIR --harness FILE --kernels FILE --shim FILE ' +
+        process.stderr.write('usage: node runner.js --pyodide DIR --harness FILE --torch FILE ' +
           '--data FILE --header LINE [--package NAME]... [--out DIR] MODEL.py\n');
         return 2;
       }
@@ -166,9 +167,8 @@
       var result = await run(pyodide, {
         model: { name: path.basename(options.rest[0]), bytes: read(options.rest[0]) },
         data: { name: path.basename(options.data), bytes: read(options.data) },
-        shim: read(options.shim),
         harness: read(options.harness),
-        kernels: read(options.kernels),
+        torch: path.resolve(options.torch),
         packages: options.packages,
         header: options.header,
         output: { name: 'submission.csv', max: Infinity },

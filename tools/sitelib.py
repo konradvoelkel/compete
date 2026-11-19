@@ -82,6 +82,52 @@ STRINGS = {
         "banner": "Vorschau: Diese Seite ist noch nicht fertig und kann sich jederzeit ändern. "
         "Die Rechtstexte sind Entwürfe.",
         "lang.label": "Sprache",
+        "nav.about": "Über",
+        "about.title": "Über diese Seite",
+        "about.description": "Was hier technisch passiert: was in deinem Browser läuft, was auf dem Server, und "
+        "was nicht geht.",
+        "about.intro": "Was technisch passiert, wenn du an einem Wettbewerb teilnimmst: was in deinem Browser "
+        "läuft, was auf dem Server, und was nicht geht.",
+        "about.way": "Der Weg einer Abgabe",
+        "about.way.data": "Du lädst die Bilder herunter, oder du schreibst dein Modell gleich auf der Seite "
+        "„Entwickeln“.",
+        "about.way.file": "Aus deinem Modell entsteht eine Datei mit einer Vorhersage je Testbild. Auf "
+        "„Entwickeln“ entsteht sie in deinem Browser; auf deinem eigenen Rechner schreibst du sie selbst.",
+        "about.way.submit": "Du reichst die Datei mit einem Teamnamen ein. Der Server prüft ihre Form, legt sie "
+        "ab und vergleicht sie mit den verborgenen Klassen der Testbilder.",
+        "about.way.board": "Die Bestenliste zeigt je Team das beste Ergebnis. Dein Code läuft auf dem Server nie.",
+        "about.browser": "Was in deinem Browser läuft",
+        "about.browser.check": "Jede Abgabedatei prüft dein Browser selbst, mit demselben Prüfer wie auf der "
+        "Kommandozeile, bevor etwas gesendet wird.",
+        "about.browser.pyodide": "Auf „Entwickeln“ läuft dein Code in Pyodide {pyodide}: Python {python} als "
+        "WebAssembly, in einem eigenen Worker deines Browsers. Hochgeladen wird dabei nichts; beim ersten Mal "
+        "lädt der Browser etwa {mb} MB.",
+        "about.browser.numpy": "Als Paket ist {numpy} in der Fassung {version} da, dazu Pythons "
+        "Standardbibliothek.",
+        "about.browser.torch": "Unter {torch} steht das echte PyTorch {version} bereit, als WebAssembly gebaut: "
+        "nur der Prozessor, ein Thread. Es ist ein inoffizieller, experimenteller Bau ({source}), denn PyTorch "
+        "selbst gibt es für den Browser nicht. Daneben liegen {sympy} und {typing}, die torch braucht.",
+        "about.not": "Was nicht läuft",
+        "about.not.torch": "Was in PyTorch eine Grafikkarte oder einen Compiler braucht: {cuda}, {compile} und "
+        "{func} melden sich mit einem Fehler.",
+        "about.not.packages": "Weitere Pakete. torchvision, pandas, scikit-learn, matplotlib und alles andere "
+        "gibt es hier nicht, und nichts lädt sie nach.",
+        "about.not.hardware": "Grafikkarte, Threads und Prozesse. Gerechnet wird auf einem Kern, um ein "
+        "Vielfaches langsamer als mit PyTorch auf deinem Rechner.",
+        "about.not.net": "Das Netz. Dein Code erreicht keinen anderen Server, und er sieht keine Dateien außer "
+        "seiner eigenen und den Bildern.",
+        "about.not.time": "Lange Läufe. Nach {seconds} Sekunden bricht die Seite ab.",
+        "about.not.notebook": "Notebook-Zeilen wie {pip} oder {magic}. Deine Datei ist ein Python-Modul.",
+        "about.server": "Was auf dem Server läuft",
+        "about.server.service": "Ein kleiner Dienst nimmt das Formular an, zählt die Abgaben je Team und Tag und "
+        "prüft die Datei gegen das Format des Wettbewerbs.",
+        "about.server.store": "Jede angenommene Abgabe wird ein Commit in einem privaten Depot bei GitHub.",
+        "about.server.score": "Ein eigener Prozess ohne Netzzugang vergleicht die Vorhersagen mit den "
+        "verborgenen Klassen und schreibt die Bestenliste neu. Sie zeigt die Zahlen auf der Hälfte der "
+        "Testbilder und reiht nach allen.",
+        "about.static": "Alles andere sind fertige Dateien. Die Seiten laden ein Stylesheet und, wo geprüft, "
+        "gezeichnet oder gerechnet wird, eigene Skripte von dieser Adresse. Nichts kommt von fremden Servern.",
+        "about.privacy": "Was dabei mit deinen Daten geschieht, steht im Datenschutztext.",
         "nav.imprint": "Impressum",
         "nav.privacy": "Datenschutz",
         "nav.terms": "Nutzungsbedingungen",
@@ -218,13 +264,12 @@ STRINGS = {
         "der Reihenfolge der Bilder. Daraus schreibt die Seite {csv} und prüft sie; du schreibst keine Datei "
         "selbst. Zurechtgebogen wird nichts: Kommazahlen, Wahrheitswerte oder eine andere Form lehnt die Seite "
         "ab.",
-        "develop.how.packages": "Es läuft Pyodide {pyodide} mit Python {python}. Unter dem Namen {torch} steht "
-        "eine Teilmenge von PyTorch bereit, die mit tinygrad rechnet: {parts}. Dazu gibt es {numpy}. Das echte "
-        "PyTorch läuft im Browser nicht; was der Teilmenge fehlt, meldet sich mit einem Fehler.",
-        "develop.how.speed": "torch rechnet hier mit numpy, ohne Compiler und ohne Grafikkarte, und ist "
-        "deshalb langsamer als auf deinem Rechner. Ein kleines Netz aus vollverbundenen Schichten lernt auf allen "
-        "Trainingsbildern in Sekunden je Durchgang, ein Faltungsnetz braucht für einen Durchgang Minuten. Wenige "
-        "große Batches sind hier schneller als viele kleine.",
+        "develop.how.packages": "Es läuft Pyodide {pyodide} mit Python {python}. Mit {torch} bekommst du das "
+        "echte PyTorch {version}, nur auf dem Prozessor; dazu gibt es {numpy}. Weitere Pakete wie torchvision "
+        "gibt es nicht.",
+        "develop.how.speed": "torch rechnet hier auf einem Kern, ohne Grafikkarte, und ist deshalb langsamer als "
+        "auf deinem Rechner. Ein kleines Netz aus vollverbundenen Schichten lernt auf allen Trainingsbildern in "
+        "wenigen Sekunden je Durchgang, ein kleines Faltungsnetz in unter einer Minute.",
         "develop.how.limits": "Ein Lauf darf {seconds} Sekunden dauern. Dein Code hat kein Netz und sieht keine "
         "anderen Dateien. Was er mit print ausgibt, steht unter dem Editor.",
         "develop.how.example": "Das kleinste gültige Modell lernt nichts und sagt für jedes Bild die Klasse {first}:",
@@ -234,8 +279,9 @@ STRINGS = {
         "Eintrag je Testbild zurückgegeben hat. Das ganze Skript ist {harness}.",
         "develop.eval.local": "Dasselbe auf deinem Rechner, mit dem echten PyTorch: Speichere die Zeilen als "
         "{run} neben {model} und {data}. Dieser Befehl schreibt dann {csv}:",
-        "develop.eval.differs": "Im Browser rechnet nur eine Teilmenge von PyTorch. Was auf deinem Rechner "
-        "läuft, kann hier an einer fehlenden Funktion scheitern, und Zufallszahlen fallen anders aus.",
+        "develop.eval.differs": "Der Befehl nimmt dieselbe Fassung von PyTorch wie der Browser. Mit demselben "
+        "Seed kommen dann dieselben Zahlen heraus, bis auf die letzten Stellen; auf einer Grafikkarte oder mit "
+        "einer anderen Fassung können sie sich unterscheiden.",
         "develop.eval.server": "Auf dem Server läuft dein Code nicht. Bewertet wird nur {csv}: Die Datei wird "
         "auf ihre Form geprüft und dann mit den verborgenen Klassen der Testbilder verglichen. Vereinfacht, "
         "wobei {labels} für die verborgene Datei steht, die wie eine Abgabe aufgebaut ist:",
@@ -383,6 +429,52 @@ STRINGS = {
     "en": {
         "banner": "Preview: this site is not final and may change at any time.",
         "lang.label": "Language",
+        "nav.about": "About",
+        "about.title": "About this site",
+        "about.description": "What happens here technically: what runs in your browser, what runs on the server, "
+        "and what does not work.",
+        "about.intro": "What happens technically when you take part in a competition: what runs in your "
+        "browser, what runs on the server, and what does not work.",
+        "about.way": "The way of a submission",
+        "about.way.data": "You download the images, or you write your model right away on the page “Develop”.",
+        "about.way.file": "Your model makes a file with one prediction for each test image. On “Develop” it is "
+        "made in your browser; on your own machine you write it yourself.",
+        "about.way.submit": "You submit the file with a team name. The server checks its form, stores it and "
+        "compares it with the hidden classes of the test images.",
+        "about.way.board": "The leaderboard shows each team's best result. Your code never runs on the server.",
+        "about.browser": "What runs in your browser",
+        "about.browser.check": "Your browser checks every submission file itself, with the same validator as on "
+        "the command line, before anything is sent.",
+        "about.browser.pyodide": "On “Develop” your code runs in Pyodide {pyodide}: Python {python} as "
+        "WebAssembly, in a worker of its own in your browser. Nothing is uploaded; the first time, the browser "
+        "loads about {mb} MB.",
+        "about.browser.numpy": "The one package is {numpy}, version {version}, next to Python's standard "
+        "library.",
+        "about.browser.torch": "Under {torch} there is the real PyTorch {version}, built for WebAssembly: CPU "
+        "only, one thread. It is an unofficial, experimental build ({source}), because PyTorch itself does not "
+        "exist for the browser. Next to it lie {sympy} and {typing}, which torch needs.",
+        "about.not": "What does not run",
+        "about.not.torch": "What needs a graphics card or a compiler in PyTorch: {cuda}, {compile} and {func} "
+        "fail with an error.",
+        "about.not.packages": "Further packages. torchvision, pandas, scikit-learn, matplotlib and everything "
+        "else are not here, and nothing loads them.",
+        "about.not.hardware": "A graphics card, threads and processes. One core computes, many times slower "
+        "than PyTorch on your machine.",
+        "about.not.net": "The network. Your code reaches no other server, and it sees no files but its own "
+        "and the images.",
+        "about.not.time": "Long runs. After {seconds} seconds the page stops.",
+        "about.not.notebook": "Notebook lines like {pip} or {magic}. Your file is a Python module.",
+        "about.server": "What runs on the server",
+        "about.server.service": "A small service takes the form, counts the submissions per team and day, and "
+        "checks the file against the competition's format.",
+        "about.server.store": "Every accepted submission becomes a commit in a private repository at GitHub.",
+        "about.server.score": "A process of its own, without network access, compares the predictions with "
+        "the hidden classes and writes the leaderboard anew. It shows the numbers on half of the test images "
+        "and ranks by all of them.",
+        "about.static": "Everything else is finished files. The pages load one stylesheet and, where something "
+        "is checked, drawn or computed, scripts of their own from this address. Nothing comes from other "
+        "servers.",
+        "about.privacy": "What happens to your data on the way is in the privacy notice (in German).",
         "nav.imprint": "Legal notice (in German)",
         "nav.privacy": "Privacy (in German)",
         "nav.terms": "Terms (in German)",
@@ -512,13 +604,12 @@ STRINGS = {
         "develop.how.output": "{predict} returns a tensor of whole numbers: one class per test image, in the "
         "order of the images. From it the page writes {csv} and checks it; you write no file yourself. "
         "Nothing is bent into shape: decimals, truth values or another shape are rejected.",
-        "develop.how.packages": "This runs Pyodide {pyodide} with Python {python}. Under the name {torch} there "
-        "is a subset of PyTorch that computes with tinygrad: {parts}. There is also {numpy}. The real PyTorch "
-        "does not run in a browser; what the subset lacks answers with an error.",
-        "develop.how.speed": "torch computes with NumPy here, without a compiler and without a graphics card, "
-        "and is therefore slower than on your computer. A small network of fully connected layers learns on all "
-        "training images in seconds per epoch, a convolutional network takes minutes for one. A few large "
-        "batches are faster here than many small ones.",
+        "develop.how.packages": "This runs Pyodide {pyodide} with Python {python}. With {torch} you get the "
+        "real PyTorch {version}, CPU only; there is also {numpy}. Further packages such as torchvision are not "
+        "here.",
+        "develop.how.speed": "torch computes on one core here, without a graphics card, and is therefore slower "
+        "than on your computer. A small network of fully connected layers learns on all training images in a "
+        "few seconds per epoch, a small convolutional network in under a minute.",
         "develop.how.limits": "A run may take {seconds} seconds. Your code has no network and sees no other "
         "files. What it prints is shown below the editor.",
         "develop.how.example": "The smallest valid model learns nothing and predicts class {first} for every image:",
@@ -528,8 +619,9 @@ STRINGS = {
         "with one entry for each test image. The whole script is {harness}.",
         "develop.eval.local": "The same on your own machine, with the real PyTorch: save the lines as {run} "
         "next to {model} and {data}. This command then writes {csv}:",
-        "develop.eval.differs": "In the browser only a subset of PyTorch computes. What runs on your machine "
-        "may fail here for a missing function, and random numbers come out differently.",
+        "develop.eval.differs": "The command takes the same version of PyTorch as the browser. With the same "
+        "seed the same numbers come out, up to the last digits; on a graphics card or with another version they "
+        "can differ.",
         "develop.eval.server": "Your code does not run on the server. Only {csv} is scored: the file is "
         "checked for its form and then compared with the hidden classes of the test images. Simplified, with "
         "{labels} standing for the hidden file, which is built like a submission:",
@@ -745,6 +837,12 @@ def data_paths(slug: str, languages: tuple[str, ...]) -> dict[str, str]:
     }
 
 
+def about_path(lang: str) -> str:
+    """The page that says what runs where, in *lang*: next to the landing page of that
+    language, under a word of that language."""
+    return {"de": "/ueber/", "en": "/en/about/"}[lang]
+
+
 def missing_path(lang: str) -> str:
     """Where the page lies that the server answers with when an address leads nowhere. The role
     picks the language by the address that was asked for (DEVELOPMENT_PLAN.md §31)."""
@@ -931,6 +1029,7 @@ def page(
     nav = " · ".join(
         [
             f'<a href="{home_path(lang)}">{esc(site.host)}</a>',
+            f'<a href="{about_path(lang)}">{esc(t(lang, "nav.about"))}</a>',
             f'<a href="/impressum/"{legal}>{esc(t(lang, "nav.imprint"))}</a>',
             f'<a href="/datenschutz/"{legal}>{esc(t(lang, "nav.privacy"))}</a>',
             # The terms exist only together with the form (tools/build.py, TERMS).
@@ -1099,8 +1198,6 @@ def check_attributes(lang: str, contract: Contract, bad_note: str = "") -> str:
 PYODIDE_PATH = "/pyodide/"
 RUNNER_PATH = "/assets/runner.js"
 HARNESS_PATH = "/assets/harness.py"
-# What runs tinygrad's kernels with NumPy in the worker (web/npkernels.py).
-KERNELS_PATH = "/assets/npkernels.py"
 # The name a model has: in the editor, in the worker, and as a file of the submission.
 MODEL_NAME = "model.py"
 PREDICTIONS_NAME = "submission.csv"
@@ -1108,15 +1205,8 @@ PREDICTIONS_NAME = "submission.csv"
 X_DTYPE = "float32"
 Y_DTYPE = "int64"
 X_SCALE = 255
-# The parts of PyTorch the shim over tinygrad has (futurecoder, eidl/shim/torch).
-TORCH_PARTS = (
-    "nn",
-    "nn.functional",
-    "optim",
-    "autograd",
-    "linalg",
-    "utils.data",
-)
+# Where the real PyTorch for Pyodide comes from (tools/pyodide_files.py, DEVELOPMENT_PLAN.md §38).
+TORCH_SOURCE = "github.com/mmtftr/pyodide-pytorch"
 # What web/develop.js says about a run, and what it fills in itself, per run.
 RUN_STATES = {
     "empty": (),
@@ -1193,12 +1283,17 @@ print((pred == truth).mean())
 def uv_line(script: str, name: str) -> str:
     """The command that runs *script*, saved as *name*, with uv and nothing installed
     beforehand: one --with for each package the script imports that is not a file next to it
-    (the model) and not Python's own."""
+    (the model) and not Python's own. torch comes at the version the browser runs, so that the
+    same seed gives the same numbers at home (DEVELOPMENT_PLAN.md §38)."""
+    pinned = {"torch": f"torch=={pyodide_files.TORCH_VERSION}"}
     packages = sorted(
-        {"np": "numpy", "pl": "polars"}.get(words[-1], words[1])
-        for words in (line.split() for line in script.splitlines())
-        if words[:1] == ["import"]
-        and words[1] != MODEL_NAME.removesuffix(".py")
+        pinned.get(package, package)
+        for package in (
+            {"np": "numpy", "pl": "polars"}.get(words[-1], words[1])
+            for words in (line.split() for line in script.splitlines())
+            if words[:1] == ["import"]
+            and words[1] != MODEL_NAME.removesuffix(".py")
+        )
     )
     return " ".join(
         ["uv", "run", *(f"--with {package}" for package in packages), name]
@@ -1255,6 +1350,108 @@ def evaluated(competition: Competition, lang: str) -> str:
     )
 
 
+def about_page(site: Site, *, lang: str, numpy: str = "") -> str:
+    """The page that says what happens technically: the way of a submission, what runs in the
+    browser, what does not, and what runs on the server. Every version it names comes from
+    tools/pyodide_files.py; *numpy* is the version of the wheel the lock file pins, said only
+    where the site runs code. What the site does not have (no form, no code in the browser)
+    the page does not talk about."""
+
+    def code(value: object) -> str:
+        return f"<code>{esc(value)}</code>"
+
+    def say(key: str, **shown: str) -> str:
+        return esc(STRINGS[lang][key]).format(**shown)
+
+    def listed(*sentences: str) -> str:
+        return (
+            "<ul>\n" + "\n".join(f"<li>{s}</li>" for s in sentences) + "\n</ul>"
+        )
+
+    way = [say("about.way.data"), say("about.way.file")]
+    if site.submit:
+        way += [say("about.way.submit"), say("about.way.board")]
+    steps = "<ol>\n" + "\n".join(f"<li>{step}</li>" for step in way) + "\n</ol>"
+
+    browser = [say("about.browser.check")]
+    not_here = ""
+    if site.pyodide:
+        browser += [
+            say(
+                "about.browser.pyodide",
+                pyodide=esc(pyodide_files.VERSION),
+                python=esc(pyodide_files.PYTHON),
+                mb=str(pyodide_files.DOWNLOAD_MB),
+            ),
+            say("about.browser.numpy", numpy=code("numpy"), version=esc(numpy)),
+            say(
+                "about.browser.torch",
+                torch=code("import torch"),
+                version=esc(pyodide_files.TORCH_VERSION),
+                source=esc(TORCH_SOURCE),
+                sympy=code("sympy"),
+                typing=code("typing-extensions"),
+            ),
+        ]
+        not_here = (
+            f"<h2>{esc(t(lang, 'about.not'))}</h2>\n"
+            + listed(
+                say(
+                    "about.not.torch",
+                    cuda=code("torch.cuda"),
+                    compile=code("torch.compile"),
+                    func=code("torch.func"),
+                ),
+                say("about.not.packages"),
+                say("about.not.hardware"),
+                say("about.not.net"),
+                say("about.not.time", seconds=str(rules.RUN_SECONDS_MAX)),
+                say(
+                    "about.not.notebook",
+                    pip=code("!pip install"),
+                    magic=code("%matplotlib"),
+                ),
+            )
+            + "\n\n"
+        )
+
+    server = ""
+    if site.submit:
+        server = (
+            f"<h2>{esc(t(lang, 'about.server'))}</h2>\n"
+            + listed(
+                say("about.server.service"),
+                say("about.server.store"),
+                say("about.server.score"),
+            )
+            + "\n\n"
+        )
+    legal = "" if lang == LEGAL_LANG else f' hreflang="{LEGAL_LANG}"'
+    body = f"""<header>
+<p><a href="{home_path(lang)}">{esc(site.host)}</a> / {esc(t(lang, "nav.about"))}</p>
+<h1>{mark()}{esc(t(lang, "about.title"))}</h1>
+<p>{say("about.intro")}</p>
+</header>
+
+<h2>{esc(t(lang, "about.way"))}</h2>
+{steps}
+
+<h2>{esc(t(lang, "about.browser"))}</h2>
+{listed(*browser)}
+
+{not_here}{server}<p>{say("about.static")}</p>
+<p><a href="/datenschutz/"{legal}>{say("about.privacy")}</a></p>"""
+    return page(
+        site,
+        lang=lang,
+        path=about_path(lang),
+        alternates={code_: about_path(code_) for code_ in SITE_LANGS},
+        title=f"{t(lang, 'about.title')} · {site.host}",
+        description=t(lang, "about.description"),
+        body=body,
+    )
+
+
 def develops(site: Site, competition: Competition) -> bool:
     """Whether the competition has a page to develop on: the site runs code (PYODIDE in
     site.env), and the competition has pictures to train on and an example to start from."""
@@ -1298,9 +1495,7 @@ def develop_page(
         "worker": RUNNER_PATH,
         "pyodide": PYODIDE_PATH,
         "harness": HARNESS_PATH,
-        "kernels": KERNELS_PATH,
-        "shim": PYODIDE_PATH + pyodide_files.SHIM,
-        "tinygrad": pyodide_files.TINYGRAD,
+        "torch": PYODIDE_PATH + pyodide_files.TORCH,
         "model": MODEL_NAME,
         "csv": PREDICTIONS_NAME,
         "header": contract.header,
@@ -1348,7 +1543,7 @@ def develop_page(
             pyodide=pyodide_files.VERSION,
             python=pyodide_files.PYTHON,
             torch="import torch",
-            parts=", ".join(TORCH_PARTS),
+            version=pyodide_files.TORCH_VERSION,
             numpy="numpy",
         ),
         esc(t(lang, "develop.how.speed")),

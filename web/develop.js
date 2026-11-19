@@ -186,7 +186,6 @@
     Object.keys(result.versions).sort().forEach(function (name) {
       if (name !== 'pyodide') lines.push('- ' + name + ': ' + result.versions[name]);
     });
-    lines.push('- tinygrad: ' + text('tinygrad'));
     lines.push('- model: ' + text('model'));
     if (digest) lines.push('- sha256 ' + text('csv') + ': ' + digest);
     return lines.join('\n') + '\n';
@@ -273,8 +272,7 @@
     worker.postMessage({
       pyodide: text('pyodide'),
       harness: text('harness'),
-      kernels: text('kernels'),
-      shim: text('shim'),
+      torch: text('torch'),
       model: { name: text('model'), bytes: new TextEncoder().encode(source) },
       data: { name: text('data-name'), url: text('data-url') },
       packages: text('packages').split(' ').filter(Boolean),

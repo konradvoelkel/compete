@@ -2,25 +2,21 @@
 (DEVELOPMENT_PLAN.md §26, §27).
 
 Held here, without a browser: what a model gets and has to return (web/harness.py), run by
-web/runner.js under Node with the pinned Pyodide and the shim that answers to `import torch`
-(skipped where they are not installed, CI included); the two example models; the pinning of the
-distribution and of the shim; and the policies the worker's script and the page are served
-with. What the switch builds is in tests/test_build.py, the way to the leaderboard in
+web/runner.js under Node with the pinned Pyodide and the real PyTorch for it (skipped where they
+are not installed, CI included); the example models; that a model learns; the pinning of the
+distribution; the scripts the page shows for a run at home; and the policies the worker's
+script and the page are served with. What the switch builds is in tests/test_build.py, the way to the leaderboard in
 tests/test_workflow.py. What a browser does with web/develop.js was tried by hand (§27).
 """
 
 from __future__ import annotations
 
 import ast
-import hashlib
 import importlib.util
-import io
 import json
-import os
 import random
 import subprocess
 import sys
-import tarfile
 from pathlib import Path
 from types import ModuleType
 
@@ -160,7 +156,9 @@ def test_the_runner_says_which_versions_made_the_file(
     assert said["versions"]["pyodide"] == pyodide_files.VERSION
     assert said["versions"]["python"] == pyodide_files.PYTHON
     assert said["versions"]["numpy"] == pyodide_files.versions()["numpy"]
-    assert said["versions"]["torch"].endswith("tinygrad-shim")
+    assert said["versions"]["torch"].startswith(
+        pyodide_files.TORCH_VERSION + "+pyodide"
+    )
 
 
 def pictures(
@@ -269,6 +267,12 @@ REFUSALS = [
     ),
     (
         TRAIN + "def predict(x):\n    return torch.zeros(len(x))\n",
+        {"kind": "dtype", "got": "float32"},
+    ),
+    # Scores that still carry their gradient: said as decimals, not as a crash in numpy().
+    (
+        TRAIN
+        + "def predict(x):\n    return torch.zeros(len(x), requires_grad=True) * 2\n",
         {"kind": "dtype", "got": "float32"},
     ),
     (
@@ -393,15 +397,13 @@ def test_only_the_pinned_distribution_is_installed(
     target = tmp_path / "vendor"
     assert not pyodide_files.installed(target)
     names = pyodide_files.install(source, target)
-    assert names == sorted([*pyodide_files.PINS, "numpy-0.bin"])
+    packages = [f"{name}-0.bin" for name in pyodide_files.PACKAGES]
+    assert names == sorted(
+        [*pyodide_files.PINS, pyodide_files.TORCH, *packages]
+    )
     assert sorted(path.name for path in target.iterdir()) == names
-    assert pyodide_files.versions(target) == {"numpy": "0"}
-    # The shim is not Pyodide's and does not come with it: without it nothing is installed yet.
-    assert pyodide_files.problems(target) == [
-        f"{pyodide_files.SHIM}: missing (pack it with --shim)"
-    ]
-    (target / pyodide_files.SHIM).write_bytes(
-        (source / pyodide_files.SHIM).read_bytes()
+    assert pyodide_files.versions(target) == dict.fromkeys(
+        pyodide_files.PACKAGES, "0"
     )
     assert pyodide_files.installed(target)
 
@@ -413,6 +415,8 @@ def test_only_the_pinned_distribution_is_installed(
         (pyodide_files.LOCK, "pyodide-lock.json: not the pinned content"),
         # The wheel has no pin of its own: the lock file names its hash, and the lock is pinned.
         ("numpy-0.bin", "numpy-0.bin: not the content the lock file names"),
+        # torch is not in Pyodide's lock file and has its own pin.
+        (pyodide_files.TORCH, f"{pyodide_files.TORCH}: not the pinned content"),
     ],
 )
 def test_a_distribution_with_one_other_file_is_not_installed(
@@ -453,12 +457,13 @@ def test_webassembly_is_allowed_in_the_worker_and_on_no_page() -> None:
     """A worker is held to the policy its own script came with (measured in Chromium,
     DEVELOPMENT_PLAN.md §26.4). So the submit page keeps the line it had, and the one file that
     compiles WebAssembly gets the narrow line plus what a worker needs: its own scripts,
-    WebAssembly, and loading from its own origin. The line is the one the live server sent on
-    2026-11-18 (§26.7), character for character."""
+    WebAssembly, loading from its own origin, and since the real PyTorch (§38) 'unsafe-eval',
+    without which torch/_C.so does not load (§37.4). The line is the one asked of the role on
+    2026-11-19, character for character."""
     worker = dev.csp_for(sitelib.RUNNER_PATH)
     assert worker == (
-        "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self'; "
-        "img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+        "default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; connect-src 'self'; "
+        "style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     )
     pages = [
         "/",
@@ -498,91 +503,6 @@ def test_webassembly_is_allowed_in_the_worker_and_on_no_page() -> None:
     assert (
         "form-action 'none'" in dev.CHECK and "form-action 'self'" in dev.SUBMIT
     )
-
-
-def checkout(repo: Path) -> Path:
-    """A stand-in for a checkout of futurecoder: a tinygrad with a part that is left out, the
-    shim, the patch, and things that are none of them."""
-    tiny = repo / pyodide_files.SHIM_SOURCES["tinygrad"]
-    shim = repo / pyodide_files.SHIM_SOURCES["torch"]
-    files = {
-        tiny / "__init__.py": b"# tinygrad\n",
-        tiny / "runtime" / "ops_python.py": b"# the emulator\n",
-        tiny / "runtime" / "autogen" / "big.py": b"# left out\n",
-        tiny / "viz" / "serve.py": b"# left out\n",
-        tiny / "__pycache__" / "x.pyc": b"\0",
-        shim / "__init__.py": b"__version__ = '0'\n",
-        shim / "nn" / "__init__.py": b"# nn\n",
-        repo / pyodide_files.SHIM_PATCH: b"# the patch\n",
-        repo / "eidl" / "something_else.py": b"# not packed\n",
-    }
-    for file, content in files.items():
-        file.parent.mkdir(parents=True, exist_ok=True)
-        file.write_bytes(content)
-    return repo
-
-
-def test_the_shim_is_packed_from_three_places_and_always_into_the_same_bytes(
-    tmp_path: Path,
-) -> None:
-    """torch over tinygrad travels as one archive with one pin, so the same files have to give
-    the same archive: on another day, in another checkout."""
-    first = pyodide_files.shim_archive(checkout(tmp_path / "a"))
-    other = checkout(tmp_path / "b")
-    for file in other.rglob("*.py"):
-        file.touch()
-    assert pyodide_files.shim_archive(other) == first
-    with tarfile.open(fileobj=io.BytesIO(first)) as tar:
-        assert tar.getnames() == [
-            "tinygrad/__init__.py",
-            "tinygrad/runtime/ops_python.py",
-            "tinygrad_pyodide_patch.py",
-            "torch/__init__.py",
-            "torch/nn/__init__.py",
-        ]
-        assert {
-            (entry.mtime, entry.uid, entry.gid, entry.uname, entry.mode)
-            for entry in tar
-        } == {(0, 0, 0, "", 0o644)}
-
-
-def test_a_shim_that_is_not_the_pinned_one_is_not_written(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A changed shim or another tinygrad is a new pin, set by whoever looked at the difference.
-    Until then nothing is written, and the tool says the hash it found."""
-    repo = checkout(tmp_path / "repo")
-    found = hashlib.sha256(pyodide_files.shim_archive(repo)).hexdigest()
-    with pytest.raises(
-        SystemExit,
-        match=f"(?s)not the pinned one.*found:  {found}.*Nothing was written",
-    ):
-        pyodide_files.pack_shim(repo, tmp_path / "vendor")
-    assert not (tmp_path / "vendor").exists()
-    monkeypatch.setattr(pyodide_files, "SHIM_PIN", found)
-    written = pyodide_files.pack_shim(repo, tmp_path / "vendor")
-    assert (
-        written.name == pyodide_files.SHIM
-        and hashlib.sha256(written.read_bytes()).hexdigest() == found
-    )
-    (repo / pyodide_files.SHIM_SOURCES["torch"] / "__init__.py").write_bytes(
-        b"__version__ = '1'\n"
-    )
-    with pytest.raises(SystemExit, match="not the pinned one"):
-        pyodide_files.pack_shim(repo, tmp_path / "vendor")
-
-
-@pytest.mark.parametrize(
-    "missing", [*pyodide_files.SHIM_SOURCES.values(), pyodide_files.SHIM_PATCH]
-)
-def test_a_checkout_without_one_of_the_three_packs_nothing(
-    missing: str, tmp_path: Path
-) -> None:
-    repo = checkout(tmp_path / "repo")
-    gone = repo / missing
-    gone.rename(gone.with_name("moved"))
-    with pytest.raises(SystemExit, match="is missing"):
-        pyodide_files.shim_archive(repo)
 
 
 # ------------------------------------- "How your code is evaluated": the two scripts (§34)
@@ -638,11 +558,14 @@ def test_the_shown_lines_are_the_harnesss_own(ev: ModuleType) -> None:
 
 
 def test_the_commands_name_what_the_scripts_import(ev: ModuleType) -> None:
+    """One --with for each package a script imports, and torch at the version the browser
+    runs, so that the same seed gives the same numbers at home (§38)."""
     run = sitelib.run_script(ev.COMPETITION)
     score = sitelib.score_script(ev.COMPETITION)
     assert (
         sitelib.uv_line(run, sitelib.RUN_NAME)
-        == "uv run --with numpy --with torch run.py"
+        == f"uv run --with numpy --with torch=={pyodide_files.TORCH_VERSION} run.py"
+        == "uv run --with numpy --with torch==2.13.0 run.py"
     )
     assert (
         sitelib.uv_line(score, sitelib.SCORE_NAME)
@@ -650,14 +573,40 @@ def test_the_commands_name_what_the_scripts_import(ev: ModuleType) -> None:
     )
 
 
+# Runs run.py in Pyodide under Node, in a directory with the model and the pictures, as a
+# participant runs it at home: the shown lines, not the harness.
+AT_HOME = r"""
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const url = require('node:url');
+const [home, torch, work, ...packages] = process.argv.slice(2);
+(async function () {
+  const dir = path.resolve(home) + path.sep;
+  const { loadPyodide } = await import(url.pathToFileURL(dir + 'pyodide.mjs').href);
+  const pyodide = await loadPyodide({ indexURL: dir, packageBaseUrl: dir });
+  await pyodide.loadPackage(packages.concat([path.resolve(torch)]), { messageCallback() {} });
+  pyodide.FS.mkdirTree('/home/run');
+  for (const name of fs.readdirSync(work)) {
+    pyodide.FS.writeFile('/home/run/' + name, new Uint8Array(fs.readFileSync(path.join(work, name))));
+  }
+  await pyodide.runPythonAsync(
+    "import os, runpy, sys\nos.chdir('/home/run')\nsys.path.insert(0, '/home/run')\n" +
+    "runpy.run_path('run.py', run_name='__main__')"
+  );
+  fs.writeFileSync(path.join(work, 'submission.csv'), pyodide.FS.readFile('/home/run/submission.csv'));
+})().catch((error) => { process.stderr.write(String(error && error.message || error)); process.exit(1); });
+"""
+
+
 @IN_PYODIDE
 def test_the_shown_lines_write_the_file_the_page_writes(
     ev: ModuleType, tmp_path: Path
 ) -> None:
-    """The script of the page, run on this machine next to the model, against the harness in
-    Pyodide: the same model, the same pictures, the same file. Here `torch` is the shim from
-    the archive, because the real PyTorch is no dependency of this repository; with the real
-    one the script was run by hand (DEVELOPMENT_PLAN.md §34)."""
+    """The script of the page, run as a participant runs it at home, against the harness of the
+    page: the same model, the same pictures, the same file. Both run in Pyodide with the same
+    PyTorch, because the real PyTorch is no dependency of this repository; with PyTorch on a
+    machine the script was run by hand (DEVELOPMENT_PLAN.md §34.3)."""
     rng = np.random.default_rng(0)
     name = ev.COMPETITION.training.rsplit("/", 1)[-1]
     home = tmp_path / "home"
@@ -672,20 +621,18 @@ def test_the_shown_lines_write_the_file_the_page_writes(
     (home / sitelib.RUN_NAME).write_text(
         sitelib.run_script(ev.COMPETITION), encoding="utf-8"
     )
-    shim = tmp_path / "shim"
-    with tarfile.open(pyodide_files.VENDOR / pyodide_files.SHIM) as archive:
-        archive.extractall(shim, filter="data")
+    driver = tmp_path / "at_home.js"
+    driver.write_text(AT_HOME, encoding="utf-8")
+    vendor = pyodide_files.VENDOR
     here = subprocess.run(
-        [sys.executable, sitelib.RUN_NAME],
-        cwd=home,
-        env={
-            **os.environ,
-            "PYTHONPATH": str(shim),
-            "PYTHONDONTWRITEBYTECODE": "1",
-            "DEV": "PYTHON",
-            "PARALLEL": "0",
-            "CACHEDB": str(tmp_path / "cache.db"),
-        },
+        [
+            "node",
+            str(driver),
+            str(vendor),
+            str(vendor / pyodide_files.TORCH),
+            str(home),
+            *pyodide_files.PACKAGES,
+        ],
         capture_output=True,
         text=True,
         timeout=300,
@@ -699,6 +646,54 @@ def test_the_shown_lines_write_the_file_the_page_writes(
     wanted = csv_bytes((index, draw.randrange(2)) for index in range(10))
     assert (home / sitelib.PREDICTIONS_NAME).read_bytes() == wanted
     assert (tmp_path / "work" / "submission.csv").read_bytes() == wanted
+
+
+LEARNS = """
+import torch
+
+torch.manual_seed(0)
+model = torch.nn.Sequential(torch.nn.Flatten(), torch.nn.Linear(16, 2))
+
+
+def train(x, y):
+    optimiser = torch.optim.Adam(model.parameters(), lr=0.1)
+    loader = torch.utils.data.DataLoader(
+        torch.utils.data.TensorDataset(x, y), batch_size=20, shuffle=True
+    )
+    for _ in range(10):
+        for xb, yb in loader:
+            loss = torch.nn.functional.cross_entropy(model(xb), yb)
+            optimiser.zero_grad()
+            loss.backward()
+            optimiser.step()
+
+
+def predict(x):
+    with torch.no_grad():
+        return model(x).argmax(dim=1)
+"""
+
+
+@IN_PYODIDE
+def test_a_model_learns_in_pyodide(tmp_path: Path) -> None:
+    """The whole way as on the page "Develop", with an optimiser that needs sympy and a
+    DataLoader: dark pictures are class 0 and bright ones class 1, which a linear layer learns
+    in a few steps, and what it predicts is right."""
+    rng = np.random.default_rng(0)
+    classes = np.arange(40) % 2
+    train = (
+        rng.integers(0, 60, (40, 4, 4)) + 190 * classes[:, None, None]
+    ).astype(np.uint8)
+    wanted = np.array([0, 1, 1, 0, 1, 0, 0, 1, 1, 0])
+    test = (
+        rng.integers(0, 60, (10, 4, 4)) + 190 * wanted[:, None, None]
+    ).astype(np.uint8)
+    data = pictures(tmp_path / "tiny.npz", train, classes.tolist(), test)
+    done = run_model(LEARNS.encode("utf-8"), tmp_path / "work", data)
+    assert done.returncode == 0, done.stderr[-2000:]
+    assert (tmp_path / "work" / "submission.csv").read_bytes() == csv_bytes(
+        enumerate(wanted.tolist())
+    )
 
 
 def test_the_score_lines_count_the_evaluators_accuracy(

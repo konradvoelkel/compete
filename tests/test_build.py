@@ -32,6 +32,7 @@ EXPECTED_FILES = [
     "assets/style.css",
     "datenschutz/index.html",
     "en/404.html",
+    "en/about/index.html",
     "en/index.html",
     "favicon.ico",
     "geomforms1/check/index.html",
@@ -52,6 +53,7 @@ EXPECTED_FILES = [
     "nutzungsbedingungen/index.html",
     "robots.txt",
     "tools/validate.js",
+    "ueber/index.html",
 ]
 
 # The only pages allowed to load script, and the only files they may load
@@ -234,7 +236,7 @@ def test_preview_marks_every_page(
     out = tmp_path / "dist"
     build_module.build(out, staging_site, **sources)
     pages = [rel for rel in files(out) if rel.endswith(".html")]
-    assert len(pages) == 15
+    assert len(pages) == 17
     for rel in pages:
         text = (out / rel).read_text(encoding="utf-8")
         assert text.count(sitelib.ROBOTS_META) == 1, rel
@@ -964,7 +966,6 @@ ASSETS_WITH_PYODIDE = (
     "develop.js",
     "handover.js",
     "harness.py",
-    "npkernels.py",
     "runner.js",
 )
 WITH_PYODIDE = (
@@ -1008,7 +1009,7 @@ def test_with_pyodide_the_tree_gets_the_page_to_develop_on_and_the_distribution(
 
     out, distribution = running
     shipped = [f"pyodide/{name}" for name in pyodide_files.files(distribution)]
-    assert f"pyodide/{pyodide_files.SHIM}" in shipped
+    assert f"pyodide/{pyodide_files.TORCH}" in shipped
     assert files(out) == sorted([*EXPECTED_FILES, *WITH_PYODIDE, *shipped])
     for rel in shipped:
         assert (out / rel).read_bytes() == (
@@ -1097,25 +1098,25 @@ def test_the_develop_page_carries_everything_its_script_needs(
             "/assets/runner.js",
             "/pyodide/",
         )
-        assert (given["harness"], given["shim"]) == (
+        assert (given["harness"], given["torch"]) == (
             "/assets/harness.py",
-            f"/pyodide/{pyodide_files.SHIM}",
+            f"/pyodide/{pyodide_files.TORCH}",
         )
-        assert given["kernels"] == "/assets/npkernels.py"
         assert (given["data-name"], given["data-url"]) == (
             "geomforms1.npz",
             "/geomforms1/data/geomforms1.npz",
         )
-        assert given["packages"] == " ".join(pyodide_files.PACKAGES) == "numpy"
+        assert (
+            given["packages"]
+            == " ".join(pyodide_files.PACKAGES)
+            == "numpy typing-extensions sympy mpmath"
+        )
         assert (given["model"], given["csv"], given["header"]) == (
             "model.py",
             "submission.csv",
             contract.header,
         )
-        assert (
-            given["slug"] == "geomforms1"
-            and given["tinygrad"] == pyodide_files.TINYGRAD
-        )
+        assert given["slug"] == "geomforms1"
         assert given["seconds"] == str(rules.RUN_SECONDS_MAX)
         assert (given["csv-max"], given["code-max"]) == (
             str(rules.CSV_MAX),
@@ -1273,7 +1274,9 @@ def test_the_develop_page_says_how_a_model_is_run_and_scored(
         assert f"<summary>{sitelib.esc(said['develop.eval'])}</summary>" in fold
         assert f'<pre id="run-script">{sitelib.esc(run)}</pre>' in fold, rel
         assert f'<pre id="score-script">{sitelib.esc(score)}</pre>' in fold
-        assert "<pre>uv run --with numpy --with torch run.py</pre>" in fold
+        assert (
+            "<pre>uv run --with numpy --with torch==2.13.0 run.py</pre>" in fold
+        )
         assert "<pre>uv run --with polars score.py</pre>" in fold
         assert '<a href="/assets/harness.py">harness.py</a>' in fold
         counted = sitelib.t(
@@ -1286,6 +1289,86 @@ def test_the_develop_page_says_how_a_model_is_run_and_scored(
             < text.index('id="evaluated"')
             < text.index('id="develop"')
         ), rel
+
+
+def test_the_about_page_names_the_versions_that_are_pinned(
+    running: Any,
+) -> None:
+    """What runs in the browser, by name and version: all of it from tools/pyodide_files.py and
+    the lock file of the distribution that is shipped, none of it typed into a sentence. And
+    every page leads there from its footer."""
+    import pyodide_files
+    import rules
+
+    out, distribution = running
+    numpy = pyodide_files.versions(distribution)["numpy"]
+    for rel, lang in (
+        ("ueber/index.html", "de"),
+        ("en/about/index.html", "en"),
+    ):
+        text = (out / rel).read_text(encoding="utf-8")
+        said = sitelib.STRINGS[lang]
+        for sentence in (
+            sitelib.t(
+                lang,
+                "about.browser.pyodide",
+                pyodide=pyodide_files.VERSION,
+                python=pyodide_files.PYTHON,
+                mb=pyodide_files.DOWNLOAD_MB,
+            ),
+            sitelib.t(lang, "about.not.time", seconds=rules.RUN_SECONDS_MAX),
+            said["about.server.score"],
+        ):
+            assert sitelib.esc(sentence) in text, (rel, sentence)
+        missing = sitelib.esc(said["about.not.torch"]).format(
+            cuda="<code>torch.cuda</code>",
+            compile="<code>torch.compile</code>",
+            func="<code>torch.func</code>",
+        )
+        assert missing in text, rel
+        assert (
+            sitelib.esc(said["about.browser.numpy"]).format(
+                numpy="<code>numpy</code>", version=numpy
+            )
+            in text
+        ), rel
+        assert f"PyTorch {pyodide_files.TORCH_VERSION}" in text, rel
+        assert sitelib.TORCH_SOURCE in text, rel
+    for rel in files(out):
+        if rel.endswith(".html"):
+            page = (out / rel).read_text(encoding="utf-8")
+            lang = build_module.HTML_LANG.search(page).group(1)  # type: ignore[union-attr]  # every built page names its language
+            assert (
+                f'<a href="{sitelib.about_path(lang)}">{sitelib.STRINGS[lang]["nav.about"]}</a>'
+                in page
+            ), rel
+
+
+def test_the_about_page_says_nothing_about_what_the_site_does_not_have(
+    tmp_path: Path, staging_site: Site, sources: dict[str, dict[str, Path]]
+) -> None:
+    """Without the switch for code in the browser the page names no Pyodide and no torch, and
+    without the form no server that takes one: a sentence about something that is not there
+    would be the first thing to be wrong."""
+    from dataclasses import replace
+
+    out = tmp_path / "plain"
+    build_module.build(out, staging_site, **sources)
+    bare = tmp_path / "bare"
+    build_module.build(bare, replace(staging_site, submit=False), **sources)
+    for lang, rel in (
+        ("de", "ueber/index.html"),
+        ("en", "en/about/index.html"),
+    ):
+        said = sitelib.STRINGS[lang]
+        plain = (out / rel).read_text(encoding="utf-8")
+        assert "Pyodide" not in plain and "PyTorch" not in plain, rel
+        assert sitelib.esc(said["about.not"]) not in plain, rel
+        assert sitelib.esc(said["about.browser.check"]) in plain, rel
+        assert sitelib.esc(said["about.server.store"]) in plain, rel
+        without_form = (bare / rel).read_text(encoding="utf-8")
+        assert sitelib.esc(said["about.server"]) not in without_form, rel
+        assert sitelib.esc(said["about.way.submit"]) not in without_form, rel
 
 
 def test_every_panel_has_its_button_right_under_its_heading(

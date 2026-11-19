@@ -33,7 +33,6 @@ import rules  # noqa: E402
 from sitelib import (  # noqa: E402
     BANNER_CLASS,
     HARNESS_PATH,
-    KERNELS_PATH,
     LANG_NAMES,
     LEGAL_LANG,
     PYODIDE_PATH,
@@ -44,6 +43,8 @@ from sitelib import (  # noqa: E402
     STRINGS,
     Competition,
     Site,
+    about_page,
+    about_path,
     competition_paths,
     data_paths,
     develop_paths,
@@ -280,6 +281,8 @@ def assemble(
     write("tools/validate.js", (ROOT / "tools" / "validate.js").read_bytes())
     # The browser shell of the validator; the check page loads both (DEVELOPMENT_PLAN.md §18.1).
     write("assets/check.js", (ROOT / "web" / "check.js").read_bytes())
+    # The version of numpy the page "About" names: the one the pinned lock file pins.
+    numpy_version = ""
     if any(
         load_competition(slug).COMPETITION.training for slug in COMPETITIONS
     ):
@@ -308,15 +311,12 @@ def assemble(
         write(
             HARNESS_PATH.lstrip("/"), (ROOT / "web" / "harness.py").read_bytes()
         )
-        write(
-            KERNELS_PATH.lstrip("/"),
-            (ROOT / "web" / "npkernels.py").read_bytes(),
-        )
         for name in pyodide_files.files(source):
             write(
                 f"{PYODIDE_PATH.strip('/')}/{name}",
                 (source / name).read_bytes(),
             )
+        numpy_version = pyodide_files.versions(source)["numpy"]
     # The mark, where sitelib.ICON_LINKS points. /favicon.ico is the one address a browser asks
     # for unprompted, so it lies at the root.
     icons = brand_files()
@@ -346,6 +346,10 @@ def assemble(
         write(name, content)
     for lang in SITE_LANGS:
         write(missing_path(lang).lstrip("/"), missing(site, lang))
+        write(
+            f"{about_path(lang).lstrip('/')}index.html",
+            about_page(site, lang=lang, numpy=numpy_version),
+        )
     for name in LEGAL | (TERMS if site.submit else {}):
         write(f"{name}/index.html", legal_page(site, name))
     write(

@@ -67,9 +67,11 @@ SPECIAL = re.compile(r"/[^/]+(?:/[^/]+)?/(check|develop|data|submit)/")
 # exactly one place: the worker, which also loads Pyodide's files and the pictures. The role
 # sends this line since 2026-11-18: the narrow one plus what the worker needs. Without it the
 # live page says that Pyodide could not be started (seen that day, §26.7).
+# Since the real PyTorch (§38) the worker also needs 'unsafe-eval': loading torch/_C.so evaluates
+# JavaScript from strings, and fails without it (measured in Chromium, §37.4).
 WORKER = NARROW.replace(
     "default-src 'none';",
-    "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self';",
+    "default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; connect-src 'self';",
 )
 
 

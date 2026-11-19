@@ -48,7 +48,7 @@ uv run python tools/palette.py --check
 uv run python tools/brand.py --check
 ```
 
-Liegt die festgenagelte Pyodide-Distribution samt torch-Shim in `vendor/pyodide/`? Ohne sie
+Liegt die festgenagelte Pyodide-Distribution samt PyTorch-Rad in `vendor/pyodide/`? Ohne sie
 bricht `tools/build.py` ab (der Schalter `PYODIDE` ist an), die Tests, die ein Modell in Pyodide
 laufen lassen, überspringen, und der Probierstand hat keine Seite „Entwickeln“:
 
@@ -128,14 +128,13 @@ uv run python tools/moderate.py --repo DIR --serve
   aus (ein Kern mit zwei Schalen: im Browser ein Modul-Worker, unter Node die Kommandozeile der
   Tests); **`web/harness.py` ist die eine Stelle, die sagt, was ein Modell bekommt und
   zurückgibt**, und schreibt `submission.csv`, die `web/check.js` prüft wie jede andere.
-  **`web/npkernels.py` ist das Rechenwerk** (§28): Es führt tinygrads Kernels mit numpy aus,
-  an der Stelle des Emulators, der im Browser sonst jede Zahl einzeln rechnet.
   `web/handover.js` legt auf der Abgabeseite Code, Datei und `UMGEBUNG.md` ins Formular; sie
   kommen aus dem `sessionStorage` des Browsers. Am Dienst ändert sich dafür nichts.
   `tools/pyodide_files.py` nennt die Distribution beim Namen und mit Hash (Pyodide 314.0.8
-  mit Python 3.14.2 und numpy 2.4.6, seit §33; vorher 0.26.4) und packt `torch-shim.tar`: Konrads torch-Shim über tinygrad 0.14.0 aus
-  `futurecoder`, ein Archiv mit einem Pin. Alles liegt in `vendor/pyodide/` und wird nur mit
-  dem Schalter nach `dist/pyodide/` gebaut. `geomforms1/examples/guess.py` ist das Modell, an
+  mit Python 3.14.2 und numpy 2.4.6, seit §33) und das echte PyTorch 2.13.0 als
+  WebAssembly-Rad mit eigenem Pin (seit §38; vorher Konrads torch-Shim über tinygrad mit
+  einem eigenen Rechenwerk, §27, §28). Alles liegt in `vendor/pyodide/` und wird nur mit dem
+  Schalter nach `dist/pyodide/` gebaut. `geomforms1/examples/guess.py` ist das Modell, an
   dem der Weg geprüft wird: Es rät jede Klasse, mit einem Seed im Quelltext.
   Seit dem 2026-11-18, 23:21 im Netz, in der Vorschau (§29.1).
 - **Die Bilder ansehen** (`DEVELOPMENT_PLAN.md` §32): Das Panel „Daten“ zeigt je Klasse ein
@@ -148,6 +147,11 @@ uv run python tools/moderate.py --repo DIR --serve
   `COMPETITION.picture` und `COMPETITION.class_names` sagen Größe und Klassen in Worten.
 - **Die Startseite nennt den ersten Platz** (§32.2): `landing()` und `home_files()` in
   `tools/build.py`. Den Namen kennt nur der Auswerter, also schreibt er auch die Startseiten.
+- **Die Seite „Über“** (`/ueber/`, `/en/about/`; `about_page()` in `tools/sitelib.py`,
+  `DEVELOPMENT_PLAN.md` §36) sagt, was im Browser läuft, was nicht, und was auf dem Server.
+  Jede Fassung darin kommt aus `tools/pyodide_files.py` und der Lock-Datei, nie aus einem
+  Satz. Zwei Sätze hängen an der Rolle des Servers (das private Depot bei GitHub; der
+  Auswerter ohne Netz): Wer das ändert, ändert sie am selben Tag.
 - `tools/validate.js` ist der Validator für Studierende und dieselben Regeln ein zweites Mal: ein
   Kern mit zwei Schalen, Node für die Kommandozeile und der Browser für die Prüfseite
   `/<slug>/check/`. `web/check.js` (ausgeliefert als `assets/check.js`) liest dort die Bytes der
@@ -439,8 +443,10 @@ uv run python tools/moderate.py --repo DIR --serve
     deshalb nicht, weil sie seine Probe sperrte. `packageBaseUrl` wird ihm als ganze Adresse
     gesagt, sonst fehlt numpy. Die Rolle muss `.mjs` als JavaScript ausliefern. Ein Worker wird an der CSP gemessen, mit der
     sein eigenes Skript kam (gemessen in Chromium): Die Abgabeseite behält ihre Zeile, und
-    `'wasm-unsafe-eval'` steht nur in der Antwort auf `/assets/runner.js`. Die Rolle schickt
-    diese Zeile seit dem 2026-11-18, und `tools/dev.py` spiegelt sie Zeichen für Zeichen. Ohne
+    `'wasm-unsafe-eval'` steht nur in der Antwort auf `/assets/runner.js`, **seit §38 dort
+    auch `'unsafe-eval'`**: Ohne lädt `torch/_C.so` nicht (§37.4). Die Rolle schickte die
+    Zeile ohne `'unsafe-eval'` seit dem 2026-11-18; die mit ist am 2026-11-19 angefragt
+    (`TODO.md`), und `tools/dev.py` spiegelt sie Zeichen für Zeichen. Ohne
     sie startet der Worker und lädt nichts: Die Seite meldet „Pyodide konnte nicht gestartet
     werden“ (so am selben Tag im Netz gesehen, §26.7). Der Schalter ist seit dem
     2026-11-18 an, auf Konrads Wort und zum Ausprobieren, solange die Seite Vorschau ist: Ein
@@ -450,11 +456,8 @@ uv run python tools/moderate.py --repo DIR --serve
     nur die Pakete aus dem Auftrag. `web/develop.js`, `web/handover.js` und `web/runner.js`
     haben wie `web/check.js` kein eigenes Wort (alles aus `STRINGS` über `data-*`) und nie
     `innerHTML`: Was ein Modell druckt, ist fremder Text. Eine Datei aus dem Browser beweist
-    nichts (§15.2); der Dienst prüft sie wie jede andere. **Der torch-Shim ist ein Archiv mit
-    einem Pin** (`SHIM_PIN`): `tools/pyodide_files.py --shim REPO` packt ihn aus einem
-    `futurecoder`-Checkout, immer in dieselben Bytes, und schreibt nichts, wenn der Hash nicht
-    der festgenagelte ist. Ein geänderter Shim oder ein anderes tinygrad ist ein neuer Pin,
-    gesetzt von dem, der den Unterschied angesehen hat.
+    nichts (§15.2); der Dienst prüft sie wie jede andere. Ein Paket, das Pyodide nicht laden
+    kann, beendet den Lauf in `web/runner.js`, bevor ein Modell mit halbem torch startet.
 32. **Was ein Modell bekommt und zurückgibt, steht in `web/harness.py` und nirgends sonst, und
     nichts wird zurechtgebogen** (`DEVELOPMENT_PLAN.md` §27; Konrads Vorgabe vom 2026-11-18:
     `train(x, y)` und `predict(x)` mit torch-Tensoren). `x` ist float32 in der Form (n, Höhe,
@@ -472,23 +475,18 @@ uv run python tools/moderate.py --repo DIR --serve
     Sprache, und sagt es den Teilnehmenden: Ihr Code hängt daran.
     Was die Seite im Browser ablegt (`sessionStorage`: der Code im Editor, die Übergabe an das
     Formular), steht noch in keinem Datenschutztext (`TODO.md`).
-33. **Das Rechenwerk rechnet, was der Emulator rechnet, und der Emulator ist sein Prüfstein**
-    (`web/npkernels.py`, `DEVELOPMENT_PLAN.md` §27.8, §28; Konrads „Hier“ vom 2026-11-18).
-    tinygrads `PYTHON`-Gerät ist ein Emulator zum Testen und interpretiert jede Anweisung je
-    Ausgabewert einzeln: 4,4 s für einen SGD-Schritt auf 16 Bildern. `npkernels` führt dieselben
-    Anweisungslisten mit Arrays aus (eine Achse je Zähler, Summen von Produkten über
-    `numpy.einsum`); ein kleines Netz lernt damit auf allen Bildern in 13 s je Durchgang.
-    **Ganze Zahlen und alles ohne Summe von Kommazahlen kommen Bit für Bit heraus wie im
-    Emulator; eine Summe von Kommazahlen darf in den letzten Stellen abweichen, sonst nichts.**
-    `tests/test_npkernels.py` rechnet dafür jeden Kernel von 22 Fällen zweimal. Wer dort eine
-    Abweichung sieht, sucht den Fehler im Rechenwerk und lockert nicht den Vergleich; wer dem
-    Rechenwerk etwas beibringt, gibt ihm einen Fall in `tests/kernel_cases.py`. Was es nicht
-    kennt, überlässt es dem Emulator, Kernel für Kernel: Das ist richtig, aber so langsam wie
-    vorher, und der Test verlangt deshalb, dass in den Fällen kein Kernel zurückfällt. Es hängt
-    an tinygrad 0.14.0 und an `NOOPT=1` (setzt `web/harness.py`): **Ein neuer Pin des Archivs
-    ist erst gültig, wenn die Gegenprobe mit ihm besteht.** Die Sätze der Seite zur
-    Geschwindigkeit (`develop.how.speed`) sind gemessen (§28.4); wer das Rechenwerk schneller
-    oder langsamer macht, misst neu und ändert sie am selben Tag.
+33. **`import torch` ist das echte PyTorch, aber ein inoffizieller Bau, und so wird er
+    behandelt** (`DEVELOPMENT_PLAN.md` §37, §38; Konrads „Ja, umstellen“ vom 2026-11-19). Das Rad
+    aus `mmtftr/pyodide-pytorch` (2.13.0, für Pyodide 314.0.2 gebaut, in 314.0.8 gemessen)
+    hat einen Pin in `tools/pyodide_files.py` (`TORCH`, `TORCH_PIN`); ein neuer Bau ist ein
+    neuer Pin, gesetzt von dem, der ihn im Browser gemessen hat. Von seinen acht Abhängigkeiten
+    liefern wir zwei mit (`typing-extensions`, `sympy` samt `mpmath`; `PACKAGES`), weil ein
+    Training nur die braucht; wer eine weitere braucht, misst und trägt sie ein. Ob der Code an
+    der Seite und der zu Hause dasselbe rechnen, hängt an der Fassung: `uv_line()` nagelt torch
+    für `run.py` auf `TORCH_VERSION` fest. Die Sätze der Seite zur Geschwindigkeit
+    (`develop.how.speed`, `about.not.hardware`) sind gemessen (§37.4, §38): Im Browser schwankte
+    derselbe Durchgang zwischen 16 und 30 s, je nachdem, ob das Fenster vorn lag; die Sätze
+    sagen, was in beiden Fällen stimmt. Wer an der Geschwindigkeit dreht, misst neu.
 34. **Öffentlich sind nur die Zahlen der gezeigten Hälfte; gereiht wird nach allen Testfällen**
     (`shown_half()` in `evaluate.py`, `DEVELOPMENT_PLAN.md` §30; Konrads Vorgabe gegen
     Label-Probing vom 2026-11-18). Seite und `leaderboard.json` tragen `shown_accuracy` und
@@ -504,5 +502,5 @@ uv run python tools/moderate.py --repo DIR --serve
 `site/deploy.local.env` (trägt `VPS_HOST`; fehlt sie, nachfragen statt raten),
 `geomforms1/data/ground_truth.csv`, `geomforms1/data/ground_truth.seed.json`,
 `geomforms1/data/retired/` (abgelöste Labels), `BRANDING.md` (Farbton und sein Stand), `.dev/` (der lokale
-Probierstand mit seinem Abgabe-Depot), `vendor/` (die Pyodide-Distribution mit dem torch-Shim, 18 MB, und die abgelöste 0.26.4 daneben;
+Probierstand mit seinem Abgabe-Depot), `vendor/` (die Pyodide-Distribution mit dem PyTorch-Rad, 48 MB; daneben die abgelöste 0.26.4 und das alte Shim-Archiv;
 `tools/pyodide_files.py --install DIR`), dazu die erzeugten `dist/`, `.venv/`, `node_modules/`, `.claude/`.
