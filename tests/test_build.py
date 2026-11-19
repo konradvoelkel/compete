@@ -1253,6 +1253,30 @@ def test_with_pyodide_the_competition_page_has_three_panels_and_the_landing_page
         ), rel
 
 
+def test_every_panel_has_its_button_right_under_its_heading(
+    running: Any,
+) -> None:
+    """Heading, then the button that leads on, then the words: the same order in each of the
+    three panels, so that the buttons stand in one row where the panels stand side by side."""
+    out, _ = running
+    for rel, comp in (
+        ("geomforms1/index.html", "/geomforms1/"),
+        ("geomforms1/en/index.html", "/geomforms1/en/"),
+    ):
+        text = (out / rel).read_text(encoding="utf-8")
+        block = text.split('<div class="options">')[1].split("<h2 id=")[0]
+        first = re.findall(
+            r'<section id="([a-z]+)">\n<h2>[^<]*</h2>\n<p><a class="button" href="([^"]*)">',
+            block,
+        )
+        assert first == [
+            ("data", f"{comp}data/"),
+            ("develop", f"{comp}develop/"),
+            ("submit", f"{comp}submit/"),
+        ], rel
+        assert block.count('class="button"') == 3, rel
+
+
 def test_without_pyodide_nothing_points_at_a_page_to_develop_on(
     tmp_path: Path, staging_site: Site, sources: dict[str, dict[str, Path]]
 ) -> None:

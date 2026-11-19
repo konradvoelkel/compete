@@ -4214,6 +4214,15 @@ Gemessen danach, von außen:
   niemand eingereicht, das Formular unter dem neuen Wort „Einreichen“ ist im Netz also nicht
   abgeschickt worden.
 
+### §32.8 Die Knöpfe stehen unter den Überschriften
+
+Konrad, am selben Morgen: „Mach die Buttons in den drei Spalten noch jeweils direkt unter die
+Überschrift, sodass das einheitlicher arrangiert wirkt.“ Jedes Panel der Wettbewerbsseite hat
+jetzt dieselbe Reihenfolge: Überschrift, Knopf, dann der Satz und die weiteren Links
+(`options()` in `tools/sitelib.py`). Nebeneinander stehen die drei Knöpfe damit in einer Zeile;
+gemessen lokal in Chromium bei 1 000 Pixeln Breite, alle drei auf derselben Höhe. Ein Test hält
+die Reihenfolge.
+
 ## §33 Pyodide 314.0.8: Python 3.14 und numpy 2.4 (2026-11-19)
 
 Konrad, auf die Frage aus §31.4: „Aktuell ist Pyodide 314.0.8 mit Python 3.14.2 und numpy 2.4.6;

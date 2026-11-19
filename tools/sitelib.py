@@ -1575,7 +1575,11 @@ def options(
 ) -> str:
     """What a participant comes for, side by side: get the data, develop a model in the browser
     (where the site runs code), hand in a file. *n_train* is the number of training pictures
-    in the published file, where there is one."""
+    in the published file, where there is one.
+
+    Each panel has the same order: its heading, right under it the button that leads on, then
+    what it says and its further links. So the three buttons stand in one row where the panels
+    do (the owner's wish of 2026-11-19)."""
     slug = competition.slug
     pictures = competition.training
     items = downloads(competition, lang)
@@ -1583,9 +1587,9 @@ def options(
         look = data_paths(slug, competition.languages)[lang]
         seen = previews(competition, lang)
         about_data = (
-            f"\n<p>{esc(t(lang, 'option.data.text', train=n_train, test=competition.contract.rows))}</p>\n"
-            + (f"{seen}\n" if seen else "")
-            + f'<p><a class="button" href="{look}">{esc(t(lang, "option.data.go"))}</a></p>'
+            f'\n<p><a class="button" href="{look}">{esc(t(lang, "option.data.go"))}</a></p>\n'
+            f"<p>{esc(t(lang, 'option.data.text', train=n_train, test=competition.contract.rows))}</p>"
+            + (f"\n{seen}" if seen else "")
         )
         pending = ""
     else:
@@ -1594,8 +1598,8 @@ def options(
     if site.submit:
         go = submit_paths(slug, competition.languages)[lang]
         handing_in = (
-            f"<p>{esc(t(lang, 'option.submit.text'))}</p>\n"
-            f'<p><a class="button" href="{go}">{esc(t(lang, "option.submit.go"))}</a></p>'
+            f'<p><a class="button" href="{go}">{esc(t(lang, "option.submit.go"))}</a></p>\n'
+            f"<p>{esc(t(lang, 'option.submit.text'))}</p>"
         )
     else:
         handing_in = f"<p>{esc(t(lang, 'option.submit.closed'))}</p>"
@@ -1604,8 +1608,8 @@ def options(
         editor = develop_paths(slug, competition.languages)[lang]
         developing = f"""<section id="develop">
 <h2>{esc(t(lang, "option.develop"))}</h2>
-<p>{esc(t(lang, "option.develop.text"))}</p>
 <p><a class="button" href="{editor}">{esc(t(lang, "option.develop.go"))}</a></p>
+<p>{esc(t(lang, "option.develop.text"))}</p>
 <ul>
 <li><a href="{editor}#file">{esc(t(lang, "option.develop.file"))}</a></li>
 <li><a href="{editor}#example">{esc(t(lang, "option.develop.example"))}</a></li>
