@@ -4223,6 +4223,13 @@ jetzt dieselbe Reihenfolge: Überschrift, Knopf, dann der Satz und die weiteren 
 gemessen lokal in Chromium bei 1 000 Pixeln Breite, alle drei auf derselben Höhe. Ein Test hält
 die Reihenfolge.
 
+**Seit dem 2026-11-19, 02:31 im Netz**, auf Konrads „Ja, alles drei“: Commit `b7ef4c9`, CI grün,
+beide Probeläufe, `site/deploy-app.sh` (02:30:18 bis 02:30:31, der Auswerter ist einmal
+gelaufen) und `site/deploy.sh` (02:31:01). Von außen gelesen: Beide Wettbewerbsseiten, die der
+Auswerter rendert, tragen die neue Reihenfolge und weiter beide Zeilen der Bestenliste; 38 von
+43 Dateien kommen Byte für Byte, die fünf anderen schreibt der Auswerter. Im Browser ist die
+Seite im Netz danach nicht angesehen.
+
 ## §33 Pyodide 314.0.8: Python 3.14 und numpy 2.4 (2026-11-19)
 
 Konrad, auf die Frage aus §31.4: „Aktuell ist Pyodide 314.0.8 mit Python 3.14.2 und numpy 2.4.6;
