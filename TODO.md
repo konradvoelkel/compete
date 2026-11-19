@@ -27,13 +27,8 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
     - **Vor der öffentlichen Fassung:** die Lizenztexte für Pyodide, CPython, numpy, tinygrad
       und den Shim auf der Seite, und der Datenschutztext, der den Lauf im Browser nennt und
       was der Browser sich merkt: den Code und die Übergabe im `sessionStorage`, den Teamnamen
-      im `localStorage` (seit dem 2026-11-19, dein Wunsch). Unter `/srv/compete/www` liegen dann 29 MB mehr, auch in der
+      im `localStorage` (seit dem 2026-11-19, dein Wunsch). Unter `/srv/compete/www` liegen dann 18 MB mehr, auch in der
       Sicherung.
-    - **Ein neueres Pyodide messen?** (§31.4) Aktuell ist 314.0.8 mit Python 3.14.2 und numpy
-      2.4.6; wir haben 0.26.4 mit Python 3.12.1 und numpy 1.26.4. Erwartung: ein Zehntel bis
-      ein Fünftel schneller, nicht mehr, solange numpy dort kein schnelleres BLAS hat (nicht
-      geklärt). Messen heißt rund 30 MB herunterladen und tinygrad 0.14.0 unter Python 3.14
-      erproben; dafür brauche ich dein Wort.
 0. **Der neue Vertrag der Abgabedatei** (`DEVELOPMENT_PLAN.md` §25, deine Vorgabe vom
    2026-11-18): `index,class` mit Zahlen, seit dem 2026-11-18, 10:13 im Netz. Von dir:
    - **Die Festlegungen der Sitzung lesen** (§25.2). Dein Text ließ die Ränder offen, gewählt
@@ -175,9 +170,8 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   Editor geklickt (in die Zwischenablage hat die Sitzung nichts gelegt). Nicht in Firefox oder
   Safari (ob sie den Worker an die CSP seines eigenen Skripts halten wie Chromium, ist nicht
   gemessen), nicht über den Dateidialog, „Code als Datei speichern“ ist nicht geklickt, und im
-  Browser lief kein Modell bis an die Zeitgrenze. Das erste Laden ist für den Stand vom
-  Nachmittag über deine schnelle Leitung gemessen (rund 18 MB und 9,3 MB Bilder), mit dem Shim
-  und sqlite3 sind es gut 3 MB mehr. `web/develop.js` und `web/handover.js` haben keinen
+  Browser lief kein Modell bis an die Zeitgrenze. Das erste Laden ist mit Pyodide 314 nicht
+  neu über eine Leitung gemessen (18 MB und 9,3 MB Bilder). `web/develop.js` und `web/handover.js` haben keinen
   automatischen Test; das Depot hat keinen Browser in seinen Tests.
 - **Neunzehn Tests laufen nur, wo `vendor/pyodide/` liegt**, also nicht in der CI, und ein Skip
   liest sich wie ein Erfolg (§26.5, §27.7, §28.3): alles, was ein Modell wirklich in Pyodide

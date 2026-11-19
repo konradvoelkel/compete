@@ -152,7 +152,7 @@ class Stack:
     )  # further sources for the build, e.g. ground_truth
     now: object = utc_now
     # Build the submit page with the button that runs code in Pyodide (§26). The tests leave it
-    # off, or every stack of theirs would copy 25 MB; `serve` turns it on where the files lie.
+    # off, or every stack of theirs would copy 18 MB; `serve` turns it on where the files lie.
     pyodide: bool = False
 
     def __post_init__(self) -> None:

@@ -125,15 +125,15 @@ uv run python tools/moderate.py --repo DIR --serve
   aufklappbarer Text, was ein Modell können muss, und das kleinste gültige Modell als Beispiel
   (`COMPETITION.example`, je Sprache eine Datei unter `geomforms1/examples/`).
   `web/develop.js` ist der Editor und der Knopf; `web/runner.js` führt das Modell in Pyodide
-  aus (ein Kern mit zwei Schalen: im Browser ein Web Worker, unter Node die Kommandozeile der
+  aus (ein Kern mit zwei Schalen: im Browser ein Modul-Worker, unter Node die Kommandozeile der
   Tests); **`web/harness.py` ist die eine Stelle, die sagt, was ein Modell bekommt und
   zurückgibt**, und schreibt `submission.csv`, die `web/check.js` prüft wie jede andere.
   **`web/npkernels.py` ist das Rechenwerk** (§28): Es führt tinygrads Kernels mit numpy aus,
   an der Stelle des Emulators, der im Browser sonst jede Zahl einzeln rechnet.
   `web/handover.js` legt auf der Abgabeseite Code, Datei und `UMGEBUNG.md` ins Formular; sie
   kommen aus dem `sessionStorage` des Browsers. Am Dienst ändert sich dafür nichts.
-  `tools/pyodide_files.py` nennt die Distribution beim Namen und mit Hash (Pyodide 0.26.4,
-  numpy, sqlite3) und packt `torch-shim.tar`: Konrads torch-Shim über tinygrad 0.14.0 aus
+  `tools/pyodide_files.py` nennt die Distribution beim Namen und mit Hash (Pyodide 314.0.8
+  mit Python 3.14.2 und numpy 2.4.6, seit §33; vorher 0.26.4) und packt `torch-shim.tar`: Konrads torch-Shim über tinygrad 0.14.0 aus
   `futurecoder`, ein Archiv mit einem Pin. Alles liegt in `vendor/pyodide/` und wird nur mit
   dem Schalter nach `dist/pyodide/` gebaut. `geomforms1/examples/guess.py` ist das Modell, an
   dem der Weg geprüft wird: Es rät jede Klasse, mit einem Seed im Quelltext.
@@ -432,7 +432,11 @@ uv run python tools/moderate.py --repo DIR --serve
     und WebAssembly ist nur im Worker erlaubt** (`DEVELOPMENT_PLAN.md` §26). Der Bau liefert
     genau die Dateien, die `tools/pyodide_files.py` nennt, und bricht ab, wenn eine davon etwas
     anderes ist; wer Pyodide anhebt oder ein Paket dazunimmt, ändert dort Hashes, `PACKAGES`
-    und `DOWNLOAD_MB` und misst im Browser neu. Ein Worker wird an der CSP gemessen, mit der
+    und `DOWNLOAD_MB` und misst im Browser neu. **Seit Pyodide 314 (§33) ist der Läufer ein
+    Modul-Worker** (`{ type: 'module' }` in `web/develop.js`, `import()` von `pyodide.mjs`):
+    In einem klassischen Worker bricht Pyodide ab, und unter unserer CSP tat es das nur
+    deshalb nicht, weil sie seine Probe sperrte. `packageBaseUrl` wird ihm als ganze Adresse
+    gesagt, sonst fehlt numpy. Die Rolle muss `.mjs` als JavaScript ausliefern. Ein Worker wird an der CSP gemessen, mit der
     sein eigenes Skript kam (gemessen in Chromium): Die Abgabeseite behält ihre Zeile, und
     `'wasm-unsafe-eval'` steht nur in der Antwort auf `/assets/runner.js`. Die Rolle schickt
     diese Zeile seit dem 2026-11-18, und `tools/dev.py` spiegelt sie Zeichen für Zeichen. Ohne
@@ -495,5 +499,5 @@ uv run python tools/moderate.py --repo DIR --serve
 `site/deploy.local.env` (trägt `VPS_HOST`; fehlt sie, nachfragen statt raten),
 `geomforms1/data/ground_truth.csv`, `geomforms1/data/ground_truth.seed.json`,
 `geomforms1/data/retired/` (abgelöste Labels), `BRANDING.md` (Farbton und sein Stand), `.dev/` (der lokale
-Probierstand mit seinem Abgabe-Depot), `vendor/` (die Pyodide-Distribution mit dem torch-Shim, 29 MB;
+Probierstand mit seinem Abgabe-Depot), `vendor/` (die Pyodide-Distribution mit dem torch-Shim, 18 MB, und die abgelöste 0.26.4 daneben;
 `tools/pyodide_files.py --install DIR`), dazu die erzeugten `dist/`, `.venv/`, `node_modules/`, `.claude/`.

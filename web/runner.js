@@ -4,8 +4,9 @@
  * that is handed in).
  *
  * One core with two shells, like tools/validate.js. In the browser this file is a Web Worker
- * that web/develop.js starts from the page "Develop" (shipped as assets/runner.js). Under Node
- * it is the command line the tests use:
+ * that web/develop.js starts from the page "Develop" (shipped as assets/runner.js): a module
+ * worker, because Pyodide 314 runs in no other (DEVELOPMENT_PLAN.md §33). Under Node it is the
+ * command line the tests use:
  *
  *   node web/runner.js --pyodide DIR --harness FILE --kernels FILE --shim FILE --data FILE
  *                      --header LINE [--package NAME]... [--out DIR] MODEL.py
@@ -96,7 +97,9 @@
   }
 
   // ---- the browser's shell: a Web Worker, one job in its life ----
-  if (typeof importScripts === 'function' && typeof self === 'object') {
+  // Started with { type: 'module' }: this file has no import of its own, but Pyodide's loader
+  // is a module, and it refuses to run where importScripts() works.
+  if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
     self.onmessage = function (event) {
       var job = event.data;
       function post(kind, value) { self.postMessage({ kind: kind, value: value }); }
@@ -108,9 +111,11 @@
       }
       // The pictures, the shim, the harness and the kernels' runner travel while the interpreter starts.
       var parts = Promise.all([fetched(job.data.url), fetched(job.shim), fetched(job.harness), fetched(job.kernels)]);
-      Promise.resolve().then(function () {
-        importScripts(job.pyodide + 'pyodide.js');
-        return self.loadPyodide({ indexURL: job.pyodide, env: ENVIRONMENT });
+      // Where Pyodide lies, as a whole address: it joins the names of packages to it as it is.
+      var home = new URL(job.pyodide, self.location.href).href;
+      import(home + 'pyodide.mjs').then(function (loader) {
+        // Packages from where Pyodide itself lies, said aloud: its own fallback for them is a CDN.
+        return loader.loadPyodide({ indexURL: home, packageBaseUrl: home, env: ENVIRONMENT });
       }).then(function (pyodide) {
         return parts.then(function (loaded) {
           post('state', 'running');
@@ -155,7 +160,9 @@
       }
       var read = function (file) { return new Uint8Array(fs.readFileSync(file)); };
       var home = path.resolve(options.pyodide) + path.sep;
-      var pyodide = await require(home + 'pyodide.js').loadPyodide({ indexURL: home, env: ENVIRONMENT });
+      // packageBaseUrl: without it, a package missing from this directory would be fetched from a CDN.
+      var loader = await import(require('node:url').pathToFileURL(home + 'pyodide.mjs').href);
+      var pyodide = await loader.loadPyodide({ indexURL: home, packageBaseUrl: home, env: ENVIRONMENT });
       var result = await run(pyodide, {
         model: { name: path.basename(options.rest[0]), bytes: read(options.rest[0]) },
         data: { name: path.basename(options.data), bytes: read(options.data) },

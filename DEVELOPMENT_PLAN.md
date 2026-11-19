@@ -4213,3 +4213,83 @@ Gemessen danach, von außen:
 - Im Depot der Abgaben liegen dieselben vier Abgaben wie um 00:50: Seit dem Ausliefern hat
   niemand eingereicht, das Formular unter dem neuen Wort „Einreichen“ ist im Netz also nicht
   abgeschickt worden.
+
+## §33 Pyodide 314.0.8: Python 3.14 und numpy 2.4 (2026-11-19)
+
+Konrad, auf die Frage aus §31.4: „Aktuell ist Pyodide 314.0.8 mit Python 3.14.2 und numpy 2.4.6;
+Heisst das, die wären miteinander kompatibel in die Anwendung auszuspielen? Wenn ja, dann nichts
+wie los!“
+
+**Ja, und umgestellt.** Die drei gehören zu einer Distribution. Offen war, ob tinygrad 0.14.0,
+der Shim und das Rechenwerk darunter laufen; das ist geprüft (§33.3). Der Shim ist dasselbe
+Archiv mit demselben Pin.
+
+### §33.1 Was sich an den Dateien ändert
+
+| | 0.26.4 | 314.0.8 |
+|---|---|---|
+| Python | 3.12.1 | 3.14.2 |
+| numpy | 1.26.4, Rad 12,0 MB | 2.4.6, Rad 3,0 MB |
+| sqlite3 | eigenes Paket, 1,5 MB | Teil der Standardbibliothek |
+| Lader | `pyodide.js` (klassisch) | `pyodide.mjs` (Modul) |
+| Interpreter | `pyodide.asm.js` | `pyodide.asm.mjs` |
+| erstes Laden | 29 MB | 18 MB |
+
+**Woher:** das npm-Paket `pyodide` 314.0.8 (`npm pack`, die Prüfsumme der Registry
+nachgerechnet), das Rad von numpy vom CDN des Projekts, sein Hash steht in der Lock-Datei aus dem
+Paket. Die fünf Dateien des Kerns sind auf npm und auf dem CDN dieselben Bytes. Die Fassung
+ist vom 2026-11-13 und die, auf die `latest` zeigt. Die alte Distribution liegt lokal unter
+`vendor/pyodide-0.26.4/`.
+
+### §33.2 Pyodide 314 läuft nur in einem Modul-Worker
+
+Der Lader prüft, ob `importScripts()` geht, und bricht dann mit „Classic web workers are not
+supported“ ab. **Bei uns fiel das zuerst nicht auf:** Die Probe lädt ein `data:`-Skript, und das
+sperrt die CSP des Workers. Pyodide hielt den klassischen Worker deshalb für einen Modul-Worker
+und lief an, mit einer CSP-Meldung in der Konsole bei jedem Lauf. Darauf steht nichts.
+
+- `web/develop.js` startet den Worker mit `{ type: 'module' }`; `web/runner.js` erkennt seine
+  Schale an `WorkerGlobalScope` und lädt `pyodide.mjs` mit `import()`, im Browser wie unter
+  Node. `pyodide.js` wird nicht mehr ausgeliefert.
+- **`packageBaseUrl` wird gesagt, und als ganze Adresse.** Pyodide hängt den Dateinamen eines
+  Pakets mit `new URL()` daran; mit dem Pfad `/pyodide/` scheiterte das, und numpy fehlte. Ohne
+  die Angabe nimmt Pyodide unter Node für ein fehlendes Paket ein CDN. Im Browser prüft es das
+  Rad gegen den Hash der Lock-Datei.
+- An der CSP ändert sich nichts: Auch ein Modul-Worker wird an der Zeile gemessen, mit der sein
+  Skript kam, und `import()` von der eigenen Herkunft deckt `script-src 'self'`. Die Rolle muss
+  `.mjs` als JavaScript ausliefern, sonst lädt der Browser das Modul nicht (§33.4).
+
+### §33.3 Geprüft
+
+- **Die Gegenprobe des Rechenwerks** (§28.3), dreimal: nativ unter Python 3.14 mit numpy 2.4.6,
+  in Pyodide 314.0.8 unter Node, und in der Testsuite. Jedes Mal 22 Fälle, 550 Kernels mit
+  numpy, keiner falsch, keiner beim Emulator; die sechs Fälle ohne Summe von Kommazahlen Bit
+  für Bit.
+- **Dasselbe Modell, dieselben Vorhersagen:** Das Netz 1024-64-2 (Adam, Batch 256, drei
+  Durchgänge) gibt unter beiden Distributionen dieselbe `submission.csv`, Byte für Byte.
+- **Die Tests mit echten Läufen** (Beispiel, Ratemodell, Absagen der Schnittstelle,
+  Notebook-Zeilen, Netz) bestehen unverändert; 564 Tests insgesamt.
+- **Im Browser, lokal, in Chromium:** der Modul-Worker startet, keine Meldung in der Konsole,
+  das Vergleichsmodell ist nach 41,6 s fertig, die Datei gültig. Ein Modell, das mit
+  `pyodide.http.open_url` ins Netz greift, scheitert an `connect-src 'self'`; keine Anfrage
+  verlässt den Rechner.
+
+### §33.4 Gemessen: ein Zehntel, nicht mehr
+
+Unter Node, derselbe Rechner, dasselbe Modell, nacheinander:
+
+| | 0.26.4 | 314.0.8 |
+|---|---|---|
+| drei Durchgänge | 14,3 + 12,9 + 13,7 = 40,9 s | 13,2 + 11,5 + 12,0 = 36,7 s |
+| 4 000 Vorhersagen | 0,3 s | 0,3 s |
+
+Das ist die Größenordnung aus §31.4, kein „großer Speedup“: Die Zeit kostet tinygrads Planung
+in reinem Python, und die ist unter 3.14 ein wenig schneller. Im Browser sind es 14,5 + 12,7 +
+12,7 s; die Zahl ist mit verdecktem Fenster gemessen und mit den 12 s aus §28.4 nicht zu
+vergleichen. Die Sätze der Seite zur Geschwindigkeit bleiben, wie sie sind. **Der spürbare
+Gewinn ist das Laden:** 18 statt 29 MB beim ersten Mal.
+
+**Nicht geprüft:** Firefox und Safari. Modul-Worker gibt es in Chrome seit 80 (web.dev); für
+Safari (wohl 15) und Firefox (wohl 114) ist die Fassung nicht bis zur Tabelle nachgeschlagen,
+und gesehen ist es in keinem von beiden. Das Faltungsnetz ist nicht neu gemessen.
+`code.konradvoelkel.com` bleibt bei 0.26.4 und ist davon nicht berührt.

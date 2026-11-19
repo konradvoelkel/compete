@@ -1106,11 +1106,7 @@ def test_the_develop_page_carries_everything_its_script_needs(
             "geomforms1.npz",
             "/geomforms1/data/geomforms1.npz",
         )
-        assert (
-            given["packages"]
-            == " ".join(pyodide_files.PACKAGES)
-            == "numpy sqlite3"
-        )
+        assert given["packages"] == " ".join(pyodide_files.PACKAGES) == "numpy"
         assert (given["model"], given["csv"], given["header"]) == (
             "model.py",
             "submission.csv",
@@ -1282,8 +1278,8 @@ def test_gate_a_distribution_that_is_not_the_pinned_one(
     out = tmp_path / "dist"
     build_module.build(out, staging_site, **sources)
     before = digest(out)
-    (distribution / "pyodide.js").write_bytes(b"alert(1)")
-    with pytest.raises(SystemExit, match="pyodide.js: not the pinned content"):
+    (distribution / "pyodide.mjs").write_bytes(b"alert(1)")
+    with pytest.raises(SystemExit, match="pyodide.mjs: not the pinned content"):
         build_module.build(
             out,
             replace(staging_site, pyodide=True),

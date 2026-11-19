@@ -3,7 +3,7 @@
  * and predicts with it in the browser (DEVELOPMENT_PLAN.md §27).
  *
  * The file in the editor has to provide train(x, y) and predict(x). web/runner.js runs it in
- * Pyodide in a Web Worker, through web/harness.py, which says what the two get and return.
+ * Pyodide in a module worker, through web/harness.py, which says what the two get and return.
  * The predictions come back as submission.csv and are put into the page's own check box,
  * where web/check.js checks them with the one core, tools/validate.js. Nothing is uploaded
  * here. Who goes on to submit takes the code, the file and a note on the environment along in
@@ -238,7 +238,8 @@
   // ---- the run ----
 
   function start(source) {
-    var worker = new Worker(text('worker'));
+    // A module worker: Pyodide's loader is a module and runs in no classic worker.
+    var worker = new Worker(text('worker'), { type: 'module' });
     var over = false;
     var clock = 0;
     function end() {

@@ -6,16 +6,16 @@
     uv run python tools/pyodide_files.py --check          are they there, each with its pinned content?
 
 Variant B of submitting (DEVELOPMENT_PLAN.md §15.2, §26): the predictions are made in the
-browser, by Pyodide, from the code that is handed in. Pyodide is 25 MB of somebody else's
+browser, by Pyodide, from the code that is handed in. Pyodide is megabytes of somebody else's
 software that would run on our page, so it is pinned like every other dependency: the files of
 the core by their SHA-256 below, the packages through the lock file, which is itself one of the
 pinned files and names every wheel with its hash. The build copies exactly these files and
 refuses a directory in which one of them is something else.
 
-This tool fetches nothing. DIR is a directory that already holds the distribution, for example
-node_modules/pyodide of an `npm ci` with a lock file (which is where the hashes below were
-read: the npm package pyodide 0.26.4, integrity sha512-z2CHsjVl...8fnoqrVrFg==), plus the
-wheels of PACKAGES, which npm does not bring and which the lock file pins.
+This tool fetches nothing. DIR is a directory that already holds the distribution: the files
+of the npm package pyodide (where the hashes below were read: pyodide 314.0.8, integrity
+sha512-74Wq1kXO...HsoarLQ==; the same files lie on the project's CDN), plus the wheels of
+PACKAGES, which npm does not bring and which the lock file pins (DEVELOPMENT_PLAN.md §33).
 
 `import torch` is not Pyodide's: PyTorch does not exist for it. What a model imports under that
 name is the owner's shim over tinygrad from the futurecoder repository (eidl/shim/torch, a
@@ -42,20 +42,23 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 VENDOR = ROOT / "vendor" / "pyodide"
 
-VERSION = "0.26.4"
-PYTHON = "3.12.1"
+VERSION = "314.0.8"
+PYTHON = "3.14.2"
 LOCK = "pyodide-lock.json"
 # The core: the loader, the interpreter, the standard library, and the lock file.
 PINS = {
-    "pyodide.js": "c0069107621d5b942a659e737a12e774cc0451feaa2256f475d72e071d844ec7",
-    "pyodide.asm.js": "919560652ed3dad3707cb3a394785da1e046fb13dc0defa162058ff230cb7eed",
-    "pyodide.asm.wasm": "b7e66a19427a55010ac3367c1b6c64b893f9826f783412945fdf0c3337f3bc94",
-    "python_stdlib.zip": "72894522b791858b9d613ac786b951d8b5094035dcf376313ea24a466810f336",
-    LOCK: "cd50b49de944c579045e122fe8628b31f9ce446379f032f36c05e273d38766e0",
+    # The loader and the interpreter's own script, both as modules: Pyodide 314 runs in a
+    # module worker and refuses a classic one, so the classic loader (pyodide.js) is not shipped.
+    "pyodide.mjs": "1bb8cc14f9405aaa7cd4e00c12edd0a8539de9cc026618d6ee5a9663f367dc70",
+    "pyodide.asm.mjs": "22514b8be6980e28a02c8b1d6387ce8dfe666fc4edf8d547cff5dce29ff4d972",
+    "pyodide.asm.wasm": "e14d49ceca9b4a0e274ea918f3a898de2d3880b6e5573a6cfe1a2267ecc70329",
+    "python_stdlib.zip": "2bd3394a145bfbbe5bbc9d9d6ab9136abbb986c6fef6c142b3a2962227aa5c28",
+    LOCK: "5dc2fc119108bc148c7457dc86e7675b5c87e1cafd420b9c34c1eaef7b36c010",
 }
-# Pyodide's own packages every run loads: numpy for the pictures and for a model, and sqlite3,
-# a part of the standard library that Pyodide ships apart and tinygrad imports for its cache.
-PACKAGES = ("numpy", "sqlite3")
+# Pyodide's own packages every run loads: numpy, for the pictures and for a model. sqlite3,
+# which tinygrad imports for its cache, was a package of its own until 0.26 and is part of the
+# standard library here.
+PACKAGES = ("numpy",)
 # torch for a model: the shim, tinygrad and the patch in one archive (see the docstring). The
 # worker unpacks it next to the code; the names in it are the modules.
 SHIM = "torch-shim.tar"
@@ -78,7 +81,7 @@ SHIM_SOURCES = {
 SHIM_PATCH = "eidl/tinygrad_pyodide_patch.py"
 # What a browser loads the first time, in decimal megabytes: the page says it before anybody
 # presses the button. problems() holds the number against the files.
-DOWNLOAD_MB = 29
+DOWNLOAD_MB = 18
 
 
 def sha256(path: Path) -> str:

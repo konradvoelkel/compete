@@ -1,7 +1,7 @@
 """harness.py - calls a participant's train() and predict() and writes the submission file
 (DEVELOPMENT_PLAN.md §27).
 
-The page "Develop" runs this in Pyodide, through web/runner.js: in the browser in a Web Worker,
+The page "Develop" runs this in Pyodide, through web/runner.js: in the browser in a module worker,
 under Node for the tests. It is the one place that says what a model gets and what it has to
 give back:
 

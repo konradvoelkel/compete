@@ -388,11 +388,9 @@ def test_only_the_pinned_distribution_is_installed(
     target = tmp_path / "vendor"
     assert not pyodide_files.installed(target)
     names = pyodide_files.install(source, target)
-    assert names == sorted(
-        [*pyodide_files.PINS, "numpy-0.bin", "sqlite3-0.bin"]
-    )
+    assert names == sorted([*pyodide_files.PINS, "numpy-0.bin"])
     assert sorted(path.name for path in target.iterdir()) == names
-    assert pyodide_files.versions(target) == {"numpy": "0", "sqlite3": "0"}
+    assert pyodide_files.versions(target) == {"numpy": "0"}
     # The shim is not Pyodide's and does not come with it: without it nothing is installed yet.
     assert pyodide_files.problems(target) == [
         f"{pyodide_files.SHIM}: missing (pack it with --shim)"
@@ -470,7 +468,7 @@ def test_webassembly_is_allowed_in_the_worker_and_on_no_page() -> None:
         "/assets/develop.js",
         "/assets/check.js",
         sitelib.HARNESS_PATH,
-        sitelib.PYODIDE_PATH + "pyodide.js",
+        sitelib.PYODIDE_PATH + "pyodide.mjs",
     ]
     for path in [*pages, *files]:
         assert "wasm" not in dev.csp_for(path) and "unsafe" not in dev.csp_for(

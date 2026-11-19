@@ -2,6 +2,16 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-19: Pyodide 314.0.8 mit Python 3.14 und numpy 2.4
+
+Auf dein „nichts wie los“ (`DEVELOPMENT_PLAN.md` §33). **Nicht ausgeliefert.**
+
+- **„Entwickeln“ läuft auf Pyodide 314.0.8** (vorher 0.26.4): Python 3.14.2, numpy 2.4.6.
+  Der Shim und tinygrad 0.14.0 sind dieselben; die Gegenprobe des Rechenwerks besteht, und
+  dasselbe Modell gibt dieselben Vorhersagen.
+- **Das erste Laden sind 18 statt 29 MB.** Schneller wird es um ein Zehntel.
+- **Der Läufer ist ein Modul-Worker:** Pyodide 314 läuft in keinem klassischen mehr.
+
 ## 2026-11-19: Bilder ansehen, Platz 1 auf der Startseite, „Einreichen“
 
 Deine zwei Nachrichten vom frühen Morgen (`DEVELOPMENT_PLAN.md` §32). Seit 01:36 im Netz (§32.7).

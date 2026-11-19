@@ -114,8 +114,8 @@ uv run python tools/pyodide_files.py --install DIR
 uv run python tools/pyodide_files.py --shim REPO
 ```
 
-`DIR` is a directory that already holds Pyodide 0.26.4 with its NumPy wheel and sqlite3, for
-example `node_modules/pyodide` of an npm install. `REPO` is a checkout of the futurecoder
+`DIR` is a directory that already holds Pyodide 314.0.8 with its NumPy wheel, for
+example the files of the npm package `pyodide` plus the wheel its lock file names. `REPO` is a checkout of the futurecoder
 repository, from which the torch shim, tinygrad and one patch are packed into one archive. The
 tool keeps only files whose hashes it knows and fetches nothing.
 
