@@ -2,6 +2,22 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-19: Seeds auf der Moderationsseite eingeben
+
+Dein „Ich will neue seeds direkt im Moderationsinterface eingeben“ und deine Wahl „mindestens
+20 Ziffern“ (`DEVELOPMENT_PLAN.md` §40.4). Gebaut, nicht im Netz.
+
+- **Zwei Felder im Formular „Neuen Durchlauf ziehen“**, für den Trainings- und den Test-Seed.
+  Ein leeres Feld würfelt der Server wie bisher.
+- **Ein getippter Seed** hat 20 bis 39 Ziffern, keine führende Null und ist kleiner als 2^128.
+  Die beiden müssen verschieden sein, und keinen darf schon ein Durchlauf gehabt haben; sonst
+  zieht der Server nichts und verwirft den Auftrag.
+- **Kein Seed wird zurückgesagt**, auch nicht nach einem Fehler. Die Datei des Durchlaufs
+  vermerkt, welche Seeds getippt waren.
+- Das Manifest von Durchlauf 1 geht mit auf den Server, damit das Ziehen dessen Trainings-Seed
+  kennt. Auf „Über“ heißt es jetzt „aus zwei Seeds, die keine Seite zeigt“ statt „aus
+  Zufallszahlen, die niemand eingibt“.
+
 ## 2026-11-19: Durchläufe
 
 Dein Beschluss und dein „alle Vorschläge gut, mach es so“ (`DEVELOPMENT_PLAN.md` §40). Der Code

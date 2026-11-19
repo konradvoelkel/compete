@@ -96,6 +96,13 @@ def files() -> list[str]:
         for slug in COMPETITIONS
         if (ROOT / slug / "generator.py").is_file()
     ]
+    # Run 1's manifest, for its training seed: a typed seed must not be one a run had (§40.4).
+    # It names the generator's Config, which the server has anyway, and no hidden seed.
+    per_competition += [
+        f"{slug}/data/manifest.json"
+        for slug in COMPETITIONS
+        if (ROOT / slug / "data" / "manifest.json").is_file()
+    ]
     # The examples the develop page starts from: since the runs (§40) the scorer renders that
     # page too, because it names the current run.
     per_competition += [

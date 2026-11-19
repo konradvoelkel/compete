@@ -16,7 +16,10 @@ One page, two places:
   the worker, which holds the key, carries it out. It still cannot score: this file has no way to.
   Started with --draws DIR it can ask for one more thing: a new run of a competition, its data
   drawn anew (DEVELOPMENT_PLAN.md §40). It leaves a request in DIR (service/draws.py); the draw,
-  which runs as the scorer's user, carries it out. The page never sees a seed.
+  which runs as the scorer's user, carries it out. The owner may type the seeds into the form
+  (§40.4); then they pass through this process into the request, and nowhere else: no page
+  shows one, not even the answer to the form, and nothing of one reaches the journal. The page
+  never reads the seed history.
 * **On the owner's machine** tools/moderate.py --serve (or tools/dev.py serve) hands it a desk,
   the steps that need the labels or change the repository: scoring, discarding, and erasing one
   submission from the history (the bin, DEVELOPMENT_PLAN.md §23). Then the page has buttons.
@@ -246,10 +249,18 @@ SAYS = {
     "runs.current": "laufend",
     "runs.from.table": "So stehen sie in der Punktetabelle des Auswerters. Die Seeds zeigt keine Seite: Sie liegen "
     "nur in der Historie auf dem Server, die verschlüsselt gesichert wird.",
-    "draw.what": "Ein neuer Durchlauf zieht Trainings- und Testdaten neu, aus zwei Seeds, die der Server "
-    "würfelt; eingeben kann sie niemand. Sobald die neuen Daten stehen, zählen Abgaben nur noch für ihn. "
-    "Alle früheren bleiben auf der Bestenliste, unter „Frühere Durchläufe“ und für sich gereiht. Das "
-    "Ziehen dauert einige Minuten.",
+    "draw.what": "Ein neuer Durchlauf zieht Trainings- und Testdaten neu, aus zwei Seeds. Sobald die neuen "
+    "Daten stehen, zählen Abgaben nur noch für ihn. Alle früheren bleiben auf der Bestenliste, unter "
+    "„Frühere Durchläufe“ und für sich gereiht. Das Ziehen dauert einige Minuten.",
+    "draw.seeds": "Die Seeds kannst du eingeben; ein leeres Feld würfelt der Server. Ein eingegebener Seed "
+    "ist eine ganze Zahl mit mindestens {digits} Ziffern, ohne Leerzeichen und ohne führende Null, kleiner "
+    "als 2^{bits}. Die beiden müssen verschieden sein, und keinen davon darf schon ein Durchlauf gehabt "
+    "haben, sonst verfällt der Auftrag, und nichts wird gezogen. Halte den Test-Seed so geheim wie die "
+    "Labels: Wer ihn und den Generator hat, zieht sie neu. Abgeschickt, zeigt ihn keine Seite mehr; er "
+    "liegt nur in der Historie auf dem Server.",
+    "draw.train": "Seed der Trainingsdaten",
+    "draw.test": "Seed der Testdaten",
+    "draw.empty": "Leer lassen: Der Server würfelt ihn.",
     "draw.confirm": "Ja: Trainings- und Testdaten neu berechnen und Durchlauf {n} beginnen. Alle bisherigen "
     "Abgaben gelten dann als Abgaben auf alten Daten. Zurücknehmen lässt es sich nicht.",
     "button.draw": "Neuen Durchlauf ziehen",
@@ -258,6 +269,12 @@ SAYS = {
     "und auf der Bestenliste.",
     "done.draw.again": "Dieser Durchlauf ist schon angefordert.",
     "done.draw.unconfirmed": "Nichts angefordert: Das Häkchen fehlte.",
+    "done.draw.seed": "Nichts angefordert: Ein Seed ist eine ganze Zahl mit mindestens {digits} Ziffern, "
+    "ohne Leerzeichen und ohne führende Null, kleiner als 2^{bits}. Gib beide Seeds noch einmal ein; "
+    "die Seite behält keinen.",
+    "done.draw.same": "Nichts angefordert: Trainings- und Test-Seed sind gleich. Dann wären die Testbilder "
+    "Trainingsbilder, mit ihren Klassen.",
+    "done.draw.repeated": "Nichts gezogen: Einen dieser Seeds hatte schon ein Durchlauf. Nimm einen anderen.",
     "done.draw.changed": "Nichts angefordert: Seit dem Laden dieser Seite hat ein anderer Durchlauf "
     "begonnen. Sieh dir die Liste noch einmal an.",
     "done.drawn": "Durchlauf {n} hat begonnen, seit {since}. Die Seiten dieses Probierstands sind neu geschrieben.",
@@ -712,12 +729,28 @@ class Mod:
             f'<form class="submit" method="post" action="/{slug}/mod/">\n{self.token_field()}\n'
             f'<input type="hidden" name="after" value="{current}">\n'
             f'<p class="hint">{say("draw.what")}</p>\n'
-            f'<p><label><input type="checkbox" name="confirm" value="1" required> '
+            f'<p class="hint">{say("draw.seeds", digits=draws.DIGITS, bits=draws.BITS)}</p>\n'
+            + "".join(self.seed_field(name) for name in draws.SEEDS)
+            + f'<p><label><input type="checkbox" name="confirm" value="1" required> '
             f"{say('draw.confirm', n=current + 1)}</label></p>\n"
             f'<p><button type="submit" name="action" value="draw">{say("button.draw")}</button></p>\n'
             "</form>"
         )
         return "\n".join(parts)
+
+    @staticmethod
+    def seed_field(name: str) -> str:
+        """One field for a typed seed. Always empty: the page never writes a seed into itself,
+        and the browser is asked not to keep one."""
+        label = say("draw.train" if name == "train_seed" else "draw.test")
+        pattern = draws.TYPED.pattern
+        return (
+            f'<p><label for="{name}">{label}</label>\n'
+            f'<input id="{name}" name="{name}" type="text" inputmode="numeric" '
+            f'pattern="{esc(pattern)}" maxlength="{draws.LONGEST}" autocomplete="off" '
+            f'spellcheck="false">\n'
+            f'<span class="hint">{say("draw.empty")}</span></p>\n'
+        )
 
     def what_next(self) -> str:
         """After the table was written: what it takes until the leaderboard shows it."""
@@ -1063,7 +1096,7 @@ class Mod:
             "evaluate": {"token", "action"},
             "discard": {"token", "action", "set", "confirm"},
             "erase": {"token", "action", "set", "confirm", "id", "key", "all"},
-            "draw": {"token", "action", "after", "confirm"},
+            "draw": {"token", "action", "after", "confirm", *draws.SEEDS},
         }
         if (
             action not in fields_of
@@ -1206,11 +1239,34 @@ class Mod:
         current = self.runs(slug)[-1].number
         if one.get("after") != str(current):
             return self.list_page(slug, (False, [say("done.draw.changed")]))
+        # What the owner typed; an empty field is rolled by the draw. Never said back.
+        chosen = {name: one[name] for name in draws.SEEDS if one.get(name)}
+        if not all(draws.typed(seed) for seed in chosen.values()):
+            return self.list_page(
+                slug,
+                (
+                    False,
+                    [
+                        say(
+                            "done.draw.seed",
+                            digits=draws.DIGITS,
+                            bits=draws.BITS,
+                        )
+                    ],
+                ),
+            )
+        if len(set(chosen.values())) < len(chosen):
+            return self.list_page(slug, (False, [say("done.draw.same")]))
         desk_draw = getattr(self.desk, "draw", None)
         try:
             if callable(desk_draw):
                 with self.busy:
-                    made = desk_draw(slug, current)
+                    try:
+                        made = desk_draw(slug, current, chosen)
+                    except draws.Repeated:
+                        return self.list_page(
+                            slug, (False, [say("done.draw.repeated")])
+                        )
                 if made is None:
                     return self.list_page(
                         slug, (False, [say("done.draw.changed")])
@@ -1222,7 +1278,7 @@ class Mod:
                 )
             if self.draws is None:
                 raise RuntimeError("draw(): this page can neither draw nor ask")
-            fresh = draws.ask(self.draws, slug, current)
+            fresh = draws.ask(self.draws, slug, current, chosen)
         except (Exception, SystemExit) as error:  # noqa: BLE001  (the kind and nothing of it)
             print(
                 f"service.mod: {type(error).__name__} while asking for a new run",

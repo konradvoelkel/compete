@@ -95,8 +95,9 @@ local stack below runs the scorer after every submission.
 
 A competition has runs (`DEVELOPMENT_PLAN.md` §40): a run is one draw of its data. Run 1 came
 with the repository; a later one is asked for on the moderation page, with a box to tick, and
-drawn on the server by `service/draw.py`, under the scorer's user, from two seeds it draws
-itself (`secrets`). The seeds go into a history only that user reads (`service/runs.py`), the
+drawn on the server by `service/draw.py`, under the scorer's user, from two seeds: what the
+owner typed into the form (at least twenty digits, none that a run had before), the rest drawn
+by itself (`secrets`). The seeds go into a history only that user reads (`service/runs.py`), the
 labels next to run 1's, the pictures into the scorer's tree. Every submission is scored against
 the labels of the run it arrived in; the leaderboard shows the current run on top and every
 earlier one below it, each ranked on its own. Public is the number of a run and when it began,

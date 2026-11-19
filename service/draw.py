@@ -7,8 +7,11 @@ classes, from two seeds. The owner asks for a new one on the moderation page, wh
 request (service/draws.py). This process runs as the scorer's user, the one that reads the
 labels, and carries each request out:
 
-1. two seeds of 128 bits from the operating system (`secrets`): nobody types them, no page shows
-   them, and no command line or shell history holds them;
+1. two seeds: what the owner typed on the moderation page (§40.4), the rest 128 bits from the
+   operating system (`secrets`). No page shows them, and no command line or shell history holds
+   them. A seed that an earlier run had, as training or test seed, is not drawn: the request is
+   removed (draws.Repeated), because a test seed that was once a training seed publishes the
+   test pictures with their classes;
 2. the seeds first, into a hidden file of the history (`<seeds>/<slug>/.<n>.json`): whatever goes
    wrong after this, the run can be drawn again from it;
 3. the data, twice, compared (tools/make_data.py, the same generator and recipe as run 1);
@@ -54,7 +57,7 @@ from service import draws, runs, score
 # The size of a run: what run 1 has, so that a run is a run, whichever it is.
 TRAIN, TEST = make_data.TRAIN, make_data.TEST
 # A seed: as many bits as make_data.py draws for run 1's test set.
-BITS = 128
+BITS = draws.BITS
 # The history and the labels: the scorer's user alone.
 SECRET_MODE = 0o600
 SECRET_DIR_MODE = 0o700
@@ -226,6 +229,34 @@ def complete(
     return current
 
 
+def used(seeds: Path, slug: str) -> set[int]:
+    """Every seed a run of *slug* had: training and test seeds of the history, and run 1's
+    training seed from its manifest, which the server has for this (tools/app_files.py). Run 1's
+    test seed is in the history once the owner has put it there (§40.3 Nr. 8)."""
+    found: set[int] = set()
+    try:
+        files = runs.seed_files(seeds, slug)
+    except runs.Broken as broken:
+        raise Refused(f"seed history: {broken}") from None
+    for record in files.values():
+        for name in draws.SEEDS:
+            try:
+                found.add(int(record[name]))
+            except (KeyError, TypeError, ValueError):
+                pass  # run 1's file has no training seed
+    manifest = make_data.ROOT / slug / "data" / "manifest.json"
+    if manifest.is_file():
+        try:
+            found.add(
+                int(json.loads(manifest.read_text("utf-8"))["train"]["seed"])
+            )
+        except (KeyError, TypeError, ValueError):
+            raise Refused(
+                f"{slug}/data/manifest.json: no training seed"
+            ) from None
+    return found
+
+
 def begin(
     slug: str,
     number: int,
@@ -234,20 +265,36 @@ def begin(
     board: Path,
     generate: Generate,
     now: Callable[[], dt.datetime],
+    chosen: dict[str, str] | None = None,
 ) -> Run:
     """Draw run *number* of *slug* and let it begin: steps 2 to 6 of the module's text. The
-    seeds come from the hidden file where an earlier draw left one, else they are drawn here."""
+    seeds come from the hidden file where an earlier draw left one, else from *chosen*, what the
+    owner typed, and what is not typed is rolled here. Raises draws.Repeated for a seed that an
+    earlier run had."""
     folder = history_dir(seeds, slug)
     hidden = f".{number}.json"
     if (folder / hidden).exists():
         record = read_record(folder, hidden)
     else:
+        typed = {
+            name: seed
+            for name, seed in (chosen or {}).items()
+            if name in draws.SEEDS and draws.typed(seed)
+        }
+        if len(typed) != len(chosen or {}):
+            raise Refused(f"{slug}: a typed seed that is none")
         record = {
             "competition": slug,
             "run": number,
-            "train_seed": str(secrets.randbits(BITS)),
-            "test_seed": str(secrets.randbits(BITS)),
+            "train_seed": typed.get("train_seed")
+            or str(secrets.randbits(BITS)),
+            "test_seed": typed.get("test_seed") or str(secrets.randbits(BITS)),
+            # Which of the two the owner typed: whoever looks into the history later sees it.
+            "typed": sorted(typed),
         }
+        pair = {int(record["train_seed"]), int(record["test_seed"])}
+        if len(pair) < 2 or pair & used(seeds, slug):
+            raise draws.Repeated(f"{slug}: a seed that a run had before")
         write_secret(
             folder / hidden, (json.dumps(record, indent=2) + "\n").encode()
         )
@@ -283,11 +330,13 @@ def draw(
     labels: Path,
     board: Path,
     *,
+    chosen: dict[str, str] | None = None,
     generate: Generate | None = None,
     now: Callable[[], dt.datetime] = utc_now,
 ) -> Run | None:
     """Carry out a request for a new run of *slug*: run *after* + 1, if *after* is the current
-    run. Returns the new run, or None for a request that was overtaken."""
+    run, from the seeds the owner typed (*chosen*) and the rest rolled. Returns the new run, or
+    None for a request that was overtaken. Raises draws.Repeated for a seed a run had before."""
     generate = generate or make_data.generate
     if slug not in site_build.COMPETITIONS:
         raise Refused(f"{slug}: no such competition")
@@ -297,7 +346,7 @@ def draw(
         raise Refused(f"seed history: {broken}") from None
     if current != after:
         return None
-    return begin(slug, after + 1, seeds, labels, board, generate, now)
+    return begin(slug, after + 1, seeds, labels, board, generate, now, chosen)
 
 
 def carry_out(
@@ -361,9 +410,23 @@ def carry_out(
                     seeds,
                     labels,
                     board,
+                    chosen={
+                        name: record[name]
+                        for name in draws.SEEDS
+                        if name in record
+                    },
                     generate=generate,
                     now=now,
                 )
+            except draws.Repeated:
+                # Trying again would not help: the request goes, and nothing is drawn.
+                draws.remove(requests, name)
+                well = False
+                said.append(
+                    f"{slug}: request after run {after} names a seed that a run had before, "
+                    "removed, nothing drawn"
+                )
+                continue
             except (Refused, OSError) as error:
                 # The request stays: the next run tries again, and the page says it is waiting.
                 well = False

@@ -1,6 +1,6 @@
 """Runs (DEVELOPMENT_PLAN.md §40): a competition's data are drawn anew on the server, from seeds
-nobody types; every submission counts for the run it was received in, and each run is ranked on
-its own.
+it rolls or the owner types (§40.4); every submission counts for the run it was received in, and
+each run is ranked on its own.
 
 The draws here use a stand-in for the generator, which gives a set in no time; one test draws
 with the real one, for a small training set.
@@ -279,10 +279,11 @@ def test_the_seeds_are_drawn_kept_secret_and_never_published(
     path = stack.seeds / SLUG / "2.json"
     record = json.loads(path.read_text(encoding="utf-8"))
     assert set(record) == {
-        "competition", "run", "since", "train_seed", "test_seed", "generator", "block",
-        "train", "test", "files",
+        "competition", "run", "since", "train_seed", "test_seed", "typed", "generator",
+        "block", "train", "test", "files",
     }  # fmt: skip
     # Drawn by the operating system, of the size of run 1's test seed: nobody chose them.
+    assert record["typed"] == []
     train, test = seeds_of(stack, 2)
     assert train != test and max(train, test) > 1 << 64
     assert path.stat().st_mode & 0o777 == draw.SECRET_MODE
@@ -303,6 +304,107 @@ def test_the_seeds_are_drawn_kept_secret_and_never_published(
             assert needle not in content, found
     # Nothing is left half written in the history.
     assert sorted(p.name for p in (stack.seeds / SLUG).iterdir()) == ["2.json"]
+
+
+# Seeds as the owner may type them (§40.4): twenty digits and more, below 2**128.
+TRAIN_SEED = "12345678901234567890123"
+TEST_SEED = "98765432109876543210987"
+
+
+def run_one_training_seed() -> str:
+    manifest = build_module.ROOT / SLUG / "data" / "manifest.json"
+    return str(json.loads(manifest.read_text("utf-8"))["train"]["seed"])
+
+
+def test_typed_seeds_are_drawn_marked_and_never_published(
+    stack: dev.Stack,
+) -> None:
+    chosen = {"train_seed": TRAIN_SEED, "test_seed": TEST_SEED}
+    made = stack.draw(SLUG, 1, generate=fake_generate, chosen=chosen)
+    assert made is not None
+    record = json.loads(
+        (stack.seeds / SLUG / "2.json").read_text(encoding="utf-8")
+    )
+    assert (record["train_seed"], record["test_seed"]) == (
+        TRAIN_SEED,
+        TEST_SEED,
+    )
+    assert record["typed"] == ["test_seed", "train_seed"]
+    served = [p for p in stack.board.rglob("*") if p.is_file()]
+    served += [stack.base / "tables" / f"{SLUG}.json"]
+    for found in served:
+        content = found.read_bytes()
+        assert TRAIN_SEED.encode() not in content, found
+        assert TEST_SEED.encode() not in content, found
+
+    # One typed, one rolled.
+    other = "55555555555555555555"
+    assert stack.draw(
+        SLUG, 2, generate=fake_generate, chosen={"test_seed": other}
+    )
+    third = json.loads(
+        (stack.seeds / SLUG / "3.json").read_text(encoding="utf-8")
+    )
+    assert third["test_seed"] == other and third["typed"] == ["test_seed"]
+    assert int(third["train_seed"]) not in {int(TRAIN_SEED), int(TEST_SEED)}
+
+
+@pytest.mark.parametrize(
+    "chosen",
+    [
+        # A training seed of an earlier run as test seed: its pictures are public, with classes.
+        {"test_seed": TRAIN_SEED},
+        # Run 1's training seed, from its manifest.
+        {"test_seed": run_one_training_seed()},
+        # An earlier test seed again, in either field.
+        {"test_seed": TEST_SEED},
+        {"train_seed": TEST_SEED},
+        {"train_seed": TRAIN_SEED},
+    ],
+    ids=[
+        "earlier training",
+        "run 1 training",
+        "earlier test",
+        "test as training",
+        "training again",
+    ],
+)
+def test_a_seed_that_a_run_had_is_not_drawn(
+    stack: dev.Stack, chosen: dict[str, str]
+) -> None:
+    first = {"train_seed": TRAIN_SEED, "test_seed": TEST_SEED}
+    assert stack.draw(SLUG, 1, generate=fake_generate, chosen=first)
+    with pytest.raises(draws.Repeated):
+        stack.draw(SLUG, 2, generate=fake_generate, chosen=chosen)
+    # Nothing was begun or kept for it.
+    assert [run.number for run in runs.history(stack.seeds, SLUG)] == [1, 2]
+    assert sorted(p.name for p in (stack.seeds / SLUG).iterdir()) == ["2.json"]
+
+
+def test_a_request_with_a_used_seed_is_removed_and_draws_nothing(
+    stack: dev.Stack,
+) -> None:
+    stack.score()
+    requests = stack.base / "draw-requests"
+    requests.mkdir()
+    assert draws.ask(requests, SLUG, 1, {"test_seed": run_one_training_seed()})
+    said, well = draw.carry_out(
+        requests,
+        stack.seeds,
+        stack.base / "worker-clone",
+        stack.base / "labels",
+        stack.base / "tables",
+        stack.dist,
+        stack.board,
+        stack.site,
+        generate=fake_generate,
+    )
+    assert not well
+    assert said == [
+        f"{SLUG}: request after run 1 names a seed that a run had before, removed, nothing drawn"
+    ]
+    assert list(requests.iterdir()) == []
+    assert runs.history(stack.seeds, SLUG) == [Run(1)]
 
 
 def test_a_request_that_was_overtaken_draws_nothing(stack: dev.Stack) -> None:
@@ -380,6 +482,30 @@ def test_requests_are_carried_out_and_what_is_none_is_removed(
 
 HOSTILE = {
     "a field more": {"competition": SLUG, "after": 1, "seed": 5},
+    "a seed as a number": {
+        "competition": SLUG,
+        "after": 1,
+        "test_seed": 10**25,
+    },
+    "a short seed": {"competition": SLUG, "after": 1, "test_seed": "1" * 19},
+    "a leading zero": {
+        "competition": SLUG,
+        "after": 1,
+        "test_seed": "0" + "1" * 20,
+    },
+    "a seed too big": {
+        "competition": SLUG,
+        "after": 1,
+        "test_seed": str(1 << 128),
+    },
+    "a space": {"competition": SLUG, "after": 1, "train_seed": " " + "1" * 20},
+    "a sign": {"competition": SLUG, "after": 1, "train_seed": "+" + "1" * 20},
+    "a seed twice": {
+        "competition": SLUG,
+        "after": 1,
+        "train_seed": TRAIN_SEED,
+        "test_seed": TRAIN_SEED,
+    },  # fmt: skip
     "a field less": {"competition": SLUG},
     "true for a run": {"competition": SLUG, "after": True},
     "a run as text": {"competition": SLUG, "after": "1"},
@@ -391,15 +517,32 @@ HOSTILE = {
 
 
 @pytest.mark.parametrize("record", HOSTILE.values(), ids=HOSTILE.keys())
-def test_a_request_is_two_fields_of_a_known_shape(
+def test_a_request_is_fields_of_a_known_shape(
     record: Any, tmp_path: Path
 ) -> None:
     assert not draws.valid(record)
     assert draws.parse(json.dumps(record).encode()) is None
-    if isinstance(record, dict) and set(record) == {"competition", "after"}:
+    if isinstance(record, dict) and draws.NEEDED <= set(record) <= {
+        *draws.NEEDED,
+        *draws.SEEDS,
+    }:
+        seeds = {name: record[name] for name in draws.SEEDS if name in record}
         with pytest.raises(ValueError):
-            draws.ask(tmp_path, record["competition"], record["after"])
+            draws.ask(tmp_path, record["competition"], record["after"], seeds)
         assert list(tmp_path.iterdir()) == []
+
+
+def test_the_largest_seeds_fit_a_request(tmp_path: Path) -> None:
+    largest = str((1 << 128) - 1)
+    assert len(largest) == draws.LONGEST
+    seeds = {"train_seed": largest, "test_seed": "1" + "0" * 19}
+    slug = "z" * 40
+    assert draws.ask(tmp_path, slug, draws.LAST - 1, seeds)
+    assert draws.asked(tmp_path) == [
+        {"competition": slug, "after": draws.LAST - 1, **seeds}
+    ]
+    # A second request for the same run waits behind the first, whatever its seeds.
+    assert not draws.ask(tmp_path, slug, draws.LAST - 1)
 
 
 def test_an_interrupted_draw_is_completed_from_its_seeds(
@@ -563,6 +706,77 @@ def test_the_page_asks_for_a_new_run_only_with_the_box_ticked_and_the_run_unchan
     assert twice is not None and "schon angefordert" in twice.html
 
 
+def test_the_page_takes_typed_seeds_and_never_says_them_back(
+    stack: dev.Stack,
+) -> None:
+    stack.score()
+    requests = stack.base / "draw-requests"
+    requests.mkdir()
+    page = page_with_requests(stack, requests)
+    listing = page.get(SLUG, {})
+    assert listing is not None
+    for name in draws.SEEDS:
+        field = re.search(
+            rf'<input id="{name}" name="{name}"[^>]*>', listing.html
+        )
+        assert field is not None, name
+        assert 'autocomplete="off"' in field.group(0)
+        assert f'pattern="{draws.TYPED.pattern}"' in field.group(0)
+        assert "value=" not in field.group(0)
+
+    # Empty fields are rolled: the request carries no seed.
+    blank = press(page, after="1", confirm="1", train_seed="", test_seed="")
+    assert blank is not None and "Angefordert: Durchlauf 2" in blank.html
+    assert draws.asked(requests) == [{"competition": SLUG, "after": 1}]
+    for name, _ in draws.read_all(requests):
+        draws.remove(requests, name)
+
+    short = "1" * (draws.DIGITS - 1)
+    for wrong in (short, " " + TEST_SEED, "0" + TEST_SEED[1:], str(1 << 128)):
+        answer = press(page, after="1", confirm="1", test_seed=wrong)
+        assert (
+            answer is not None
+            and "Nichts angefordert: Ein Seed ist" in answer.html
+        )
+        assert wrong.strip() not in answer.html
+    same = press(
+        page, after="1", confirm="1", train_seed=TEST_SEED, test_seed=TEST_SEED
+    )
+    assert same is not None and "sind gleich" in same.html
+    assert TEST_SEED not in same.html
+    assert draws.asked(requests) == []
+
+    asked = press(
+        page, after="1", confirm="1", train_seed=TRAIN_SEED, test_seed=TEST_SEED
+    )
+    assert asked is not None and "Angefordert: Durchlauf 2" in asked.html
+    assert TRAIN_SEED not in asked.html and TEST_SEED not in asked.html
+    assert draws.asked(requests) == [
+        {
+            "competition": SLUG,
+            "after": 1,
+            "train_seed": TRAIN_SEED,
+            "test_seed": TEST_SEED,
+        }
+    ]
+    # The request is the one place the page puts them; the draw takes them from there.
+    said, well = draw.carry_out(
+        requests,
+        stack.seeds,
+        stack.base / "worker-clone",
+        stack.base / "labels",
+        stack.base / "tables",
+        stack.dist,
+        stack.board,
+        stack.site,
+        generate=fake_generate,
+    )
+    assert well, said
+    assert seeds_of(stack, 2) == (int(TRAIN_SEED), int(TEST_SEED))
+    shown = page.get(SLUG, {})
+    assert shown is not None and TEST_SEED not in shown.html
+
+
 def test_a_page_without_a_place_for_requests_has_no_form(
     stack: dev.Stack,
 ) -> None:
@@ -590,6 +804,16 @@ def test_the_desk_of_the_local_stand_draws_at_once(
     # The desk scores against run 1 only, so after a new run it refuses.
     with pytest.raises(SystemExit):
         dev.StackDesk(stack).run(SLUG, prune=False)
+    # Typed seeds go to the draw; one that a run had says so at once, and nothing is drawn.
+    typed = press(
+        page, after="2", confirm="1", train_seed=TRAIN_SEED, test_seed=TEST_SEED
+    )
+    assert typed is not None and "Durchlauf 3 hat begonnen" in typed.html
+    assert seeds_of(stack, 3) == (int(TRAIN_SEED), int(TEST_SEED))
+    again = press(page, after="3", confirm="1", test_seed=TRAIN_SEED)
+    assert again is not None and "Nichts gezogen" in again.html
+    assert TRAIN_SEED not in again.html
+    assert runs.history(stack.seeds, SLUG)[-1].number == 3
 
 
 # ------------------------------------------------------------- what ships
@@ -600,5 +824,7 @@ def test_no_seed_goes_to_the_server(tmp_path: Path) -> None:
     for rel in ("service/draw.py", "service/draws.py", "service/runs.py"):
         assert rel in listed, rel
     assert f"{SLUG}/generator.py" in listed and "tools/make_data.py" in listed
+    # Run 1's manifest, for its training seed (§40.4); the hidden test seed is not in it.
+    assert f"{SLUG}/data/manifest.json" in listed
     assert not any("seed" in rel for rel in listed)
     assert app_files.problems() == []

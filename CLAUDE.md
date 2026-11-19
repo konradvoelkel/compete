@@ -156,7 +156,8 @@ uv run python tools/moderate.py --repo DIR --serve
 - **Durchläufe** (`DEVELOPMENT_PLAN.md` §40; Konrads Beschluss vom 2026-11-19): Ein Durchlauf
   ist eine Ziehung der Daten. Durchlauf 1 ist der Satz aus dem Depot; jeden weiteren fordert die
   Moderationsseite an (Häkchen, Auftrag über `service/draws.py`), und `service/draw.py` zieht ihn
-  auf dem Server unter dem Benutzer des Auswerters, aus zwei Seeds, die es selbst würfelt.
+  auf dem Server unter dem Benutzer des Auswerters, aus zwei Seeds: was Konrad auf der
+  Moderationsseite eingibt, den Rest würfelt es selbst (§40.4).
   `service/runs.py` sagt, welche Durchläufe es gibt (Seed-Historie `<seeds>/<slug>/<n>.json`), wo
   ihre Labels liegen (`<slug>.csv` für Durchlauf 1, `<slug>.<n>.csv` danach) und zu welchem eine
   Abgabe gehört (nach ihrem Eingang). Der Auswerter wertet jede Abgabe gegen die Labels ihres
@@ -199,13 +200,14 @@ uv run python tools/moderate.py --repo DIR --serve
   2026-11-18, 02:53) und hat dort einen Knopf, den Mülleimer: Er bittet den Worker um eine
   Löschung (Nr. 24, eingeschaltet seit 04:13 desselben Tages). Bei Konrad gibt ihr `Desk` in
   `tools/moderate.py` die zwei Knöpfe Auswerten und Verwerfen.
-- **Auf den Server** geht vom Dienst nur, was `tools/app_files.py` beim Namen nennt (30 Dateien,
+- **Auf den Server** geht vom Dienst nur, was `tools/app_files.py` beim Namen nennt (31 Dateien,
   seit dem Löschen aus der Geschichte auch `service/erasure.py` und `service/history.py`, seit
   §24 `service/score.py` und `service/scoring.py`, seit §25 `tools/contract.py` und dafür die
   Beispielabgabe nicht mehr, seit §26 `tools/pyodide_files.py`, weil die Seitenhülle es
   importiert, seit §40 `service/runs.py`, `service/draws.py`, `service/draw.py`,
-  `tools/make_data.py`, der Generator und die Beispielmodelle; Labels und Seeds nie, ein Test
-  sucht ihren Inhalt in jeder Datei der Liste),
+  `tools/make_data.py`, der Generator und die Beispielmodelle, seit §40.4 das Manifest von
+  Durchlauf 1 für seinen Trainings-Seed; Labels und verborgene Seeds nie, ein Test sucht ihren
+  Inhalt in jeder Datei der Liste),
   geliefert von `site/deploy-app.sh` nach `/srv/compete/app`; installiert wird dort
   `service/requirements.txt`. Was die Rolle `compete` dafür bereitstellt, steht in
   `DEVELOPMENT_PLAN.md` §19.8. Die Abgaben liegen im privaten Depot
@@ -366,8 +368,9 @@ uv run python tools/moderate.py --repo DIR --serve
     `tools/make_data.py` nie nach `geomforms1/data/`; nur `--install` tut es, prüft den Satz
     vorher, legt die verborgenen Dateien, die dort liegen, nach `data/retired/` und löscht
     nichts. `ground_truth.seed.json` ist so geheim wie die Labels: Wer den Seed hat, zieht sie
-    neu. Im Manifest steht deshalb weder er noch ein Hash der Labels, und das Manifest wird
-    nicht ausgeliefert, weil es `Config` nennt. Seit §40 zieht der Server neue Durchläufe mit
+    neu. Im Manifest steht deshalb weder er noch ein Hash der Labels, und das Manifest kommt
+    nicht nach `dist/`, weil es `Config` nennt; auf den Server geht es seit §40.4, weil das
+    Ziehen den Trainings-Seed von Durchlauf 1 kennen muss. Seit §40 zieht der Server neue Durchläufe mit
     demselben Generator und `tools/make_data.py`: Wer Generator, `Config` oder `BLOCK` ändert,
     macht auch die Seeds der Historie zu Rezepten für andere Dateien, und `draw.complete()`
     verweigert dann, einen Durchlauf aus ihnen wiederherzustellen.
@@ -525,15 +528,21 @@ uv run python tools/moderate.py --repo DIR --serve
     macht die Hälfte öffentlich. Ein Test hält fest, dass ein geändertes Label der verborgenen
     Hälfte kein Byte der Seite bewegt. **Über den Rang bleibt ein Label erratbar** (§30.3);
     wer daran dreht, ändert `Result.order` und sagt es in `board.note` in jeder Sprache.
-35. **Ein Seed wird gewürfelt, nie getippt, und verlässt den ziehenden Lauf nur in die
-    Historie** (`service/draw.py`, `service/runs.py`, `DEVELOPMENT_PLAN.md` §40; Konrads
-    Beschluss vom 2026-11-19). Die Seed-Historie ist so geheim wie die Labels (wer sie hat, zieht
-    sie neu), liest nur der Benutzer des Auswerters, und sie geht verschlüsselt in die Sicherung.
-    Keine Seite, keine Tabelle, kein Journal und keine Meldung nennt einen Seed; öffentlich sind
-    Nummer und Beginn eines Durchlaufs. Die Moderationsseite liest die Durchläufe aus der Tabelle
-    des Auswerters, nie aus der Historie, und kann nur einen Auftrag ablegen: zwei Felder, und
-    wer eines dazunimmt, trägt es in `draws.valid()` ein und gibt ihm einen Fall unter `HOSTILE`
-    in `tests/test_runs.py`. Die Reihenfolge des Ziehens ist Absicht: Seeds in eine verdeckte
+35. **Ein Seed wird gewürfelt oder auf der Moderationsseite getippt, und er verlässt Formular
+    und Auftrag nur in die Historie** (`service/draw.py`, `service/draws.py`, `service/runs.py`,
+    `DEVELOPMENT_PLAN.md` §40, §40.4; Konrads Beschlüsse vom 2026-11-19). Ein getippter Seed hat
+    mindestens `DIGITS` Ziffern (Konrads Wahl: 20), nichts wird an ihm berichtigt, die beiden
+    sind verschieden, und **keinen darf schon ein Durchlauf gehabt haben**: Ein Test-Seed, der
+    einmal ein Trainings-Seed war, veröffentlicht die Testbilder samt Klassen. Das prüft nur das
+    Ziehen (`draw.used()`, mit dem Trainings-Seed von Durchlauf 1 aus dem Manifest), und es
+    verwirft den Auftrag. Die Seed-Historie ist so geheim wie die Labels (wer sie hat, zieht sie
+    neu), liest nur der Benutzer des Auswerters, und sie geht verschlüsselt in die Sicherung.
+    Keine Seite, keine Tabelle, kein Journal und keine Meldung nennt einen Seed, auch nicht die
+    Antwort auf das Formular; öffentlich sind Nummer und Beginn eines Durchlaufs. Die
+    Moderationsseite liest die Durchläufe aus der Tabelle des Auswerters, nie aus der Historie,
+    und kann nur einen Auftrag ablegen: zwei Felder und die zwei Seeds, und wer eines dazunimmt,
+    trägt es in `draws.valid()` ein und gibt ihm einen Fall unter `HOSTILE` in
+    `tests/test_runs.py`. Die Reihenfolge des Ziehens ist Absicht: Seeds in eine verdeckte
     Datei, Labels, dann die Datei des Durchlaufs (ab ihr gilt er), dann die Bilddatei. So gibt
     es nie öffentliche Bilder eines Durchlaufs, der nicht begonnen hat, und was abbricht, holt
     der nächste Lauf aus den Seeds nach. Durchläufe werden nicht miteinander gereiht; eine

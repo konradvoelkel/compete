@@ -1,15 +1,23 @@
 """Requests for a new run: the moderation page on the server writes them, the draw carries them
 out (DEVELOPMENT_PLAN.md §40).
 
-The page has no label, no seed and no way to write either. So it cannot draw anything itself. It
-leaves a request: a small file in a directory that it may write to and the draw, which runs as
-the scorer's user, reads. A request names one competition and the run the owner saw as the
-current one when ticking the box: `after`. The draw makes run `after + 1` and nothing else, so a
-request that was overtaken (sent twice, or after somebody else drew) draws nothing.
+The page has no label and no way to write one. So it cannot draw anything itself. It leaves a
+request: a small file in a directory that it may write to and the draw, which runs as the
+scorer's user, reads. A request names one competition and the run the owner saw as the current
+one when ticking the box: `after`. The draw makes run `after + 1` and nothing else, so a request
+that was overtaken (sent twice, or after somebody else drew) draws nothing.
+
+Since §40.4 a request may also carry the seeds the owner typed, one or both: `train_seed`,
+`test_seed`. A field left empty is rolled by the draw, as before. A typed seed is a number of at
+least DIGITS digits, without a leading zero, below 2**BITS, and the two differ: a test seed that
+is a training seed would publish the test pictures with their classes. That no earlier run had
+it, only the draw can say, because only it reads the history; it removes such a request
+(Repeated). A typed seed is as secret as the labels, and it lies in the request until the draw
+has taken it, normally seconds.
 
 The draw does not take the page's word for more than that (§19.10 applies here as it does to the
 queue): the page shows strangers' files, and whoever took it over could write here. A request is
-two fields of a known shape and nothing else. Whatever else lies in the directory is removed
+these fields of a known shape and nothing else. Whatever else lies in the directory is removed
 unread and makes the draw's run fail, so that somebody looks.
 """
 
@@ -25,22 +33,52 @@ from pathlib import Path
 from service import shape
 
 NAME = re.compile(r"[0-9a-f]{32}\.json")
-# Two short fields. More than this is not a request.
-MAX = 200
+# Four short fields at most. More than this is not a request.
+MAX = 400
 # The highest run a request may name: as many as the history's file names allow (runs.NAME).
 LAST = 999_999
+# A seed: as many bits as make_data.py draws for run 1's test set.
+BITS = 128
+# A typed seed has at least this many digits (Konrad, 2026-11-19): a date or 42 is found by
+# trying, by whoever has the generator.
+DIGITS = 20
+# The decimal digits of 2**BITS - 1: no seed is longer.
+LONGEST = len(str((1 << BITS) - 1))
+TYPED = re.compile(rf"[1-9][0-9]{{{DIGITS - 1},{LONGEST - 1}}}")
+SEEDS = ("train_seed", "test_seed")
+NEEDED = {"competition", "after"}
+
+
+class Repeated(Exception):
+    """A typed seed that an earlier run had: the draw removes the request and draws nothing."""
+
+
+def typed(text: object) -> bool:
+    """Whether *text* is a seed as the owner may type it. Nothing is cut or mended: a space,
+    a leading zero or a sign makes it none."""
+    return (
+        isinstance(text, str)
+        and bool(TYPED.fullmatch(text))
+        and int(text) < 1 << BITS
+    )
 
 
 def valid(record: object) -> bool:
-    if not isinstance(record, dict) or set(record) != {"competition", "after"}:
+    if not isinstance(record, dict) or not NEEDED <= set(record) <= {
+        *NEEDED,
+        *SEEDS,
+    }:
         return False
     slug, after = record["competition"], record["after"]
+    chosen = [record[name] for name in SEEDS if name in record]
     return (
         isinstance(slug, str)
         and bool(shape.SLUG.fullmatch(slug))
         # bool is an int to Python; true is no run.
         and type(after) is int
         and 1 <= after < LAST
+        and all(typed(seed) for seed in chosen)
+        and len(set(chosen)) == len(chosen)
     )
 
 
@@ -55,15 +93,28 @@ def parse(data: bytes) -> dict | None:
     return record if valid(record) else None
 
 
-def ask(directory: Path, slug: str, after: int) -> bool:
-    """Leave a request. Returns False if the same one is already waiting.
+def ask(
+    directory: Path,
+    slug: str,
+    after: int,
+    seeds: dict[str, str] | None = None,
+) -> bool:
+    """Leave a request, with the seeds the owner typed, if any. Returns False if one for the same
+    run is already waiting.
 
     Written under a hidden name and renamed, so the draw never reads half a file.
     """
-    record = {"competition": slug, "after": after}
+    record: dict[str, object] = {
+        "competition": slug,
+        "after": after,
+        **(seeds or {}),
+    }
     if not valid(record):
         raise ValueError("not a request")
-    if record in asked(directory):
+    if any(
+        (other["competition"], other["after"]) == (slug, after)
+        for other in asked(directory)
+    ):
         return False
     name = secrets.token_hex(16) + ".json"
     hidden = directory / f".{name}"

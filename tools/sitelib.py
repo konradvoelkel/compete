@@ -140,8 +140,8 @@ STRINGS = {
         "verborgenen Klassen und schreibt die Bestenliste neu. Sie zeigt die Zahlen auf der Hälfte der "
         "Testbilder und reiht nach allen.",
         "about.server.draw": "Ein neuer Durchlauf zieht Trainings- und Testbilder neu, auf dem Server und aus "
-        "Zufallszahlen, die niemand eingibt und keine Seite zeigt. Jede Abgabe zählt für den Durchlauf, in "
-        "dem sie einging, und jeder Durchlauf wird für sich gereiht.",
+        "zwei Seeds, die keine Seite zeigt. Jede Abgabe zählt für den Durchlauf, in dem sie einging, und "
+        "jeder Durchlauf wird für sich gereiht.",
         "about.static": "Alles andere sind fertige Dateien. Die Seiten laden ein Stylesheet und, wo geprüft, "
         "gezeichnet oder gerechnet wird, eigene Skripte von dieser Adresse. Nichts kommt von fremden Servern.",
         "about.privacy": "Was dabei mit deinen Daten geschieht, steht im Datenschutztext.",
@@ -502,9 +502,9 @@ STRINGS = {
         "about.server.score": "A process of its own, without network access, compares the predictions with "
         "the hidden classes and writes the leaderboard anew. It shows the numbers on half of the test images "
         "and ranks by all of them.",
-        "about.server.draw": "A new run draws the training and test images anew, on the server and from random "
-        "numbers that nobody types in and no page shows. Every submission counts for the run it arrived in, "
-        "and each run is ranked on its own.",
+        "about.server.draw": "A new run draws the training and test images anew, on the server and from two "
+        "seeds that no page shows. Every submission counts for the run it arrived in, and each run is ranked "
+        "on its own.",
         "about.static": "Everything else is finished files. The pages load one stylesheet and, where something "
         "is checked, drawn or computed, scripts of their own from this address. Nothing comes from other "
         "servers.",

@@ -159,9 +159,12 @@ class StackDesk(moderation.Desk):
             )
         return super().run(slug, prune, confirmed)
 
-    def draw(self, slug: str, after: int) -> sitelib.Run | None:
-        """A new run, at once: what the draw on the server does after the page's request."""
-        return self.stack.draw(slug, after)
+    def draw(
+        self, slug: str, after: int, chosen: dict[str, str] | None = None
+    ) -> sitelib.Run | None:
+        """A new run, at once: what the draw on the server does after the page's request, with
+        the seeds the owner typed, if any."""
+        return self.stack.draw(slug, after, chosen=chosen)
 
 
 @dataclass
@@ -256,9 +259,11 @@ class Stack:
         slug: str,
         after: int,
         generate: draw.Generate | None = None,
+        chosen: dict[str, str] | None = None,
     ) -> sitelib.Run | None:
         """Run *after* + 1 of *slug*, drawn here as the draw on the server draws it, and the
-        scorer's turn behind it. None where *after* is no longer the current run."""
+        scorer's turn behind it. None where *after* is no longer the current run; raises
+        draws.Repeated for a typed seed that a run had before."""
         labels = self.base / "labels"
         labels.mkdir(exist_ok=True)
         made = draw.draw(
@@ -267,6 +272,7 @@ class Stack:
             self.seeds,
             labels,
             self.board,
+            chosen=chosen,
             generate=generate,
             now=cast(Callable[[], dt.datetime], self.now),
         )

@@ -4907,3 +4907,51 @@ Auswerters (Abgabe-, Entwickeln- und Datenseiten, Vorschaublätter, Bilddatei) s
 die gebauten, mit den bisherigen CSP-Zeilen; die Moderationsseite antwortet mit 401. Gezogen ist
 nichts. Offen bleibt Nr. 8, der Seed von Durchlauf 1.
 
+### §40.4 Seeds auf der Moderationsseite eingeben (2026-11-19)
+
+Konrad, am Abend nach dem Einschalten: „Ich will neue seeds direkt im Moderationsinterface
+eingeben.“ Das nimmt Punkt 2 aus §40 zurück („gezogen, nicht getippt“). Gefragt war nur noch, wie
+kurz ein getippter Seed sein darf; Konrads Wahl: **mindestens 20 Ziffern**, für beide Felder.
+
+**Wie es gebaut ist:**
+
+1. Das Formular „Neuen Durchlauf ziehen“ hat zwei Felder, „Seed der Trainingsdaten“ und „Seed
+   der Testdaten“. **Ein leeres Feld würfelt der Server** wie bisher (`secrets`, 128 Bit); man
+   kann also einen, beide oder keinen eingeben.
+2. **Ein getippter Seed** ist eine ganze Zahl aus 20 bis 39 Ziffern, ohne führende Null, kleiner
+   als 2^128 (`draws.typed()`, `DIGITS`). Nichts wird zurechtgebogen: ein Leerzeichen, ein
+   Vorzeichen, eine führende Null, und der Auftrag wird nicht abgelegt. Die Zahl der Ziffern
+   hält Daten und kleine Zahlen fern: Wer den Generator hat, probiert sie in Minuten durch.
+3. **Kein Seed, den schon ein Durchlauf hatte**, weder als Trainings- noch als Test-Seed, und die
+   beiden nicht gleich. Gleiche Seeds geben denselben Strom: Ein Test-Seed, der einmal ein
+   Trainings-Seed war, veröffentlicht die Testbilder samt Klassen. Die Seite prüft, dass die
+   beiden verschieden sind; ob ein früherer Durchlauf einen davon hatte, weiß nur das Ziehen,
+   denn nur es liest die Historie (`draw.used()`). Es verwirft einen solchen Auftrag
+   (`draws.Repeated`) und zieht nichts; das Journal von `compete-draw` sagt es, ohne den Seed.
+   Im Probierstand sagt es die Seite sofort.
+4. **Der Trainings-Seed von Durchlauf 1** steht nur im Manifest. Damit das Ziehen ihn kennt, geht
+   `geomforms1/data/manifest.json` jetzt mit auf den Server (`tools/app_files.py`, 31 Dateien).
+   Es nennt `Config` und den Trainings-Seed, beides nicht geheim; der Test-Seed steht nicht
+   darin, und ein Test hält die Liste weiter gegen ihn. Nach `dist/` geht das Manifest nicht.
+   Den Test-Seed von Durchlauf 1 kennt das Ziehen, sobald Konrad `1.json` in die Historie
+   gelegt hat (§40.3 Nr. 8); bis dahin könnte ein getippter Seed ihn wiederholen.
+5. **Die Datei des Durchlaufs sagt, was getippt war**: `"typed"` nennt die Felder (leer, wenn
+   der Server beide gewürfelt hat). Wer später einen Verdacht prüft, sieht es dort.
+6. **Kein Seed wird zurückgesagt.** Die Felder sind immer leer (`autocomplete="off"`), auch nach
+   einem Fehler; keine Antwort der Seite nennt den Seed, keine Meldung im Journal.
+
+**Was es kostet:** Ein getippter Seed läuft durch den Browser, über Caddy (ohne `log`-Block) in
+`compete-mod` und liegt dann im Auftrag, bis das Ziehen ihn nimmt, gewöhnlich Sekunden. Das
+Auftragsverzeichnis (`2770`, die gemeinsame Gruppe von `compete-mod` und `compete-score`, §40.3
+Nr. 3) ist nicht in der Sicherung. Bleibt ein Auftrag liegen, weil der letzte Durchlauf nicht ganz ist (§40.2 Nr. 3),
+liegt sein Seed so lange dort. Wer `compete-mod` übernimmt, sieht in diesem Fenster den
+Test-Seed, und den Generator hat er auf dem Server ohnehin: Das war der Grund für Punkt 2, und
+er gilt jetzt nur noch für gewürfelte Seeds. Und Konrad kennt den Test-Seed, so geheim zu halten
+wie die Labels.
+
+**Für die Rolle** ändert sich nichts: Der Auftrag hat bis zu vier Felder statt zwei, das
+Verzeichnis bleibt dasselbe, und das Manifest liegt mit den übrigen Dateien in `/srv/compete/app`.
+
+**Ausgeliefert** ist es nicht. Dazu gehören beide Skripte: `site/deploy-app.sh` für Seite,
+Auftrag, Ziehen und Manifest, danach `site/deploy.sh` für den geänderten Satz auf „Über“ (aus
+„Zufallszahlen, die niemand eingibt“ wurde „zwei Seeds, die keine Seite zeigt“).

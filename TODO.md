@@ -9,11 +9,15 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 
 - **Den Seed von Durchlauf 1 in die Seed-Historie legen** (§40.3 Nr. 8):
   `geomforms1/data/ground_truth.seed.json` als `1.json`; den Befehl hat dir die Server-Sitzung
-  hingelegt. Bis dahin gibt es ihn nur auf diesem Rechner. Die Historie geht ab dem restic-Lauf
-  in der Nacht nach dem 2026-11-19 mit in die Sicherung.
+  hingelegt. Bis dahin gibt es ihn nur auf diesem Rechner, und das Ziehen kennt ihn nicht: Ein
+  getippter Seed könnte ihn wiederholen (§40.4 Nr. 4). Die Historie geht ab dem restic-Lauf in
+  der Nacht nach dem 2026-11-19 mit in die Sicherung.
   **Bis die Rolle die Historie sichert, gilt weiter:** Den Seed von Durchlauf 1 gibt es genau
   einmal, auf diesem Rechner; die Labels liegen hier und auf dem Server, dort außerhalb der
   Sicherung.
+- **Seeds eingeben ausliefern** (§40.4): gebaut und getestet, nicht committet, nicht im Netz.
+  Zuerst `site/deploy-app.sh` (Moderationsseite, Auftrag, Ziehen, Manifest), gleich danach
+  `site/deploy.sh` (der Satz auf „Über“). Die Rolle braucht dafür nichts.
 - **Die Festlegungen in §40.2** ansehen, vor allem, ab wann ein Durchlauf gilt, und dass
   „Durchlauf 1“ schon jetzt auf den Seiten steht.
 
