@@ -4899,3 +4899,11 @@ Auswerters. Alle Seiten nennen „Durchlauf 1“, und `leaderboard.json` trägt 
 Zeile. Pyodide und die Bilddatei sind nicht verglichen; sie haben sich nicht geändert. Die
 Server-Sitzung weiß Bescheid. Eingeschaltet ist die Rolle damit noch nicht.
 
+**Eingeschaltet** am 2026-11-19 um 20:08, auf Konrads Wort in der Server-Sitzung. Laut ihr läuft
+`compete-mod` mit `--draws` ohne Neustart, `compete-draw.path` wartet, und die Seed-Historie
+geht ab dem nächsten restic-Lauf in die Sicherung. `compete-score` hat `--seeds`, ist damit im
+Netz aber noch nicht gelaufen. Von außen, gleich danach: Die neun Adressen aus dem Baum des
+Auswerters (Abgabe-, Entwickeln- und Datenseiten, Vorschaublätter, Bilddatei) sind Byte für Byte
+die gebauten, mit den bisherigen CSP-Zeilen; die Moderationsseite antwortet mit 401. Gezogen ist
+nichts. Offen bleibt Nr. 8, der Seed von Durchlauf 1.
+

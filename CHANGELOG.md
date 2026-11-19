@@ -5,8 +5,8 @@ Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 ## 2026-11-19: Durchläufe
 
 Dein Beschluss und dein „alle Vorschläge gut, mach es so“ (`DEVELOPMENT_PLAN.md` §40). Der Code
-ist seit 19:35 im Netz; bis die Rolle eingeschaltet ist (§40.3), bleibt alles Durchlauf 1, und
-die Moderationsseite hat noch kein Formular.
+ist seit 19:35 im Netz, die Rolle seit 20:08 eingeschaltet (§40.3). Gezogen ist noch nichts:
+Alles ist Durchlauf 1, bis du auf der Moderationsseite einen neuen anforderst.
 
 - **Ein neuer Durchlauf zieht die Daten neu**, auf dem Server, aus zwei Seeds, die er selbst
   würfelt. Angefordert wird er auf der Moderationsseite, mit einem Häkchen der Zustimmung.
