@@ -19,9 +19,6 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
    sieht am Platz, ob es besser wurde, auch für die verborgene Hälfte. Dicht wäre es erst, wenn
    bis zum Ende nach der gezeigten Hälfte gereiht und die Reihenfolge nach allen erst am Schluss
    gezeigt wird.
-3. **Faltungsnetze bleiben im Browser langsam** (§28.4, §28.5): 1,8 s je Schritt mit 128
-   Bildern, ein Durchgang füllt die Zeitgrenze. Reicht das für die Vorlesung, oder soll der
-   nächste Hebel gebaut werden?
 4. **Nutzungsbedingungen und Startseite** (§32.4). Die Bedingungen sagen „öffentlich … auf der
    Bestenliste“; der Teamname auf Platz 1 steht seit dem 2026-11-19 auch auf der Startseite.
    Der Datenschutztext nennt sie. Reicht das, oder soll eine neue Fassung der Bedingungen her?
@@ -101,10 +98,10 @@ Solange `STAGING=1` gilt, ist das alles nicht eilig; `STAGING=0` verlangt es.
   Browser ihn an die CSP seines Skripts halten, ist nicht gemessen), beim Bild-Browser der
   Datenseite (`DecompressionStream` mit `deflate-raw`) und beim Formular (Firefox und Safari
   schreiben ihr Formular selbst, gelesen wird es von eigenem Code in `service/multipart.py`).
-- **Seit dem 2026-11-19, 00:34 ist keine Abgabe eingegangen**, also seit keiner der fünf
-  Auslieferungen dieses Tages. Im Netz ungesehen sind damit: das Formular unter dem neuen Wort
-  „Einreichen“, der gemerkte Teamname, ein Wechsel auf Platz 1 der Startseite. Eine
-  Testabgabe von dir klärt alle drei.
+- **Eine Abgabe seit den Auslieferungen vom 2026-11-19:** Team `test123` um 12:07 UTC, über
+  das Formular angekommen, bewertet und auf der Bestenliste (Platz 2, gleichauf mit
+  „Codebeispiel“). Im Netz ungesehen bleiben: ob der Browser den Teamnamen behält (wenn die
+  Abgabe deine war, hast du es gesehen), und ein Wechsel auf Platz 1 der Startseite.
 - **Löschen im Netz.** Der Mülleimer der Moderationsseite ist seit dem 2026-11-18, 04:13
   eingeschaltet (Server-Repo, B43). Ob über ihn je gelöscht wurde, weiß die Sitzung nicht: Du
   hast die Abgabe von 01:15 gelöscht, auf welchem Weg, hast du nicht gesagt.
@@ -128,9 +125,9 @@ Solange `STAGING=1` gilt, ist das alles nicht eilig; `STAGING=0` verlangt es.
   gegen PyTorch nativ. Was ein Modell darüber hinaus braucht und der Bau nicht kann, meldet
   sich mit einem Fehler; welche Teile von PyTorch das sind, steht beim Bau (CAVEATS.md dort),
   nicht bei uns. Nicht gemessen: der Speicher auf einem Handy (811 MB nach zwei Netzen auf
-  allen Bildern, auf diesem Rechner), das erste Laden über eine Leitung.
-- **`uv run --with numpy --with torch run.py`** hat niemand ausgeführt (§34.3): Die Zeile lädt
-  PyTorch herunter. Das Skript selbst lief mit einem vorhandenen PyTorch 2.13.
+  allen Bildern, auf diesem Rechner).
+- **`uv run --with numpy --with torch==2.13.0 run.py`** hat niemand ausgeführt (§34.3): Die
+  Zeile lädt PyTorch herunter. Das Skript selbst lief mit einem vorhandenen PyTorch 2.13.
 
 ## Noch zu bauen
 
