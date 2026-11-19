@@ -5,7 +5,7 @@ Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 ## 2026-11-19: Seeds auf der Moderationsseite eingeben
 
 Dein „Ich will neue seeds direkt im Moderationsinterface eingeben“ und deine Wahl „mindestens
-20 Ziffern“ (`DEVELOPMENT_PLAN.md` §40.4). Gebaut, nicht im Netz.
+20 Ziffern“ (`DEVELOPMENT_PLAN.md` §40.4). Im Netz seit 23:35.
 
 - **Zwei Felder im Formular „Neuen Durchlauf ziehen“**, für den Trainings- und den Test-Seed.
   Ein leeres Feld würfelt der Server wie bisher.

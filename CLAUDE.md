@@ -167,7 +167,8 @@ uv run python tools/moderate.py --repo DIR --serve
   im Baum des Auswerters. Im Probierstand (`tools/dev.py serve`) zieht der Knopf sofort, in
   `.dev/seeds/`, und der Auswerter schreibt wie auf dem Server in einen eigenen Baum
   (`.dev/board/`), den die Dateien bevorzugen. Im Netz seit dem 2026-11-19, 19:35, eingeschaltet
-  in der Rolle um 20:08 (`--seeds`, `--draws`, `compete-draw`; §40.3); gezogen ist noch nichts.
+  in der Rolle um 20:08 (`--seeds`, `--draws`, `compete-draw`; §40.3), die Seed-Felder seit
+  23:35 (§40.4); gezogen ist noch nichts.
 - **Die Seite „Über“** (`/ueber/`, `/en/about/`; `about_page()` in `tools/sitelib.py`,
   `DEVELOPMENT_PLAN.md` §36) sagt, was im Browser läuft, was nicht, und was auf dem Server.
   Jede Fassung darin kommt aus `tools/pyodide_files.py` und der Lock-Datei, nie aus einem

@@ -15,9 +15,6 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   **Bis die Rolle die Historie sichert, gilt weiter:** Den Seed von Durchlauf 1 gibt es genau
   einmal, auf diesem Rechner; die Labels liegen hier und auf dem Server, dort außerhalb der
   Sicherung.
-- **Seeds eingeben ausliefern** (§40.4): gebaut und getestet, nicht committet, nicht im Netz.
-  Zuerst `site/deploy-app.sh` (Moderationsseite, Auftrag, Ziehen, Manifest), gleich danach
-  `site/deploy.sh` (der Satz auf „Über“). Die Rolle braucht dafür nichts.
 - **Die Festlegungen in §40.2** ansehen, vor allem, ab wann ein Durchlauf gilt, und dass
   „Durchlauf 1“ schon jetzt auf den Seiten steht.
 
@@ -101,11 +98,10 @@ Solange `STAGING=1` gilt, ist das alles nicht eilig; `STAGING=0` verlangt es.
 
 ## Nicht geprüft
 
-- **Durchläufe im Netz:** eingeschaltet, aber `compete-score` mit `--seeds` ist dort noch nicht
-  gelaufen; das tut er nach der nächsten Abgabe oder dem nächsten `site/deploy-app.sh`. Ein
-  Durchlauf ist nur in der VM der Server-Sitzung (49 s, Spitze 497 MB, Platzhalter-Labels) und
-  im Probierstand gezogen. Nicht gesehen: die Moderationsseite im Netz mit dem Formular, ein
-  Durchlauf auf den echten Daten, und eine Abgabe nach dem Wechsel.
+- **Durchläufe im Netz:** Ein Durchlauf ist nur in der VM der Server-Sitzung (49 s, Spitze
+  497 MB, Platzhalter-Labels) und im Probierstand gezogen. Nicht gesehen: die Moderationsseite im
+  Netz mit dem Formular und den Seed-Feldern (§40.4), ein Durchlauf auf den echten Daten,
+  getippt oder gewürfelt, und eine Abgabe nach dem Wechsel.
 
 - **Nur Chromium.** Kein Firefox, kein Safari, kein echtes Handy, für keine Seite. Am meisten
   hängt daran bei „Entwickeln“ (der Läufer ist seit Pyodide 314 ein Modul-Worker; ob andere

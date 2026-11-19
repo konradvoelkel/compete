@@ -4952,6 +4952,14 @@ wie die Labels.
 **Für die Rolle** ändert sich nichts: Der Auftrag hat bis zu vier Felder statt zwei, das
 Verzeichnis bleibt dasselbe, und das Manifest liegt mit den übrigen Dateien in `/srv/compete/app`.
 
-**Ausgeliefert** ist es nicht. Dazu gehören beide Skripte: `site/deploy-app.sh` für Seite,
-Auftrag, Ziehen und Manifest, danach `site/deploy.sh` für den geänderten Satz auf „Über“ (aus
-„Zufallszahlen, die niemand eingibt“ wurde „zwei Seeds, die keine Seite zeigt“).
+**Ausgeliefert** am 2026-11-19 um 23:35, auf Konrads „Ja, ausliefern“ (`cbb46c4`): zuerst
+`site/deploy-app.sh` (Moderationsseite, Auftrag, Ziehen, `tools/sitelib.py` und das neue
+Manifest; die übrigen 26 Dateien unverändert), gleich danach `site/deploy.sh` (nur die zwei
+Seiten „Über“: aus „Zufallszahlen, die niemand eingibt“ wurde „zwei Seeds, die keine Seite
+zeigt“). `compete-web` und `compete-mod` liefen danach stabil, `compete-draw` lief einmal ohne
+Auftrag, und **`compete-score` lief zum ersten Mal im Netz mit `--seeds`, ohne Fehler**. Von
+außen: Die zwei Seiten „Über“ und die neun Adressen aus dem Baum des Auswerters sind Byte für
+Byte die gebauten; anders sind wie zuvor nur Bestenliste, `leaderboard.json` und die
+Startseiten, alle mit Durchlauf 1. Die Moderationsseite antwortet mit 401; ihr Formular mit
+den Feldern ist im Netz nicht gesehen, nur im Probierstand (Durchlauf 3 aus zwei getippten
+Seeds, danach ein wiederholter Seed mit „Nichts gezogen“).
