@@ -149,16 +149,24 @@ def test_the_scorer_writes_the_board_the_build_writes(
         assert (stack.dist / SLUG / name).read_bytes() == (
             tmp_path / "built" / SLUG / name
         ).read_bytes(), name
-    assert build_module.load_competition(SLUG).board_names() == list(BOARD)
+    # Since the runs (§40) the board is more than the leaderboard: every page that names the
+    # current run or shows its pictures, written by the scorer and by the build alike.
+    names = build_module.load_competition(SLUG).board_names(stack.site)
+    assert names[: len(BOARD)] == list(BOARD) and len(names) > len(BOARD)
+    for name in names:
+        assert (stack.dist / SLUG / name).read_bytes() == (
+            tmp_path / "built" / SLUG / name
+        ).read_bytes(), name
     # The landing pages name who leads, so the scorer writes them as well, and the same bytes.
     for name in HOME:
         page = (stack.dist / name).read_bytes()
         assert page == (tmp_path / "built" / name).read_bytes(), name
         assert "<strong>Ada</strong>" in page.decode("utf-8"), name
     # The list the server's role gets for its web server (tools/build.py --board-files).
-    assert build_module.board_paths() == [
-        f"{SLUG}/{name}" for name in BOARD
-    ] + list(HOME)
+    pictures = build_module.load_competition(SLUG).COMPETITION.training
+    assert build_module.board_paths(stack.site) == [
+        f"{SLUG}/{name}" for name in names
+    ] + [f"{SLUG}/{pictures}", *HOME]
 
 
 def test_an_erased_submission_leaves_table_and_board(
@@ -227,7 +235,7 @@ def test_no_label_is_in_anything_the_scorer_writes(
     row = table(stack)["scored"][0]
     assert set(row) == {
         "team", "key", "id", "commit", "submitted", "accuracy", "macro_f1", "shown_accuracy", "shown_macro_f1",
-        "valid", "problems", "bytes",
+        "valid", "problems", "bytes", "run",
     }  # fmt: skip
 
 
@@ -433,9 +441,13 @@ def test_the_command_fails_by_kind_and_names_no_team(
     stack.score()  # puts the labels where the stack keeps them
     assert score.main([*arguments, "--labels", str(stack.base / "labels")]) == 0
     printed = capfd.readouterr()
+    # The table and every file of the board.
+    changed = (
+        len(build_module.load_competition(SLUG).board_names(stack.site)) + 1
+    )
     assert (
         printed.out
-        == f"service.score: {SLUG}: 1 submission(s) scored, 4 file(s) changed\n"
+        == f"service.score: {SLUG}: 1 submission(s) scored, {changed} file(s) changed\n"
     )
     assert "geheimes" not in (printed.out + printed.err).lower()
 
@@ -500,8 +512,13 @@ def test_the_scorer_runs_from_the_shipped_files_with_polars_and_numpy_alone(
     )
 
     assert run.returncode == 0, run.stderr
+    # The shipped scorer reads the shipped site.env, which may build more pages than the stack.
+    names = build_module.load_competition(SLUG).board_names(
+        score.sitelib.load_site(shipped / "site" / "site.env")
+    )
+    # The table and every file of the board.
     assert (
-        f"service.score: {SLUG}: 1 submission(s) scored, 4 file(s) changed"
+        f"service.score: {SLUG}: 1 submission(s) scored, {len(names) + 1} file(s) changed"
         in run.stdout
     )
     assert (
@@ -511,7 +528,7 @@ def test_the_scorer_runs_from_the_shipped_files_with_polars_and_numpy_alone(
         path.relative_to(board).as_posix()
         for path in board.rglob("*")
         if path.is_file()
-    ) == sorted([*(f"{SLUG}/{name}" for name in BOARD), *HOME])
+    ) == sorted([*(f"{SLUG}/{name}" for name in names), *HOME])
     published = json.loads(
         (board / SLUG / "leaderboard.json").read_text(encoding="utf-8")
     )

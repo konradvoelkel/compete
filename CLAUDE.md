@@ -153,11 +153,26 @@ uv run python tools/moderate.py --repo DIR --serve
   `open_graph()` in `tools/sitelib.py` schreibt die Tags in jede Seite. `security.txt` zeigt auf
   das Impressum und läuft am `SECURITY_EXPIRES` ab; ein Test schlägt zwei Monate vorher an.
   `SECURITY.md` sagt, wie man meldet.
+- **Durchläufe** (`DEVELOPMENT_PLAN.md` §40; Konrads Beschluss vom 2026-11-19): Ein Durchlauf
+  ist eine Ziehung der Daten. Durchlauf 1 ist der Satz aus dem Depot; jeden weiteren fordert die
+  Moderationsseite an (Häkchen, Auftrag über `service/draws.py`), und `service/draw.py` zieht ihn
+  auf dem Server unter dem Benutzer des Auswerters, aus zwei Seeds, die es selbst würfelt.
+  `service/runs.py` sagt, welche Durchläufe es gibt (Seed-Historie `<seeds>/<slug>/<n>.json`), wo
+  ihre Labels liegen (`<slug>.csv` für Durchlauf 1, `<slug>.<n>.csv` danach) und zu welchem eine
+  Abgabe gehört (nach ihrem Eingang). Der Auswerter wertet jede Abgabe gegen die Labels ihres
+  Durchlaufs; `board_files()` in `evaluate.py` schreibt alles, was den Durchlauf nennt oder seine
+  Bilder zeigt: die Bestenliste je Durchlauf (der laufende oben, `rank_runs()`), Daten-,
+  Entwickeln- und Abgabeseiten, die Vorschaublätter. Die Bilddatei eines späteren Durchlaufs liegt
+  im Baum des Auswerters. Im Probierstand (`tools/dev.py serve`) zieht der Knopf sofort, in
+  `.dev/seeds/`, und der Auswerter schreibt wie auf dem Server in einen eigenen Baum
+  (`.dev/board/`), den die Dateien bevorzugen. Gebaut am 2026-11-19, nicht im Netz: Es wartet auf
+  die Rolle (§40.3).
 - **Die Seite „Über“** (`/ueber/`, `/en/about/`; `about_page()` in `tools/sitelib.py`,
   `DEVELOPMENT_PLAN.md` §36) sagt, was im Browser läuft, was nicht, und was auf dem Server.
   Jede Fassung darin kommt aus `tools/pyodide_files.py` und der Lock-Datei, nie aus einem
-  Satz. Zwei Sätze hängen an der Rolle des Servers (das private Depot bei GitHub; der
-  Auswerter ohne Netz): Wer das ändert, ändert sie am selben Tag.
+  Satz. Drei Sätze hängen an der Rolle des Servers (das private Depot bei GitHub; der
+  Auswerter ohne Netz; seit §40 die Durchläufe, die der Server zieht): Wer das ändert, ändert sie
+  am selben Tag.
 - `tools/validate.js` ist der Validator für Studierende und dieselben Regeln ein zweites Mal: ein
   Kern mit zwei Schalen, Node für die Kommandozeile und der Browser für die Prüfseite
   `/<slug>/check/`. `web/check.js` (ausgeliefert als `assets/check.js`) liest dort die Bytes der
@@ -184,11 +199,13 @@ uv run python tools/moderate.py --repo DIR --serve
   2026-11-18, 02:53) und hat dort einen Knopf, den Mülleimer: Er bittet den Worker um eine
   Löschung (Nr. 24, eingeschaltet seit 04:13 desselben Tages). Bei Konrad gibt ihr `Desk` in
   `tools/moderate.py` die zwei Knöpfe Auswerten und Verwerfen.
-- **Auf den Server** geht vom Dienst nur, was `tools/app_files.py` beim Namen nennt (23 Dateien,
+- **Auf den Server** geht vom Dienst nur, was `tools/app_files.py` beim Namen nennt (30 Dateien,
   seit dem Löschen aus der Geschichte auch `service/erasure.py` und `service/history.py`, seit
   §24 `service/score.py` und `service/scoring.py`, seit §25 `tools/contract.py` und dafür die
   Beispielabgabe nicht mehr, seit §26 `tools/pyodide_files.py`, weil die Seitenhülle es
-  importiert; die Labels nie),
+  importiert, seit §40 `service/runs.py`, `service/draws.py`, `service/draw.py`,
+  `tools/make_data.py`, der Generator und die Beispielmodelle; Labels und Seeds nie, ein Test
+  sucht ihren Inhalt in jeder Datei der Liste),
   geliefert von `site/deploy-app.sh` nach `/srv/compete/app`; installiert wird dort
   `service/requirements.txt`. Was die Rolle `compete` dafür bereitstellt, steht in
   `DEVELOPMENT_PLAN.md` §19.8. Die Abgaben liegen im privaten Depot
@@ -214,7 +231,8 @@ uv run python tools/moderate.py --repo DIR --serve
 
 1. **Die verborgenen Labels dürfen nie ins Repo und nie in `dist/`.** `*/data/ground_truth.csv` ist
    gitignored, also auch nicht wiederherstellbar: nie überschreiben. Dasselbe gilt für den Seed
-   daneben (`ground_truth.seed.json`) und für `data/retired/`. Der Build bricht ab, wenn die
+   daneben (`ground_truth.seed.json`) und für `data/retired/`, und auf dem Server für die
+   Seed-Historie und die Labels jedes Durchlaufs (Nr. 35). Der Build bricht ab, wenn die
    öffentliche Beispielabgabe mehr als eine Klasse trägt oder der Inhalt der Labels im Baum auftaucht.
 2. **`dist/` entsteht aus einer Allowlist.** Jede Datei schreibt `tools/build.py` beim Namen. Abgaben
    werden nicht ausgeliefert, nur die Rangliste. Wer eine Datei ausliefern will, trägt sie dort ein
@@ -349,7 +367,10 @@ uv run python tools/moderate.py --repo DIR --serve
     vorher, legt die verborgenen Dateien, die dort liegen, nach `data/retired/` und löscht
     nichts. `ground_truth.seed.json` ist so geheim wie die Labels: Wer den Seed hat, zieht sie
     neu. Im Manifest steht deshalb weder er noch ein Hash der Labels, und das Manifest wird
-    nicht ausgeliefert, weil es `Config` nennt.
+    nicht ausgeliefert, weil es `Config` nennt. Seit §40 zieht der Server neue Durchläufe mit
+    demselben Generator und `tools/make_data.py`: Wer Generator, `Config` oder `BLOCK` ändert,
+    macht auch die Seeds der Historie zu Rezepten für andere Dateien, und `draw.complete()`
+    verweigert dann, einen Durchlauf aus ihnen wiederherzustellen.
 22. **Die Bilddatei ist öffentlich, und der Bau hält sie an drei Toren fest**
     (`check_public_data` in `evaluate.py`): nur die drei Felder `x_train`, `y_train`, `x_test`
     (ein viertes könnten die Antworten sein), je Label ein Testbild mit dem Index als
@@ -398,8 +419,9 @@ uv run python tools/moderate.py --repo DIR --serve
     einer Zeile der Tabelle oder der Bestenliste ein Feld gibt, das aus den Labels kommt, gibt
     die Labels heraus. Die Bestenliste hat eine Definition (`board_files()` in `evaluate.py`),
     für den Bau und den Auswerter; ein Test hält beide Byte für Byte gegeneinander. Die Seiten
-    des Wettbewerbs rendert auf dem Server der Code des Dienstes, und seit §32 auch die
-    Startseiten, weil sie den ersten Platz nennen (`home_files()` in `tools/build.py`, nur nach
+    des Wettbewerbs rendert auf dem Server der Code des Dienstes, seit §32 auch die
+    Startseiten, weil sie den ersten Platz nennen, und seit §40 die Daten-, Entwickeln- und
+    Abgabeseiten und die Vorschaublätter, weil sie den Durchlauf nennen oder seine Bilder zeigen (`home_files()` in `tools/build.py`, nur nach
     einem Lauf, der jeden Wettbewerb ausgewertet hat): Wer ihren Text oder ihre Hülle
     ändert, liefert `site/deploy-app.sh` und `site/deploy.sh` zusammen aus. Der Teamname auf
     der Startseite ist fremder Text wie auf der Bestenliste: nur durch `esc()`. `BOARD=server` in
@@ -503,6 +525,20 @@ uv run python tools/moderate.py --repo DIR --serve
     macht die Hälfte öffentlich. Ein Test hält fest, dass ein geändertes Label der verborgenen
     Hälfte kein Byte der Seite bewegt. **Über den Rang bleibt ein Label erratbar** (§30.3);
     wer daran dreht, ändert `Result.order` und sagt es in `board.note` in jeder Sprache.
+35. **Ein Seed wird gewürfelt, nie getippt, und verlässt den ziehenden Lauf nur in die
+    Historie** (`service/draw.py`, `service/runs.py`, `DEVELOPMENT_PLAN.md` §40; Konrads
+    Beschluss vom 2026-11-19). Die Seed-Historie ist so geheim wie die Labels (wer sie hat, zieht
+    sie neu), liest nur der Benutzer des Auswerters, und sie geht verschlüsselt in die Sicherung.
+    Keine Seite, keine Tabelle, kein Journal und keine Meldung nennt einen Seed; öffentlich sind
+    Nummer und Beginn eines Durchlaufs. Die Moderationsseite liest die Durchläufe aus der Tabelle
+    des Auswerters, nie aus der Historie, und kann nur einen Auftrag ablegen: zwei Felder, und
+    wer eines dazunimmt, trägt es in `draws.valid()` ein und gibt ihm einen Fall unter `HOSTILE`
+    in `tests/test_runs.py`. Die Reihenfolge des Ziehens ist Absicht: Seeds in eine verdeckte
+    Datei, Labels, dann die Datei des Durchlaufs (ab ihr gilt er), dann die Bilddatei. So gibt
+    es nie öffentliche Bilder eines Durchlaufs, der nicht begonnen hat, und was abbricht, holt
+    der nächste Lauf aus den Seeds nach. Durchläufe werden nicht miteinander gereiht; eine
+    Abgabe gehört zu dem Durchlauf, der vor ihrem Eingang begann. Auswerter und Ziehen schreiben
+    unter derselben Sperre (`score.locked()`). `tools/moderate.py` kennt nur Durchlauf 1.
 
 ## Nur lokal, gitignored
 

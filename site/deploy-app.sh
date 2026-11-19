@@ -103,6 +103,18 @@ else
   echo 'deploy-app.sh: compete-mod gibt es auf dem Server noch nicht, die Moderationsseite ist geliefert, aber nicht gestartet'
 fi
 
+schritt='Lauf des Ziehens'
+stand "Code und Umgebung sind uebertragen und die Dienste laufen neu, aber das Ziehen ist nicht gelaufen: ssh $VPS_HOST sudo systemctl start compete-draw"
+# Das Ziehen (service/draw.py, DEVELOPMENT_PLAN.md §40) holt zuerst nach, was ein frueherer Lauf
+# halb liess, und fuehrt dann die Auftraege der Moderationsseite aus. Ohne beides tut es nichts.
+# Die Unit gibt es erst, wenn die Rolle sie eingerichtet hat.
+if "${SSH[@]}" "$VPS_HOST" 'systemctl cat compete-draw >/dev/null 2>&1'; then
+  "${SSH[@]}" "$VPS_HOST" 'sudo systemctl start compete-draw'
+  echo 'deploy-app.sh: compete-draw ist einmal gelaufen'
+else
+  echo 'deploy-app.sh: compete-draw gibt es auf dem Server noch nicht, neue Durchlaeufe zieht dort niemand'
+fi
+
 schritt='Lauf des Bewerters'
 stand "Code und Umgebung sind uebertragen und die Dienste laufen neu, aber der Bewerter ist nicht gelaufen: ssh $VPS_HOST sudo systemctl start compete-score"
 # Der Bewerter (service/score.py, DEVELOPMENT_PLAN.md §24) schreibt die Seiten des Wettbewerbs.

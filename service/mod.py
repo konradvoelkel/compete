@@ -14,6 +14,9 @@ One page, two places:
   do: ask for a submission, or everything of a team, to be erased from the repository and its
   history (the bin, DEVELOPMENT_PLAN.md §23). It leaves a request in DIR (service/erasure.py);
   the worker, which holds the key, carries it out. It still cannot score: this file has no way to.
+  Started with --draws DIR it can ask for one more thing: a new run of a competition, its data
+  drawn anew (DEVELOPMENT_PLAN.md §40). It leaves a request in DIR (service/draws.py); the draw,
+  which runs as the scorer's user, carries it out. The page never sees a seed.
 * **On the owner's machine** tools/moderate.py --serve (or tools/dev.py serve) hands it a desk,
   the steps that need the labels or change the repository: scoring, discarding, and erasing one
   submission from the history (the bin, DEVELOPMENT_PLAN.md §23). Then the page has buttons.
@@ -35,7 +38,8 @@ Where there are buttons, three things guard them, because a page in the same bro
 the form (behind basic_auth the browser would even log it in): the Host must be this page's own
 (on the owner's machine its local address, a name that merely resolves here is not; on the
 server the site's), a POST must come from this page (Sec-Fetch-Site) and carry the token of
-this process, and discarding or erasing needs the box ticked under exactly what was shown.
+this process, and discarding, erasing or a new run needs the box ticked under exactly what was
+shown.
 
 The words are German only and stand in SAYS: the one reader is the owner.
 """
@@ -66,7 +70,7 @@ import rules
 import sitelib
 from sitelib import Problem, Site, esc, fmt_number
 
-from service import erasure, shape, web, worker
+from service import draws, erasure, shape, web, worker
 
 LANG = "de"
 PORT = 8773
@@ -236,6 +240,28 @@ SAYS = {
     "done.erase.unconfirmed": "Nichts gelöscht: Das Häkchen fehlte.",
     "done.erase.changed": "Nichts gelöscht: Die bestätigte Abgabe gibt es im Depot nicht (mehr), oder die "
     "Bestätigung galt einer anderen.",
+    "runs.heading": "Durchläufe",
+    "runs.first": "Durchlauf {n}",
+    "runs.since": "Durchlauf {n}, seit {since}",
+    "runs.current": "laufend",
+    "runs.from.table": "So stehen sie in der Punktetabelle des Auswerters. Die Seeds zeigt keine Seite: Sie liegen "
+    "nur in der Historie auf dem Server, die verschlüsselt gesichert wird.",
+    "draw.what": "Ein neuer Durchlauf zieht Trainings- und Testdaten neu, aus zwei Seeds, die der Server "
+    "würfelt; eingeben kann sie niemand. Sobald die neuen Daten stehen, zählen Abgaben nur noch für ihn. "
+    "Alle früheren bleiben auf der Bestenliste, unter „Frühere Durchläufe“ und für sich gereiht. Das "
+    "Ziehen dauert einige Minuten.",
+    "draw.confirm": "Ja: Trainings- und Testdaten neu berechnen und Durchlauf {n} beginnen. Alle bisherigen "
+    "Abgaben gelten dann als Abgaben auf alten Daten. Zurücknehmen lässt es sich nicht.",
+    "button.draw": "Neuen Durchlauf ziehen",
+    "draw.waiting": "Durchlauf {n} ist angefordert. Bis der Server ihn gezogen hat, gilt Durchlauf {current}.",
+    "done.draw.asked": "Angefordert: Durchlauf {n}. Der Server zieht die Daten neu; danach steht er hier "
+    "und auf der Bestenliste.",
+    "done.draw.again": "Dieser Durchlauf ist schon angefordert.",
+    "done.draw.unconfirmed": "Nichts angefordert: Das Häkchen fehlte.",
+    "done.draw.changed": "Nichts angefordert: Seit dem Laden dieser Seite hat ein anderer Durchlauf "
+    "begonnen. Sieh dir die Liste noch einmal an.",
+    "done.drawn": "Durchlauf {n} hat begonnen, seit {since}. Die Seiten dieses Probierstands sind neu geschrieben.",
+    "step.draw": "Neuer Durchlauf",
 }
 
 # The bin. Drawn here, in the colour of the text around it; no file, no script, no style.
@@ -399,6 +425,8 @@ class Mod:
         scores: dict[str, Path] | None = None,
         desk: Any = None,
         requests: Path | None = None,
+        draws: Path | None = None,
+        run_tables: dict[str, Path] | None = None,
         scored_here: bool = False,
         slugs: tuple[str, ...] = site_build.COMPETITIONS,
     ) -> None:
@@ -410,6 +438,9 @@ class Mod:
         # Where a request to erase is left for the worker (service/erasure.py). Without a desk
         # and without this the page only reads.
         self.requests = requests
+        # Where a request for a new run is left for the draw (service/draws.py, §40). A desk
+        # that can draw (tools/dev.py) draws itself instead.
+        self.draws = draws
         # Whether the tables this page reads are written next to it, by the scorer on the server
         # (service/score.py, §24). Only changes what the page says about itself.
         self.scored_here = scored_here
@@ -426,6 +457,12 @@ class Mod:
             slug: (scores or {}).get(slug) or module.SCORES
             for slug, module in self.competitions.items()
         }
+        # Where the runs are read from: the scorer's table, which on the server is the one the
+        # numbers come from as well; at a desk its own table knows run 1 only.
+        self.run_tables = {
+            slug: (run_tables or {}).get(slug) or self.scores[slug]
+            for slug in self.competitions
+        }
         self.token = secrets.token_urlsafe(24)
         self.busy = threading.Lock()
         # What the check said, by the digest of the bytes it was said about: a submission does
@@ -437,8 +474,29 @@ class Mod:
         return self.desk is not None or self.requests is not None
 
     @property
+    def can_draw(self) -> bool:
+        return self.draws is not None or callable(
+            getattr(self.desk, "draw", None)
+        )
+
+    @property
     def headers(self) -> dict[str, str]:
-        return ACTING if self.can_erase else READING
+        return ACTING if self.can_erase or self.can_draw else READING
+
+    def runs(self, slug: str) -> list[sitelib.Run]:
+        """The competition's runs as the score table names them, oldest first. Never from the
+        seed history: this page does not get to read it."""
+        return self.competitions[slug].runs_of(self.run_tables[slug])
+
+    def drawing(self, slug: str) -> list[int]:
+        """The runs asked for and not yet drawn, by the number they will have."""
+        if self.draws is None:
+            return []
+        return sorted(
+            record["after"] + 1
+            for record in draws.asked(self.draws)
+            if record["competition"] == slug
+        )
 
     def asked(self, slug: str) -> set[tuple[str, str | None]]:
         """(team key, id or None for the whole team) of every request that waits for the worker."""
@@ -602,6 +660,7 @@ class Mod:
             self.controls(slug, dropped) if self.desk else self.reading_note()
         )
         body.append(listing)
+        body.append(self.runs_section(slug))
         if odd:
             items = "\n".join(
                 f"<li><code>{esc(entry.where)}</code>: <code>{esc(entry.refused)}</code></li>"
@@ -613,6 +672,52 @@ class Mod:
         return self.shell(
             slug, SAYS["title"].format(slug=slug), "\n\n".join(body)
         )
+
+    def runs_section(self, slug: str) -> str:
+        """The runs, the current one marked, and where the page can ask for a new one, the form."""
+        module = self.competitions[slug]
+        known = self.runs(slug)
+        current = known[-1].number
+        items = []
+        for run in reversed(known):
+            name = (
+                say(
+                    "runs.since",
+                    n=run.number,
+                    since=module.fmt_time(run.since, LANG),
+                )
+                if run.since
+                else say("runs.first", n=run.number)
+            )
+            mark = (
+                f' <span class="hint">({say("runs.current")})</span>'
+                if run.number == current
+                else ""
+            )
+            items.append(f"<li>{name}{mark}</li>")
+        parts = [
+            f"<h2>{say('runs.heading')}</h2>",
+            "<ul>\n" + "\n".join(items) + "\n</ul>",
+            f'<p class="hint">{say("runs.from.table")}</p>',
+        ]
+        if not self.can_draw:
+            return "\n".join(parts)
+        waiting = self.drawing(slug)
+        if waiting:
+            parts.append(
+                f'<p class="note">{say("draw.waiting", n=waiting[0], current=current)}</p>'
+            )
+            return "\n".join(parts)
+        parts.append(
+            f'<form class="submit" method="post" action="/{slug}/mod/">\n{self.token_field()}\n'
+            f'<input type="hidden" name="after" value="{current}">\n'
+            f'<p class="hint">{say("draw.what")}</p>\n'
+            f'<p><label><input type="checkbox" name="confirm" value="1" required> '
+            f"{say('draw.confirm', n=current + 1)}</label></p>\n"
+            f'<p><button type="submit" name="action" value="draw">{say("button.draw")}</button></p>\n'
+            "</form>"
+        )
+        return "\n".join(parts)
 
     def what_next(self) -> str:
         """After the table was written: what it takes until the leaderboard shows it."""
@@ -939,7 +1044,10 @@ class Mod:
         """One of the buttons. Only ever reached where the page can do something, and only by a
         form of this process (the handler has checked Host and Sec-Fetch-Site, this checks the
         token)."""
-        if not self.can_erase or slug not in self.competitions:
+        if (
+            not (self.can_erase or self.can_draw)
+            or slug not in self.competitions
+        ):
             return None
         one = {
             name: values[0]
@@ -955,12 +1063,17 @@ class Mod:
             "evaluate": {"token", "action"},
             "discard": {"token", "action", "set", "confirm"},
             "erase": {"token", "action", "set", "confirm", "id", "key", "all"},
+            "draw": {"token", "action", "after", "confirm"},
         }
         if (
             action not in fields_of
             or set(one) - fields_of[action]
             or one.get("all", "1") != "1"
         ):
+            return None
+        if action == "draw":
+            return self.draw(slug, one) if self.can_draw else None
+        if action == "erase" and not self.can_erase:
             return None
         # Scoring and discarding need the labels: only with a desk.
         if action != "erase" and self.desk is None:
@@ -1083,6 +1196,48 @@ class Mod:
                 ):
                     lines.append(say("failed.odd"))
                 return self.list_page(slug, (False, lines))
+
+    def draw(self, slug: str, one: dict) -> Answer:
+        """A new run: asked for where the page has a place for requests, drawn where its desk
+        can draw. Only if the box is ticked and the run the form was shown under is still the
+        current one: a form sent twice draws once."""
+        if one.get("confirm") != "1":
+            return self.list_page(slug, (False, [say("done.draw.unconfirmed")]))
+        current = self.runs(slug)[-1].number
+        if one.get("after") != str(current):
+            return self.list_page(slug, (False, [say("done.draw.changed")]))
+        desk_draw = getattr(self.desk, "draw", None)
+        try:
+            if callable(desk_draw):
+                with self.busy:
+                    made = desk_draw(slug, current)
+                if made is None:
+                    return self.list_page(
+                        slug, (False, [say("done.draw.changed")])
+                    )
+                since = self.competitions[slug].fmt_time(made.since, LANG)
+                return self.list_page(
+                    slug,
+                    (True, [say("done.drawn", n=made.number, since=since)]),
+                )
+            if self.draws is None:
+                raise RuntimeError("draw(): this page can neither draw nor ask")
+            fresh = draws.ask(self.draws, slug, current)
+        except (Exception, SystemExit) as error:  # noqa: BLE001  (the kind and nothing of it)
+            print(
+                f"service.mod: {type(error).__name__} while asking for a new run",
+                file=sys.stderr,
+                flush=True,
+            )
+            failed = say(
+                "failed", step=SAYS["step.draw"], kind=type(error).__name__
+            )
+            return self.list_page(slug, (False, [failed]))
+        if not fresh:
+            return self.list_page(slug, (True, [say("done.draw.again")]))
+        return self.list_page(
+            slug, (True, [say("done.draw.asked", n=current + 1)])
+        )
 
     def ask(
         self, slug: str, record: dict, whole: bool, team: list[dict], one: dict
@@ -1357,6 +1512,11 @@ def main(argv: list[str] | None = None) -> int:
         help="where to leave requests to erase, for the worker to carry out",
     )
     p.add_argument(
+        "--draws",
+        type=Path,
+        help="where to leave requests for a new run, for the draw to carry out (service/draw.py)",
+    )
+    p.add_argument(
         "--tables",
         type=Path,
         help="where the scorer writes its tables, <slug>.json (service/score.py)",
@@ -1373,6 +1533,7 @@ def main(argv: list[str] | None = None) -> int:
         args.clone,
         sitelib.load_site(),
         requests=args.requests,
+        draws=args.draws,
         scores=scores,
         scored_here=bool(args.tables),
     )
@@ -1381,6 +1542,7 @@ def main(argv: list[str] | None = None) -> int:
     asking = (
         f", requests to erase go to {args.requests}" if args.requests else ""
     )
+    asking += f", requests for a new run to {args.draws}" if args.draws else ""
     print(f"service.mod: {place}, reading {args.clone}{asking}", flush=True)
     try:
         server.serve_forever()

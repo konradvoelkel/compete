@@ -1332,6 +1332,7 @@ def test_the_about_page_names_the_versions_that_are_pinned(
             ),
             sitelib.t(lang, "about.not.time", seconds=rules.RUN_SECONDS_MAX),
             said["about.server.score"],
+            said["about.server.draw"],
         ):
             assert sitelib.esc(sentence) in text, (rel, sentence)
         missing = sitelib.esc(said["about.not.torch"]).format(

@@ -12,22 +12,29 @@ the score table and the built pages. Nothing leaves the machine and nothing in t
 changes -- in particular not geomforms1/data/scores.json.
 
 `serve` is one process that plays four parts: Caddy (the pages as files, with the headers the
-role sends), the web process (the form's address), after every accepted submission the worker,
-and the moderation page with its two buttons (service/mod.py), which in production reads on the
-server and scores only on the owner's machine (DEVELOPMENT_PLAN.md §19.5, §22).
+role sends), the web process (the form's address), after every accepted submission the worker
+and the scorer, and the moderation page with its buttons (service/mod.py), which in production
+reads on the server and scores only on the owner's machine (DEVELOPMENT_PLAN.md §19.5, §22).
+
+As on the server, the scorer writes into a tree of its own (.dev/board/), and the files are
+taken from there where one lies there, from the build otherwise. The moderation page has the
+button for a new run (§40): here the desk draws at once, with the real generator, and the seeds
+go to .dev/seeds/.
 """
 
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import re
 import shutil
 import subprocess
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -38,7 +45,7 @@ import moderate as moderation  # noqa: E402
 import pyodide_files  # noqa: E402
 import sitelib  # noqa: E402
 
-from service import mod, score, worker  # noqa: E402
+from service import draw, mod, runs, score, worker  # noqa: E402
 from service.app import App, utc_now  # noqa: E402
 from service.store import Store  # noqa: E402
 from service.web import QuietServer, make_handler  # noqa: E402
@@ -141,6 +148,21 @@ class StackDesk(moderation.Desk):
             self.stack.store.forget([row["id"] for row in dropped])
         self.stack.rebuild()
 
+    def run(
+        self, slug: str, prune: bool, confirmed: str | None = None
+    ) -> tuple[list[dict], list[dict], bool]:
+        # The desk scores against the labels of run 1 and nothing else: at the owner's desk
+        # nothing is scored any more (2026-11-18), so it never learnt the runs (§40).
+        if len(runs.history(self.stack.seeds, slug)) > 1:
+            raise SystemExit(
+                "dev.py: the desk knows run 1 only; after a new run the scorer's numbers count"
+            )
+        return super().run(slug, prune, confirmed)
+
+    def draw(self, slug: str, after: int) -> sitelib.Run | None:
+        """A new run, at once: what the draw on the server does after the page's request."""
+        return self.stack.draw(slug, after)
+
 
 @dataclass
 class Stack:
@@ -156,6 +178,9 @@ class Stack:
     # Build the submit page with the button that runs code in Pyodide (§26). The tests leave it
     # off, or every stack of theirs would copy 18 MB; `serve` turns it on where the files lie.
     pyodide: bool = False
+    # The scorer's own tree, as on the server, which the files prefer (§24, §40). Without it the
+    # scorer writes into the built tree, which shows the same until the next build.
+    own_board: bool = False
 
     def __post_init__(self) -> None:
         # Trying the path means having the form, whatever site.env says about the live site.
@@ -167,6 +192,11 @@ class Stack:
         # Where the moderation page on the server leaves its requests to erase (service/erasure.py).
         self.requests = self.base / "erase-requests"
         self.requests.mkdir(exist_ok=True)
+        # The seed history (service/runs.py), for this user alone as on the server.
+        self.seeds = self.base / "seeds"
+        self.seeds.mkdir(mode=0o700, exist_ok=True)
+        self.board = self.base / "board" if self.own_board else self.dist
+        self.board.mkdir(parents=True, exist_ok=True)
         if not self.remote.is_dir():
             subprocess.run(
                 ["git", "init", "--quiet", "--bare", str(self.remote)],
@@ -210,20 +240,52 @@ class Stack:
             link = labels / f"{slug}.csv"
             link.unlink(missing_ok=True)
             link.symlink_to(self.truth(slug).resolve())
-        return score.run(
-            self.base / "worker-clone",
+        with score.locked(tables):
+            return score.run(
+                self.base / "worker-clone",
+                labels,
+                tables,
+                www=self.dist,
+                board=self.board,
+                site=self.site,
+                seeds=self.seeds,
+            )
+
+    def draw(
+        self,
+        slug: str,
+        after: int,
+        generate: draw.Generate | None = None,
+    ) -> sitelib.Run | None:
+        """Run *after* + 1 of *slug*, drawn here as the draw on the server draws it, and the
+        scorer's turn behind it. None where *after* is no longer the current run."""
+        labels = self.base / "labels"
+        labels.mkdir(exist_ok=True)
+        made = draw.draw(
+            slug,
+            after,
+            self.seeds,
             labels,
-            tables,
-            www=self.dist,
-            board=self.dist,
-            site=self.site,
+            self.board,
+            generate=generate,
+            now=cast(Callable[[], dt.datetime], self.now),
         )
+        if made is not None:
+            self.score()
+        return made
 
     def moderation_page(self) -> mod.Mod:
         """The moderation page over this stack, with the desk: here the labels are at hand."""
         desk = StackDesk(self)
         tables = {slug: self.scores(slug) for slug in site_build.COMPETITIONS}
-        return mod.Mod(desk.repo, self.site, scores=tables, desk=desk)
+        # The runs as the scorer's tables name them: the desk's own know run 1 only.
+        scored = {
+            slug: self.base / "tables" / f"{slug}.json"
+            for slug in site_build.COMPETITIONS
+        }
+        return mod.Mod(
+            desk.repo, self.site, scores=tables, desk=desk, run_tables=scored
+        )
 
     def server(
         self, port: int = 0, work_after_submit: bool = True
@@ -247,6 +309,27 @@ class Stack:
         class Files(SimpleHTTPRequestHandler):
             def __init__(self, *args: Any, **kwargs: Any) -> None:
                 super().__init__(*args, directory=str(stack.dist), **kwargs)
+
+            def translate_path(self, path: str) -> str:
+                # What the role's web server does: the scorer's tree first, the build second.
+                built = super().translate_path(path)
+                if stack.board == stack.dist:
+                    return built
+                try:
+                    rel = Path(built).relative_to(stack.dist)
+                except ValueError:
+                    return built
+                mine = stack.board / rel
+                found = (
+                    (mine / "index.html").is_file()
+                    if built.endswith("/")
+                    else mine.is_file()
+                )
+                return (
+                    str(mine) + ("/" if built.endswith("/") else "")
+                    if found
+                    else built
+                )
 
             def end_headers(self) -> None:
                 # The answers of the service and of the moderation page bring their own headers;
@@ -302,7 +385,7 @@ class Stack:
 
 def serve(port: int) -> int:
     runs = pyodide_files.installed()
-    stack = Stack(DEV, sitelib.load_site(), pyodide=runs)
+    stack = Stack(DEV, sitelib.load_site(), pyodide=runs, own_board=True)
     stack.rebuild()
     # As on the server after a delivery: the board shows what lies in the worker's clone.
     stack.score()
@@ -342,7 +425,12 @@ def serve(port: int) -> int:
 
 def moderate(prune: bool) -> int:
     # The same pages as `serve` builds: this rebuilds the tree a running `serve` hands out.
-    stack = Stack(DEV, sitelib.load_site(), pyodide=pyodide_files.installed())
+    stack = Stack(
+        DEV,
+        sitelib.load_site(),
+        pyodide=pyodide_files.installed(),
+        own_board=True,
+    )
     arrived = subprocess.run(
         [
             "git",

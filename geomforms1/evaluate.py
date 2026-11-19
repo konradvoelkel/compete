@@ -56,6 +56,7 @@ from sitelib import (  # noqa: E402
     ROOT,
     Competition,
     Problem,
+    Run,
     Site,
     check_page,
     check_paths,
@@ -264,6 +265,8 @@ class Result:
     submission: str = ""
     commit: str = ""
     size: int = 0
+    # The run whose test pictures the submission answers (DEVELOPMENT_PLAN.md §40).
+    run: int = 1
 
     def __post_init__(self) -> None:
         self.team = self.team or self.participant
@@ -311,6 +314,7 @@ class Result:
             "rank": self.rank,
             "errors": self.errors,
             "valid": self.valid,
+            "run": self.run,
         }
 
 
@@ -578,19 +582,36 @@ def rank(results: list[Result]) -> list[Result]:
     return valid + invalid
 
 
-def leader(results: list[Result]) -> str | None:
-    """The team in first place among ranked *results*, by the name it gave itself, or None
-    while nobody has a valid submission. The landing page says it next to the competition."""
-    return next((r.participant for r in results if r.rank == 1), None)
+def leader(results: list[Result], run: int | None = None) -> str | None:
+    """The team in first place among ranked *results* of the current run (*run*, or the latest
+    any result is of), by the name it gave itself, or None while nobody has a valid submission
+    there. The landing page says it next to the competition."""
+    current = (
+        run if run is not None else max((r.run for r in results), default=1)
+    )
+    return next(
+        (r.participant for r in results if r.rank == 1 and r.run == current),
+        None,
+    )
+
+
+def rank_runs(results: list[Result]) -> list[Result]:
+    """rank() within each run: results of different runs answered different test pictures and
+    are not compared. Ordered by run, newest first."""
+    ranked: list[Result] = []
+    for number in sorted({r.run for r in results}, reverse=True):
+        ranked += rank([r for r in results if r.run == number])
+    return ranked
 
 
 def for_the_board(results: list[Result]) -> list[Result]:
     """What a team shows on the page: its best valid submission, and its newest one if that one
     was rejected, so the reason stays readable (DEVELOPMENT_PLAN.md §4.9). A flat file is a team
     of its own, so nothing changes for the way by hand."""
-    teams: dict[str, list[Result]] = {}
+    # A team in each run: what it did on earlier data stays there and does not count now.
+    teams: dict[tuple[str, int], list[Result]] = {}
     for r in results:
-        teams.setdefault(r.team, []).append(r)
+        teams.setdefault((r.team, r.run), []).append(r)
     shown = []
     for group in teams.values():
         valid = [r for r in group if r.valid]
@@ -636,9 +657,31 @@ def load_scores(path: Path, n_test: int) -> list[Result]:
             submission=row["id"],
             commit=row["commit"],
             size=row["bytes"],
+            # A table from before the runs (§40) knows only run 1.
+            run=row.get("run", 1),
         )
         for row in table["scored"]
     ]
+
+
+def runs_of(path: Path | None) -> list[Run]:
+    """The runs the score table names, oldest first; run 1 alone where it names none or there
+    is no table. The scorer writes them there from the seed history (service/runs.py), so that
+    the moderation page can say them without reading the history."""
+    if path is None or not path.is_file():
+        return [Run()]
+    # A table that is none names no runs: the moderation page still answers (read_table() in
+    # service/mod.py reads it the same way).
+    try:
+        named = json.loads(path.read_text(encoding="utf-8")).get("runs") or []
+        found = [Run(int(item["run"]), item["since"]) for item in named]
+    except (ValueError, AttributeError, KeyError, TypeError):
+        return [Run()]
+    if any(
+        not (run.since is None or isinstance(run.since, str)) for run in found
+    ):
+        return [Run()]
+    return found or [Run()]
 
 
 # ------------------------------------------------------------------------ HTML
@@ -650,17 +693,29 @@ def fmt_time(iso: str, lang: str = "en") -> str:
 
 
 def render_page(
-    results: list[Result], n_test: int, site: Site, lang: str, n_train: int = 0
+    results: list[Result],
+    n_test: int,
+    site: Site,
+    lang: str,
+    n_train: int = 0,
+    runs: list[Run] | None = None,
 ) -> str:
-    valid = [r for r in results if r.valid]
-    invalid = [r for r in results if not r.valid]
+    """The competition's page in one language. *runs* are the competition's runs, oldest first
+    (run 1 alone by default): the board of the current one comes first, every earlier one
+    follows on its own, newest first (DEVELOPMENT_PLAN.md §40)."""
+    runs = runs or [Run()]
+    current = runs[-1]
+    valid = [r for r in results if r.valid and r.run == current.number]
+    invalid = [r for r in results if not r.valid and r.run == current.number]
     c = COMPETITION
     paths = competition_paths(c.slug, c.languages)
 
     def th(key: str, css: str = "") -> str:
         return f"<th{f' class="{css}"' if css else ''}>{esc(t(lang, key))}</th>"
 
-    if valid:
+    def table(rows_of: list[Result]) -> str:
+        if not rows_of:
+            return f'<div class="card"><p class="empty">{esc(t(lang, "board.empty"))}</p></div>'
         rows = "\n".join(
             f"<tr{' class="top1"' if r.rank == 1 else ''}>"
             f'<td class="rank">{r.rank}</td>'
@@ -669,7 +724,7 @@ def render_page(
             f'<td class="num">{fmt_number(lang, r.shown[1])}</td>'
             f'<td class="when"><time datetime="{esc(r.submitted)}">{esc(fmt_time(r.submitted, lang))}</time></td>'
             "</tr>"
-            for r in valid
+            for r in rows_of
         )
         head = (
             "<th>#</th>"
@@ -678,9 +733,43 @@ def render_page(
             + th("col.f1", "num")
         )
         head += th("col.submitted", "when")
-        board = f'<div class="card"><table><thead><tr>{head}</tr></thead><tbody>\n{rows}\n</tbody></table></div>'
-    else:
-        board = f'<div class="card"><p class="empty">{esc(t(lang, "board.empty"))}</p></div>'
+        return f'<div class="card"><table><thead><tr>{head}</tr></thead><tbody>\n{rows}\n</tbody></table></div>'
+
+    board = table(valid)
+    which = (
+        t(
+            lang,
+            "draw.current.since",
+            n=current.number,
+            since=fmt_time(current.since, lang),
+        )
+        if current.since
+        else t(lang, "draw.current", n=current.number)
+    )
+
+    earlier_html = ""
+    if len(runs) > 1:
+        parts = [
+            f"<h2>{esc(t(lang, 'draw.earlier'))}</h2>",
+            f'<p class="hint">{esc(t(lang, "draw.earlier.note"))}</p>',
+        ]
+        for place in range(len(runs) - 2, -1, -1):
+            run, after = runs[place], runs[place + 1]
+            until = fmt_time(after.since or "", lang)
+            span = (
+                t(
+                    lang,
+                    "draw.span",
+                    n=run.number,
+                    since=fmt_time(run.since, lang),
+                    until=until,
+                )
+                if run.since
+                else t(lang, "draw.span.first", n=run.number, until=until)
+            )
+            mine = [r for r in results if r.valid and r.run == run.number]
+            parts += [f"<h3>{esc(span)}</h3>", table(mine)]
+        earlier_html = "\n".join(parts)
 
     invalid_html = ""
     if invalid:
@@ -709,9 +798,11 @@ def render_page(
 {options(site, competition=c, lang=lang, n_train=n_train)}
 
 <h2 id="board">{esc(t(lang, "board.heading"))}</h2>
+<p class="hint">{esc(which)}</p>
 {board}
 <p class="hint">{esc(t(lang, "board.note", shown=n_test // 2, all=n_test))}</p>
 {invalid_html}
+{earlier_html}
 
 {TEXT[lang].format(n_test=n_test, pictures=PICTURES[lang], data=data_paths(c.slug, c.languages)[lang], format=format_section(CONTRACT, lang))}"""
 
@@ -732,43 +823,101 @@ def render_page(
 # ----------------------------------------------------------------------- build
 
 
-def board_names() -> list[str]:
-    """The files of the board, by their paths below the competition's directory: its page in
-    each language and leaderboard.json."""
+def board_names(site: Site) -> list[str]:
+    """The files of the board, by their paths below the competition's directory: everything
+    that changes with a score or with a run (DEVELOPMENT_PLAN.md §24, §40). The page in each
+    language and leaderboard.json; the submit and develop pages, which name the run; and the
+    data pages and preview sheets, which show its pictures."""
     slug = COMPETITION.slug
-    pages = competition_paths(slug, COMPETITION.languages).values()
-    return [f"{path.removeprefix(f'/{slug}/')}index.html" for path in pages] + [
-        "leaderboard.json"
-    ]
+    langs = COMPETITION.languages
+
+    def pages(paths: dict[str, str]) -> list[str]:
+        return [
+            f"{p.removeprefix(f'/{slug}/')}index.html" for p in paths.values()
+        ]
+
+    names = pages(competition_paths(slug, langs)) + ["leaderboard.json"]
+    if site.submit:
+        names += pages(submit_paths(slug, langs))
+    if COMPETITION.example and develops(site, COMPETITION):
+        names += pages(develop_paths(slug, langs))
+    if COMPETITION.training:
+        names += pages(data_paths(slug, langs)) + preview_names(COMPETITION)
+    return names
 
 
 def board_files(
-    results: list[Result], n_test: int, site: Site, n_train: int = 0
+    results: list[Result],
+    n_test: int,
+    site: Site,
+    n_train: int = 0,
+    runs: list[Run] | None = None,
+    pictures: Path | None = None,
 ) -> dict[str, bytes]:
-    """What changes when a score changes: the competition's page in each language and
-    leaderboard.json, by their paths below the competition's directory.
+    """Every file of board_names(), by its path below the competition's directory. *results*
+    are ranked within their runs (rank_runs()), *runs* oldest first, *pictures* the file of the
+    current run's pictures (the data pages and previews come from it, and there are none without).
 
-    The build writes them with everything else. On the server the scorer writes exactly these
-    again after every submission, into a tree of its own, and the web server prefers that tree
-    for these paths (DEVELOPMENT_PLAN.md §24).
+    The build writes them for run 1 with everything else. On the server the scorer writes
+    exactly these again after every submission and every new run, into a tree of its own, and
+    the web server prefers that tree for these paths (DEVELOPMENT_PLAN.md §24, §40).
     """
+    runs = runs or [Run()]
+    current = runs[-1]
     slug = COMPETITION.slug
+    langs = COMPETITION.languages
+
+    def rel_of(path: str) -> str:
+        return f"{path.removeprefix(f'/{slug}/')}index.html"
+
     files = {}
-    for lang, path in competition_paths(slug, COMPETITION.languages).items():
-        rel = f"{path.removeprefix(f'/{slug}/')}index.html"
-        files[rel] = render_page(results, n_test, site, lang, n_train).encode(
-            "utf-8"
-        )
+    for lang, path in competition_paths(slug, langs).items():
+        files[rel_of(path)] = render_page(
+            results, n_test, site, lang, n_train, runs
+        ).encode("utf-8")
     payload = {
         "competition": slug,
         "n_test": n_test,
         # How many of them the two numbers of a row are counted on (shown_half()).
         "n_shown": n_test // 2,
+        "run": current.number,
         "results": [r.as_json() for r in results],
     }
     files["leaderboard.json"] = (
         json.dumps(payload, indent=2, ensure_ascii=False) + "\n"
     ).encode("utf-8")
+    if site.submit:
+        for lang, path in submit_paths(slug, langs).items():
+            files[rel_of(path)] = submit_page(
+                site, competition=COMPETITION, lang=lang, run=current
+            ).encode("utf-8")
+    examples = COMPETITION.example
+    if examples and develops(site, COMPETITION):
+        for lang, path in develop_paths(slug, langs).items():
+            source = (HERE / examples[lang]).read_text(encoding="utf-8")
+            files[rel_of(path)] = develop_page(
+                site,
+                competition=COMPETITION,
+                lang=lang,
+                example=source,
+                run=current,
+            ).encode("utf-8")
+    if pictures is not None and COMPETITION.training:
+        files.update(preview_files(pictures))
+        size = pictures.stat().st_size
+        for lang, path in data_paths(slug, langs).items():
+            about = DATA_TEXT[lang].format(
+                pictures=PICTURES[lang], n_train=n_train, n_test=n_test
+            )
+            files[rel_of(path)] = data_page(
+                site,
+                competition=COMPETITION,
+                lang=lang,
+                about=about,
+                n_train=n_train,
+                size=size,
+                run=current,
+            ).encode("utf-8")
     return files
 
 
@@ -803,11 +952,21 @@ def build(
     # what this build writes is the fallback under it, which then carries no team's name.
     scored = [score_submission(f, truth) for f in files]
     scored += load_scores(scores, len(truth)) if scores else []
-    results = rank(for_the_board(scored))
+    results = rank_runs(for_the_board(scored))
 
     written = []
     slug = COMPETITION.slug
-    for rel, content in board_files(results, len(truth), site, n_train).items():
+    # Run 1: the build knows no other. On the server the scorer writes the same files for the
+    # current run, with this same code (§40).
+    board = board_files(
+        results,
+        len(truth),
+        site,
+        n_train,
+        [Run()],
+        training if pictures else None,
+    )
+    for rel, content in board.items():
         target = out_dir / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(content)
@@ -822,31 +981,6 @@ def build(
         )
         written.append(target)
 
-    for lang, path in (
-        submit_paths(slug, COMPETITION.languages).items() if site.submit else ()
-    ):
-        target = out_dir / path.removeprefix(f"/{slug}/") / "index.html"
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(
-            submit_page(site, competition=COMPETITION, lang=lang),
-            encoding="utf-8",
-        )
-        written.append(target)
-
-    examples = COMPETITION.example
-    if examples and develops(site, COMPETITION):
-        for lang, path in develop_paths(slug, COMPETITION.languages).items():
-            source = (HERE / examples[lang]).read_text(encoding="utf-8")
-            target = out_dir / path.removeprefix(f"/{slug}/") / "index.html"
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(
-                develop_page(
-                    site, competition=COMPETITION, lang=lang, example=source
-                ),
-                encoding="utf-8",
-            )
-            written.append(target)
-
     public_sample = out_dir / "data" / "sample_submission.csv"
     public_sample.parent.mkdir(parents=True, exist_ok=True)
     public_sample.write_bytes(sample.read_bytes())
@@ -856,29 +990,6 @@ def build(
         public_data.parent.mkdir(parents=True, exist_ok=True)
         public_data.write_bytes(training.read_bytes())
         written.append(public_data)
-        for rel, sheet in preview_files(training).items():
-            target = out_dir / rel
-            target.write_bytes(sheet)
-            written.append(target)
-        size = training.stat().st_size
-        for lang, path in data_paths(slug, COMPETITION.languages).items():
-            about = DATA_TEXT[lang].format(
-                pictures=PICTURES[lang], n_train=n_train, n_test=len(truth)
-            )
-            target = out_dir / path.removeprefix(f"/{slug}/") / "index.html"
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(
-                data_page(
-                    site,
-                    competition=COMPETITION,
-                    lang=lang,
-                    about=about,
-                    n_train=n_train,
-                    size=size,
-                ),
-                encoding="utf-8",
-            )
-            written.append(target)
     return results, written
 
 

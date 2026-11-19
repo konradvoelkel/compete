@@ -82,6 +82,18 @@ STRINGS = {
         "banner": "Vorschau: Diese Seite ist noch nicht fertig und kann sich jederzeit ändern. "
         "Die Rechtstexte sind Entwürfe.",
         "lang.label": "Sprache",
+        "draw.current": "Durchlauf {n}",
+        "draw.current.since": "Durchlauf {n}, seit {since}",
+        "draw.earlier": "Frühere Durchläufe",
+        "draw.earlier.note": "Diese Abgaben liefen auf den Daten eines früheren Durchlaufs, mit anderen "
+        "Testbildern. Jeder Durchlauf ist für sich gereiht.",
+        "draw.span.first": "Durchlauf {n}, bis {until}",
+        "draw.span": "Durchlauf {n}, {since} bis {until}",
+        "draw.data": "Das sind die Daten von Durchlauf {n}, dem laufenden. Beginnt ein neuer Durchlauf, "
+        "liegen hier neue Bilder, und Abgaben zählen von da an nur für ihn.",
+        "draw.develop": "Dein Code trainiert auf den Daten von Durchlauf {n}, dem laufenden.",
+        "draw.submit": "Abgaben zählen für den laufenden Durchlauf {n}. Die Vorhersagen müssen zu dessen "
+        "Testbildern gehören.",
         "nav.about": "Über",
         "og.alt": "Das Zeichen von compete, ein Treppchen vor einem Dreieck, und daneben zwölf "
         "Trainingsbilder aus einem Wettbewerb.",
@@ -127,6 +139,9 @@ STRINGS = {
         "about.server.score": "Ein eigener Prozess ohne Netzzugang vergleicht die Vorhersagen mit den "
         "verborgenen Klassen und schreibt die Bestenliste neu. Sie zeigt die Zahlen auf der Hälfte der "
         "Testbilder und reiht nach allen.",
+        "about.server.draw": "Ein neuer Durchlauf zieht Trainings- und Testbilder neu, auf dem Server und aus "
+        "Zufallszahlen, die niemand eingibt und keine Seite zeigt. Jede Abgabe zählt für den Durchlauf, in "
+        "dem sie einging, und jeder Durchlauf wird für sich gereiht.",
         "about.static": "Alles andere sind fertige Dateien. Die Seiten laden ein Stylesheet und, wo geprüft, "
         "gezeichnet oder gerechnet wird, eigene Skripte von dieser Adresse. Nichts kommt von fremden Servern.",
         "about.privacy": "Was dabei mit deinen Daten geschieht, steht im Datenschutztext.",
@@ -431,6 +446,18 @@ STRINGS = {
     "en": {
         "banner": "Preview: this site is not final and may change at any time.",
         "lang.label": "Language",
+        "draw.current": "Run {n}",
+        "draw.current.since": "Run {n}, since {since}",
+        "draw.earlier": "Earlier runs",
+        "draw.earlier.note": "These submissions ran on the data of an earlier run, with other test images. "
+        "Each run is ranked on its own.",
+        "draw.span.first": "Run {n}, until {until}",
+        "draw.span": "Run {n}, {since} to {until}",
+        "draw.data": "These are the data of run {n}, the current one. When a new run begins, new images "
+        "lie here, and from then on submissions count only for it.",
+        "draw.develop": "Your code trains on the data of run {n}, the current one.",
+        "draw.submit": "Submissions count for the current run {n}. The predictions have to belong to its "
+        "test images.",
         "nav.about": "About",
         "og.alt": "The mark of compete, a podium in front of a triangle, and next to it twelve training "
         "images from a competition.",
@@ -475,6 +502,9 @@ STRINGS = {
         "about.server.score": "A process of its own, without network access, compares the predictions with "
         "the hidden classes and writes the leaderboard anew. It shows the numbers on half of the test images "
         "and ranks by all of them.",
+        "about.server.draw": "A new run draws the training and test images anew, on the server and from random "
+        "numbers that nobody types in and no page shows. Every submission counts for the run it arrived in, "
+        "and each run is ranked on its own.",
         "about.static": "Everything else is finished files. The pages load one stylesheet and, where something "
         "is checked, drawn or computed, scripts of their own from this address. Nothing comes from other "
         "servers.",
@@ -776,6 +806,19 @@ STRINGS = {
 
 def t(lang: str, key: str, **params: object) -> str:
     return STRINGS[lang][key].format(**params)
+
+
+@dataclass(frozen=True)
+class Run:
+    """One run of a competition (DEVELOPMENT_PLAN.md §40): its number, and since when it counts,
+    in UTC (None for run 1, which always did). What may be said of a run anywhere; its seeds are
+    never part of it (service/runs.py keeps them)."""
+
+    number: int = 1
+    since: str | None = None
+
+    def as_json(self) -> dict:
+        return {"run": self.number, "since": self.since}
 
 
 @dataclass(frozen=True)
@@ -1474,6 +1517,7 @@ def about_page(site: Site, *, lang: str, numpy: str = "") -> str:
                 say("about.server.service"),
                 say("about.server.store"),
                 say("about.server.score"),
+                say("about.server.draw"),
             )
             + "\n\n"
         )
@@ -1516,7 +1560,12 @@ def coded(lang: str, key: str, **shown: object) -> str:
 
 
 def develop_page(
-    site: Site, *, competition: Competition, lang: str, example: str
+    site: Site,
+    *,
+    competition: Competition,
+    lang: str,
+    example: str,
+    run: Run = Run(),
 ) -> str:
     """The page to develop a model on, for one competition, in one language (DEVELOPMENT_PLAN.md
     §27): what a model has to provide, an editor with *example* to start from, and a button
@@ -1617,6 +1666,7 @@ def develop_page(
 <p><a href="{home_path(lang)}">{esc(site.host)}</a> / <a href="{comp}">{esc(slug)}</a> / {crumb}</p>
 <h1>{esc(t(lang, "develop.heading"))}</h1>
 <p>{esc(t(lang, "develop.intro"))}</p>
+<p class="hint">{esc(t(lang, "draw.develop", n=run.number))}</p>
 </header>
 
 <noscript><p>{esc(t(lang, "develop.noscript"))}</p></noscript>
@@ -1831,6 +1881,7 @@ def data_page(
     about: str,
     n_train: int,
     size: int,
+    run: Run = Run(),
 ) -> str:
     """The data page of one competition, in one language: a preview that loads at once, the
     files, what the competition says about them (*about*, trusted HTML), and a browser through
@@ -1928,6 +1979,7 @@ def data_page(
 <p><a href="{home_path(lang)}">{esc(site.host)}</a> / <a href="{comp}">{esc(slug)}</a> / {crumb}</p>
 <h1>{esc(t(lang, "data.heading"))}</h1>
 <p>{esc(t(lang, "data.intro"))}</p>
+<p class="hint">{esc(t(lang, "draw.data", n=run.number))}</p>
 </header>
 
 {preview}<h2 id="files">{esc(t(lang, "data.files"))}</h2>
@@ -2030,7 +2082,9 @@ def options(
 </div>"""
 
 
-def submit_page(site: Site, *, competition: Competition, lang: str) -> str:
+def submit_page(
+    site: Site, *, competition: Competition, lang: str, run: Run = Run()
+) -> str:
     """The submit page of one competition, in one language.
 
     A form that works without script and posts to the service (api_path). With script, the
@@ -2103,6 +2157,7 @@ def submit_page(site: Site, *, competition: Competition, lang: str) -> str:
 <p><a href="{home_path(lang)}">{esc(site.host)}</a> / <a href="{comp}">{esc(slug)}</a> / {crumb}</p>
 <h1>{esc(t(lang, "submit.heading"))}</h1>
 <p>{esc(t(lang, "submit.intro"))}</p>
+<p class="hint">{esc(t(lang, "draw.submit", n=run.number))}</p>
 </header>
 
 <form class="submit" method="post" enctype="multipart/form-data" action="{api_path(slug)}">

@@ -4692,7 +4692,8 @@ markiert, dass sie auf alten daten liefen (aber sonst weiter nichts). Am besten 
 Historie der Seeds (zeigt natürlich diese nicht dem User, da steht nur eine fortlaufende Nummer
 ‚Durchlauf‘, den wir selbst so grob auf Semester oder Jahr legen können).“
 
-**Nichts davon ist gebaut.** Die Einschätzung der Sitzung und ihr Vorschlag:
+**Als dieser Abschnitt entstand, war nichts davon gebaut** (gebaut ist es seit §40.2). Die
+Einschätzung der Sitzung und ihr Vorschlag:
 
 **Dafür spricht viel.** Die Seed-Historie macht aus dem einen Geheimnis, das heute genau einmal
 auf Konrads Rechner liegt, eine verwaltete Sache: Aus Generator, `Config` und Seed lässt sich jeder
@@ -4742,3 +4743,133 @@ Abgabe die Labels ihres Durchlaufs, Vorschaubilder und Karte auf dem Server), di
 Moderationsseite (Knopf mit Bestätigung), der Bau (die Bilddatei nicht mehr aus dem Depot), Tests.
 Vorschlag für die Reihenfolge: zuerst Nummer und Labels je Durchlauf (alles bleibt Durchlauf 1),
 dann das Ziehen auf dem Server, zuletzt die Bestenliste je Durchlauf.
+
+### §40.1 Konrads Antwort und der Entwurf (2026-11-19)
+
+Konrad: „alle Vorschläge gut, mach es so.“ Bei Punkt 7 standen zwei Wege; gewählt ist der erste,
+weil er keinen Schritt von Hand braucht: Die Seed-Historie liegt auf dem Server in einem eigenen
+Verzeichnis und geht verschlüsselt in die Sicherung (restic, bei der Rolle angefragt).
+
+**Wo was liegt** (auf dem Server; der Probierstand bildet es unter `.dev/` nach):
+
+| Was | Wo | Wer liest, wer schreibt | Sicherung |
+|---|---|---|---|
+| Seed-Historie, je Durchlauf eine Datei | `<seeds>/<slug>/<n>.json` | nur der Benutzer des Auswerters | **ja** |
+| Labels von Durchlauf 1 | `<labels>/<slug>.csv` (wie bisher) | nur der Auswerter | nein |
+| Labels von Durchlauf n ≥ 2 | `<labels>/<slug>.<n>.csv` | nur der Auswerter | nein (aus dem Seed neu zu ziehen) |
+| Bilddatei von Durchlauf n ≥ 2 | `<board>/<slug>/data/<slug>.npz` | öffentlich | nein |
+| Aufträge für einen neuen Durchlauf | ein eigenes Verzeichnis | die Moderationsseite schreibt, der Ziehende liest | nein |
+
+**Durchlauf 1 ist der heutige Satz**, mit den Labels am heutigen Ort; nichts Geheimes wird
+verschoben. Seine Seeds liegen auf Konrads Rechner (`ground_truth.seed.json`, der Trainings-Seed
+im Manifest). Damit die Historie vollständig ist, legt Konrad die Datei als `1.json` in die
+Historie, so wie er die Labels auf den Server gebracht hat; kein Skript dieses Depots tut das.
+
+**Welcher Durchlauf eine Abgabe ist, sagt ihre Zeit.** Jeder Durchlauf n ≥ 2 hat in seiner
+Seed-Datei den Zeitpunkt, seit dem er gilt; eine Abgabe gehört zu dem letzten Durchlauf, der vor
+ihrem Eingang (`received`, vom Web-Prozess gesetzt) begann. Der Web-Prozess und `meta.json`
+ändern sich dafür nicht.
+
+**Der Ablauf eines neuen Durchlaufs:**
+
+1. Auf der Moderationsseite steht, welcher Durchlauf läuft und welche es gab (Nummer und Beginn,
+   nie ein Seed), dazu ein Formular „Neuen Durchlauf ziehen“ mit dem Häkchen der Zustimmung. Es
+   legt einen Auftrag ab, der die Nummer nennt, die die Seite als laufend sah: Ein doppelter
+   Klick oder eine alte Seite zieht nicht zweimal.
+2. Ein eigener Lauf (`service/draw.py`) unter dem Benutzer des Auswerters zieht zwei Seeds mit
+   `secrets`, schreibt sie zuerst in eine verdeckte Datei der Historie, rechnet den Satz zweimal
+   und vergleicht, schreibt die Labels, dann die Datei des Durchlaufs (ab ihr gilt er), dann die
+   Bilddatei, und wertet danach alles neu aus. Bricht er dazwischen ab, holt der nächste Lauf aus
+   den Seeds nach, was fehlt: Ein Seed ist ein Rezept. (So gebaut, §40.2; der Entwurf hatte die
+   Seed-Datei als ersten Schritt.)
+3. Der Auswerter wertet jede Abgabe gegen die Labels ihres Durchlaufs und schreibt neben der
+   Bestenliste jetzt auch die Seiten, die den Durchlauf nennen oder seine Bilder zeigen:
+   Daten-, Entwickeln- und Abgabeseiten und die Vorschaubilder. Der Bau schreibt dieselben
+   Dateien für Durchlauf 1, mit demselben Code, als Rückfall darunter. (Die Vorschaukarte nicht,
+   §40.2.)
+
+**Die Bestenliste:** oben der laufende Durchlauf, darunter jeder frühere für sich gereiht, mit
+Nummer und Zeitraum. Platz 1 auf der Startseite ist der des laufenden Durchlaufs.
+
+### §40.2 Was gebaut ist (2026-11-19)
+
+Alle drei Schritte, in einem Zug; nicht committet und nicht im Netz.
+
+| Datei | Was sie dazu tut |
+|---|---|
+| `service/runs.py` | Welche Durchläufe es gibt (aus der Seed-Historie, geprüft: lückenlose Nummern, jeder Beginn in UTC und nach dem vorigen, gelesen über den Deskriptor des Verzeichnisses, nie über einen Link), wo ihre Labels liegen, zu welchem eine Abgabe gehört. |
+| `service/draws.py` | Der Auftrag der Moderationsseite: `{"competition", "after"}` und nichts sonst. |
+| `service/draw.py` | Das Ziehen auf dem Server, das Nachholen halber Durchläufe, danach ein Lauf des Auswerters. |
+| `service/score.py` | `--seeds`: jede Abgabe gegen die Labels ihres Durchlaufs; die Bilder eines späteren Durchlaufs aus dem eigenen Baum; eine Sperre, unter der auch das Ziehen schreibt. |
+| `service/scoring.py` | Jede Zeile nennt ihren Durchlauf, die Tabelle die Durchläufe (Nummer und Beginn). |
+| `geomforms1/evaluate.py` | `Result.run`, `rank_runs()`, die Bestenliste je Durchlauf; `board_files()` umfasst jetzt alles, was den Durchlauf nennt oder seine Bilder zeigt; `runs_of()` liest die Durchläufe aus der Tabelle. |
+| `tools/sitelib.py` | `Run`, die Sätze `draw.*` in beiden Sprachen, die Zeile „Durchlauf n“ auf Daten-, Entwickeln- und Abgabeseiten, der Satz `about.server.draw` auf „Über“. |
+| `service/mod.py` | Der Abschnitt „Durchläufe“ und mit `--draws` das Formular mit Häkchen; die Nummer, unter der es gezeigt wurde, geht mit, und ein überholtes Formular legt nichts ab. |
+| `tools/dev.py` | Ein eigener Baum des Auswerters (`.dev/board/`), den die Dateien bevorzugen wie Caddy; die Seeds in `.dev/seeds/`; der Knopf zieht sofort. |
+| `tools/app_files.py` | 30 statt 23 Dateien; ein Seed ist wie die Labels eine Nadel, die in keiner Datei stehen darf. |
+| `site/deploy-app.sh` | Ein Lauf von `compete-draw` nach neuem Code, wo es die Unit gibt. |
+| `tests/test_runs.py` | 33 Tests: Historie, Zuordnung, Bestenliste je Durchlauf, Geheimhaltung der Seeds, Ziehen und Nachholen, feindliche Aufträge, das Formular. |
+
+**Was die Sitzung dabei festgelegt hat**, wo der Entwurf es offen ließ:
+
+1. **Ab wann ein Durchlauf gilt:** ab der Datei des Durchlaufs, geschrieben nach den Labels und
+   vor der Bilddatei. Bricht das Ziehen zwischen beiden ab, hat ein begonnener Durchlauf noch
+   keine Bilder im Baum; der Auswerter wertet dann nicht aus (die Bilddatei fehlt), bis der
+   nächste Lauf sie nachholt. Andersherum gäbe es öffentliche Bilder eines Durchlaufs, der nicht
+   begonnen hat, und Abgaben darauf würden gegen die alten Labels gewertet.
+2. **Die Seeds zuerst in eine verdeckte Datei** (`.<n>.json`), die `runs.py` überliest: Sie sind
+   gesichert, bevor etwas aus ihnen entsteht, und beginnen den Durchlauf noch nicht.
+3. **Ein Wettbewerb, dessen letzter Durchlauf nicht ganz ist, bekommt keinen nächsten.** Der
+   Auftrag bleibt liegen, bis das Nachholen gelingt.
+4. **Größe eines Durchlaufs** wie Durchlauf 1 (16 384 Trainings-, 4 000 Testbilder), derselbe
+   Generator, dieselbe Blockgröße. Ein Seed hat 128 Bit wie der Test-Seed von Durchlauf 1.
+5. **Die Vorschaukarte bleibt aus dem Bau**, mit Bildern aus Durchlauf 1: Sie zeigt Bilder
+   derselben Verteilung, ist keine Datenquelle, und Caddy braucht dafür keinen weiteren Pfad.
+6. **„Durchlauf 1“ steht schon da, solange es nur ihn gibt**, auf der Bestenliste und auf
+   Daten-, Entwickeln- und Abgabeseiten: Die Nummer ist das öffentliche Wort, und so ändert
+   der zweite Durchlauf nur eine Ziffer.
+7. **Die Moderationsseite liest die Durchläufe aus der Tabelle des Auswerters**, nie aus der
+   Historie; die Tabelle nennt nur Nummer und Beginn.
+8. **`tools/moderate.py` kennt nur Durchlauf 1.** Bei Konrad wird nicht mehr ausgewertet
+   (§30.4); im Probierstand verweigert der Tisch das Auswerten, sobald es einen zweiten
+   Durchlauf gibt.
+9. **Abgelehnte Abgaben früherer Durchläufe stehen nicht mehr auf der Seite**; die Tabelle des
+   Auswerters hat sie weiter.
+
+**Gemessen:** Im Probierstand dauerte ein Durchlauf mit dem echten Generator vom Klick bis zur
+fertigen Seite knapp eine Minute (zweimal 20 384 Bilder und ein Lauf des Auswerters). Auf dem
+Server ist nichts gemessen.
+
+### §40.3 Was die Rolle `compete` dafür braucht (2026-11-19)
+
+Bis sie es hat, ändert die Auslieferung nichts an den Daten: Ohne `--seeds` wertet der Auswerter
+wie bisher alles als Durchlauf 1, ohne `--draws` hat die Moderationsseite kein Formular.
+**`--seeds` und das Ziehen kommen zusammen:** Ein Auswerter ohne `--seeds` neben einer Historie
+mit einem zweiten Durchlauf würde alle Abgaben gegen die Labels von Durchlauf 1 werten.
+
+1. **Seed-Historie:** ein Verzeichnis (etwa `/var/lib/compete/seeds`), `0700`, Eigentümer
+   `compete-score`, **in der Sicherung** (restic verschlüsselt sein Depot selbst). Darunter legt
+   das Ziehen `<slug>/` mit `0700` an.
+2. **Labels:** `compete-score` muss in ihr Verzeichnis schreiben dürfen (`<slug>.<n>.csv`,
+   `0600`). Sie bleiben außerhalb der Sicherung; aus der Historie lassen sie sich neu ziehen.
+3. **Aufträge:** ein Verzeichnis (etwa `/var/lib/compete/draw-requests`), in das `compete-mod`
+   schreibt und aus dem `compete-score` liest und löscht, wie bei den Löschaufträgen zwischen
+   Moderationsseite und Worker (gemeinsame Gruppe, `2770`).
+4. **`compete-draw.service`** (oneshot, `User=compete-score`, ohne Netz, dieselbe Härtung wie
+   `compete-score`):
+   `python -m service.draw --draws … --seeds … --clone <Klon des Workers> --labels … --tables … --www … --board …`.
+   Zeitgrenze großzügig (im Probierstand knapp eine Minute, der Server ist langsamer; zehn
+   Minuten), Speicher unter einem halben Gigabyte (nicht gemessen). Dazu **`compete-draw.path`**
+   mit `DirectoryNotEmpty=` auf das Auftragsverzeichnis, und für admin
+   `sudo systemctl start compete-draw` wie bei `compete-score` (`site/deploy-app.sh` startet es
+   einmal nach neuem Code).
+5. **`compete-score`** bekommt `--seeds <Historie>`.
+6. **`compete-mod`** bekommt `--draws <Auftragsverzeichnis>`.
+7. **Caddy** nimmt alles, was `uv run python tools/build.py --board-files` druckt, zuerst aus dem
+   Baum des Auswerters: neu sind die Abgabe-, Entwickeln- und Datenseiten beider Sprachen, die
+   zwei Vorschaublätter und die Bilddatei `geomforms1/data/geomforms1.npz`. Die Kopfzeilen
+   (CSP je Pfad) bleiben, wie sie sind.
+8. **Konrad** legt `geomforms1/data/ground_truth.seed.json` als `<Historie>/geomforms1/1.json`
+   auf den Server (`0600`, `compete-score`). Für das Ziehen ist sie nicht nötig, für eine
+   vollständige Sicherung schon.
+

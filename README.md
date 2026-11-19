@@ -23,6 +23,7 @@ service that takes submissions through a form.
 | `tools/moderate.py` | The owner's desk, kept for the local stack: scores a clone of the submissions repository against the hidden labels and discards by the rules. The leaderboard that is seen is not built from its table any more; the server scores by itself (`service/score.py`). With `--serve` it is the moderation page on 127.0.0.1, with buttons to score, to discard, and a bin that erases one submission from the history of the repository |
 | `tools/dev.py` | The whole submission path on one machine, to try it |
 | `service/score.py`, `service/scoring.py` | The scorer for the server: after every submission it scores what lies in the worker's clone and writes the score table and the leaderboard into directories of its own. The one process there that reads the hidden labels (`DEVELOPMENT_PLAN.md` §24); in operation since 2026-11-18. It also writes the landing pages, which name the team in first place |
+| `service/runs.py`, `service/draws.py`, `service/draw.py` | Runs (`DEVELOPMENT_PLAN.md` §40): which there are and where their labels lie, the requests for a new one the moderation page leaves, and the draw that carries them out on the server |
 | `service/history.py`, `service/erasure.py` | Erasing from the history of the submissions repository: the branch written anew without a submission or a team, and the requests the moderation page on the server leaves for the worker |
 | `tools/app_files.py`, `site/deploy-app.sh` | What of the service goes to the server (an allowlist by name), and the script that ships it and installs `service/requirements.txt` |
 | `tools/rules.py` | Every number of the submission rules; the page prints them, the service enforces them |
@@ -91,6 +92,15 @@ in the worker's clone and writes the leaderboard anew, each team once with its b
 with the same code and to the same bytes as a build from the same table. Nothing is scored on
 the owner's machine any more; what a build writes is the fallback under the server's pages. The
 local stack below runs the scorer after every submission.
+
+A competition has runs (`DEVELOPMENT_PLAN.md` §40): a run is one draw of its data. Run 1 came
+with the repository; a later one is asked for on the moderation page, with a box to tick, and
+drawn on the server by `service/draw.py`, under the scorer's user, from two seeds it draws
+itself (`secrets`). The seeds go into a history only that user reads (`service/runs.py`), the
+labels next to run 1's, the pictures into the scorer's tree. Every submission is scored against
+the labels of the run it arrived in; the leaderboard shows the current run on top and every
+earlier one below it, each ranked on its own. Public is the number of a run and when it began,
+never a seed.
 
 A second way to make the predictions is built as a trial, while the site is a preview
 (`PYODIDE` in `site/site.env`, `DEVELOPMENT_PLAN.md` §26 and §27): the competition page gets a

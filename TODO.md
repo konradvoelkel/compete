@@ -5,15 +5,20 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 
 ## Wartet auf Konrad
 
+### Tun
+
+- **Durchläufe** (§40.2): gebaut, getestet, im Probierstand einmal gezogen; nicht committet und
+  nicht im Netz. Braucht dein Wort zu Commit und Push, dann die Rolle (§40.3, Bitte an die
+  Server-Sitzung), dann `site/deploy-app.sh` und `site/deploy.sh` zusammen. Danach legst du
+  `geomforms1/data/ground_truth.seed.json` als `1.json` in die Seed-Historie auf dem Server.
+  **Bis die Rolle die Historie sichert, gilt weiter:** Den Seed von Durchlauf 1 gibt es genau
+  einmal, auf diesem Rechner; die Labels liegen hier und auf dem Server, dort außerhalb der
+  Sicherung.
+- **Die Festlegungen in §40.2** ansehen, vor allem, ab wann ein Durchlauf gilt, und dass
+  „Durchlauf 1“ schon jetzt auf den Seiten steht.
+
 ### Entscheiden
 
-1. **Seed und Durchläufe** (§40, dein Beschluss vom 2026-11-19: der Seed in der Moderation,
-   Neu-Ausrechnen mit Bestätigung, alte Abgaben markiert, eine Historie, öffentlich nur die
-   Nummer „Durchlauf“). Nicht gebaut. Die Sitzung schlägt in §40 vor, wie, und braucht von dir:
-   die Bestenliste über Durchläufe (gemeinsam oder je Durchlauf), was mit Abgaben auf alten
-   Daten geschieht, und wohin die Seed-Historie gesichert wird. **Bis dahin gilt weiter:** Den
-   Seed (`geomforms1/data/ground_truth.seed.json`) gibt es genau einmal, auf diesem Rechner; die
-   Labels liegen hier und auf dem Server, dort außerhalb der Sicherung.
 2. **Label-Probing: über den Rang bleibt jedes Label erratbar** (`DEVELOPMENT_PLAN.md` §30.3).
    Die Bestenliste zeigt die Zahlen auf 2 000 der 4 000 Testbilder und ordnet nach allen, wie
    du es vorgegeben hast. Wer zwei Teamnamen benutzt und eine Abgabe in einem Label ändert,
@@ -91,6 +96,10 @@ Solange `STAGING=1` gilt, ist das alles nicht eilig; `STAGING=0` verlangt es.
   `sc-domain:compete.konradvoelkel.com` gibt es seit dem 2026-11-17).
 
 ## Nicht geprüft
+
+- **Ein Durchlauf auf dem Server:** Zeit, Speicher und Rechte des Ziehens unter der Härtung der
+  Rolle sind nicht gemessen, nur im Probierstand (knapp eine Minute). Auch nicht gesehen: die
+  Moderationsseite im Netz mit dem Formular, und eine Abgabe nach dem Wechsel.
 
 - **Nur Chromium.** Kein Firefox, kein Safari, kein echtes Handy, für keine Seite. Am meisten
   hängt daran bei „Entwickeln“ (der Läufer ist seit Pyodide 314 ein Modul-Worker; ob andere

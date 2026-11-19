@@ -2,6 +2,22 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-19: Durchläufe
+
+Dein Beschluss und dein „alle Vorschläge gut, mach es so“ (`DEVELOPMENT_PLAN.md` §40). Gebaut
+und getestet, noch nicht im Netz: Es wartet auf die Rolle (§40.3).
+
+- **Ein neuer Durchlauf zieht die Daten neu**, auf dem Server, aus zwei Seeds, die er selbst
+  würfelt. Angefordert wird er auf der Moderationsseite, mit einem Häkchen der Zustimmung.
+- **Die Seeds kommen in eine Historie**, die nur der Auswerter liest und die verschlüsselt
+  gesichert werden soll. Keine Seite nennt einen Seed, nur die Nummer „Durchlauf“ und ihren
+  Beginn.
+- **Jede Abgabe zählt für den Durchlauf, in dem sie einging**, und wird gegen dessen Labels
+  gewertet. Die Bestenliste zeigt den laufenden Durchlauf oben, jeden früheren darunter, für
+  sich gereiht. Platz 1 auf der Startseite ist der des laufenden.
+- Daten-, Entwickeln- und Abgabeseite nennen den laufenden Durchlauf; die Seite „Über“ sagt, dass
+  der Server neue Durchläufe zieht.
+
 ## 2026-11-19: Vorschaukarte, security.txt, SECURITY.md
 
 Deine Bitte (`DEVELOPMENT_PLAN.md` §39). Seit 14:38 im Netz.

@@ -576,16 +576,24 @@ def build(dest: Path, site: Site, **sources: Any) -> dict[str, list]:
     return results
 
 
-def board_paths() -> list[str]:
+def board_paths(site: Site) -> list[str]:
     """Every competition's board files and the landing pages, by their paths in the built
     tree: what the scorer on the server writes again after every submission, and so what the
     web server takes from the scorer's tree where it lies there (DEVELOPMENT_PLAN.md §24; the
-    landing pages since §32, because they name who leads)."""
-    return [
+    landing pages since §32, because they name who leads; since §40 everything that names the
+    current run or shows its pictures)."""
+    paths = [
         f"{slug}/{name}"
         for slug in COMPETITIONS
-        for name in load_competition(slug).board_names()
-    ] + home_names()
+        for name in load_competition(slug).board_names(site)
+    ]
+    # The pictures of a later run: the draw puts them into the scorer's tree (service/draw.py).
+    paths += [
+        f"{slug}/{pictures}"
+        for slug in COMPETITIONS
+        if (pictures := load_competition(slug).COMPETITION.training)
+    ]
+    return paths + home_names()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -601,7 +609,7 @@ def main(argv: list[str] | None = None) -> int:
     site = load_site()
     if args.board_files:
         # For the server's role: the paths its web server looks up in the scorer's tree first.
-        for rel in board_paths():
+        for rel in board_paths(site):
             print(rel)
         return 0
     results = build(args.out, site)

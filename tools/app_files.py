@@ -13,6 +13,7 @@ missing here fails there and not on the server.
 
 from __future__ import annotations
 
+import json
 import shutil
 import sys
 from pathlib import Path
@@ -25,6 +26,11 @@ from sitelib import ROOT, SITE_ENV, read_env  # noqa: E402
 SERVICE = (
     "service/__init__.py",
     "service/app.py",
+    # A new run (DEVELOPMENT_PLAN.md §40): the moderation page leaves a request (draws.py), the
+    # draw carries it out as the scorer's user, with the competition's generator and
+    # tools/make_data.py, the same recipe as run 1's. No seed is on this list or in these files.
+    "service/draw.py",
+    "service/draws.py",
     # Requests to erase: the moderation page writes them, the worker carries them out with
     # service/history.py, which writes the branch anew without a submission (§23).
     "service/erasure.py",
@@ -33,6 +39,9 @@ SERVICE = (
     # to be erased. What scores (tools/moderate.py) is not on this list and must not get onto it.
     "service/mod.py",
     "service/multipart.py",
+    # The runs of a competition: which there are, where their labels lie, and which run a
+    # submission belongs to (DEVELOPMENT_PLAN.md §40). The seeds it reads are never on this list.
+    "service/runs.py",
     # The scorer: the one process that reads the hidden labels, and scoring.py, the rows it
     # writes (DEVELOPMENT_PLAN.md §24). The labels themselves are never on this list: the
     # role puts them where only the scorer reads.
@@ -58,6 +67,7 @@ TOOLS = (
     "tools/brand.py",
     "tools/palette.py",
     "tools/pyodide_files.py",
+    "tools/make_data.py",
 )
 # Address and contact for the answer pages.
 SETTINGS = ("site/site.env",)
@@ -77,9 +87,24 @@ def ship_table(env: Path = SITE_ENV) -> bool:
 
 def files() -> list[str]:
     """Paths relative to the repository, sorted. Per competition: its evaluate.py, which brings
-    the contract a file is checked against, and, behind its switch and once there is one, the
-    score table."""
+    the contract a file is checked against, its generator and its example models, and, behind
+    its switch and once there is one, the score table."""
     per_competition = [f"{slug}/evaluate.py" for slug in COMPETITIONS]
+    # The generator a new run is drawn with (§40), where the competition has one.
+    per_competition += [
+        f"{slug}/generator.py"
+        for slug in COMPETITIONS
+        if (ROOT / slug / "generator.py").is_file()
+    ]
+    # The examples the develop page starts from: since the runs (§40) the scorer renders that
+    # page too, because it names the current run.
+    per_competition += [
+        f"{slug}/{example}"
+        for slug in COMPETITIONS
+        for example in sorted(
+            set((load_competition(slug).COMPETITION.example or {}).values())
+        )
+    ]
     tables = [
         f"{slug}/{TABLE}"
         for slug in COMPETITIONS
@@ -98,9 +123,21 @@ def problems() -> list[str]:
         for secret in secrets
         if secret.is_file()
     ]
+    # The seed of run 1's test set next to them: whoever has it draws the labels again.
+    for secret in secrets:
+        seed = secret.with_name("ground_truth.seed.json")
+        if seed.is_file():
+            needles.append(
+                (
+                    seed,
+                    str(
+                        json.loads(seed.read_text("utf-8"))["test_seed"]
+                    ).encode(),
+                )
+            )
     for rel in files():
         path = ROOT / rel
-        if "ground_truth" in rel:
+        if "ground_truth" in rel or "seed" in rel:
             found.append(f"{rel}: the hidden labels must not be shipped")
         if not path.is_file():
             found.append(f"{rel}: missing")

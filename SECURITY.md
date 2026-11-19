@@ -16,11 +16,12 @@ Antwort folgt in der Regel innerhalb weniger Tage.
 Was dazuzählt, gemessen an dem, was die Seite und ihre
 [Datenschutzerklärung](https://compete.konradvoelkel.com/datenschutz/) versprechen:
 
-- alles, womit jemand die **verborgenen Labels** der Testbilder oder ihren Seed erfährt, auch
-  stückweise und auch über die Bestenliste hinaus, die nur die Zahlen der gezeigten Hälfte nennt;
+- alles, womit jemand die **verborgenen Labels** der Testbilder oder die Seeds erfährt, aus denen
+  sie gezogen sind (auch die früherer Durchläufe), auch stückweise und auch über die Bestenliste
+  hinaus, die nur die Zahlen der gezeigten Hälfte nennt;
 - alles, womit jemand die **Abgaben eines anderen Teams** sieht, ändert oder löscht, unter einem
   fremden Teamnamen mehr als dessen Kontingent einreicht, oder die Moderationsseite ohne ihre
-  Anmeldung erreicht;
+  Anmeldung erreicht, auch nur, um einen neuen Durchlauf auszulösen;
 - alles, womit der Dienst die **IP-Adresse** einer Abgabe zu sehen bekommt oder speichert, oder etwas
   von einer Abgabe im Journal des Servers landet: Die Datenschutzerklärung sagt, das geschehe nicht;
 - **Skript in einer Seite, das nicht von hier stammt** (XSS, etwa über einen Teamnamen, eine Datei
