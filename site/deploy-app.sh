@@ -18,8 +18,9 @@
 #   VPS_HOST   user@<server>, in der gitignorten site/deploy.local.env
 #   VPS_APP    /srv/compete/app
 #   VPS_VENV   /srv/compete/venv
-#   VPS_UV     uv auf dem Server. Die Rolle installiert es für admin per pipx; es liegt damit
-#              nicht im Pfad einer SSH-Sitzung ohne Terminal, deshalb der volle Pfad als Vorgabe.
+#   VPS_UV     uv auf dem Server. Die Rolle legt es als festgenageltes Binary von Astral nach
+#              /usr/local/bin (Server-Repo, seit 2026-11-19; vorher per pipx unter
+#              ~admin/.local/bin). Es läge damit auch im Pfad; der volle Pfad bleibt eindeutiger.
 #   DRY_RUN=1  zeigt, was rsync täte; lädt nichts hoch, installiert nichts, startet nichts neu.
 #              Jeder andere Wert wird abgelehnt: DRY_RUN=0 wäre sonst auch ein Probelauf.
 set -euo pipefail
@@ -37,7 +38,7 @@ esac
 VPS_HOST=${VPS_HOST:?VPS_HOST=user@host in site/deploy.local.env setzen}
 VPS_APP=${VPS_APP:-/srv/compete/app}
 VPS_VENV=${VPS_VENV:-/srv/compete/venv}
-VPS_UV=${VPS_UV:-/home/admin/.local/bin/uv}
+VPS_UV=${VPS_UV:-/usr/local/bin/uv}
 
 out=$(mktemp -d)
 ctl=$(mktemp -d)

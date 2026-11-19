@@ -2002,7 +2002,9 @@ der Sandbox, `pipx` als `admin`). Wo sie von §19.8 abweicht, gilt die Rolle:
   legt die Rolle an.
 - **`uv` für `admin`** installiert die Rolle per `pipx`, es liegt unter
   `/home/admin/.local/bin/uv` und damit nicht im Pfad einer SSH-Sitzung ohne Terminal;
-  `site/deploy-app.sh` nimmt diesen Pfad als Vorgabe.
+  `site/deploy-app.sh` nimmt diesen Pfad als Vorgabe. *Seit dem 2026-11-19 anders (auf
+  Konrads „stick to uv where possible“ im Server-Repo): ein festgenageltes Binary von Astral
+  unter `/usr/local/bin/uv`, und das ist die Vorgabe von `VPS_UV`.*
 - **Sicherung:** `/var/lib/compete` liegt in keiner. Der Schlüssel auch nicht: Nach einem Neubau
   der Maschine gibt es einen neuen, der bei GitHub neu einzutragen ist.
 
