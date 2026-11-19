@@ -7,11 +7,6 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 
 ### Entscheiden
 
-0. **Das echte PyTorch ausliefern** (§38, dein „Ja, umstellen“ vom 2026-11-19). Gebaut und
-   lokal geprüft, nicht committet und nicht ausgeliefert, zusammen mit der Seite „Über“ (§36).
-   Vorher braucht die Rolle `compete` `'unsafe-eval'` an `/assets/runner.js`: bei der
-   Server-Sitzung angefragt, dein Wort dort. Liefert compete vor der Rolle aus, meldet
-   „Entwickeln“ im Netz „Pyodide konnte nicht gestartet werden“.
 1. **Die verborgenen Labels sichern.** Den Seed (`geomforms1/data/ground_truth.seed.json`) gibt
    es genau einmal, auf diesem Rechner, gitignored. Die Labels (`ground_truth.csv`) liegen hier
    und seit dem 2026-11-18 auf dem Server, dort bewusst außerhalb der Sicherung. Geht dieser
@@ -50,8 +45,8 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 
 ### Lesen und freigeben
 
-- **Die Seite „Über“** (§36): gebaut, nicht committet und nicht ausgeliefert. Ihre Sätze
-  sagen, was technisch geschieht und was nicht läuft; lies sie, bevor sie hinausgeht.
+- **Die Seite „Über“** (§36, im Netz seit dem 2026-11-19): Ihre Sätze sagen, was technisch
+  geschieht und was nicht läuft, und die Sitzung hat sie geschrieben.
 - **Die Rechtstexte**, alle Entwürfe und von niemandem außer einer Sitzung gelesen:
   - `texte/impressum.html` und `texte/datenschutz.html`, nach dem Muster von `assess`.
     Übernommen ist „privat, keine Verbindung zur HHU“; die Startseite nennt zugleich die HHU
@@ -149,6 +144,11 @@ Solange `STAGING=1` gilt, ist das alles nicht eilig; `STAGING=0` verlangt es.
   - `history.follow()` verträgt kein `git fetch` von Hand (§24.11): erkennen oder in der
     Meldung sagen, wie man es behebt.
 - **Der statische Prüfer** für eingereichten Code (§19.4).
+- **Der Hook vor jedem Push dauert knapp sieben Minuten** (§38.4), weil jeder Test, der ein
+  Modell in Pyodide laufen lässt, PyTorch neu lädt. Länger als GitHub eine stille Verbindung
+  offen hält: Ohne `GIT_SSH_COMMAND="ssh -o ServerAliveInterval=30"` scheitert der Push nach
+  grünem Hook. Entweder die Tests teilen sich einen Pyodide-Prozess, oder `.githooks/` und
+  `CLAUDE.md` sagen den Keepalive.
 - **Eine Regression oder mehr als zwei Klassen werten** (§25.2). Vertrag und Prüfer kennen
   sie; Metrik, Richtung der Rangfolge und Spalten kommen mit dem ersten Wettbewerb dieser Art.
 - **Ein Smoke-Test im Browser**, der die laufende Seite misst (fremde Anfragen, Konsole, Prüf-,

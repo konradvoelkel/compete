@@ -4,8 +4,8 @@ Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
 ## 2026-11-19: Das echte PyTorch auf „Entwickeln“
 
-Dein „Ja, umstellen“ (`DEVELOPMENT_PLAN.md` §38). **Nicht ausgeliefert**; vorher braucht die
-Rolle `'unsafe-eval'` am Worker.
+Dein „Ja, umstellen“ (`DEVELOPMENT_PLAN.md` §38). Seit 10:16 im Netz (§38.4); die Rolle schickt
+`'unsafe-eval'` am Worker seit 09:27.
 
 - **`import torch` ist das echte PyTorch 2.13**, ein experimenteller WebAssembly-Bau, statt des
   Shims über tinygrad. Beim kleinen Netz sechsmal, beim Faltungsnetz rund vierzehnmal
@@ -16,7 +16,7 @@ Rolle `'unsafe-eval'` am Worker.
 
 ## 2026-11-19: Die Seite „Über“
 
-Dein Wunsch (`DEVELOPMENT_PLAN.md` §36). **Nicht ausgeliefert.**
+Dein Wunsch (`DEVELOPMENT_PLAN.md` §36). Seit 10:16 im Netz, mit dem echten PyTorch.
 
 - **`/ueber/` und `/en/about/`**, im Fuß jeder Seite verlinkt: der Weg einer Abgabe, was im
   Browser läuft (Pyodide, Python, numpy mit ihren Fassungen, die Teilmenge von torch), was

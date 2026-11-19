@@ -4439,7 +4439,7 @@ gebaut, aber nicht im Betrieb; die Bestenliste entstehe aus der Tabelle von
 Konrad: „Es gibt ja auch noch gar keine ‚Über‘ Seite, wo z.B. erklärt wird, was da technisch
 passiert, und z.B. welche Version von numpy im Browser läuft .. und was halt auch nicht läuft.“
 
-**Gebaut und getestet, nicht ausgeliefert.** `/ueber/` und `/en/about/` (`about_page()` in
+**Seit dem 2026-11-19, 10:16 im Netz** (mit §38). `/ueber/` und `/en/about/` (`about_page()` in
 `tools/sitelib.py`), im Fuß jeder Seite verlinkt. Vier Teile: der Weg einer Abgabe, was im
 Browser läuft, was nicht läuft, was auf dem Server läuft.
 
@@ -4568,9 +4568,8 @@ baut. Das Rechenwerk (§28) und seine Gegenprobe würden überflüssig.
 
 ## §38 Das echte PyTorch auf „Entwickeln“ (2026-11-19)
 
-Konrad, auf „Soll ich auf das echte PyTorch umstellen?“: „Ja, umstellen“. **Gebaut und lokal
-geprüft, nicht committet und nicht ausgeliefert.** Vor dem Ausliefern braucht die Rolle
-`compete` die Zeile aus §38.2.
+Konrad, auf „Soll ich auf das echte PyTorch umstellen?“: „Ja, umstellen“. **Seit dem
+2026-11-19, 10:16 im Netz** (§38.4), nach der Zeile der Rolle aus §38.2.
 
 ### §38.1 Was sich ändert
 
@@ -4616,5 +4615,28 @@ gesehen, keine Anfrage verlässt den Rechner).
   Seite wie auf der Versuchsseite, bei verdecktem Fenster. Die Sätze sagen deshalb „in unter
   einer Minute“ und „um ein Vielfaches langsamer als auf deinem Rechner“.
 
-**Nicht geprüft:** im Netz (die Zeile der Rolle fehlt noch); Firefox, Safari, ein Handy; das
-Laden der 48 MB über eine Leitung.
+**Nicht geprüft:** Firefox, Safari, ein Handy.
+
+### §38.4 Ausgeliefert am 2026-11-19, 10:16
+
+Auf Konrads „Ja“, nachdem die Rolle die Zeile mit `'unsafe-eval'` seit 09:27:50 schickt
+(Server-Repo `b423c6a`, auf sein Wort dort). Commit `9da0512`, CI grün, beide Probeläufe, dann
+`site/deploy-app.sh` (10:15:49 bis 10:16:02, der erste Lauf mit uv 0.13.9 auf dem Server, das
+die Server-Sitzung am selben Morgen installiert hatte) und `site/deploy.sh` (10:16:32). Der
+Probelauf zeigte den Tausch: `assets/npkernels.py` und `pyodide/torch-shim.tar` gelöscht, das
+PyTorch-Rad, sympy, mpmath, typing-extensions und die zwei Seiten „Über“ neu.
+
+**Der erste Push scheiterte**, nachdem der Hook grün war: Git öffnet die Verbindung zu GitHub
+vor dem Hook, der dauert mit dem echten PyTorch knapp sieben statt dreieinhalb Minuten, und in
+der Zeit schloss GitHub die stille Verbindung (Exit 141, SIGPIPE). Der zweite Push mit
+`GIT_SSH_COMMAND="ssh -o ServerAliveInterval=30"` ging durch, mit demselben vollen Hook.
+
+Gemessen danach, von außen:
+
+- **42 von 47 Dateien** Byte für Byte, die fünf anderen schreibt der Auswerter; das Rad kommt
+  mit dem festgenagelten Hash, trotz Pluszeichen im Namen. `/assets/npkernels.py` und
+  `/pyodide/torch-shim.tar` geben 404, `/ueber/` und `/en/about/` 200.
+- **In Chromium auf der Seite im Netz:** ein Netz 1024-64-2, zwei Durchgänge, meldet
+  `torch 2.13.0+pyodide314.0.2.r7`; die Durchgänge 2,8 und 3,0 s mit den Verlusten 0,6917 und
+  0,693 (dieselben wie im Versuch und nativ); fertig nach 28,6 s, das erste Laden der neuen
+  Dateien über die Leitung eingeschlossen; die Datei ist gültig, die Konsole leer.
