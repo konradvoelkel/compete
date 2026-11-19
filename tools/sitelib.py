@@ -228,6 +228,23 @@ STRINGS = {
         "develop.how.limits": "Ein Lauf darf {seconds} Sekunden dauern. Dein Code hat kein Netz und sieht keine "
         "anderen Dateien. Was er mit print ausgibt, steht unter dem Editor.",
         "develop.how.example": "Das kleinste gültige Modell lernt nichts und sagt für jedes Bild die Klasse {first}:",
+        "develop.eval": "Wie dein Code evaluiert wird",
+        "develop.eval.run": "In deinem Browser führt die Seite deine Datei mit diesen Zeilen aus. Davor prüft "
+        "sie, ob es {train} und {predict} gibt, und danach, ob {predict} einen Tensor ganzer Zahlen mit einem "
+        "Eintrag je Testbild zurückgegeben hat. Das ganze Skript ist {harness}.",
+        "develop.eval.local": "Dasselbe auf deinem Rechner, mit dem echten PyTorch: Speichere die Zeilen als "
+        "{run} neben {model} und {data}. Dieser Befehl schreibt dann {csv}:",
+        "develop.eval.differs": "Im Browser rechnet nur eine Teilmenge von PyTorch. Was auf deinem Rechner "
+        "läuft, kann hier an einer fehlenden Funktion scheitern, und Zufallszahlen fallen anders aus.",
+        "develop.eval.server": "Auf dem Server läuft dein Code nicht. Bewertet wird nur {csv}: Die Datei wird "
+        "auf ihre Form geprüft und dann mit den verborgenen Klassen der Testbilder verglichen. Vereinfacht, "
+        "wobei {labels} für die verborgene Datei steht, die wie eine Abgabe aufgebaut ist:",
+        "develop.eval.accuracy": "Die Zahl, die das ausgibt, ist die Accuracy: der Anteil der Testbilder mit "
+        "der richtigen Klasse. Auf der Bestenliste steht sie für {shown} der {all} Testbilder; gereiht wird "
+        "nach der Accuracy auf allen.",
+        "develop.eval.holdout": "Die Klassen der Testbilder bekommst du nicht. Um ein Modell vorher "
+        "einzuschätzen, halte einen Teil der Trainingsbilder zurück und vergleiche darauf genauso; als {score} "
+        "gespeichert, läuft das Skript mit:",
         "develop.editor": "Dein Code ({name})",
         "develop.keys": "Die Tabulatortaste rückt ein; Esc und dann Tab verlässt den Editor. Dein Code bleibt in "
         "diesem Tab erhalten, auch wenn du die Seite neu lädst; gespeichert wird er nur in deinem Browser.",
@@ -505,6 +522,23 @@ STRINGS = {
         "develop.how.limits": "A run may take {seconds} seconds. Your code has no network and sees no other "
         "files. What it prints is shown below the editor.",
         "develop.how.example": "The smallest valid model learns nothing and predicts class {first} for every image:",
+        "develop.eval": "How your code is evaluated",
+        "develop.eval.run": "In your browser, the page runs your file with these lines. Before them it checks "
+        "that {train} and {predict} exist, and after them that {predict} returned a tensor of whole numbers "
+        "with one entry for each test image. The whole script is {harness}.",
+        "develop.eval.local": "The same on your own machine, with the real PyTorch: save the lines as {run} "
+        "next to {model} and {data}. This command then writes {csv}:",
+        "develop.eval.differs": "In the browser only a subset of PyTorch computes. What runs on your machine "
+        "may fail here for a missing function, and random numbers come out differently.",
+        "develop.eval.server": "Your code does not run on the server. Only {csv} is scored: the file is "
+        "checked for its form and then compared with the hidden classes of the test images. Simplified, with "
+        "{labels} standing for the hidden file, which is built like a submission:",
+        "develop.eval.accuracy": "The number this prints is the accuracy: the share of test images with the "
+        "right class. The leaderboard shows it for {shown} of the {all} test images; the ranking goes by the "
+        "accuracy on all of them.",
+        "develop.eval.holdout": "You do not get the classes of the test images. To judge a model beforehand, "
+        "hold back a part of the training images and compare on them in the same way; saved as {score}, the "
+        "script runs with:",
         "develop.editor": "Your code ({name})",
         "develop.keys": "The tab key indents; Esc and then Tab leaves the editor. Your code stays in this tab "
         "even if you reload the page; it is stored only in your browser.",
@@ -1103,6 +1137,124 @@ RUN_STATES = {
 EDITOR_STATES = ("dirty", "toolarge", "unreadable", "taken", "copied", "nocopy")
 
 
+# The names the page "Develop" gives the two scripts it shows, and the stand-in for the hidden
+# labels in the second one. The labels' real place is nobody's business.
+RUN_NAME = "run.py"
+SCORE_NAME = "score.py"
+LABELS_NAME = "labels.csv"
+
+
+def run_script(competition: Competition) -> str:
+    """The lines a model is run with, as a script for one's own machine: what web/harness.py
+    does in the browser between loading the pictures and writing the file, with this
+    competition's names and numbers, and without its checks of what predict() returned. The
+    page shows it; a test runs it next to the harness and compares the two files. Requires a
+    competition with pictures; raises ValueError otherwise."""
+    pictures = competition.training
+    if not pictures:
+        raise ValueError("run_script(): the competition has no pictures")
+    data_name = pictures.rsplit("/", 1)[-1]
+    x_train, y_train, x_test = PICTURE_ARRAYS
+    module = MODEL_NAME.removesuffix(".py")
+    return f'''import numpy as np
+import torch
+
+import {module}
+
+with np.load("{data_name}") as archive:
+    {x_train} = torch.tensor(archive["{x_train}"].astype("{X_DTYPE}") / {X_SCALE})
+    {y_train} = torch.tensor(archive["{y_train}"].astype("{Y_DTYPE}"))
+    {x_test} = torch.tensor(archive["{x_test}"].astype("{X_DTYPE}") / {X_SCALE})
+
+{module}.train({x_train}, {y_train})
+values = {module}.predict({x_test}).numpy()
+
+with open("{PREDICTIONS_NAME}", "w", encoding="utf-8", newline="\\n") as stream:
+    stream.write("{competition.contract.header}\\n")
+    stream.writelines(
+        f"{{index}},{{int(value)}}\\n" for index, value in enumerate(values)
+    )
+'''
+
+
+def score_script(competition: Competition) -> str:
+    """How a submission is scored, simplified to its one comparison: the predictions and the
+    labels, each put in the order of the index, and the share of places where they agree.
+    The page shows it; a test holds its number against the evaluator's accuracy."""
+    index, column = competition.contract.header.split(",")
+    return f'''import polars as pl
+
+pred = pl.read_csv("{PREDICTIONS_NAME}").sort("{index}")["{column}"]
+truth = pl.read_csv("{LABELS_NAME}").sort("{index}")["{column}"]
+print((pred == truth).mean())
+'''
+
+
+def uv_line(script: str, name: str) -> str:
+    """The command that runs *script*, saved as *name*, with uv and nothing installed
+    beforehand: one --with for each package the script imports that is not a file next to it
+    (the model) and not Python's own."""
+    packages = sorted(
+        {"np": "numpy", "pl": "polars"}.get(words[-1], words[1])
+        for words in (line.split() for line in script.splitlines())
+        if words[:1] == ["import"]
+        and words[1] != MODEL_NAME.removesuffix(".py")
+    )
+    return " ".join(
+        ["uv", "run", *(f"--with {package}" for package in packages), name]
+    )
+
+
+def evaluated(competition: Competition, lang: str) -> str:
+    """The second fold of the page "Develop": how a model is run, how to do the same at home,
+    and how the file it wrote is scored. Trusted HTML."""
+    pictures = competition.training or ""
+    contract = competition.contract
+
+    def code(value: object) -> str:
+        return f"<code>{esc(value)}</code>"
+
+    def say(key: str, **shown: str) -> str:
+        return esc(STRINGS[lang][key]).format(**shown)
+
+    run, score = run_script(competition), score_script(competition)
+    harness = (
+        f'<a href="{HARNESS_PATH}">{esc(HARNESS_PATH.rsplit("/", 1)[-1])}</a>'
+    )
+    parts = [
+        f"<p>{say('develop.eval.run', train=code('train'), predict=code('predict'), harness=harness)}</p>",
+        f'<pre id="run-script">{esc(run)}</pre>',
+        "<p>"
+        + say(
+            "develop.eval.local",
+            run=code(RUN_NAME),
+            model=code(MODEL_NAME),
+            data=code(pictures.rsplit("/", 1)[-1]),
+            csv=code(PREDICTIONS_NAME),
+        )
+        + "</p>",
+        f"<pre>{esc(uv_line(run, RUN_NAME))}</pre>",
+        f"<p>{say('develop.eval.differs')}</p>",
+        f"<p>{say('develop.eval.server', csv=code(PREDICTIONS_NAME), labels=code(LABELS_NAME))}</p>",
+        f'<pre id="score-script">{esc(score)}</pre>',
+        "<p>"
+        + say(
+            "develop.eval.accuracy",
+            shown=str(contract.rows // 2),
+            all=str(contract.rows),
+        )
+        + "</p>",
+        f"<p>{say('develop.eval.holdout', score=code(SCORE_NAME))}</p>",
+        f"<pre>{esc(uv_line(score, SCORE_NAME))}</pre>",
+    ]
+    return (
+        '<details class="how" id="evaluated">\n'
+        f"<summary>{esc(t(lang, 'develop.eval'))}</summary>\n"
+        + "\n".join(parts)
+        + "\n</details>"
+    )
+
+
 def develops(site: Site, competition: Competition) -> bool:
     """Whether the competition has a page to develop on: the site runs code (PYODIDE in
     site.env), and the competition has pictures to train on and an example to start from."""
@@ -1232,6 +1384,8 @@ def develop_page(
 <p id="example-state" class="note" role="status" aria-live="polite"></p>
 </div>
 </details>
+
+{evaluated(competition, lang)}
 
 <div id="develop" class="develop" hidden {attrs}>
 <p><label for="editor">{esc(t(lang, "develop.editor", name=MODEL_NAME))}</label>

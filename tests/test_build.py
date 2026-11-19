@@ -1253,6 +1253,41 @@ def test_with_pyodide_the_competition_page_has_three_panels_and_the_landing_page
         ), rel
 
 
+def test_the_develop_page_says_how_a_model_is_run_and_scored(
+    running: Any,
+) -> None:
+    """The second fold: the lines a model is run with, the command that does the same at home,
+    the comparison a submission is scored by and its command, and the way to the whole
+    harness. Between what a model has to do and the editor."""
+    out, _ = running
+    competition = build_module.load_competition("geomforms1").COMPETITION
+    run = sitelib.run_script(competition)
+    score = sitelib.score_script(competition)
+    rows = competition.contract.rows
+    for rel, lang in zip(DEVELOP_PAGES, ("de", "en"), strict=True):
+        text = (out / rel).read_text(encoding="utf-8")
+        fold = text.split('<details class="how" id="evaluated">')[1].split(
+            "</details>"
+        )[0]
+        said = sitelib.STRINGS[lang]
+        assert f"<summary>{sitelib.esc(said['develop.eval'])}</summary>" in fold
+        assert f'<pre id="run-script">{sitelib.esc(run)}</pre>' in fold, rel
+        assert f'<pre id="score-script">{sitelib.esc(score)}</pre>' in fold
+        assert "<pre>uv run --with numpy --with torch run.py</pre>" in fold
+        assert "<pre>uv run --with polars score.py</pre>" in fold
+        assert '<a href="/assets/harness.py">harness.py</a>' in fold
+        counted = sitelib.t(
+            lang, "develop.eval.accuracy", shown=rows // 2, all=rows
+        )
+        assert sitelib.esc(counted) in fold, rel
+        assert sitelib.esc(said["develop.eval.differs"]) in fold, rel
+        assert (
+            text.index('id="example"')
+            < text.index('id="evaluated"')
+            < text.index('id="develop"')
+        ), rel
+
+
 def test_every_panel_has_its_button_right_under_its_heading(
     running: Any,
 ) -> None:

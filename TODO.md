@@ -5,6 +5,15 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 
 ## Wartet auf Konrad
 
+12. **„Wie dein Code evaluiert wird“** (`DEVELOPMENT_PLAN.md` §34, dein Wunsch vom
+    2026-11-19). Gebaut und lokal geprüft. Von dir:
+    - **Committen und ausliefern** (nur die Website ändert sich sichtbar; der Dienst bekommt
+      dieselbe `tools/sitelib.py`).
+    - **Die Sätze lesen** (§34.1), vor allem: „Auf dem Server läuft dein Code nicht“, und dass
+      `labels.csv` nur für die verborgene Datei steht.
+    - **`uv run --with numpy --with torch run.py` einmal selbst ausführen**, wenn du magst: Die
+      Sitzung hat das Skript mit einem vorhandenen PyTorch 2.13 laufen lassen, die Zeile selbst
+      nicht, weil sie PyTorch herunterlädt.
 11. **Bilder ansehen, Platz 1 auf der Startseite, „Einreichen“** (`DEVELOPMENT_PLAN.md` §32,
     deine Nachrichten vom 2026-11-19; im Netz). Von dir:
     - **Die Festlegungen der Sitzung lesen** (§32.1 bis §32.3): der Browser lädt die 9,3 MB

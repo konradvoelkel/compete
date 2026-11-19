@@ -16,6 +16,10 @@ import hashlib
 import importlib.util
 import io
 import json
+import os
+import random
+import subprocess
+import sys
 import tarfile
 from pathlib import Path
 from types import ModuleType
@@ -36,6 +40,7 @@ from conftest import (
     guess_source,
     guessed,
     run_model,
+    turned,
 )
 
 # Not 7: tests/conftest.py draws its labels with random.Random(7), and the guess model with that
@@ -578,3 +583,149 @@ def test_a_checkout_without_one_of_the_three_packs_nothing(
     gone.rename(gone.with_name("moved"))
     with pytest.raises(SystemExit, match="is missing"):
         pyodide_files.shim_archive(repo)
+
+
+# ------------------------------------- "How your code is evaluated": the two scripts (§34)
+
+# A model that looks at what it is handed and refuses anything else than the harness's form.
+PICKY = """
+import random
+
+import torch
+
+
+def train(x, y):
+    assert x.dtype == torch.float32 and y.dtype == torch.int64, (x.dtype, y.dtype)
+    assert tuple(x.shape[1:]) == (4, 4) and len(x) == len(y) == 40, x.shape
+    assert 0.0 <= float(x.min()) and 0.9 < float(x.max()) <= 1.0
+
+
+def predict(x):
+    assert x.dtype == torch.float32 and tuple(x.shape) == (10, 4, 4), x.shape
+    rng = random.Random(len(x))
+    return torch.tensor([rng.randrange(2) for _ in range(len(x))], dtype=torch.long)
+"""
+
+
+def test_the_shown_lines_are_the_harnesss_own(ev: ModuleType) -> None:
+    """The page says "with these lines". Every line of the script that hands something to the
+    model stands in web/harness.py, with the harness's constants where the page has their
+    values."""
+    harness = HARNESS.read_text(encoding="utf-8")
+    script = sitelib.run_script(ev.COMPETITION)
+    handed = [
+        line.strip()
+        for line in script.splitlines()
+        if "torch.tensor(" in line or line.startswith("model.train(")
+    ]
+    assert len(handed) == 4
+    for line in handed:
+        written = (
+            line.replace(f'"{sitelib.X_DTYPE}"', "X_DTYPE")
+            .replace(f'"{sitelib.Y_DTYPE}"', "Y_DTYPE")
+            .replace(f"/ {sitelib.X_SCALE})", "/ X_SCALE)")
+        )
+        assert written in harness, line
+    assert (
+        "model.predict(x_test)" in script and "model.predict(x_test)" in harness
+    )
+    # And the file is written the way the harness writes it.
+    for piece in (
+        'encoding="utf-8", newline="\\n") as stream:',
+        'f"{index},{int(value)}\\n" for index, value in enumerate(values)',
+    ):
+        assert piece in script and piece in harness, piece
+
+
+def test_the_commands_name_what_the_scripts_import(ev: ModuleType) -> None:
+    run = sitelib.run_script(ev.COMPETITION)
+    score = sitelib.score_script(ev.COMPETITION)
+    assert (
+        sitelib.uv_line(run, sitelib.RUN_NAME)
+        == "uv run --with numpy --with torch run.py"
+    )
+    assert (
+        sitelib.uv_line(score, sitelib.SCORE_NAME)
+        == "uv run --with polars score.py"
+    )
+
+
+@IN_PYODIDE
+def test_the_shown_lines_write_the_file_the_page_writes(
+    ev: ModuleType, tmp_path: Path
+) -> None:
+    """The script of the page, run on this machine next to the model, against the harness in
+    Pyodide: the same model, the same pictures, the same file. Here `torch` is the shim from
+    the archive, because the real PyTorch is no dependency of this repository; with the real
+    one the script was run by hand (DEVELOPMENT_PLAN.md §34)."""
+    rng = np.random.default_rng(0)
+    name = ev.COMPETITION.training.rsplit("/", 1)[-1]
+    home = tmp_path / "home"
+    home.mkdir()
+    np.savez_compressed(
+        home / name,
+        x_train=rng.integers(0, 256, (40, 4, 4), dtype=np.uint8),
+        y_train=(np.arange(40) % 2).astype(np.uint8),
+        x_test=rng.integers(0, 256, (10, 4, 4), dtype=np.uint8),
+    )
+    (home / sitelib.MODEL_NAME).write_text(PICKY, encoding="utf-8")
+    (home / sitelib.RUN_NAME).write_text(
+        sitelib.run_script(ev.COMPETITION), encoding="utf-8"
+    )
+    shim = tmp_path / "shim"
+    with tarfile.open(pyodide_files.VENDOR / pyodide_files.SHIM) as archive:
+        archive.extractall(shim, filter="data")
+    here = subprocess.run(
+        [sys.executable, sitelib.RUN_NAME],
+        cwd=home,
+        env={
+            **os.environ,
+            "PYTHONPATH": str(shim),
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "DEV": "PYTHON",
+            "PARALLEL": "0",
+            "CACHEDB": str(tmp_path / "cache.db"),
+        },
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    assert here.returncode == 0, here.stderr[-2000:]
+
+    there = run_model(PICKY.encode("utf-8"), tmp_path / "work", home / name)
+    assert there.returncode == 0, there.stderr[-2000:]
+
+    draw = random.Random(10)
+    wanted = csv_bytes((index, draw.randrange(2)) for index in range(10))
+    assert (home / sitelib.PREDICTIONS_NAME).read_bytes() == wanted
+    assert (tmp_path / "work" / "submission.csv").read_bytes() == wanted
+
+
+def test_the_score_lines_count_the_evaluators_accuracy(
+    ev: ModuleType, labels: dict[int, int], tmp_path: Path
+) -> None:
+    """Simplified, not different: for a submission in any order of its lines, the script of the
+    page prints the accuracy the evaluator counts."""
+    submitted = turned(labels, seen=37, hidden=11)
+    header, *lines = submitted.decode("utf-8").splitlines()
+    random.Random(3).shuffle(lines)
+    shuffled = "\n".join([header, *lines]) + "\n"
+    (tmp_path / sitelib.PREDICTIONS_NAME).write_text(shuffled, encoding="utf-8")
+    (tmp_path / sitelib.LABELS_NAME).write_bytes(csv_bytes(labels.items()))
+    (tmp_path / sitelib.SCORE_NAME).write_text(
+        sitelib.score_script(ev.COMPETITION), encoding="utf-8"
+    )
+    done = subprocess.run(
+        [sys.executable, sitelib.SCORE_NAME],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert done.returncode == 0, done.stderr[-2000:]
+    truth = ev.CONTRACT.values(csv_bytes(labels.items()))
+    scored = ev.score_bytes(
+        shuffled.encode("utf-8"), truth, "Ada", "2026-11-19T00:00:00+00:00"
+    )
+    assert scored.valid and scored.accuracy == (len(labels) - 48) / len(labels)
+    assert float(done.stdout) == scored.accuracy

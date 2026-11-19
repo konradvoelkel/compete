@@ -4329,3 +4329,63 @@ Gemessen danach, von außen:
   18 MB. Ein Netz 1024-64-2 mit einem Durchgang meldet `python 3.14.2 numpy 2.4.6`, braucht
   14,0 s für den Durchgang und 16,3 s insgesamt, 1 428 Kernels mit numpy, keiner beim
   Emulator; die Datei ist gültig, die Übergabe liegt bereit, die Konsole ist leer.
+
+## §34 „Wie dein Code evaluiert wird“ auf der Seite „Entwickeln“ (2026-11-19)
+
+Konrad: „Im Editor sollte es zusätzlich zum ausklappbaren ‚Was dein Code können muss‘ auch noch
+‚Wie dein Code evaluiert wird‘ geben, wo genau die Zeilen stehen, mit denen der eingereichte
+Code ausgeführt wird, sowie die Zeile uv run --with Code, das lokal zu reproduzieren, sowie das
+Evaluationsskript (vereinfacht) um die zwei Arrays zu vergleichen und Accuracy zu berechnen.“
+
+**Gebaut und lokal geprüft, nicht ausgeliefert.**
+
+### §34.1 Was der Aufklapper zeigt
+
+Er steht zwischen „Was dein Code können muss“ und dem Editor (`evaluated()` in
+`tools/sitelib.py`):
+
+1. **Die Zeilen, mit denen ein Modell läuft** (`run_script()`): Bilder laden, die drei
+   Tensoren, `model.train(...)`, `model.predict(...)`, die Datei schreiben. Es sind die Zeilen
+   aus `web/harness.py`, mit den Werten des Wettbewerbs an der Stelle seiner Konstanten und ohne
+   seine Prüfungen der Rückgabe; der Satz darüber sagt, was davor und danach geprüft wird, und
+   verlinkt das ganze Skript (`/assets/harness.py`, das ohnehin ausgeliefert wird).
+2. **Der Befehl für den eigenen Rechner:** `uv run --with numpy --with torch run.py`, mit dem
+   echten PyTorch. Die Pakete liest `uv_line()` aus den Importen des Skripts. Dazu ein Satz,
+   dass im Browser nur eine Teilmenge von PyTorch rechnet und Zufallszahlen anders ausfallen.
+3. **Wie die Datei bewertet wird** (`score_script()`): Auf dem Server läuft der Code nicht;
+   verglichen wird `submission.csv` mit den verborgenen Klassen. Vereinfacht zu fünf Zeilen
+   mit polars: beide Dateien nach `index` ordnen, vergleichen, Mittelwert. `labels.csv` steht
+   für die verborgene Datei; ihr wirklicher Ort wird nicht genannt.
+4. **Was man ohne die Labels tun kann:** einen Teil der Trainingsbilder zurückhalten, und der
+   Befehl `uv run --with polars score.py`.
+
+**Festlegungen der Sitzung:** Das lokale Skript schreibt die Datei wie der Harness von Hand und
+braucht deshalb nur numpy und torch; die Namen `run.py`, `score.py` und `labels.csv`; die
+Skripte tragen keine Kommentare, damit sie in beiden Sprachen dieselben sind; der Aufklapper
+sagt die Bestenliste (Hälfte gezeigt, nach allen gereiht) mit einem eigenen Satz.
+
+### §34.2 Woran die zwei Skripte hängen
+
+Eine zweite Niederschrift dessen, was der Harness tut, wäre nach `CLAUDE.md` Nr. 32 genau das,
+was es nicht geben soll. Deshalb vier Tests:
+
+- Jede Zeile des gezeigten Skripts, die dem Modell etwas übergibt, **steht in
+  `web/harness.py`**, mit dessen Konstanten an der Stelle der Werte; ebenso die Zeilen, die die
+  Datei schreiben.
+- Das Skript läuft auf dieser Maschine neben einem Modell und **schreibt dieselbe Datei wie der
+  Harness in Pyodide** (hier mit dem Shim als `torch`, weil das echte PyTorch keine
+  Abhängigkeit des Depots ist). Das Modell prüft dabei selbst, was es bekommt: Typen, Form,
+  Wertebereich.
+- Das Vergleichsskript **gibt die Accuracy des Auswerters aus**, für eine Abgabe mit
+  durcheinandergewürfelten Zeilen.
+- Die zwei Befehle nennen genau die Pakete, die die Skripte importieren.
+
+### §34.3 Mit dem echten PyTorch
+
+Von Hand, ohne etwas herunterzuladen: `run.py` mit dem Ratemodell und der echten Bilddatei
+unter PyTorch 2.13.0 (Python 3.12, numpy 1.26.4, aus einer auf dieser Maschine vorhandenen
+Installation) schreibt dieselbe `submission.csv`, Byte für Byte, wie der Harness in Pyodide
+314. **Nicht ausgeführt** ist die Zeile `uv run --with numpy --with torch run.py` selbst: Sie
+lädt PyTorch herunter. Im Browser (Chromium, lokal) steht der Aufklapper an seinem Platz, bei
+1 000 Pixeln Breite ohne Rollbalken in den Skripten; bei 375 Pixeln rollen die Skripte in
+ihrem Kasten, die Seite nicht.

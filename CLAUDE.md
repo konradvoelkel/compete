@@ -463,6 +463,10 @@ uv run python tools/moderate.py --repo DIR --serve
     nie umgewandelt. Ob die Zahlen Klassen des Wettbewerbs sind, entscheidet nicht der Harness,
     sondern die eine Prüfung jeder Datei (Nr. 3, Nr. 30). Die Seite beschreibt dasselbe aus
     `X_DTYPE`, `Y_DTYPE` und `X_SCALE` in `tools/sitelib.py`; ein Test hält beide gegeneinander.
+    Seit §34 zeigt die Seite unter „Wie dein Code evaluiert wird“ die Zeilen des Harness als
+    Skript für den eigenen Rechner (`run_script()`) und den Vergleich des Auswerters in fünf
+    Zeilen (`score_script()`): Tests halten das erste Zeile für Zeile und Datei für Datei
+    gegen den Harness, das zweite gegen die Accuracy des Auswerters.
     Wer die Schnittstelle ändert, ändert Harness, Seite, Beispiele und die Sätze in jeder
     Sprache, und sagt es den Teilnehmenden: Ihr Code hängt daran.
     Was die Seite im Browser ablegt (`sessionStorage`: der Code im Editor, die Übergabe an das

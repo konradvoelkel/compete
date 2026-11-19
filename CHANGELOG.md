@@ -2,6 +2,15 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-19: „Wie dein Code evaluiert wird“
+
+Dein Wunsch (`DEVELOPMENT_PLAN.md` §34). **Nicht ausgeliefert.**
+
+- **Ein zweiter Aufklapper auf „Entwickeln“:** die Zeilen, mit denen dein Code läuft (die des
+  Harness), der Befehl `uv run --with numpy --with torch run.py` für den eigenen Rechner, und
+  das vereinfachte Skript, das Abgabe und Labels vergleicht und die Accuracy ausgibt.
+- Beide Skripte hängen an Tests: dasselbe wie der Harness, dieselbe Zahl wie der Auswerter.
+
 ## 2026-11-19: Pyodide 314.0.8 mit Python 3.14 und numpy 2.4
 
 Auf dein „nichts wie los“ (`DEVELOPMENT_PLAN.md` §33). Seit 02:08 im Netz (§33.5).
