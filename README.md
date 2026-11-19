@@ -236,9 +236,8 @@ The site runs on the owner's own server behind Caddy, not on GitHub Pages. `site
 `dist/` by rsync; the server itself is managed in a separate repository. Until release the site is
 built as a preview: `noindex`, a banner on every page, `robots.txt` blocks everything.
 
-The server sends a Content-Security-Policy that allows script only on the check, develop and
-submit pages (`/*/check/`, `/*/*/check/` and so on); the data pages need the same line and do
-not have it yet (`TODO.md`). A check page is therefore always linked by its address with the trailing slash
+The server sends a Content-Security-Policy that allows script only on the check, develop, data
+and submit pages (`/*/check/`, `/*/*/check/` and so on). A check page is therefore always linked by its address with the trailing slash
 (`…/check/index.html` would get the script-free policy and stay silent) and never built deeper than
 that; two tests in `tests/test_build.py` hold both.
 

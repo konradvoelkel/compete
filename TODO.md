@@ -6,13 +6,7 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 ## Wartet auf Konrad
 
 11. **Bilder ansehen, Platz 1 auf der Startseite, „Einreichen“** (`DEVELOPMENT_PLAN.md` §32,
-    deine Nachrichten vom 2026-11-19). Gebaut und lokal geprüft. Von dir:
-    - **Committen und ausliefern**, Dienst und Website zusammen (der Auswerter rendert die
-      Seiten des Wettbewerbs und jetzt auch die Startseite).
-    - **Dein Wort in der Server-Sitzung** für zwei Zeilen der Rolle (§32.5): die Zeile der
-      Prüfseiten auf `/*/data/`, und `/` und `/en/` aus dem Baum des Auswerters. Ohne die
-      erste zeigt die Datenseite im Netz kein Durchblättern, ohne die zweite die Startseite
-      keinen Namen. Die Reihenfolge gegenüber dem Ausliefern ist gleich.
+    deine Nachrichten vom 2026-11-19; im Netz). Von dir:
     - **Die Festlegungen der Sitzung lesen** (§32.1 bis §32.3): der Browser lädt die 9,3 MB
       erst auf einen Knopf; „Daten“ ist auf der Startseite ein Link geblieben; das Hauptwort
       „Abgabe“ bleibt, nur das Verb heißt „einreichen“.
@@ -158,10 +152,10 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   Moderationsseite im Netz nicht gesehen (nur mit deiner Anmeldung). Dort stehen auch die
   Zahlen auf allen Testfällen neben denen der gezeigten Hälfte (§30); dass die Bestenliste im
   Netz die der Hälfte trägt, ist von außen nicht zu sehen und nur durch die Tests gehalten.
-- **Seit dem Ausliefern vom 2026-11-19, 00:50 ist keine Abgabe eingegangen** (§31.6). Der
-  Dienst lief nach dem Neustart, der Auswerter hat die vier vorhandenen Abgaben neu bewertet;
-  das Formular hat danach niemand abgeschickt. Dass der Browser den Teamnamen behält, ist
-  deshalb nur am lokalen Stand gesehen, in Chromium.
+- **Seit dem Ausliefern vom 2026-11-19, 00:50 ist keine Abgabe eingegangen** (§31.6, §32.7),
+  auch nicht nach dem von 01:36. Der Dienst lief nach beiden Neustarts, der Auswerter hat die
+  vier vorhandenen Abgaben neu bewertet; das Formular hat danach niemand abgeschickt. Dass der
+  Browser den Teamnamen behält, ist deshalb nur am lokalen Stand gesehen, in Chromium.
 - **Das Rechenwerk ist nur an seinen 22 Fällen geprüft** (§28.3, §28.5). Was ein Modell
   darüber hinaus tut, rechnet entweder richtig oder fällt an den Emulator zurück und ist dann
   so langsam wie vorher; ein stiller Fehler wäre ein Fall, den die Gegenprobe noch nicht hat.
@@ -172,10 +166,10 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   Skript des Workers) und ist am 2026-11-19 von Hand am lokalen Stand gesehen, in Chromium.
   Ebenso die Prüfseite und das Formular im Browser: Getestet sind Validator, Dienst und
   Läufer darunter, nicht die Skripte der Seiten.
-- **Die Datenseite und die neue Startseite sind nur lokal und nur in Chromium gesehen**
-  (§32.6), nicht im Netz, nicht in Firefox oder Safari, auf keinem echten Handy. Was das
-  Skript zeichnet, hält kein automatischer Test; was es aus der Datei liest, schon. Dass die
-  Seite ohne ihr Skript nur das Durchblättern verliert, ist gebaut, aber nicht gesehen.
+- **Die Datenseite und die neue Startseite sind nur in Chromium gesehen** (§32.6, §32.7),
+  lokal und im Netz, nicht in Firefox oder Safari, auf keinem echten Handy. Was das Skript
+  zeichnet, hält kein automatischer Test; was es aus der Datei liest, schon. Dass die Seite
+  ohne ihr Skript nur das Durchblättern verliert, ist gebaut, aber nicht gesehen.
 - **„Entwickeln“ hat die Sitzung nur in Chromium gesehen** (§27.7, §29.1, §31.6), lokal und
   im Netz. Der Knopf „Kopieren“ ist nur mit leerem
   Editor geklickt (in die Zwischenablage hat die Sitzung nichts gelegt). Nicht in Firefox oder

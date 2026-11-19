@@ -4079,9 +4079,8 @@ Gemessen danach, von außen:
 
 ## §32 Daten ansehen, Platz 1 auf der Startseite, „Einreichen“ (2026-11-19)
 
-**Gebaut und lokal geprüft, nicht ausgeliefert.** Zwei Dinge brauchen dazu die Rolle `compete`
-(§32.5); bis dahin ist die Seite ganz, nur ohne das Durchblättern und ohne den Namen auf der
-Startseite.
+**Seit dem 2026-11-19, 01:36 im Netz** (§32.7), mit den zwei Zeilen der Rolle `compete`,
+die dazu gehören (§32.5).
 
 ### §32.1 Die Bilder ansehen
 
@@ -4169,8 +4168,8 @@ eine neue Fassung ist (`CLAUDE.md` Nr. 20); ob der Satz so reicht, ist Konrads L
    Seiten des Wettbewerbs (`tools/build.py --board-files` nennt sie jetzt mit). Ohne das
    liefert Caddy die Startseite aus dem Bau, ohne Namen.
 
-`tools/dev.py` spiegelt die erste Zeile schon; im Netz gibt es beides erst nach Konrads Wort
-in der Server-Sitzung.
+`tools/dev.py` spiegelt die erste Zeile. Die Server-Sitzung hat beides gebaut (Server-Repo
+`8f08b37`); im Netz war es beim Nachmessen nach dem Ausliefern schon (§32.7).
 
 ### §32.6 Was geprüft ist
 
@@ -4183,12 +4182,34 @@ in der Server-Sitzung.
   Breite ohne Querbalken; „Alle Bilder laden“, Blättern, der Filter nach Klasse, der Sprung zu
   einem Index, das Vergrößern, der Wechsel zu den Testbildern. Ein Trainings- und ein Testbild
   im Browser haben dieselbe Pixelsumme wie in NumPy, die ersten Labels stimmen.
-- **Nicht gesehen:** die Seiten im Netz; Firefox und Safari; ein echtes Handy; der Fall, dass
-  die Rolle das Skript sperrt (der Block mit dem Browser ist verborgen, bis das Skript ihn
-  zeigt; gesehen ist das nicht).
+- **Nicht gesehen:** Firefox und Safari; ein echtes Handy; der Fall, dass die Rolle das
+  Skript sperrt (der Block mit dem Browser ist verborgen, bis das Skript ihn zeigt; gesehen
+  ist das nicht, und im Netz kommt er nicht mehr vor).
 - **Was ein Browser dafür können muss:** `DecompressionStream` mit dem Format `deflate-raw`.
   Die Schnittstelle gibt es nach web.dev in Chrome seit 80, in Firefox seit 113 und in Safari
   seit 16.4, das Format in Chromium seit 103 (caniuse). Ob Firefox und Safari das Format von
   ihrer ersten Fassung an können, ist nicht bis zur Tabelle nachgeschlagen. Ein Browser, der es
   nicht kann, bekommt den Satz, dass er die Datei nicht entpacken kann, und den Hinweis auf das
   Herunterladen.
+
+### §32.7 Ausgeliefert am 2026-11-19, 01:36
+
+Auf Konrads „Ja, alles drei“: Commit `07659e2`, CI grün, beide Probeläufe, dann
+`site/deploy-app.sh` (01:35:56 bis 01:36:09; `compete-web` und `compete-mod` neu gestartet,
+`compete-score` einmal gelaufen) und `site/deploy.sh` (01:36:39).
+
+Gemessen danach, von außen:
+
+- **39 von 44 Dateien** aus `dist/` kommen Byte für Byte (Pyodide nach Länge). Die fünf
+  anderen schreibt der Auswerter: die zwei Startseiten, die zwei Wettbewerbsseiten und
+  `leaderboard.json`. Die Startseiten weichen vom Bau nur in „Platz 1: Chaos“ ab („First
+  place: Chaos“), die Wettbewerbsseiten nur in den Zeilen der Bestenliste und im Satz zur
+  letzten Abgabe. Also kommen `/` und `/en/` schon aus dem Baum des Auswerters.
+- **Die CSP:** `/geomforms1/data/` und `/geomforms1/en/data/` tragen die Zeile der
+  Prüfseiten; die Bilddatei, die Vorschaubilder und `/assets/browse.js` die enge.
+- **Im Browser, in Chromium, auf der Seite im Netz:** beide Vorschaubilder geladen; „Alle
+  Bilder laden“ zeigt 120 Bilder, „Seite 1 von 137 (16384 Bilder)“; die ersten vier Labels und
+  die Pixelsumme eines Bildes stimmen mit NumPy; keine Meldung in der Konsole.
+- Im Depot der Abgaben liegen dieselben vier Abgaben wie um 00:50: Seit dem Ausliefern hat
+  niemand eingereicht, das Formular unter dem neuen Wort „Einreichen“ ist im Netz also nicht
+  abgeschickt worden.

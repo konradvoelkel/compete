@@ -221,7 +221,8 @@ uv run python tools/moderate.py --repo DIR --serve
 5. **Skript nur auf den Prüf-, Entwickeln-, Daten- und Abgabeseiten; nirgends Inline-Skript, Inline-Style
    oder etwas von fremden Servern.** Die Datenseiten (`/*/data/`, `/*/*/data/`, seit §32)
    laden genau ein Skript, `web/browse.js`, und brauchen die Zeile der Prüfseiten; die Rolle
-   schickt sie noch nicht (`TODO.md`), und ohne sie bleibt nur das Durchblättern verborgen.
+   schickt sie seit dem 2026-11-19 (gemessen 01:37), und ohne sie bliebe nur das Durchblättern
+   verborgen.
    **Bilder zeigt eine Seite nur von der eigenen Herkunft und nur die Vorschaublätter**
    (`PREVIEWS` und `PICTURE_PAGES` in `tests/test_build.py`), jedes mit Breite, Höhe und
    `alt`. Die Abgabeseite prüft die gewählte Datei mit denselben zwei

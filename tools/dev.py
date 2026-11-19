@@ -58,8 +58,8 @@ CHECK = NARROW.replace(
 # The submit page checks the chosen file with the check page's script before anything is sent.
 SUBMIT = CHECK.replace("form-action 'none'", "form-action 'self'")
 # The develop pages (DEVELOPMENT_PLAN.md §27) load script and no form: the check pages' line.
-# So do the data pages (§32), whose script fetches the pictures; for them the line is asked
-# of the role, not yet sent by it.
+# So do the data pages (§32), whose script fetches the pictures; the role sends it for them
+# since 2026-11-19.
 SPECIAL = re.compile(r"/[^/]+(?:/[^/]+)?/(check|develop|data|submit)/")
 # With Pyodide (DEVELOPMENT_PLAN.md §26) the submit page starts a worker, and a worker is held
 # to the policy its own script came with, not to the page's (measured in Chromium on
