@@ -89,9 +89,6 @@ Solange `STAGING=1` gilt, ist das alles nicht eilig; `STAGING=0` verlangt es.
 - Englische Fassung von Impressum und Datenschutz.
 - `sitemap.xml` mit `hreflang`, und die Sitemap in der Search Console einreichen (die Property
   `sc-domain:compete.konradvoelkel.com` gibt es seit dem 2026-11-17).
-- **Die Ausnahme für `/.well-known/` in der Rolle** (§39): Der Bau liefert `security.txt`, aber
-  `@private path /.*` beantwortet die Adresse mit 404, bis die Rolle `not path /.well-known/*`
-  im selben Matcher hat. Bei der Server-Sitzung angefragt; dein Wort dort.
 
 ## Nicht geprüft
 

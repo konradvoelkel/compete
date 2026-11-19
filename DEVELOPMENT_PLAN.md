@@ -4646,7 +4646,12 @@ Gemessen danach, von außen:
 ## §39 Vorschaukarte, security.txt, SECURITY.md (2026-11-19)
 
 Konrad: „Bastel auch die OG Vorschaukarten und security.txt und/oder SECURITY.md jetzt.“
-**Gebaut und getestet, nicht committet und nicht ausgeliefert.**
+**Seit dem 2026-11-19, 14:38 im Netz** (Commit `beb4d7d`; `site/deploy-app.sh` 14:37:38 bis
+14:37:51, `site/deploy.sh` 14:38:21). Von außen gemessen: 44 von 49 Dateien Byte für Byte, die
+fünf anderen schreibt der Auswerter; `/assets/og-card.png` 200 als `image/png`,
+`/.well-known/security.txt` 200 als `text/plain` (die Ausnahme der Rolle war schon im Netz),
+`/.env` weiter 404; `/`, `/geomforms1/` und `/en/about/` tragen je 13 Open-Graph-Tags, auch die
+zwei, die der Auswerter auf dem Server rendert. In einem Messenger ist die Karte nicht angesehen.
 
 - **Die Vorschaukarte** (`brand.card()`, `/assets/og-card.png`, 1200 × 630): links das Zeichen
   auf seiner Kachel, rechts zwölf Trainingsbilder des ersten Wettbewerbs, die Klassen im
@@ -4668,9 +4673,9 @@ Konrad: „Bastel auch die OG Vorschaukarten und security.txt und/oder SECURITY.
   Adressen nach.
 - **`/.well-known/security.txt`** (RFC 9116): `Contact` ist das Impressum, nicht die Adresse im
   Klartext (dort ist sie bewusst verfremdet); `Expires` am 2027-11-01 (`SECURITY_EXPIRES`), ein
-  Test schlägt zwei Monate vorher an. **Im Netz braucht sie eine Ausnahme in der Rolle:**
-  `@private path /.*` beantwortet heute jede Adresse mit Punkt mit 404 (Playbook §3.10; bei
-  bubatzblick so gelöst: `not path /.well-known/*` im selben Matcher).
+  Test schlägt zwei Monate vorher an. Im Netz braucht sie eine Ausnahme in der Rolle, weil
+  `@private path /.*` jede Adresse mit Punkt mit 404 beantwortet: `not path /.well-known/*` im
+  selben Matcher (Playbook §3.10), von der Server-Sitzung am selben Tag gebaut und ausgerollt.
 - **`SECURITY.md`** nach dem Muster von assess, deutsch: melden per E-Mail an die Adresse im
   Impressum, nie als Issue oder Abgabe; was zählt (Labels, fremde Abgaben, die IP-Adresse,
   fremdes Skript, Code, der aus dem Worker kommt), was nicht (der eigene Code im eigenen

@@ -4,12 +4,12 @@ Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
 ## 2026-11-19: Vorschaukarte, security.txt, SECURITY.md
 
-Deine Bitte (`DEVELOPMENT_PLAN.md` §39). **Nicht ausgeliefert.**
+Deine Bitte (`DEVELOPMENT_PLAN.md` §39). Seit 14:38 im Netz.
 
 - **Jede Seite hat eine Vorschaukarte** für Messenger und soziale Netze: das Zeichen und zwölf
   Trainingsbilder, erzeugt beim Bau, mit dem vollen Satz Open-Graph-Tags.
-- **`/.well-known/security.txt`** zeigt auf das Impressum; im Netz braucht sie noch eine
-  Ausnahme in der Rolle.
+- **`/.well-known/security.txt`** zeigt auf das Impressum; die Rolle nimmt `/.well-known/` dafür
+  von der Sperre für Punktadressen aus.
 - **`SECURITY.md`**: wie man eine Lücke meldet, und was dazuzählt.
 - Lokal aufgeräumt (in den Papierkorb): das alte Pyodide, der alte Shim, die alte Tabelle.
 
