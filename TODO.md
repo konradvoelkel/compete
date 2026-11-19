@@ -7,10 +7,10 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 
 ### Tun
 
-- **Durchläufe** (§40.2): gebaut, getestet, im Probierstand einmal gezogen; nicht committet und
-  nicht im Netz. Braucht dein Wort zu Commit und Push, dann die Rolle (§40.3, Bitte an die
-  Server-Sitzung), dann `site/deploy-app.sh` und `site/deploy.sh` zusammen. Danach legst du
-  `geomforms1/data/ground_truth.seed.json` als `1.json` in die Seed-Historie auf dem Server.
+- **Durchläufe einschalten** (§40.3): Der Code ist im Netz, die Rolle ist gebaut und in der VM
+  der Server-Sitzung durchgespielt, aber nicht eingeschaltet. Dafür braucht die Server-Sitzung
+  dein Wort. Danach legst du `geomforms1/data/ground_truth.seed.json` als `1.json` in die
+  Seed-Historie (den Befehl hat dir die Server-Sitzung hingelegt).
   **Bis die Rolle die Historie sichert, gilt weiter:** Den Seed von Durchlauf 1 gibt es genau
   einmal, auf diesem Rechner; die Labels liegen hier und auf dem Server, dort außerhalb der
   Sicherung.
@@ -97,9 +97,9 @@ Solange `STAGING=1` gilt, ist das alles nicht eilig; `STAGING=0` verlangt es.
 
 ## Nicht geprüft
 
-- **Ein Durchlauf auf dem Server:** Zeit, Speicher und Rechte des Ziehens unter der Härtung der
-  Rolle sind nicht gemessen, nur im Probierstand (knapp eine Minute). Auch nicht gesehen: die
-  Moderationsseite im Netz mit dem Formular, und eine Abgabe nach dem Wechsel.
+- **Ein Durchlauf im Netz:** gemessen nur in der VM der Server-Sitzung (49 s, Spitze 497 MB,
+  Platzhalter-Labels) und im Probierstand. Nicht gesehen: die Moderationsseite im Netz mit dem
+  Formular, ein Durchlauf auf den echten Daten, und eine Abgabe nach dem Wechsel.
 
 - **Nur Chromium.** Kein Firefox, kein Safari, kein echtes Handy, für keine Seite. Am meisten
   hängt daran bei „Entwickeln“ (der Läufer ist seit Pyodide 314 ein Modul-Worker; ob andere

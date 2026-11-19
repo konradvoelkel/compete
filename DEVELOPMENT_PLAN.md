@@ -4873,3 +4873,29 @@ mit einem zweiten Durchlauf würde alle Abgaben gegen die Labels von Durchlauf 1
    auf den Server (`0600`, `compete-score`). Für das Ziehen ist sie nicht nötig, für eine
    vollständige Sicherung schon.
 
+**Antwort der Server-Sitzung (2026-11-19, am Abend):** Alle acht Punkte sind in der Rolle gebaut
+und in ihrer VM mit `f4cb689` durchgespielt (Debian 13, Platzhalter-Labels, nicht die echten):
+Ein Auftrag als `compete-mod` startete `compete-draw` sofort. Der Lauf dauerte 49 s, mit einer
+Spitze von 497 MB, und gab „run 2 begins“ aus. Danach lag der Seed mit `0600` in einem
+`0700`-Verzeichnis, ohne verdeckte Datei; die Labels hatten `0600`, und der Auftrag war gelöscht.
+Caddy lieferte Bilddatei und Vorschaublatt aus dem Baum des Auswerters, und die vier Seiten
+nannten den Durchlauf 2. Zwei Abweichungen von der Bitte:
+
+- **`PathChanged=` statt `DirectoryNotEmpty=`** am `compete-draw.path`. Ein Auftrag, den das
+  Ziehen mit Absicht liegen lässt (ein halber Durchlauf davor, §40.2 Nr. 3), hätte den Dienst
+  sonst im Kreis gestartet, bis systemd den Auslöser stilllegt; dieselbe Lehre wie bei
+  `compete-worker.path` (§19.8). Ein liegengebliebener Auftrag wird beim nächsten Auftrag oder
+  beim nächsten `site/deploy-app.sh` wieder versucht.
+- **Keine eigene sudo-Regel:** admin darf `systemctl start` schon ohne Passwort.
+
+**Reihenfolge:** zuerst liefert dieses Depot `f4cb689` aus, dann schaltet die Rolle ein. Der Code
+im Netz kannte `--draws` und `--seeds` nicht; eingeschaltet vor ihm, endete `compete-mod` am
+Fehler von argparse, und `compete-score` scheiterte nach jedem Lauf des Workers.
+
+**Ausgeliefert** am 2026-11-19 um 19:35, auf Konrads „Ja, ausliefern“: zuerst der Dienst, dann die
+Website. Danach liefen `compete-web` und `compete-mod` stabil, und `compete-score` lief einmal.
+Von außen waren 33 Dateien Byte für Byte die gebauten; die 5 abweichenden waren genau die des
+Auswerters. Alle Seiten nennen „Durchlauf 1“, und `leaderboard.json` trägt den Durchlauf je
+Zeile. Pyodide und die Bilddatei sind nicht verglichen; sie haben sich nicht geändert. Die
+Server-Sitzung weiß Bescheid. Eingeschaltet ist die Rolle damit noch nicht.
+
