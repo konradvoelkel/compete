@@ -19,6 +19,7 @@ import functools
 import importlib.util
 import re
 import shutil
+import struct
 import sys
 import tempfile
 from pathlib import Path
@@ -32,6 +33,7 @@ import pyodide_files  # noqa: E402
 import rules  # noqa: E402
 from sitelib import (  # noqa: E402
     BANNER_CLASS,
+    CARD_PATH,
     HARNESS_PATH,
     LANG_NAMES,
     LEGAL_LANG,
@@ -39,6 +41,8 @@ from sitelib import (  # noqa: E402
     ROBOTS_META,
     ROOT,
     RUNNER_PATH,
+    SECURITY_EXPIRES,
+    SECURITY_TXT,
     SITE_LANGS,
     STRINGS,
     Competition,
@@ -77,6 +81,10 @@ PLACEHOLDER = re.compile(r"__[A-Z][A-Z0-9_]*__")
 HTML_LANG = re.compile(r'<html lang="([^"]*)">')
 HEAD_LINK = re.compile(
     r'<link rel="(canonical|alternate)"(?: hreflang="([^"]*)")? href="([^"]*)">'
+)
+# The Open Graph tags (sitelib.open_graph()): the other place a page names absolute addresses.
+OPEN_GRAPH = re.compile(
+    r'<meta (?:property="(og:[a-z_:]+)"|name="(twitter:[a-z_:]+)") content="([^"]*)">'
 )
 
 
@@ -179,6 +187,17 @@ def home_files(
         name: landing(site, lang, competitions, leaders).encode("utf-8")
         for name, lang in zip(home_names(), SITE_LANGS, strict=True)
     }
+
+
+def security_txt(site: Site) -> str:
+    """/.well-known/security.txt (RFC 9116): whom to tell about a hole. The contact is the
+    imprint, where the address stands; it is not repeated here in plain text."""
+    return (
+        f"Contact: {site.origin}/impressum/\n"
+        f"Expires: {SECURITY_EXPIRES}\n"
+        "Preferred-Languages: de, en\n"
+        f"Canonical: {site.origin}{SECURITY_TXT}\n"
+    )
 
 
 def missing(site: Site, lang: str) -> str:
@@ -326,6 +345,8 @@ def assemble(
 
     results = {}
     leaders = {}
+    pictures: list[bytes] = []
+    picture = (1, 1)
     for slug in COMPETITIONS:
         module = load_competition(slug)
         results[slug], files = module.build(
@@ -337,6 +358,16 @@ def assemble(
             (scores or {}).get(slug),
             (training or {}).get(slug),
         )
+        # After build(): it has checked the file of pictures, or stopped.
+        competition = module.COMPETITION
+        if not pictures and competition.training and competition.picture:
+            source = (training or {}).get(slug) or (
+                module.HERE / competition.training
+            )
+            pictures, picture = (
+                module.card_pictures(source),
+                competition.picture,
+            )
         written.extend(f.relative_to(out).as_posix() for f in files)
         first = module.leader(results[slug])
         if first:
@@ -344,6 +375,9 @@ def assemble(
 
     for name, content in home_files(site, leaders).items():
         write(name, content)
+    # The sharing card every page names (§39): the mark and pictures of the first competition.
+    write(CARD_PATH.lstrip("/"), brand.card(pictures, picture))
+    write(SECURITY_TXT.lstrip("/"), security_txt(site))
     for lang in SITE_LANGS:
         write(missing_path(lang).lstrip("/"), missing(site, lang))
         write(
@@ -397,6 +431,7 @@ def check_tree(
             )
 
     problems += check_languages(tree, site, on_disk)
+    problems += check_cards(tree, site, on_disk)
 
     robots = (
         (tree / "robots.txt").read_text(encoding="utf-8")
@@ -411,6 +446,45 @@ def check_tree(
             "build.py: the built tree failed its checks:\n  "
             + "\n  ".join(problems)
         )
+
+
+def check_cards(tree: Path, site: Site, on_disk: list[str]) -> list[str]:
+    """Open Graph, read back from the built pages. A wrong card is seen only by crawlers, so
+    nobody would notice: every page names one; og:url is its canonical; the card is on the own
+    origin and was built; and its real size, read from the PNG, is the size the page declares."""
+    problems: list[str] = []
+    card = tree / CARD_PATH.lstrip("/")
+    real = (
+        struct.unpack(">II", card.read_bytes()[16:24])
+        if card.is_file()
+        else None
+    )
+    for rel in on_disk:
+        if not rel.endswith(".html"):
+            continue
+        text = (tree / rel).read_text(encoding="utf-8")
+        tags = {
+            key or name: value for key, name, value in OPEN_GRAPH.findall(text)
+        }
+        canonical = [
+            href
+            for kind, _, href in HEAD_LINK.findall(text)
+            if kind == "canonical"
+        ]
+        if tags.get("og:url") is None or [tags["og:url"]] != canonical:
+            problems.append(f"{rel}: og:url must be the canonical {canonical}")
+        if tags.get("og:image") != site.origin + CARD_PATH:
+            problems.append(
+                f"{rel}: og:image must be {site.origin + CARD_PATH}, found {tags.get('og:image')}"
+            )
+        declared = (tags.get("og:image:width"), tags.get("og:image:height"))
+        if real is None or declared != (str(real[0]), str(real[1])):
+            problems.append(
+                f"{rel}: og:image is declared {declared}, the built card is {real}"
+            )
+        if not tags.get("og:image:alt") or not tags.get("og:title"):
+            problems.append(f"{rel}: a card without og:title or og:image:alt")
+    return problems
 
 
 def check_languages(tree: Path, site: Site, on_disk: list[str]) -> list[str]:

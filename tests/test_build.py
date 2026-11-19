@@ -15,6 +15,7 @@ import zlib
 from pathlib import Path
 from typing import Any
 
+import brand
 import build as build_module
 import numpy as np
 import pytest
@@ -23,11 +24,13 @@ from conftest import SAMPLE, fake_distribution, write_csv
 from sitelib import Site
 
 EXPECTED_FILES = [
+    ".well-known/security.txt",
     "404.html",
     "assets/apple-touch-icon.png",
     "assets/browse.js",
     "assets/check.js",
     "assets/favicon.svg",
+    "assets/og-card.png",
     "assets/remember.js",
     "assets/style.css",
     "datenschutz/index.html",
@@ -312,7 +315,18 @@ def test_pages_load_nothing_but_the_own_stylesheet(
         assert all(
             href.startswith(staging_site.origin + "/") for _, _, href in links
         ), rel
-        rest = build_module.HEAD_LINK.sub("", text)
+        # The Open Graph tags are the other exception (§39): cut, counted and read back the same way.
+        cards = build_module.OPEN_GRAPH.findall(text)
+        # Twelve tags, and one more for each further language the page exists in.
+        assert len(cards) >= 12, rel
+        assert all(
+            value.startswith(staging_site.origin + "/")
+            for key, _, value in cards
+            if key in ("og:url", "og:image")
+        ), rel
+        rest = build_module.OPEN_GRAPH.sub(
+            "", build_module.HEAD_LINK.sub("", text)
+        )
         # The stylesheet, and the three pictures of the mark (img-src 'self'). Nothing else.
         own = [
             "/assets/style.css",
@@ -1707,3 +1721,99 @@ def test_the_published_file_is_what_the_data_page_says_it_is() -> None:
     assert len(counts) == ev.CONTRACT.classes and len(set(counts)) == 1
     for text in ev.DATA_TEXT.values():
         assert "<code>uint8</code>" in text and "32" in text
+
+
+# ------------------------------------------- the sharing card and security.txt (§39)
+
+
+def test_every_page_has_a_card_that_says_what_it_shows(
+    tmp_path: Path, staging_site: Site, sources: dict[str, dict[str, Path]]
+) -> None:
+    """Open Graph on every page: the page's own address, title and description, the card at
+    its real size, and what the card shows in the page's language."""
+    out = tmp_path / "dist"
+    build_module.build(out, staging_site, **sources)
+    png = (out / "assets" / "og-card.png").read_bytes()
+    assert png[:8] == b"\x89PNG\r\n\x1a\n"
+    assert struct.unpack(">II", png[16:24]) == brand.CARD == (1200, 630)
+    for rel in files(out):
+        if not rel.endswith(".html"):
+            continue
+        text = (out / rel).read_text(encoding="utf-8")
+        lang = build_module.HTML_LANG.search(text).group(1)  # type: ignore[union-attr]  # every built page names its language
+        tags = {
+            key or name: html.unescape(value)
+            for key, name, value in build_module.OPEN_GRAPH.findall(text)
+        }
+        found = re.search(r"<title>([^<]*)</title>", text)
+        assert found, rel
+        title = html.unescape(found.group(1))
+        assert tags["og:title"] == title, rel
+        assert tags["og:locale"] == sitelib.OG_LOCALES[lang], rel
+        assert tags["og:image:alt"] == sitelib.STRINGS[lang]["og.alt"], rel
+        assert tags["twitter:card"] == "summary_large_image", rel
+        assert tags["og:url"].startswith(staging_site.origin + "/"), rel
+
+
+def test_gate_a_card_of_another_size_than_the_pages_say(
+    tmp_path: Path,
+    staging_site: Site,
+    sources: dict[str, dict[str, Path]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A card that is not the size the pages declare stops the build: a crawler would show a
+    cropped picture or the small one, and nobody here would see it."""
+    real = brand.card
+    monkeypatch.setattr(
+        brand,
+        "card",
+        lambda pictures, picture: (
+            real(pictures, picture)[:16]
+            + struct.pack(">II", 600, 315)
+            + real(pictures, picture)[24:]
+        ),
+    )
+    with pytest.raises(SystemExit, match="the built card is \\(600, 315\\)"):
+        build_module.build(tmp_path / "dist", staging_site, **sources)
+
+
+def test_the_card_shows_pictures_of_both_classes_in_turn(
+    ev: Any, tmp_path: Path
+) -> None:
+    """The first training pictures, the classes taking turns, and only as many as there are."""
+    rng = np.random.default_rng(1)
+    x = rng.integers(0, 256, (7, 32, 32), dtype=np.uint8)
+    y = np.array([1, 0, 0, 1, 1, 0, 1], np.uint8)
+    path = tmp_path / "pictures.npz"
+    np.savez_compressed(path, x_train=x, y_train=y, x_test=x[:1])
+    chosen = ev.card_pictures(path)
+    order = [1, 0, 2, 3, 5, 4, 6]  # 0, 1, 0, 1, 0, 1, then the last 1
+    assert chosen == [x[i].tobytes() for i in order]
+    with pytest.raises(ValueError, match="1023 bytes"):
+        brand.card([b"\0" * 1023], (32, 32))
+    assert struct.unpack(">II", brand.card([], (32, 32))[16:24]) == brand.CARD
+
+
+def test_security_txt_names_the_imprint_and_does_not_run_out_unnoticed(
+    tmp_path: Path, staging_site: Site, sources: dict[str, dict[str, Path]]
+) -> None:
+    """RFC 9116: a contact and an expiry are required. The contact is the imprint, where the
+    address stands. This test fails two months before the expiry, so that it is renewed."""
+    import datetime as dt
+
+    out = tmp_path / "dist"
+    build_module.build(out, staging_site, **sources)
+    text = (out / ".well-known" / "security.txt").read_text(encoding="utf-8")
+    fields = dict(line.split(": ", 1) for line in text.splitlines())
+    assert fields == {
+        "Contact": "https://compete.example/impressum/",
+        "Expires": sitelib.SECURITY_EXPIRES,
+        "Preferred-Languages": "de, en",
+        "Canonical": "https://compete.example/.well-known/security.txt",
+    }
+    expires = dt.datetime.fromisoformat(sitelib.SECURITY_EXPIRES)
+    now = dt.datetime.now(dt.UTC)
+    assert expires - now > dt.timedelta(days=60), (
+        "security.txt runs out soon: move SECURITY_EXPIRES in tools/sitelib.py"
+    )
+    assert expires - now < dt.timedelta(days=366)

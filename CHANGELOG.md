@@ -2,6 +2,17 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-19: Vorschaukarte, security.txt, SECURITY.md
+
+Deine Bitte (`DEVELOPMENT_PLAN.md` §39). **Nicht ausgeliefert.**
+
+- **Jede Seite hat eine Vorschaukarte** für Messenger und soziale Netze: das Zeichen und zwölf
+  Trainingsbilder, erzeugt beim Bau, mit dem vollen Satz Open-Graph-Tags.
+- **`/.well-known/security.txt`** zeigt auf das Impressum; im Netz braucht sie noch eine
+  Ausnahme in der Rolle.
+- **`SECURITY.md`**: wie man eine Lücke meldet, und was dazuzählt.
+- Lokal aufgeräumt (in den Papierkorb): das alte Pyodide, der alte Shim, die alte Tabelle.
+
 ## 2026-11-19: Das echte PyTorch auf „Entwickeln“
 
 Dein „Ja, umstellen“ (`DEVELOPMENT_PLAN.md` §38). Seit 10:16 im Netz (§38.4); die Rolle schickt

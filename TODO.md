@@ -7,12 +7,13 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 
 ### Entscheiden
 
-1. **Die verborgenen Labels sichern.** Den Seed (`geomforms1/data/ground_truth.seed.json`) gibt
-   es genau einmal, auf diesem Rechner, gitignored. Die Labels (`ground_truth.csv`) liegen hier
-   und seit dem 2026-11-18 auf dem Server, dort bewusst außerhalb der Sicherung. Geht dieser
-   Rechner verloren, ist der Seed weg, und mit dem Server zusammen kann niemand mehr bewerten.
-   Wohin die Kopie kommt, entscheidest du; ins Depot gehört sie nicht. Was sonst hier liegt
-   (`.dev/redrawn`, `geomforms1/data/retired/`), ist dieselbe Platte und keine Sicherung.
+1. **Seed und Durchläufe** (§40, dein Beschluss vom 2026-11-19: der Seed in der Moderation,
+   Neu-Ausrechnen mit Bestätigung, alte Abgaben markiert, eine Historie, öffentlich nur die
+   Nummer „Durchlauf“). Nicht gebaut. Die Sitzung schlägt in §40 vor, wie, und braucht von dir:
+   die Bestenliste über Durchläufe (gemeinsam oder je Durchlauf), was mit Abgaben auf alten
+   Daten geschieht, und wohin die Seed-Historie gesichert wird. **Bis dahin gilt weiter:** Den
+   Seed (`geomforms1/data/ground_truth.seed.json`) gibt es genau einmal, auf diesem Rechner; die
+   Labels liegen hier und auf dem Server, dort außerhalb der Sicherung.
 2. **Label-Probing: über den Rang bleibt jedes Label erratbar** (`DEVELOPMENT_PLAN.md` §30.3).
    Die Bestenliste zeigt die Zahlen auf 2 000 der 4 000 Testbilder und ordnet nach allen, wie
    du es vorgegeben hast. Wer zwei Teamnamen benutzt und eine Abgabe in einem Label ändert,
@@ -86,10 +87,11 @@ Solange `STAGING=1` gilt, ist das alles nicht eilig; `STAGING=0` verlangt es.
 - **Der Datenschutztext sagt noch nichts zum Browser:** dass der Code dort läuft, und was der
   Browser sich merkt (Code und Übergabe im `sessionStorage`, der Teamname im `localStorage`).
 - Englische Fassung von Impressum und Datenschutz.
-- `sitemap.xml` mit `hreflang`, `/.well-known/security.txt` samt Ausnahme im Caddy-Block, und
-  die Sitemap in der Search Console einreichen (die Property `sc-domain:compete.konradvoelkel.com`
-  gibt es seit dem 2026-11-17).
-- Open-Graph-Karte je Seite, erzeugt und nicht gezeichnet (Playbook §3.10).
+- `sitemap.xml` mit `hreflang`, und die Sitemap in der Search Console einreichen (die Property
+  `sc-domain:compete.konradvoelkel.com` gibt es seit dem 2026-11-17).
+- **Die Ausnahme für `/.well-known/` in der Rolle** (§39): Der Bau liefert `security.txt`, aber
+  `@private path /.*` beantwortet die Adresse mit 404, bis die Rolle `not path /.well-known/*`
+  im selben Matcher hat. Bei der Server-Sitzung angefragt; dein Wort dort.
 
 ## Nicht geprüft
 
@@ -150,8 +152,7 @@ Solange `STAGING=1` gilt, ist das alles nicht eilig; `STAGING=0` verlangt es.
   sie; Metrik, Richtung der Rangfolge und Spalten kommen mit dem ersten Wettbewerb dieser Art.
 - **Ein Smoke-Test im Browser**, der die laufende Seite misst (fremde Anfragen, Konsole, Prüf-,
   Entwickeln- und Datenseite); die Audit-Matrix des Playbooks (§4) führt ihn als fehlend.
-- **`SECURITY.md`** und **Tags zum Versionsschema**: Wir stehen bei 0.1.0 ohne Tag; der Schnitt
-  zur veröffentlichten 1.0.0 kommt nach deinem Wort voraussichtlich bei 0.9.0.
-- **Lokal aufräumen**, auf dein Wort: `vendor/pyodide-0.26.4/` (die abgelöste Distribution,
-  29 MB), `vendor/pyodide/torch-shim.tar` (der abgelöste Shim) und `geomforms1/data/scores.json`
-  (die Tabelle, die kein Bau mehr liest).
+- **Tags zum Versionsschema**: Wir stehen bei 0.1.0 ohne Tag; der Schnitt zur veröffentlichten
+  1.0.0 kommt nach deinem Wort voraussichtlich bei 0.9.0.
+- **Die Vorschaukarte hat keine Schrift** (§39) und zeigt die Bilder des ersten Wettbewerbs. Mit
+  einem zweiten Wettbewerb sollte jeder seine eigene Karte bekommen.

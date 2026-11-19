@@ -83,6 +83,8 @@ STRINGS = {
         "Die Rechtstexte sind Entwürfe.",
         "lang.label": "Sprache",
         "nav.about": "Über",
+        "og.alt": "Das Zeichen von compete, ein Treppchen vor einem Dreieck, und daneben zwölf "
+        "Trainingsbilder aus einem Wettbewerb.",
         "about.title": "Über diese Seite",
         "about.description": "Was hier technisch passiert: was in deinem Browser läuft, was auf dem Server, und "
         "was nicht geht.",
@@ -430,6 +432,8 @@ STRINGS = {
         "banner": "Preview: this site is not final and may change at any time.",
         "lang.label": "Language",
         "nav.about": "About",
+        "og.alt": "The mark of compete, a podium in front of a triangle, and next to it twelve training "
+        "images from a competition.",
         "about.title": "About this site",
         "about.description": "What happens here technically: what runs in your browser, what runs on the server, "
         "and what does not work.",
@@ -967,6 +971,52 @@ def switcher(lang: str, alternates: dict[str, str]) -> str:
 # Where the terms of use stand, German only like the other legal texts.
 TERMS_PATH = "/nutzungsbedingungen/"
 
+# The sharing card every page names for Open Graph (brand.card(), drawn by tools/build.py),
+# and the locale each language announces there.
+CARD_PATH = "/assets/og-card.png"
+OG_LOCALES = {"de": "de_DE", "en": "en_US"}
+# Where security.txt lies (RFC 9116), and until when it holds: a test warns weeks before.
+SECURITY_TXT = "/.well-known/security.txt"
+SECURITY_EXPIRES = "2027-11-01T00:00:00Z"
+
+
+def open_graph(
+    site: Site,
+    lang: str,
+    path: str,
+    title: str,
+    description: str,
+    alternates: dict[str, str],
+) -> str:
+    """The Open Graph tags of a page: what a link shows when it is pasted into a messenger. Like
+    canonical and hreflang they know no relative form, so they are the only other absolute
+    addresses on the site; tools/build.py reads them back from the built pages."""
+    width, height = brand.CARD
+    tags = [
+        ("property", "og:type", "website"),
+        ("property", "og:site_name", site.host),
+        ("property", "og:locale", OG_LOCALES[lang]),
+        *(
+            ("property", "og:locale:alternate", OG_LOCALES[code])
+            for code in LANG_NAMES
+            if code in alternates and code != lang
+        ),
+        ("property", "og:url", site.origin + path),
+        ("property", "og:title", title),
+        ("property", "og:description", description),
+        ("property", "og:image", site.origin + CARD_PATH),
+        ("property", "og:image:type", "image/png"),
+        ("property", "og:image:width", str(width)),
+        ("property", "og:image:height", str(height)),
+        ("property", "og:image:alt", t(lang, "og.alt")),
+        ("name", "twitter:card", "summary_large_image"),
+    ]
+    return "\n".join(
+        f'<meta {kind}="{key}" content="{esc(value)}">'
+        for kind, key, value in tags
+    )
+
+
 # The mark as the browser's own picture of the site. tools/build.py ships exactly these three.
 ICON_LINKS = (
     '<link rel="icon" href="/favicon.ico" sizes="32x32">\n'
@@ -1050,6 +1100,7 @@ def page(
 <title>{esc(title)}</title>
 <meta name="description" content="{esc(description)}">
 {head_links(site, path, alternates)}
+{open_graph(site, lang, path, title, description, alternates)}
 <link rel="stylesheet" href="/assets/style.css">
 {ICON_LINKS}{script_tags}
 </head>

@@ -4642,3 +4642,98 @@ Gemessen danach, von außen:
   `torch 2.13.0+pyodide314.0.2.r7`; die Durchgänge 2,8 und 3,0 s mit den Verlusten 0,6917 und
   0,693 (dieselben wie im Versuch und nativ); fertig nach 28,6 s, das erste Laden der neuen
   Dateien über die Leitung eingeschlossen; die Datei ist gültig, die Konsole leer.
+
+## §39 Vorschaukarte, security.txt, SECURITY.md (2026-11-19)
+
+Konrad: „Bastel auch die OG Vorschaukarten und security.txt und/oder SECURITY.md jetzt.“
+**Gebaut und getestet, nicht committet und nicht ausgeliefert.**
+
+- **Die Vorschaukarte** (`brand.card()`, `/assets/og-card.png`, 1200 × 630): links das Zeichen
+  auf seiner Kachel, rechts zwölf Trainingsbilder des ersten Wettbewerbs, die Klassen im
+  Wechsel (`card_pictures()` in `evaluate.py`). Erzeugt bei jedem Bau, nicht gezeichnet und
+  nicht committet; gepackt mit zlib, 21 kB. **Keine Schrift auf der Karte:** Schrift setzen
+  hieße inkscape oder Pillow; den Titel zeigt jede Plattform ohnehin neben der Karte. Damit
+  gibt es eine Karte für beide Sprachen, und die Adresse steht nicht darin (übersteht eine
+  Umbenennung, Playbook §3.10).
+- **Die Tags auf jeder Seite** (`open_graph()` in `tools/sitelib.py`): `og:type`, `og:site_name`,
+  `og:locale` (mit `og:locale:alternate`, wo es die Seite zweisprachig gibt), `og:url`,
+  `og:title`, `og:description`, `og:image` samt Typ, Breite, Höhe und `og:image:alt` aus dem
+  Katalog, `twitter:card`. Auch die Seiten, die der Auswerter auf dem Server rendert, tragen
+  sie, mit demselben Code.
+- **Zwei neue absolute Adressen je Seite** (`og:url`, `og:image`). `CLAUDE.md` Nr. 8 erlaubte
+  bisher nur Canonical und hreflang; die Regel ist erweitert, und der Bau liest die Tags zurück
+  (`check_cards()`): `og:url` ist das Canonical, die Karte liegt auf der eigenen Herkunft und
+  im Bau, ihre wirkliche Größe (aus dem IHDR) ist die erklärte. Der Test, der jede Seite nach
+  `https://` absucht, schneidet die Tags aus, zählt sie (mindestens zwölf) und liest ihre
+  Adressen nach.
+- **`/.well-known/security.txt`** (RFC 9116): `Contact` ist das Impressum, nicht die Adresse im
+  Klartext (dort ist sie bewusst verfremdet); `Expires` am 2027-11-01 (`SECURITY_EXPIRES`), ein
+  Test schlägt zwei Monate vorher an. **Im Netz braucht sie eine Ausnahme in der Rolle:**
+  `@private path /.*` beantwortet heute jede Adresse mit Punkt mit 404 (Playbook §3.10; bei
+  bubatzblick so gelöst: `not path /.well-known/*` im selben Matcher).
+- **`SECURITY.md`** nach dem Muster von assess, deutsch: melden per E-Mail an die Adresse im
+  Impressum, nie als Issue oder Abgabe; was zählt (Labels, fremde Abgaben, die IP-Adresse,
+  fremdes Skript, Code, der aus dem Worker kommt), was nicht (der eigene Code im eigenen
+  Browser, der Weg über den Rang aus §30.3, Fehler bei Pyodide und PyTorch selbst, Last).
+- **Lokal aufgeräumt**, auf Konrads Wort: `vendor/pyodide-0.26.4/`, `vendor/pyodide/torch-shim.tar`
+  und `geomforms1/data/scores.json` liegen im Papierkorb (`gio trash`), nicht gelöscht.
+
+## §40 Seed und Durchläufe: Konrads Beschluss und was dazu zu klären ist (2026-11-19)
+
+Konrad: „das war so nie geplant; der Seed soll in Moderationsinterface zur Challenge konfiguriert
+werden können; wird er geändert, kann man das abspeichern nur bestätigen indem man das
+Neu-Ausrechnen der Trainings- und Testdaten zustimmt, und ab da sind alle älteren einreichungen
+markiert, dass sie auf alten daten liefen (aber sonst weiter nichts). Am besten speichert man die
+Historie der Seeds (zeigt natürlich diese nicht dem User, da steht nur eine fortlaufende Nummer
+‚Durchlauf‘, den wir selbst so grob auf Semester oder Jahr legen können).“
+
+**Nichts davon ist gebaut.** Die Einschätzung der Sitzung und ihr Vorschlag:
+
+**Dafür spricht viel.** Die Seed-Historie macht aus dem einen Geheimnis, das heute genau einmal
+auf Konrads Rechner liegt, eine verwaltete Sache: Aus Generator, `Config` und Seed lässt sich jeder
+Durchlauf neu ziehen, die Labels inklusive. Ein neuer Durchlauf je Semester schließt nebenbei den
+Weg über den Rang aus §30.3, denn was dort erraten wurde, gilt im nächsten Durchlauf nicht mehr.
+Die Markierung statt Löschung passt zum Grandfathering (§17). Die Nummer „Durchlauf“ ist ein
+gutes öffentliches Wort.
+
+**Was es verschiebt, und was die Sitzung vorschlägt:**
+
+1. **Wo neu gerechnet wird.** Die Moderationsseite auf dem Server darf nie ein Label sehen
+   (`CLAUDE.md` Nr. 12, 23, 27); wer neue Daten zieht, erzeugt aber Labels. Vorschlag: Die Seite
+   legt nur einen Auftrag ab (wie beim Löschen, §23), und ein eigener Lauf unter dem Benutzer des
+   Auswerters zieht den Durchlauf, schreibt Bilddatei, Labels und Seed und wertet neu aus. Das
+   Bestätigen geschieht auf der Seite, mit denselben drei Sperren wie der Mülleimer.
+2. **Der Seed wird gezogen, nicht getippt.** Ein getippter Seed liefe durch den Browser, durch
+   `compete-mod` und vielleicht durch ein Journal. Vorschlag: „Neuer Durchlauf“ zieht ihn auf dem
+   Server (`secrets`), und er verlässt den ziehenden Lauf nur in die Historie. Ein alter
+   Durchlauf ließe sich aus der Historie wiederherstellen, ohne dass jemand ihn sieht.
+3. **Die Bilddatei gehört dann dem Server, nicht dem Depot.** Heute liefert der Bau
+   `geomforms1.npz` aus dem Depot, mit Manifest und Hash. Zieht der Server neu, muss Caddy die
+   Datei (samt Vorschaubildern und Karte) aus einem Verzeichnis des Servers nehmen, wie heute
+   die Bestenliste, und der Bau darf sie nicht mehr überschreiben. Der Generator selbst bleibt im
+   Depot und eingefroren (§16.3): Ein neuer Generator ist weiter eine Änderung zwischen zwei
+   Wettbewerben, ein neuer Seed nicht.
+4. **Jede Abgabe nennt ihren Durchlauf**: der Web-Prozess stempelt die laufende Nummer in
+   `meta.json`, und der Auswerter wertet jede Abgabe gegen die Labels ihres eigenen Durchlaufs
+   (die Labels aller Durchläufe bleiben; sie sind klein). Gegen neue Labels gewertet, ergäben
+   alte Abgaben nur Zufall: Die Testbilder sind andere.
+5. **Die Bestenliste**: „markiert, sonst nichts“ heißt, die alten Zeilen bleiben stehen. Gereiht
+   über Durchläufe hinweg verglichen sie aber Ergebnisse auf verschiedenen Testbildern.
+   Vorschlag: oben der laufende Durchlauf, darunter die früheren, je für sich gereiht und mit
+   ihrer Nummer. Konrads Entscheidung.
+6. **Wer mit alten Daten einreicht** (heruntergeladen vor dem Wechsel), bekommt Zufall: gültige
+   Datei, falsche Bilder. Vorschlag: Daten-, Entwickeln- und Abgabeseite nennen den laufenden
+   Durchlauf, und für eine Lehrveranstaltung reicht das. Alternative: die Datei trägt die Nummer
+   im Namen (`geomforms1-2.npz`).
+7. **Die Sicherung.** Mit der Historie auf dem Server ist sie das eine, was gesichert werden muss:
+   Wer sie hat, zieht alle Labels neu. Heute liegen die Labels dort bewusst nicht in der
+   Sicherung (Server-Repo). Entweder die Historie geht verschlüsselt in restic, oder sie wird
+   nach jedem neuen Durchlauf zu Konrad kopiert. Damit erledigt sich der alte Punkt „Labels
+   sichern“.
+
+**Aufwand:** groß, in zwei Repos. Die Rolle (Auftragsverzeichnis, ein Lauf zum Ziehen, ein
+Verzeichnis für die Daten, eine Route in Caddy), der Dienst (Nummer stempeln), der Auswerter (je
+Abgabe die Labels ihres Durchlaufs, Vorschaubilder und Karte auf dem Server), die
+Moderationsseite (Knopf mit Bestätigung), der Bau (die Bilddatei nicht mehr aus dem Depot), Tests.
+Vorschlag für die Reihenfolge: zuerst Nummer und Labels je Durchlauf (alles bleibt Durchlauf 1),
+dann das Ziehen auf dem Server, zuletzt die Bestenliste je Durchlauf.

@@ -882,6 +882,27 @@ def build(
     return results, written
 
 
+def card_pictures(training: Path, count: int = 12) -> list[bytes]:
+    """Training pictures for the sharing card, the classes taking turns: the first of class 0,
+    the first of class 1, the second of class 0, and so on, up to *count*. Only training
+    pictures, whose labels are published anyway. Requires the file to have passed
+    check_public_data()."""
+    with np.load(training, allow_pickle=False) as archive:
+        x_train, y_train = archive[DATA_ARRAYS[0]], archive[DATA_ARRAYS[1]]
+    classes = CONTRACT.classes or 1
+    per_class = [
+        list(x_train[y_train == cls]) if CONTRACT.classes else list(x_train)
+        for cls in range(classes)
+    ]
+    chosen: list[bytes] = []
+    for place in range(count):
+        mine = per_class[place % classes]
+        index = place // classes
+        if index < len(mine):
+            chosen.append(mine[index].astype(np.uint8).tobytes())
+    return chosen[:count]
+
+
 def preview_files(training: Path) -> dict[str, bytes]:
     """The preview sheets, by their paths below the competition's directory: for each class
     its first training pictures in the order of the file *training*, as a PNG. Only training

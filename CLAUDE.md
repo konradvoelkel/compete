@@ -17,6 +17,7 @@ verwaltet nur `~/files/work/server` (Rolle `compete`); dieses Repo liefert nur D
 | `TODO.md` | Nur Offenes: was auf Konrad wartet, was nicht geprüft ist, was noch zu bauen ist. |
 | `CHANGELOG.md` | Größere Änderungen, datiert. |
 | `README.md` | Englisch: was das ist und wie man es benutzt. |
+| `SECURITY.md` | Wie man eine Lücke meldet, und was dazuzählt. |
 
 ## Befehle
 
@@ -147,6 +148,11 @@ uv run python tools/moderate.py --repo DIR --serve
   `COMPETITION.picture` und `COMPETITION.class_names` sagen Größe und Klassen in Worten.
 - **Die Startseite nennt den ersten Platz** (§32.2): `landing()` und `home_files()` in
   `tools/build.py`. Den Namen kennt nur der Auswerter, also schreibt er auch die Startseiten.
+- **Die Vorschaukarte und `security.txt`** (`DEVELOPMENT_PLAN.md` §39): `brand.card()` zeichnet
+  `/assets/og-card.png` bei jedem Bau aus dem Zeichen und Bildern des ersten Wettbewerbs;
+  `open_graph()` in `tools/sitelib.py` schreibt die Tags in jede Seite. `security.txt` zeigt auf
+  das Impressum und läuft am `SECURITY_EXPIRES` ab; ein Test schlägt zwei Monate vorher an.
+  `SECURITY.md` sagt, wie man meldet.
 - **Die Seite „Über“** (`/ueber/`, `/en/about/`; `about_page()` in `tools/sitelib.py`,
   `DEVELOPMENT_PLAN.md` §36) sagt, was im Browser läuft, was nicht, und was auf dem Server.
   Jede Fassung darin kommt aus `tools/pyodide_files.py` und der Lock-Datei, nie aus einem
@@ -250,9 +256,10 @@ uv run python tools/moderate.py --repo DIR --serve
    verlangt gleiche Schlüssel, gleiche Platzhalter und gleichen Aufbau. Ein fest verdrahtetes Wort
    in `render_page` fällt nur in der anderen Sprache auf. Die Rechtstexte gibt es nur deutsch, der
    Validator meldet sich nur englisch; die Seiten sagen beides.
-8. **`hreflang` und Canonical sind die einzigen absoluten Adressen der Seite**, und nur Crawler sehen
-   sie. Der Build liest sie aus den fertigen Seiten zurück: eigene Herkunft, gebaute Zielseite,
-   richtige Sprache, gegenseitig gleich.
+8. **`hreflang`, Canonical und die Open-Graph-Tags sind die einzigen absoluten Adressen der
+   Seite**, und nur Crawler sehen sie. Der Build liest sie aus den fertigen Seiten zurück: eigene
+   Herkunft, gebaute Zielseite, richtige Sprache, gegenseitig gleich; `og:url` ist das Canonical,
+   und die Vorschaukarte hat die Größe, die die Seite erklärt (`check_cards()`, seit §39).
 9. **Der Build ist deterministisch.** Kein „erzeugt am“ in der Seite; die Abgabezeit ist der letzte
    Commit der Datei, außerhalb von Git die mtime.
 10. **Nichts in `web/brand/` von Hand ändern**, und kein `<style>` in eine SVG-Datei, die die Seite
@@ -502,5 +509,5 @@ uv run python tools/moderate.py --repo DIR --serve
 `site/deploy.local.env` (trägt `VPS_HOST`; fehlt sie, nachfragen statt raten),
 `geomforms1/data/ground_truth.csv`, `geomforms1/data/ground_truth.seed.json`,
 `geomforms1/data/retired/` (abgelöste Labels), `BRANDING.md` (Farbton und sein Stand), `.dev/` (der lokale
-Probierstand mit seinem Abgabe-Depot), `vendor/` (die Pyodide-Distribution mit dem PyTorch-Rad, 48 MB; daneben die abgelöste 0.26.4 und das alte Shim-Archiv;
+Probierstand mit seinem Abgabe-Depot), `vendor/` (die Pyodide-Distribution mit dem PyTorch-Rad, 48 MB;
 `tools/pyodide_files.py --install DIR`), dazu die erzeugten `dist/`, `.venv/`, `node_modules/`, `.claude/`.

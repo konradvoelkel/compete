@@ -29,6 +29,7 @@ service that takes submissions through a form.
 | `tools/brand.py` | Generator of the mark (a podium in front of a scalene triangle): writes `web/brand/`, favicon and logo, from data and the palette |
 | `tools/palette.py` | Source of every colour: writes the colour blocks of `web/style.css`, `--check` holds the text contrasts |
 | `.githooks/pre-push` | Runs what the CI workflow runs, before every push |
+| `SECURITY.md` | How to report a vulnerability (German): by email to the address in the imprint, never as an issue |
 | `web/`, `texte/` | Stylesheet and legal texts; the privacy text's paragraphs about submitting are switched with the form (`datenschutz-abgabe-an.html` / `-aus.html`) |
 | `site/` | `site.env` (address, contact, preview switch) and `deploy.sh` (rsync) |
 | `tests/` | Scoring against an independent oracle, the contract and its parity with the validator (same problems, same counts), the build gates |

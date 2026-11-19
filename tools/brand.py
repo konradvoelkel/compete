@@ -17,6 +17,10 @@ and run the tool; the files are output, and tests/test_brand.py holds them again
 Nothing but the standard library. The script fills the shapes itself (8 x 8 samples per pixel, in
 whole numbers) and packs the PNG data itself, so the bytes depend neither on the machine nor on
 the zlib a Python was built with, nor on the day.
+
+The sharing card (card(), DEVELOPMENT_PLAN.md §39) is not one of these files: tools/build.py
+draws it with every build, from the mark and pictures of a competition, and packs it with zlib,
+because a picture of 1200 x 630 pixels is too large for the packer above.
 """
 
 from __future__ import annotations
@@ -490,6 +494,82 @@ def ico(images: dict[int, bytes]) -> bytes:
 def tile_png(size: int, rounded: bool = True) -> bytes:
     """The mark on its tile in the light tones: a PNG cannot follow the colour scheme."""
     return png(rasterise(size, layers(LIGHT, rounded)))
+
+
+# The sharing card: the size Open Graph wants for a large card (below 600 x 315 crawlers fall
+# back to the small square one), the mark on the left, the pictures in a grid on the right.
+CARD = (1200, 630)
+CARD_MARK = 360
+CARD_GRID = (4, 3)  # columns, rows
+CARD_CELL = 128
+CARD_GAP = 16
+CARD_MARGIN = 80
+
+
+def card(pictures: list[bytes], picture: tuple[int, int]) -> bytes:
+    """The sharing card as a PNG: the mark on its tile, and up to twelve grey *pictures* of
+    *picture* (height, width), each enlarged by whole pixels to fill a cell, row by row. Without
+    pictures the card shows the mark alone. Requires pictures of exactly that size; raises
+    ValueError for one of another."""
+    width, height = CARD
+    bg = palette.rgb8(palette.LIGHT["bg"])
+    canvas = bytearray(bytes(bg) * (width * height))
+
+    def put(x: int, y: int, rgb: tuple[int, ...] | bytes) -> None:
+        at = 3 * (y * width + x)
+        canvas[at : at + 3] = bytes(rgb)
+
+    top = (height - CARD_MARK) // 2
+    for row, line in enumerate(rasterise(CARD_MARK, layers(LIGHT, True))):
+        y = top + row
+        for column in range(CARD_MARK):
+            r, g, b, a = line[4 * column : 4 * column + 4]
+            if a:
+                mixed = tuple(
+                    (c * a + base * (255 - a) + 127) // 255
+                    for c, base in zip((r, g, b), bg, strict=True)
+                )
+                put(CARD_MARGIN + column, y, mixed)
+
+    rows, cols = picture
+    scale = max(1, CARD_CELL // max(rows, cols))
+    columns, lines = CARD_GRID
+    grid_width = columns * CARD_CELL + (columns - 1) * CARD_GAP
+    grid_height = lines * CARD_CELL + (lines - 1) * CARD_GAP
+    left = width - CARD_MARGIN - grid_width
+    upper = (height - grid_height) // 2
+    for place, grey in enumerate(pictures[: columns * lines]):
+        if len(grey) != rows * cols:
+            raise ValueError(
+                f"card(): a picture of {len(grey)} bytes is not {cols} x {rows}"
+            )
+        x0 = left + (place % columns) * (CARD_CELL + CARD_GAP)
+        y0 = upper + (place // columns) * (CARD_CELL + CARD_GAP)
+        for y in range(rows * scale):
+            source = grey[(y // scale) * cols : (y // scale + 1) * cols]
+            line = bytes(v for value in source for v in (value,) * (3 * scale))
+            at = 3 * ((y0 + y) * width + x0)
+            canvas[at : at + len(line)] = line
+
+    raw = b"".join(
+        b"\0" + bytes(canvas[3 * width * y : 3 * width * (y + 1)])
+        for y in range(height)
+    )
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return (
+            struct.pack(">I", len(data))
+            + kind
+            + data
+            + struct.pack(">I", zlib.crc32(kind + data))
+        )
+
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(raw, 9))
+        + chunk(b"IEND", b"")
+    )
 
 
 def files() -> dict[str, bytes]:
