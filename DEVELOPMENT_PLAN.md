@@ -980,9 +980,10 @@ Abschnittsnummern stoßen sich also nicht; wer parallel weiterarbeitet, hängt a
 ## §14 Offene Fragen: Konrads Entscheidungen
 
 Keine davon löst diese Sitzung. Entschiedenes bleibt an seiner Nummer stehen, damit Verweise
-gelten. Stand 2026-11-17, nach sieben Runden Entscheidungen: **acht ganz entschieden** (1, 6, 7,
-10, 12, 13, 14, 18), **einer im Grundsatz entschieden mit offener Einzelheit** (11) und **zehn
-offen** (2, 3, 4, 5, 8, 9, 15, 16, 17, 19).
+gelten. **Stand 2026-11-19: offen sind 3, 4, 9, 15, 17 und 19, dazu die Einzelheiten von 11.**
+Entschieden sind 1, 2, 5, 6, 7, 8, 10, 12, 13, 14, 16 und 18; zwei davon gelten inzwischen
+anders, als sie hier stehen (7 und 12, jeweils mit einem Nachsatz). Am 2026-11-17, nach sieben
+Runden, waren es acht entschiedene und zehn offene.
 
 1. ~~**Nutzerkennzeichen**~~ — **entschieden: der Teamname, ein Freitextfeld** (§4.1, §13.1).
    Daraus neu: Punkt 9.
@@ -1002,8 +1003,12 @@ offen** (2, 3, 4, 5, 8, 9, 15, 16, 17, 19).
    mit Rang (§4.8), und ist danach nichts mehr zu verwerfen, geht die App in einen **Error-State**
    (§4.10), statt Geschütztes zu brechen. Daraus neu: Punkt 15.
 7. ~~**Ob der Pyodide-Container je kommt**~~ — **entschieden mit Variante B** (§15.2): tragend,
-   COOP/COEP/`wasm-unsafe-eval` nur für die Abgabeseite (§10).
-8. **Ob das Label-Probing eingedämmt werden soll** (§4.6, §13.2) — und wenn ja, **jetzt billig**:
+   COOP/COEP/`wasm-unsafe-eval` nur für die Abgabeseite (§10). *Gebaut ist es anders (§26 bis
+   §28, §33): eine eigene Seite „Entwickeln“, `'wasm-unsafe-eval'` nur am Skript des Workers,
+   kein COOP und kein COEP.*
+8. ~~**Ob das Label-Probing eingedämmt werden soll**~~ (§4.6, §13.2) — **entschieden am
+   2026-11-18: ja, gezeigt wird die Hälfte, gereiht nach allem** (§30). Offen bleibt daran der
+   Weg über den Rang (§30.3). Der frühere Text: und wenn ja, **jetzt billig**:
    Mit dem Generator (§16) kostet ein Public/Private-Split nichts mehr (§16.2). Empfehlung: diesen
    Weg, falls überhaupt.
 9. **Teamnamen ohne Passwort** (§4.1): Dass jeder unter jedem Namen abgeben kann, hinnehmen — oder
@@ -1020,7 +1025,8 @@ offen** (2, 3, 4, 5, 8, 9, 15, 16, 17, 19).
     ihre Zeile auf der Bestenliste.
 12. ~~**Wo das Moderations-Interface läuft / ob die Labels auf den Server müssen**~~ —
     **entschieden: nein, die Labels bleiben, wo sie sind** (§5). Gerechnet wird in der Moderation,
-    bei Konrad.
+    bei Konrad. *Seit dem 2026-11-18 anders (§24, §30.4): Der Server wertet selbst aus, die
+    Labels liegen dort bei einem eigenen Benutzer, und bei Konrad wird nicht mehr gerechnet.*
 13. ~~**Wer den Pull Request anlegt**~~ — **entschieden: der Dienst, mit einem Schreibtoken auf ein
     eigenes Einreichungs-Depot** (§15.5). Einen PR kann nur ein angemeldetes Konto anlegen, also
     fiel der Weg „Teilnehmende legen ihn selbst an“ weg — und mit dem Token fällt der Pull Request
@@ -2740,8 +2746,9 @@ Das kippt drei frühere Festlegungen: „bewertet wird bei Konrad“ (§5, §6, 
 Dienst sieht nie ein Label“ (für den Dienst als Ganzes; für Web-Prozess, Worker und
 Moderationsseite gilt es weiter) und „die Labels gibt es nur auf Konrads Rechner“.
 
-**Gebaut und getestet, nicht ausgeliefert.** Auf dem Server ändert sich erst etwas, wenn die
-Rolle den Auswerter hat (§24.5) und Konrad die Labels dorthin gebracht hat.
+**Seit dem 2026-11-18, 11:50 im Betrieb** (§24.11). Geschrieben wurde der Abschnitt davor:
+Auf dem Server änderte sich erst etwas, als die Rolle den Auswerter hatte (§24.5) und Konrad
+die Labels dorthin gebracht hatte.
 
 ### §24.1 Was gebaut ist
 
@@ -4337,7 +4344,7 @@ Konrad: „Im Editor sollte es zusätzlich zum ausklappbaren ‚Was dein Code k�
 Code ausgeführt wird, sowie die Zeile uv run --with Code, das lokal zu reproduzieren, sowie das
 Evaluationsskript (vereinfacht) um die zwei Arrays zu vergleichen und Accuracy zu berechnen.“
 
-**Gebaut und lokal geprüft, nicht ausgeliefert.**
+**Seit dem 2026-11-19, 08:26 im Netz** (§34.4).
 
 ### §34.1 Was der Aufklapper zeigt
 
@@ -4389,3 +4396,40 @@ Installation) schreibt dieselbe `submission.csv`, Byte für Byte, wie der Harnes
 lädt PyTorch herunter. Im Browser (Chromium, lokal) steht der Aufklapper an seinem Platz, bei
 1 000 Pixeln Breite ohne Rollbalken in den Skripten; bei 375 Pixeln rollen die Skripte in
 ihrem Kasten, die Seite nicht.
+
+### §34.4 Ausgeliefert am 2026-11-19, 08:26
+
+Auf Konrads „Commit, push, deploy“: Commit `6f459da`, CI grün, beide Probeläufe, dann
+`site/deploy-app.sh` (08:25:58 bis 08:26:11) und `site/deploy.sh` (08:26:41). Von außen: 38 von
+43 Dateien Byte für Byte, die fünf anderen schreibt der Auswerter; die Seite im Netz trägt den
+Aufklapper mit beiden Skripten und beiden Befehlen (aus ihrem HTML gelesen, nicht im Browser
+angesehen).
+
+## §35 Die Dokumente aufgeräumt (2026-11-19)
+
+Konrad: „konsolidiere die Dokumentation, insb. Todo Liste, denn manches ist doch schon durch.“
+
+`TODO.md` ist neu geschrieben, nicht ergänzt. Vorher nachgemessen: die Seite im Netz, das
+Depot der Abgaben, und das Server-Repo (nur gelesen). **Heraus, weil erledigt:**
+
+- `/api/health` in der Wache des Servers (dort seit dem 2026-11-17, 22:39).
+- Der Mülleimer der Moderationsseite im Netz und der Worker nach der Uhr (Server-Repo B43,
+  seit dem 2026-11-18, 04:13 und 03:46); damit auch „der Stand im Netz hinkt nach dem
+  Verwerfen“.
+- „Die Moderationsseite im Netz ansehen“ (Konrads Angabe vom 2026-11-18, er hat sie benutzt)
+  und die Frage, ob die Labels auf dem Server in die Sicherung kommen (entschieden: nein).
+- Aus §14 die Punkte 2, 8 und 16, die dort schon als entschieden stehen.
+- Das Ausliefern und die Zeilen der Rolle zu §32 und §34.
+
+**Zusammengelegt:** die über sieben Punkte verstreuten Bitten, Festlegungen zu lesen; alles
+zu den Rechtstexten; die vier Sätze „nur in Chromium gesehen“; was vor `STAGING=0` fehlt, steht
+jetzt in einem eigenen Abschnitt. **Berichtigt:** 23 statt 19 Tests laufen nur mit
+`vendor/pyodide/`; die Labels gibt es nicht mehr genau einmal (auch auf dem Server), den Seed
+schon. **Neu aufgeschrieben**, weil es beim Durchgehen auffiel: „Höchstens fünf Abgaben je
+Team“ setzt nur `tools/dev.py moderate --prune` bei Konrad durch; mit dem Abbau von
+`tools/moderate.py` braucht das Verwerfen einen neuen Ort.
+
+Dazu in `CLAUDE.md` und `README.md` berichtigt, was nicht mehr stimmte (die Moderationsseite
+sei nicht im Netz; polars habe auf dem Server noch keine Datei gelesen; der Auswerter sei
+gebaut, aber nicht im Betrieb; die Bestenliste entstehe aus der Tabelle von
+`tools/moderate.py`), und in §14 den Stand nachgezogen.

@@ -170,9 +170,10 @@ uv run python tools/moderate.py --repo DIR --serve
   spielt alle Teile lokal, `tools/rules.py` hält jede Zahl der Regeln.
 - **Die Moderationsseite** (`DEVELOPMENT_PLAN.md` §22) ist `service/mod.py`, eine Adresse je
   Wettbewerb: `/<slug>/mod/`, die einzelne Abgabe mit `?id=`. Auf dem Server liest sie den Klon
-  des Workers und hat keinen Knopf (`python -m service.mod`, hinter Caddys `basic_auth`); bei
-  Konrad gibt ihr `Desk` in `tools/moderate.py` die zwei Knöpfe Auswerten und Verwerfen. Im Netz
-  ist sie noch nicht (`TODO.md`).
+  des Workers (`python -m service.mod`, hinter Caddys `basic_auth`; im Netz seit dem
+  2026-11-18, 02:53) und hat dort einen Knopf, den Mülleimer: Er bittet den Worker um eine
+  Löschung (Nr. 24, eingeschaltet seit 04:13 desselben Tages). Bei Konrad gibt ihr `Desk` in
+  `tools/moderate.py` die zwei Knöpfe Auswerten und Verwerfen.
 - **Auf den Server** geht vom Dienst nur, was `tools/app_files.py` beim Namen nennt (23 Dateien,
   seit dem Löschen aus der Geschichte auch `service/erasure.py` und `service/history.py`, seit
   §24 `service/score.py` und `service/scoring.py`, seit §25 `tools/contract.py` und dafür die
@@ -290,8 +291,8 @@ uv run python tools/moderate.py --repo DIR --serve
     befragt, fällt zuerst dort auf und nicht in einem Test hier. Polars (seit §24) hat die
     Server-Sitzung in ihrer VM unter denselben Einschränkungen erprobt (`7fec451`): Laden ohne
     `/proc/cpuinfo`, eine Abgabe bis zum Push, kaputte CSV mit 422. Auf dem Server ist es
-    seit dem 2026-11-18, 10:12 installiert und wird geladen; eine Datei gelesen hat es dort
-    noch nicht (das tut erst der Auswerter, Nr. 27).
+    seit dem 2026-11-18, 10:12 installiert und wird geladen, und seit 11:50 liest der
+    Auswerter dort damit jede Abgabe (Nr. 27).
 17. **Der Dienst braucht auf dem Server nur polars und numpy.** `evaluate.py` zählt Accuracy
     und Macro-F1 selbst und importiert weder scikit-learn noch scipy (ein Test verbietet es;
     scikit-learn ist nur das Orakel der Tests). `tests/test_deploy.py` und `tests/test_score.py`

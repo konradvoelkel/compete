@@ -20,9 +20,9 @@ service that takes submissions through a form.
 | `tools/make_data.py` | Draws a training and a test set with the generator into a directory of its own; `--verify` draws a set again and compares; `--install` puts one in place; `--redraw` draws the installed set once more, for a change in how the files are written |
 | `geomforms1/data/geomforms1.npz`, `manifest.json` | The pictures of the competition and where they come from; shipped is the `.npz` only |
 | `service/` | The submit service: `web.py`/`app.py` take the form, count and check; `store.py` keeps counters and the queue; `worker.py` commits each submission to the submissions repository |
-| `tools/moderate.py` | Scores the submissions repository against the hidden labels and writes `geomforms1/data/scores.json`, the table the leaderboard is built from. With `--serve` it is the moderation page on 127.0.0.1, with buttons to score, to discard, and a bin that erases one submission from the history of the repository |
+| `tools/moderate.py` | The owner's desk, kept for the local stack: scores a clone of the submissions repository against the hidden labels and discards by the rules. The leaderboard that is seen is not built from its table any more; the server scores by itself (`service/score.py`). With `--serve` it is the moderation page on 127.0.0.1, with buttons to score, to discard, and a bin that erases one submission from the history of the repository |
 | `tools/dev.py` | The whole submission path on one machine, to try it |
-| `service/score.py`, `service/scoring.py` | The scorer for the server: after every submission it scores what lies in the worker's clone and writes the score table and the leaderboard into directories of its own. The one process there that reads the hidden labels (`DEVELOPMENT_PLAN.md` §24); built, not deployed |
+| `service/score.py`, `service/scoring.py` | The scorer for the server: after every submission it scores what lies in the worker's clone and writes the score table and the leaderboard into directories of its own. The one process there that reads the hidden labels (`DEVELOPMENT_PLAN.md` §24); in operation since 2026-11-18. It also writes the landing pages, which name the team in first place |
 | `service/history.py`, `service/erasure.py` | Erasing from the history of the submissions repository: the branch written anew without a submission or a team, and the requests the moderation page on the server leaves for the worker |
 | `tools/app_files.py`, `site/deploy-app.sh` | What of the service goes to the server (an allowlist by name), and the script that ships it and installs `service/requirements.txt` |
 | `tools/rules.py` | Every number of the submission rules; the page prints them, the service enforces them |
@@ -82,14 +82,14 @@ checkbox for the terms of use (`texte/nutzungsbedingungen.html`: no personal dat
 goes into the public domain, no warranty, no prizes). The service checks the caps and the file's form (with the evaluator's own check,
 against the competition's contract; it never holds a label), counts ten submissions a day per team name and 500
 a day per competition, and queues what it accepts. A worker commits each submission to a
-repository of its own, one commit each. Scoring happens on the owner's machine:
-`tools/moderate.py` writes the score table, and the next build shows each team once, with its best
-submission. `DEVELOPMENT_PLAN.md` §19 has the decisions.
+repository of its own, one commit each. `DEVELOPMENT_PLAN.md` §19 has the decisions.
 
-The server scores by itself as well (`service/score.py`, §24; in operation since 2026-11-18):
-a process of its own, without network and without a key, reads the hidden labels, scores every
-submission in the worker's clone and writes the leaderboard anew, with the same code and to the
-same bytes as the build. The local stack below runs it after every submission.
+The server scores by itself (`service/score.py`, §24; in operation since 2026-11-18): a process
+of its own, without network and without a key, reads the hidden labels, scores every submission
+in the worker's clone and writes the leaderboard anew, each team once with its best submission,
+with the same code and to the same bytes as a build from the same table. Nothing is scored on
+the owner's machine any more; what a build writes is the fallback under the server's pages. The
+local stack below runs the scorer after every submission.
 
 A second way to make the predictions is built as a trial, while the site is a preview
 (`PYODIDE` in `site/site.env`, `DEVELOPMENT_PLAN.md` §26 and §27): the competition page gets a
@@ -126,8 +126,8 @@ uv run python tools/dev.py serve
 ```
 
 Then open `http://127.0.0.1:8772/geomforms1/submit/` and submit. The local stack scores at once
-and the leaderboard follows, as the server is meant to. To score and discard the way the owner's
-desk does, in a second terminal:
+and the leaderboard follows, as on the server. To score and discard the way the owner's
+desk did, in a second terminal:
 
 ```bash
 uv run python tools/dev.py moderate
@@ -142,9 +142,10 @@ of the real submissions repository:
 uv run python tools/moderate.py --repo DIR --serve
 ```
 
-The same page is meant to run on the server at `/geomforms1/mod/`, behind a password, where it
-only reads: the labels and both buttons stay on the owner's machine (`DEVELOPMENT_PLAN.md` §22).
-It is not deployed yet.
+The same page runs on the server at `/geomforms1/mod/`, behind a password (since 2026-11-18).
+There it reads the worker's clone and has one button, the bin: it leaves a request, and the
+worker erases the submission from the repository and its history (`DEVELOPMENT_PLAN.md` §22,
+§23). The labels and the two buttons above stay on the owner's machine.
 
 The worker holds the key to the submissions repository and does not trust the queue: what a
 healthy web process would never write is set aside as `queue/.refused-<id>`, and the worker then

@@ -2,9 +2,15 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-19: Dokumente aufgeräumt
+
+`TODO.md` ist neu geschrieben: Erledigtes heraus, Verstreutes zusammengelegt, der Stand vorher
+im Netz und im Server-Repo nachgemessen (`DEVELOPMENT_PLAN.md` §35). `CLAUDE.md` und `README.md`
+sagen nicht mehr, die Moderationsseite und der Auswerter seien nicht im Betrieb.
+
 ## 2026-11-19: „Wie dein Code evaluiert wird“
 
-Dein Wunsch (`DEVELOPMENT_PLAN.md` §34). **Nicht ausgeliefert.**
+Dein Wunsch (`DEVELOPMENT_PLAN.md` §34). Seit 08:26 im Netz (§34.4).
 
 - **Ein zweiter Aufklapper auf „Entwickeln“:** die Zeilen, mit denen dein Code läuft (die des
   Harness), der Befehl `uv run --with numpy --with torch run.py` für den eigenen Rechner, und
@@ -139,7 +145,7 @@ Seite noch Vorschau ist und kein Student die Adresse hat (`DEVELOPMENT_PLAN.md` 
 Dein Auftrag vom selben Tag (`DEVELOPMENT_PLAN.md` §26): eine Abgabe, die die Labels
 gleichverteilt rät, als Probe für den Weg, auf dem die CSV in Pyodide im Browser entsteht.
 Diesen Weg gab es nur im Plan. **Er ist lokal gebaut und nicht ausgeliefert**; der Schalter
-`PYODIDE` in `site/site.env` ist aus.
+`PYODIDE` in `site/site.env` ist aus. (Ausgeliefert am selben Abend, siehe die Einträge darüber.)
 
 - **`geomforms1/examples/guess.py`** zieht für jedes Testbild eine Klasse, mit einem Seed im
   Quelltext. CPython und Pyodide schreiben für denselben Seed dieselbe Datei, Byte für Byte.
@@ -224,7 +230,8 @@ vorher in ihrer VM geprobt und am Code nichts gefunden.
 Deine drei Ansagen vom selben Tag (`DEVELOPMENT_PLAN.md` §24): auch auf dem Server auswerten,
 automatisch, und die Bestenliste folgt; polars statt pandas; die Stilregeln des EiPy-Skripts.
 **Gebaut und getestet, nicht ausgeliefert.** Im Netz wertet noch niemand aus: Dafür fehlen die
-Rolle (`compete-score`) und die Labels auf dem Server.
+Rolle (`compete-score`) und die Labels auf dem Server. (Im Betrieb seit 11:50 desselben Tages,
+`DEVELOPMENT_PLAN.md` §24.11.)
 
 - **Der Auswerter** (`service/score.py`): ein eigener Prozess, der als einziger auf dem Server
   die Labels liest. Nach jeder Abgabe wertet er aus, was im Klon des Workers liegt, und schreibt
@@ -288,7 +295,7 @@ Datenschutztext steht im Netz. Hinter der Anmeldung hat die Seite noch niemand g
 Dein Wunsch: eine Moderationsoberfläche unter `/geomforms1/mod/`. Deine zwei Entscheidungen dazu
 (`DEVELOPMENT_PLAN.md` §22): Der Server liest, gerechnet wird bei dir; das Tor ist `basic_auth`
 in Caddy. **Gebaut und lokal geprüft, nicht ausgeliefert**; im Netz gibt es die Adresse erst mit
-der Rolle `compete` (§22.3).
+der Rolle `compete` (§22.3). (Im Netz seit 02:53 desselben Tages.)
 
 - **`service/mod.py`:** die Liste der Abgaben (Team, Eingang, Code, Größe, akzeptierte Fassung,
   Form, Kennzahlen) und jede Abgabe mit ihren Dateien als Text. Kein Skript; unsichtbare und
