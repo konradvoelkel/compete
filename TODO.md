@@ -15,8 +15,8 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   **Bis die Rolle die Historie sichert, gilt weiter:** Den Seed von Durchlauf 1 gibt es genau
   einmal, auf diesem Rechner; die Labels liegen hier und auf dem Server, dort außerhalb der
   Sicherung.
-- **Den Namen mit Durchlauf ausliefern** (§40.5): gebaut, nicht im Netz. Zuerst
-  `site/deploy-app.sh`, gleich danach `site/deploy.sh`.
+- **Dataset und Lizenz ausliefern** (§41): gebaut, nicht im Netz. Zuerst `site/deploy-app.sh`,
+  gleich danach `site/deploy.sh`.
 - **Die Festlegungen in §40.2** ansehen, vor allem, ab wann ein Durchlauf gilt, und dass
   „Durchlauf 1“ schon jetzt auf den Seiten steht.
 
@@ -97,11 +97,15 @@ Solange `STAGING=1` gilt, ist das alles nicht eilig; `STAGING=0` verlangt es.
 - Englische Fassung von Impressum und Datenschutz.
 - `sitemap.xml` mit `hreflang`, und die Sitemap in der Search Console einreichen (die Property
   `sc-domain:compete.konradvoelkel.com` gibt es seit dem 2026-11-17).
+- **`X-Robots-Tag: noindex` kommt aus der Rolle**, nicht aus dem Bau: `STAGING=0` nimmt nur
+  `robots.txt` und das `noindex` im Kopf weg. Die Kopfzeile streicht die Server-Sitzung am selben
+  Tag. Danach die Datenseite in der URL-Prüfung der Search Console ansehen (Indexierung zulässig,
+  Dataset erkannt, §41).
 
 ## Nicht geprüft
 
-- **Durchläufe im Netz:** Durchlauf 2 läuft seit dem 2026-11-20, 00:41 (§40.4). Nicht gesehen:
-  eine Abgabe auf Durchlauf 2 bis auf die Bestenliste, und wie lange das Ziehen auf dem Server
+- **Durchläufe im Netz:** Durchlauf 2 läuft seit dem 2026-11-20, 00:41 (§40.4), und eine
+  Abgabe darauf steht auf der Bestenliste. Nicht gesehen: wie lange das Ziehen auf dem Server
   dauerte und wie viel Speicher es brauchte (das Journal von `compete-draw`).
 
 - **Nur Chromium.** Kein Firefox, kein Safari, kein echtes Handy, für keine Seite. Am meisten

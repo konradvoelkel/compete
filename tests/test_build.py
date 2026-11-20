@@ -12,6 +12,7 @@ import random
 import re
 import struct
 import zlib
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
 
@@ -327,6 +328,24 @@ def test_pages_load_nothing_but_the_own_stylesheet(
         rest = build_module.OPEN_GRAPH.sub(
             "", build_module.HEAD_LINK.sub("", text)
         )
+        if rel in DATA_PAGES:
+            # The Dataset (§41): its microdata name schema.org types, link the page itself and
+            # the text of the licence. None of it is loaded. Cut and counted here; the test of
+            # the Dataset reads them back.
+            granted = build_module.load_competition(
+                "geomforms1"
+            ).COMPETITION.data_license
+            assert granted is not None
+            rest, typed = re.subn(
+                r' itemtype="https://schema\.org/[A-Za-z]+"', "", rest
+            )
+            rest, linked = re.subn(
+                r'<link itemprop="url" href="/[^"]*">', "", rest
+            )
+            rest, licensed = re.subn(
+                f' href="{re.escape(sitelib.esc(granted.url))}"', "", rest
+            )
+            assert (typed, linked, licensed) == (3, 1, 1), rel
         # The stylesheet, and the three pictures of the mark (img-src 'self'). Nothing else.
         own = [
             "/assets/style.css",
@@ -1615,7 +1634,7 @@ def test_the_data_page_has_the_preview_the_format_and_a_browser_that_waits(
         )
         # The address is the file's own; the name it is saved under carries the run (§40.5).
         assert (
-            f'<a href="/geomforms1/data/geomforms1.npz" download="geomforms1-run1.npz">'
+            f'<a itemprop="contentUrl" href="/geomforms1/data/geomforms1.npz" download="geomforms1-run1.npz">'
             f"{sitelib.esc(sitelib.t(lang, 'option.data.training', name='geomforms1-run1.npz'))}</a>, {size}"
             in text
         ), rel
@@ -1820,3 +1839,144 @@ def test_security_txt_names_the_imprint_and_does_not_run_out_unnoticed(
         "security.txt runs out soon: move SECURITY_EXPIRES in tools/sitelib.py"
     )
     assert expires - now < dt.timedelta(days=366)
+
+
+# ------------------------------------------------- the Dataset (DEVELOPMENT_PLAN.md §41)
+
+
+class Microdata(HTMLParser):
+    """The microdata items of a page, as nested dictionaries: what a crawler reads from
+    itemscope, itemtype and itemprop. A property's value is the content of a meta element, the
+    href of a link or anchor, the item it opens, or else its text."""
+
+    VOID = {"meta", "link", "img", "br", "hr", "input"}
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.items: list[dict] = []
+        self.stack: list[tuple[str, dict | None, str | None, list[str]]] = []
+
+    def owner(self) -> dict | None:
+        for _, item, _, _ in reversed(self.stack):
+            if item is not None:
+                return item
+        return None
+
+    def handle_starttag(
+        self, tag: str, attrs: list[tuple[str, str | None]]
+    ) -> None:
+        a = {name: value or "" for name, value in attrs}
+        prop = a.get("itemprop")
+        item = None
+        if "itemscope" in a:
+            item = {"@type": a.get("itemtype", "")}
+            if prop is None:
+                self.items.append(item)
+        if prop is not None:
+            outer = self.owner()
+            assert outer is not None, f"itemprop {prop} outside an item"
+            if item is not None:
+                outer.setdefault(prop, []).append(item)
+            elif tag == "meta":
+                outer.setdefault(prop, []).append(a.get("content", ""))
+            elif tag in ("a", "link"):
+                outer.setdefault(prop, []).append(a.get("href", ""))
+        if tag not in self.VOID:
+            text_prop = (
+                prop
+                if prop is not None and item is None and tag not in ("a",)
+                else None
+            )
+            self.stack.append((tag, item, text_prop, []))
+
+    def handle_data(self, data: str) -> None:
+        for _, _, _, texts in self.stack:
+            texts.append(data)
+
+    def handle_endtag(self, tag: str) -> None:
+        while self.stack:
+            name, _, text_prop, texts = self.stack.pop()
+            if text_prop is not None:
+                outer = self.owner()
+                assert outer is not None
+                outer.setdefault(text_prop, []).append("".join(texts).strip())
+            if name == tag:
+                break
+
+
+def microdata(text: str) -> list[dict]:
+    reader = Microdata()
+    reader.feed(text)
+    reader.close()
+    return reader.items
+
+
+def test_the_data_page_describes_the_pictures_as_a_dataset(
+    tmp_path: Path,
+    staging_site: Site,
+    sources: dict[str, dict[str, Path]],
+) -> None:
+    """Google Dataset Search reads the data page: name, a description of 50 characters and
+    more, the page, the run as version, the file as its distribution, the licence and who
+    grants it. In microdata, without a script, and the licence visible too."""
+    out = tmp_path / "dist"
+    build_module.build(out, staging_site, **sources)
+    competition = build_module.load_competition("geomforms1").COMPETITION
+    granted = competition.data_license
+    assert granted is not None
+    assert granted.url == "https://creativecommons.org/licenses/by/4.0/"
+    for rel, lang, address in zip(
+        DATA_PAGES,
+        ("de", "en"),
+        ("/geomforms1/data/", "/geomforms1/en/data/"),
+        strict=True,
+    ):
+        text = (out / rel).read_text(encoding="utf-8")
+        (dataset,) = microdata(text)
+        assert dataset["@type"] == "https://schema.org/Dataset"
+        assert dataset["name"] == [f"{competition.title[lang]} (geomforms1)"]
+        (described,) = dataset["description"]
+        assert 50 <= len(described) <= 5000 and "geomforms1" not in described
+        assert dataset["url"] == [address]
+        assert dataset["version"] == ["1"] and "dateModified" not in dataset
+        assert dataset["isAccessibleForFree"] == ["true"]
+        (download,) = dataset["distribution"]
+        assert download == {
+            "@type": "https://schema.org/DataDownload",
+            "contentUrl": ["/geomforms1/data/geomforms1.npz"],
+            "encodingFormat": ["application/zip"],
+        }
+        assert dataset["license"] == [granted.url]
+        assert dataset["creator"] == [
+            {"@type": "https://schema.org/Person", "name": [granted.holder]}
+        ]
+        # Visible: the licence by its name, as a link, and the holder.
+        assert f'href="{granted.url}">{granted.name}</a>' in text
+        said = sitelib.STRINGS[lang]["data.license"].split("{license}")[0]
+        assert sitelib.esc(said) in text, rel
+        assert "ld+json" not in text
+    # Only the data pages describe a dataset.
+    for page in out.rglob("*.html"):
+        rel = page.relative_to(out).as_posix()
+        if rel not in DATA_PAGES:
+            assert "itemscope" not in page.read_text(encoding="utf-8"), rel
+
+
+def test_a_later_run_is_a_new_version_and_no_licence_is_no_claim() -> None:
+    competition = build_module.load_competition("geomforms1").COMPETITION
+    since = "2026-11-19T23:41:00+00:00"
+    opening, closing = sitelib.dataset_markup(
+        competition, "de", sitelib.Run(2, since), 16384, "/geomforms1/data/"
+    )
+    (dataset,) = microdata(opening + closing)
+    assert dataset["version"] == ["2"] and dataset["dateModified"] == [since]
+    assert "Durchlauf 2" in dataset["description"][0]
+    from dataclasses import replace
+
+    unlicensed = replace(competition, data_license=None)
+    opening, closing = sitelib.dataset_markup(
+        unlicensed, "en", sitelib.Run(), 16384, "/geomforms1/en/data/"
+    )
+    (dataset,) = microdata(opening + closing)
+    assert "license" not in dataset and "creator" not in dataset
+    assert closing == "</div>"

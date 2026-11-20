@@ -2,9 +2,20 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-20: Die Bilder als Dataset, unter CC BY 4.0
+
+Dein Wunsch nach der SEO-Analyse und deine Lizenz (`DEVELOPMENT_PLAN.md` §41). Gebaut, nicht im
+Netz.
+
+- **Die Datenseite beschreibt die Bilder als `Dataset`** für Google Dataset Search: Name,
+  Beschreibung, Durchlauf als Version, die Datei, Lizenz und Urheber. In Microdata, also ohne
+  Skript.
+- **Die Lizenz steht sichtbar auf der Datenseite**: CC BY 4.0, mit deinem Namen.
+- Wirksam erst mit der öffentlichen Fassung; bis dahin sperrt `robots.txt` alles.
+
 ## 2026-11-20: Die Nummer des Durchlaufs im Namen der Bilddatei
 
-Dein „Ja, so bauen“ (`DEVELOPMENT_PLAN.md` §40.5). Gebaut, nicht im Netz.
+Dein „Ja, so bauen“ (`DEVELOPMENT_PLAN.md` §40.5). Im Netz seit 01:17.
 
 - **Die Bilddatei wird als `geomforms1-run<n>.npz` gespeichert**, und so nennen sie alle Seiten,
   auch in den Zeilen, die sie laden (`np.load`, `run.py`). Mit der Datei eines früheren

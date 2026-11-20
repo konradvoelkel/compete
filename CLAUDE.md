@@ -146,6 +146,12 @@ uv run python tools/moderate.py --repo DIR --serve
   `assets/browse.js`) liest die Bilddatei im Browser selbst, ein Kern mit zwei Schalen wie der
   Validator, und `tests/test_browse.py` hält seinen Leser unter Node gegen NumPy.
   `COMPETITION.picture` und `COMPETITION.class_names` sagen Größe und Klassen in Worten.
+  **Die Datenseite beschreibt die Bilder als Dataset** für Google Dataset Search
+  (`dataset_markup()`, `DEVELOPMENT_PLAN.md` §41): in Microdata, nicht JSON-LD, also ohne
+  Skript (Nr. 5), mit dem Durchlauf als `version` und der Lizenz aus `COMPETITION.data_license`
+  (CC BY 4.0, Konrad Völkel), die die Seite auch sichtbar nennt. Ein Test liest die Microdata
+  zurück. Wirksam erst mit der öffentlichen Fassung: Solange `robots.txt` sperrt, liest sie
+  niemand.
 - **Die Startseite nennt den ersten Platz** (§32.2): `landing()` und `home_files()` in
   `tools/build.py`. Den Namen kennt nur der Auswerter, also schreibt er auch die Startseiten.
 - **Die Vorschaukarte und `security.txt`** (`DEVELOPMENT_PLAN.md` §39): `brand.card()` zeichnet
@@ -280,9 +286,11 @@ uv run python tools/moderate.py --repo DIR --serve
    in `render_page` fällt nur in der anderen Sprache auf. Die Rechtstexte gibt es nur deutsch, der
    Validator meldet sich nur englisch; die Seiten sagen beides.
 8. **`hreflang`, Canonical und die Open-Graph-Tags sind die einzigen absoluten Adressen der
-   Seite**, und nur Crawler sehen sie. Der Build liest sie aus den fertigen Seiten zurück: eigene
-   Herkunft, gebaute Zielseite, richtige Sprache, gegenseitig gleich; `og:url` ist das Canonical,
-   und die Vorschaukarte hat die Größe, die die Seite erklärt (`check_cards()`, seit §39).
+   eigenen Herkunft**, und nur Crawler sehen sie. Der Build liest sie aus den fertigen Seiten
+   zurück: eigene Herkunft, gebaute Zielseite, richtige Sprache, gegenseitig gleich; `og:url` ist
+   das Canonical, und die Vorschaukarte hat die Größe, die die Seite erklärt (`check_cards()`,
+   seit §39). Nach außen zeigt seit §41 genau ein Link: auf den Text der Lizenz, auf den
+   Datenseiten; die Microdata nennen ihre Adressen relativ, bis auf ihn und die Schema-Typen.
 9. **Der Build ist deterministisch.** Kein „erzeugt am“ in der Seite; die Abgabezeit ist der letzte
    Commit der Datei, außerhalb von Git die mtime.
 10. **Nichts in `web/brand/` von Hand ändern**, und kein `<style>` in eine SVG-Datei, die die Seite

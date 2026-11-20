@@ -4997,6 +4997,46 @@ Nummer nur in den Namen, unter dem die Datei gespeichert wird, nicht in ihre Adr
 - **Auch Durchlauf 1 heißt so** (`geomforms1-run1.npz`), in der Fassung des Baus: eine Regel für
   alle Durchläufe.
 
-Die Rolle braucht dafür nichts. Ausgeliefert wird mit beiden Skripten: `site/deploy-app.sh`
-(der Auswerter schreibt Wettbewerbs-, Daten- und Entwickeln-Seiten und läuft dabei einmal),
-gleich danach `site/deploy.sh` (der Rückfall des Baus).
+Die Rolle braucht dafür nichts. **Ausgeliefert** am 2026-11-20 um 01:17, auf Konrads „Ja, pushen
+und ausliefern“ (`e2555e1`): zuerst `site/deploy-app.sh` (`evaluate.py` und `sitelib.py`; der
+Auswerter lief dabei einmal und schrieb Wettbewerbs-, Daten- und Entwickeln-Seiten neu), gleich
+danach `site/deploy.sh` (die sechs Seiten des Rückfalls). Von außen: Alle sechs Seiten beider
+Sprachen nennen `geomforms1-run2.npz`, im Link (`download="…"`), in `np.load(…)` und im Text; die
+Datei antwortet unter ihrer alten Adresse.
+
+## §41 Die Bilder als Dataset für Google Dataset Search (2026-11-20)
+
+Aus der SEO-Analyse von `/geomforms1/` am selben Abend: Für eine Bestenliste lohnt kaum
+Strukturierung, für die Daten schon. Google Dataset Search findet Datensätze über die
+schema.org-Auszeichnung `Dataset`. Konrad: „Der eigentliche Gewinn wäre Dataset auf der
+Datenseite (Google Dataset Search); Lizenz ist CC-BY 4.0 oder schlag was besseres vor.“
+
+**Die Lizenz bleibt CC BY 4.0.** Seit 4.0 deckt sie ausdrücklich auch das Datenbankrecht ab, das
+bei erzeugten Bildern eher greift als das Urheberrecht, und wer die Bilder in einer Arbeit
+verwendet, nennt Konrad. CC0 wäre nur besser, wenn die Nennung egal wäre.
+
+**Wie es gebaut ist** (`dataset_markup()` in `tools/sitelib.py`, `COMPETITION.data_license` mit
+`DataLicense(name, url, holder)`):
+
+1. **Microdata, nicht JSON-LD.** Google liest beides; Microdata sind Attribute und `<meta>`-,
+   `<link>`-Elemente, kein `<script>`. Damit gilt `CLAUDE.md` Nr. 5 unverändert, und die CSP ist
+   gar nicht gefragt.
+2. **Auf der Datenseite jeder Sprache**, um die Liste der Dateien: `name` (Titel und Kürzel),
+   `description` aus dem Katalog (`data.dataset`, 50 Zeichen und mehr, wie Google verlangt),
+   `url` (die Seite selbst, relativ), `version` (die Nummer des Durchlaufs) und `dateModified`
+   (sein Beginn, ab Durchlauf 2), `isAccessibleForFree`, die Bilddatei als `distribution`
+   (`DataDownload` mit `contentUrl` und `encodingFormat` `application/zip`: Eine `.npz` ist ein
+   ZIP-Archiv), `license` und `creator`.
+3. **Die Lizenz steht auch sichtbar da** (`data.license`): „Die Bilder stehen unter der Lizenz CC
+   BY 4.0. Wer sie weitergibt oder in einer Arbeit verwendet, nennt Konrad Völkel und die
+   Lizenz.“ Der Link auf den Text der Lizenz ist die erste Adresse nach außen auf einer Seite
+   (`CLAUDE.md` Nr. 8 ergänzt).
+4. Weil der Auswerter die Datenseite je Durchlauf schreibt, trägt die Auszeichnung im Netz immer
+   den laufenden Durchlauf.
+
+**Wirksam wird es erst mit der öffentlichen Fassung:** Solange `robots.txt` alles sperrt, liest
+Google die Seite nicht (§4, `TODO.md`). Prüfen lässt sich die Auszeichnung vorher im Rich Results
+Test als Code-Ausschnitt, nicht über die Adresse.
+
+Nicht ausgeliefert. Dazu gehören beide Skripte: `site/deploy-app.sh` (der Auswerter schreibt die
+Datenseiten), gleich danach `site/deploy.sh`.

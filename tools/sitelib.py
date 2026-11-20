@@ -31,6 +31,17 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True)
+class DataLicense:
+    """The licence the published pictures are under (DEVELOPMENT_PLAN.md §41): its short name,
+    the address of its text, and who grants it. The data page says all three and marks them up
+    for Google Dataset Search (dataset_markup())."""
+
+    name: str
+    url: str
+    holder: str
+
+
+@dataclass(frozen=True)
 class Competition:
     """What a competition says about itself: COMPETITION in its evaluate.py. A dataclass and
     not a dictionary with agreed keys: a misspelt field fails where it is written, and the
@@ -57,6 +68,9 @@ class Competition:
     # Height and width of one picture, in pixels. With it the page shows a preview of the
     # training pictures (preview_sheet()); the build holds it against the published file.
     picture: tuple[int, int] | None = None
+    # The licence of the published pictures. With it the data page names licence and holder,
+    # visibly and in its Dataset markup; without one it says nothing about rights.
+    data_license: DataLicense | None = None
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -348,6 +362,10 @@ STRINGS = {
         "data.preview.plain": "Die ersten {n} Trainingsbilder, vergrößert.",
         "data.files": "Dateien",
         "data.files.size": "{mb} MB",
+        "data.license": "Die Bilder stehen unter der Lizenz {license}. Wer sie weitergibt oder in einer "
+        "Arbeit verwendet, nennt {holder} und die Lizenz.",
+        "data.dataset": "{train} Trainingsbilder mit Labels und {test} Testbilder ohne, je {height} × {width} "
+        "Pixel, als NumPy-Archiv: die Daten des Wettbewerbs „{title}“ zur Vorlesung „{course}“, Durchlauf {n}.",
         "data.develop": "Auf der Seite „Entwickeln“ bekommt dein Code dieselben Bilder als {xtype}, geteilt "
         "durch {scale}, und die Labels als {ytype}.",
         "data.browse": "Alle Bilder",
@@ -705,6 +723,11 @@ STRINGS = {
         "data.preview.plain": "The first {n} training images, enlarged.",
         "data.files": "Files",
         "data.files.size": "{mb} MB",
+        "data.license": "The images are under the licence {license}. Whoever passes them on or uses them "
+        "in a piece of work names {holder} and the licence.",
+        "data.dataset": "{train} training images with labels and {test} test images without, {height} × "
+        "{width} pixels each, as a NumPy archive: the data of the competition “{title}” for the lecture "
+        "“{course}”, run {n}.",
         "data.develop": "On the page “Develop” your code gets the same images as {xtype}, divided by "
         "{scale}, and the labels as {ytype}.",
         "data.browse": "All images",
@@ -1870,11 +1893,16 @@ def previews(competition: Competition, lang: str, zoom: int = 1) -> str:
 
 
 def downloads(
-    competition: Competition, lang: str, size: int = 0, run: Run = Run()
+    competition: Competition,
+    lang: str,
+    size: int = 0,
+    run: Run = Run(),
+    marked: bool = False,
 ) -> str:
     """The files a participant downloads, as list items: the pictures (with their size in MB
     where *size*, in bytes, is given), saved under a name that carries *run*, and the sample
-    submission."""
+    submission. *marked*: the pictures are the distribution of the Dataset the data page marks
+    up (dataset_markup())."""
     slug = competition.slug
     links = []
     pictures = competition.training
@@ -1886,13 +1914,69 @@ def downloads(
             if size
             else ""
         )
-        links.append(
-            f'<a href="/{slug}/{esc(pictures)}" download="{esc(name)}">{label}</a>{weight}'
-        )
+        link = f'<a href="/{slug}/{esc(pictures)}" download="{esc(name)}">{label}</a>{weight}'
+        if marked:
+            # An .npz is a ZIP archive of .npy files (the data page says so).
+            link = (
+                '<li itemprop="distribution" itemscope itemtype="https://schema.org/DataDownload">'
+                + link.replace("<a ", '<a itemprop="contentUrl" ', 1)
+                + '<meta itemprop="encodingFormat" content="application/zip"></li>'
+            )
+        else:
+            link = f"<li>{link}</li>"
+        links.append(link)
     links.append(
-        f'<a href="/{slug}/data/sample_submission.csv" download>{esc(t(lang, "option.data.sample"))}</a>'
+        f'<li><a href="/{slug}/data/sample_submission.csv" download>{esc(t(lang, "option.data.sample"))}</a></li>'
     )
-    return "\n".join(f"<li>{link}</li>" for link in links)
+    return "\n".join(links)
+
+
+def dataset_markup(
+    competition: Competition,
+    lang: str,
+    run: Run,
+    n_train: int,
+    address: str,
+) -> tuple[str, str]:
+    """The Dataset the data page describes, as microdata for Google Dataset Search
+    (DEVELOPMENT_PLAN.md §41): what opens the block before the files, with name, description,
+    the page's address, the run as version, and what goes after them, the licence and its
+    holder, visibly. Microdata and not JSON-LD: attributes and meta elements, no script, so
+    the page keeps CLAUDE.md Nr. 5. Returns (opening, closing)."""
+    height, width = competition.picture or (0, 0)
+    description = t(
+        lang,
+        "data.dataset",
+        train=n_train,
+        test=competition.contract.rows,
+        height=height,
+        width=width,
+        title=competition.title[lang],
+        course=competition.course,
+        n=run.number,
+    )
+    lines = [
+        '<div itemscope itemtype="https://schema.org/Dataset">',
+        f'<meta itemprop="name" content="{esc(competition.title[lang])} ({esc(competition.slug)})">',
+        f'<meta itemprop="description" content="{esc(description)}">',
+        f'<link itemprop="url" href="{esc(address)}">',
+        f'<meta itemprop="version" content="{run.number}">',
+        '<meta itemprop="isAccessibleForFree" content="true">',
+    ]
+    if run.since:
+        lines.append(
+            f'<meta itemprop="dateModified" content="{esc(run.since)}">'
+        )
+    closing = "</div>"
+    granted = competition.data_license
+    if granted:
+        said = esc(STRINGS[lang]["data.license"]).format(
+            license=f'<a itemprop="license" href="{esc(granted.url)}">{esc(granted.name)}</a>',
+            holder='<span itemprop="creator" itemscope itemtype="https://schema.org/Person">'
+            f'<span itemprop="name">{esc(granted.holder)}</span></span>',
+        )
+        closing = f"<p>{said}</p>\n</div>"
+    return "\n".join(lines), closing
 
 
 def data_page(
@@ -1996,6 +2080,9 @@ def data_page(
         else ""
     )
 
+    opening, closing = dataset_markup(
+        competition, lang, run, n_train, paths[lang]
+    )
     crumb = esc(t(lang, "data.crumb"))
     body = f"""<header>
 <p><a href="{home_path(lang)}">{esc(site.host)}</a> / <a href="{comp}">{esc(slug)}</a> / {crumb}</p>
@@ -2004,10 +2091,12 @@ def data_page(
 <p class="hint">{esc(t(lang, "draw.data", n=run.number))}</p>
 </header>
 
-{preview}<h2 id="files">{esc(t(lang, "data.files"))}</h2>
+{preview}{opening}
+<h2 id="files">{esc(t(lang, "data.files"))}</h2>
 <ul>
-{downloads(competition, lang, size, run)}
+{downloads(competition, lang, size, run, marked=True)}
 </ul>
+{closing}
 
 {about}{developing}
 

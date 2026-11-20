@@ -55,6 +55,7 @@ from sitelib import (  # noqa: E402
     PREVIEW_ROWS,
     ROOT,
     Competition,
+    DataLicense,
     Problem,
     Run,
     Site,
@@ -119,6 +120,13 @@ COMPETITION = Competition(
     class_names={"de": ("Dreieck", "Quadrat"), "en": CLASS_NAMES},
     # One picture: 32 rows of 32 pixels. check_public_data() holds the published file to it.
     picture=(32, 32),
+    # The licence of the pictures (Konrad, 2026-11-20: "CC-BY 4.0"). The data page names it and
+    # its holder and marks the set up as a Dataset (DEVELOPMENT_PLAN.md §41).
+    data_license=DataLicense(
+        name="CC BY 4.0",
+        url="https://creativecommons.org/licenses/by/4.0/",
+        holder="Konrad Völkel",
+    ),
 )
 CONTRACT = COMPETITION.contract
 
