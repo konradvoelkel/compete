@@ -890,8 +890,9 @@ def test_the_page_says_how_many_pictures_the_file_holds(
     build_module.build(out, staging_site, **sources)
     for rel in ("geomforms1/index.html", "geomforms1/en/index.html"):
         text = (out / rel).read_text(encoding="utf-8")
+        # The page names the file as it is saved, with its run (§40.5).
         assert (
-            "<code>geomforms1.npz</code>" in text
+            "<code>geomforms1-run1.npz</code>" in text
             and f" {len(ids)} " in text
             and " 6 " in text
         ), rel
@@ -1612,13 +1613,14 @@ def test_the_data_page_has_the_preview_the_format_and_a_browser_that_waits(
         size = sitelib.t(
             lang, "data.files.size", mb=sitelib.fmt_number(lang, megabytes, 1)
         )
+        # The address is the file's own; the name it is saved under carries the run (§40.5).
         assert (
-            f'<a href="/geomforms1/data/geomforms1.npz" download>'
-            f"{sitelib.esc(sitelib.t(lang, 'option.data.training', name='geomforms1.npz'))}</a>, {size}"
+            f'<a href="/geomforms1/data/geomforms1.npz" download="geomforms1-run1.npz">'
+            f"{sitelib.esc(sitelib.t(lang, 'option.data.training', name='geomforms1-run1.npz'))}</a>, {size}"
             in text
         ), rel
         assert '<h2 id="format">' in text
-        assert 'data = np.load("geomforms1.npz")' in text
+        assert 'data = np.load("geomforms1-run1.npz")' in text
         assert (
             "(6, 32, 32), uint8" in text
             and f"({ev.CONTRACT.rows}, 32, 32)" in text

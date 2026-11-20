@@ -1328,16 +1328,34 @@ SCORE_NAME = "score.py"
 LABELS_NAME = "labels.csv"
 
 
-def run_script(competition: Competition) -> str:
+def data_name(competition: Competition, run: Run = Run()) -> str:
+    """The name the file of pictures is saved under, with its run: geomforms1-run2.npz
+    (DEVELOPMENT_PLAN.md §40.5). Its address stays the same in every run, for scripts that
+    fetch it and for the pages that read it in the browser; the browser's download and every
+    line a page shows that loads the file give it this name instead. So a file of an earlier
+    run, still lying under its own name, does not open where a page loads the current one.
+    Requires a competition with pictures; raises ValueError otherwise."""
+    pictures = competition.training
+    if not pictures:
+        raise ValueError("data_name(): the competition has no pictures")
+    stem, dot, suffix = pictures.rsplit("/", 1)[-1].rpartition(".")
+    return (
+        f"{stem}-run{run.number}.{suffix}"
+        if dot
+        else f"{suffix}-run{run.number}"
+    )
+
+
+def run_script(competition: Competition, run: Run = Run()) -> str:
     """The lines a model is run with, as a script for one's own machine: what web/harness.py
     does in the browser between loading the pictures and writing the file, with this
     competition's names and numbers, and without its checks of what predict() returned. The
-    page shows it; a test runs it next to the harness and compares the two files. Requires a
+    page shows it; a test runs it next to the harness and compares the two files. It loads the
+    pictures of *run* under the name they are saved under (data_name()). Requires a
     competition with pictures; raises ValueError otherwise."""
-    pictures = competition.training
-    if not pictures:
+    if not competition.training:
         raise ValueError("run_script(): the competition has no pictures")
-    data_name = pictures.rsplit("/", 1)[-1]
+    name = data_name(competition, run)
     x_train, y_train, x_test = PICTURE_ARRAYS
     module = MODEL_NAME.removesuffix(".py")
     return f'''import numpy as np
@@ -1345,7 +1363,7 @@ import torch
 
 import {module}
 
-with np.load("{data_name}") as archive:
+with np.load("{name}") as archive:
     {x_train} = torch.tensor(archive["{x_train}"].astype("{X_DTYPE}") / {X_SCALE})
     {y_train} = torch.tensor(archive["{y_train}"].astype("{Y_DTYPE}"))
     {x_test} = torch.tensor(archive["{x_test}"].astype("{X_DTYPE}") / {X_SCALE})
@@ -1394,10 +1412,9 @@ def uv_line(script: str, name: str) -> str:
     )
 
 
-def evaluated(competition: Competition, lang: str) -> str:
+def evaluated(competition: Competition, lang: str, run: Run = Run()) -> str:
     """The second fold of the page "Develop": how a model is run, how to do the same at home,
-    and how the file it wrote is scored. Trusted HTML."""
-    pictures = competition.training or ""
+    and how the file it wrote is scored, for the pictures of *run*. Trusted HTML."""
     contract = competition.contract
 
     def code(value: object) -> str:
@@ -1406,23 +1423,23 @@ def evaluated(competition: Competition, lang: str) -> str:
     def say(key: str, **shown: str) -> str:
         return esc(STRINGS[lang][key]).format(**shown)
 
-    run, score = run_script(competition), score_script(competition)
+    script, score = run_script(competition, run), score_script(competition)
     harness = (
         f'<a href="{HARNESS_PATH}">{esc(HARNESS_PATH.rsplit("/", 1)[-1])}</a>'
     )
     parts = [
         f"<p>{say('develop.eval.run', train=code('train'), predict=code('predict'), harness=harness)}</p>",
-        f'<pre id="run-script">{esc(run)}</pre>',
+        f'<pre id="run-script">{esc(script)}</pre>',
         "<p>"
         + say(
             "develop.eval.local",
             run=code(RUN_NAME),
             model=code(MODEL_NAME),
-            data=code(pictures.rsplit("/", 1)[-1]),
+            data=code(data_name(competition, run)),
             csv=code(PREDICTIONS_NAME),
         )
         + "</p>",
-        f"<pre>{esc(uv_line(run, RUN_NAME))}</pre>",
+        f"<pre>{esc(uv_line(script, RUN_NAME))}</pre>",
         f"<p>{say('develop.eval.differs')}</p>",
         f"<p>{say('develop.eval.server', csv=code(PREDICTIONS_NAME), labels=code(LABELS_NAME))}</p>",
         f'<pre id="score-script">{esc(score)}</pre>',
@@ -1587,7 +1604,9 @@ def develop_page(
     comp = competition_paths(slug, competition.languages)[lang]
     paths = develop_paths(slug, competition.languages)
     contract = competition.contract
-    data_name = pictures.rsplit("/", 1)[-1]
+    # The name the runner gives the fetched file inside Pyodide, for the harness; the page
+    # says the saved name (data_name()), which carries the run.
+    fetched = pictures.rsplit("/", 1)[-1]
     mb = pyodide_files.DOWNLOAD_MB
 
     data = {
@@ -1599,7 +1618,7 @@ def develop_page(
         "model": MODEL_NAME,
         "csv": PREDICTIONS_NAME,
         "header": contract.header,
-        "data-name": data_name,
+        "data-name": fetched,
         "data-url": f"/{slug}/{pictures}",
         "packages": " ".join(pyodide_files.PACKAGES),
         "seconds": rules.RUN_SECONDS_MAX,
@@ -1628,7 +1647,7 @@ def develop_page(
             y="y",
             xtype=X_DTYPE,
             ytype=Y_DTYPE,
-            data=data_name,
+            data=data_name(competition, run),
             labels="y_train",
             scale=X_SCALE,
             low=0,
@@ -1681,7 +1700,7 @@ def develop_page(
 </div>
 </details>
 
-{evaluated(competition, lang)}
+{evaluated(competition, lang, run)}
 
 <div id="develop" class="develop" hidden {attrs}>
 <p><label for="editor">{esc(t(lang, "develop.editor", name=MODEL_NAME))}</label>
@@ -1850,14 +1869,17 @@ def previews(competition: Competition, lang: str, zoom: int = 1) -> str:
     return f'<div class="{css}">\n' + "\n".join(figures) + "\n</div>"
 
 
-def downloads(competition: Competition, lang: str, size: int = 0) -> str:
+def downloads(
+    competition: Competition, lang: str, size: int = 0, run: Run = Run()
+) -> str:
     """The files a participant downloads, as list items: the pictures (with their size in MB
-    where *size*, in bytes, is given) and the sample submission."""
+    where *size*, in bytes, is given), saved under a name that carries *run*, and the sample
+    submission."""
     slug = competition.slug
     links = []
     pictures = competition.training
     if pictures:
-        name = pictures.rsplit("/", 1)[-1]
+        name = data_name(competition, run)
         label = esc(t(lang, "option.data.training", name=name))
         weight = (
             f", {esc(t(lang, 'data.files.size', mb=fmt_number(lang, size / 1e6, 1)))}"
@@ -1865,7 +1887,7 @@ def downloads(competition: Competition, lang: str, size: int = 0) -> str:
             else ""
         )
         links.append(
-            f'<a href="/{slug}/{esc(pictures)}" download>{label}</a>{weight}'
+            f'<a href="/{slug}/{esc(pictures)}" download="{esc(name)}">{label}</a>{weight}'
         )
     links.append(
         f'<a href="/{slug}/data/sample_submission.csv" download>{esc(t(lang, "option.data.sample"))}</a>'
@@ -1984,7 +2006,7 @@ def data_page(
 
 {preview}<h2 id="files">{esc(t(lang, "data.files"))}</h2>
 <ul>
-{downloads(competition, lang, size)}
+{downloads(competition, lang, size, run)}
 </ul>
 
 {about}{developing}
@@ -2023,18 +2045,24 @@ def data_page(
 
 
 def options(
-    site: Site, *, competition: Competition, lang: str, n_train: int = 0
+    site: Site,
+    *,
+    competition: Competition,
+    lang: str,
+    n_train: int = 0,
+    run: Run = Run(),
 ) -> str:
     """What a participant comes for, side by side: get the data, develop a model in the browser
     (where the site runs code), hand in a file. *n_train* is the number of training pictures
-    in the published file, where there is one.
+    in the published file, where there is one; *run* the current run, whose number the saved
+    file carries.
 
     Each panel has the same order: its heading, right under it the button that leads on, then
     what it says and its further links. So the three buttons stand in one row where the panels
     do (the owner's wish of 2026-11-19)."""
     slug = competition.slug
     pictures = competition.training
-    items = downloads(competition, lang)
+    items = downloads(competition, lang, run=run)
     if pictures:
         look = data_paths(slug, competition.languages)[lang]
         seen = previews(competition, lang)

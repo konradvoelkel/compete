@@ -4963,3 +4963,40 @@ Byte die gebauten; anders sind wie zuvor nur Bestenliste, `leaderboard.json` und
 Startseiten, alle mit Durchlauf 1. Die Moderationsseite antwortet mit 401; ihr Formular mit
 den Feldern ist im Netz nicht gesehen, nur im Probierstand (Durchlauf 3 aus zwei getippten
 Seeds, danach ein wiederholter Seed mit „Nichts gezogen“).
+
+**Durchlauf 2** hat Konrad im Netz angefordert; er begann am 2026-11-20 um 00:41 (23:41 UTC).
+Ob getippt oder gewürfelt, sagt die Datei des Durchlaufs auf dem Server (`"typed"`), nicht diese
+Sitzung. Von außen, gleich danach: `leaderboard.json` nennt Durchlauf 2; die Bestenliste zeigt
+oben Durchlauf 2 ohne Abgabe und darunter Durchlauf 1 „bis 19.11.2026, 23:41 UTC“ mit seinen
+zwei gültigen Abgaben; die Startseiten nennen keinen ersten Platz. Daten-, Entwickeln- und
+Abgabeseiten beider Sprachen nennen Durchlauf 2. Vorschaublätter und Bilddatei sind neu. Die
+Bilddatei hat genau `x_train` (16 384 × 32 × 32), `y_train` (8 192 je Klasse) und `x_test`
+(4 000), alle `uint8`; **kein Bild kommt zweimal vor**, weder innerhalb des Durchlaufs noch
+zwischen Durchlauf 1 und 2, in keiner Richtung zwischen Training und Test. Ein wiederholter
+Seed hätte sich dort gezeigt. Die CSP der vier Seiten ist unverändert, die Moderationsseite antwortet
+mit 401.
+
+### §40.5 Die Nummer des Durchlaufs im Namen der Bilddatei (2026-11-20)
+
+Konrad, nach dem Beginn von Durchlauf 2: „wollen wir die durchlauf-nr vielleicht noch in die
+dateinamen kodieren von trainingsdaten?“ Vorschlag der Sitzung, und Konrads „Ja, so bauen“: **die
+Nummer nur in den Namen, unter dem die Datei gespeichert wird, nicht in ihre Adresse.**
+
+- **Gespeichert wird sie als `geomforms1-run<n>.npz`** (`data_name()` in `tools/sitelib.py`): Der
+  Link auf Wettbewerbs- und Datenseite trägt `download="geomforms1-run2.npz"` und nennt diesen
+  Namen. Dasselbe sagen die Zeilen, die die Datei laden: `np.load(…)` auf der Datenseite, das
+  Skript `run.py` unter „Wie dein Code evaluiert wird“, der Satz zur Eingabe auf „Entwickeln“
+  und der Verweis auf der Wettbewerbsseite. Wer noch die Datei eines früheren Durchlaufs unter
+  ihrem alten Namen hat, bekommt beim Laden einen `FileNotFoundError` statt stiller
+  Zufallsergebnisse.
+- **Die Adresse bleibt `/geomforms1/data/geomforms1.npz`.** Caddy holt genau die Pfade, die
+  `--board-files` nennt, aus dem Baum des Auswerters, jeder mit seiner CSP; ein neuer Name je
+  Durchlauf hieße eine neue Route in der Rolle oder ein Muster. Skripte, die die Datei über die
+  Adresse holen, bekommen weiter die laufende, die Seite „Entwickeln“ und das Durchblättern
+  lesen sie weiter von dort, und innerhalb von Pyodide heißt sie wie bisher (`data-name`).
+- **Auch Durchlauf 1 heißt so** (`geomforms1-run1.npz`), in der Fassung des Baus: eine Regel für
+  alle Durchläufe.
+
+Die Rolle braucht dafür nichts. Ausgeliefert wird mit beiden Skripten: `site/deploy-app.sh`
+(der Auswerter schreibt Wettbewerbs-, Daten- und Entwickeln-Seiten und läuft dabei einmal),
+gleich danach `site/deploy.sh` (der Rückfall des Baus).

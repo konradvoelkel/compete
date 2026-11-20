@@ -101,7 +101,8 @@ by itself (`secrets`). The seeds go into a history only that user reads (`servic
 labels next to run 1's, the pictures into the scorer's tree. Every submission is scored against
 the labels of the run it arrived in; the leaderboard shows the current run on top and every
 earlier one below it, each ranked on its own. Public is the number of a run and when it began,
-never a seed.
+never a seed. The picture file keeps its address in every run; it is saved as
+`geomforms1-run<n>.npz`, and every page names it so (`DEVELOPMENT_PLAN.md` §40.5).
 
 A second way to make the predictions is built as a trial, while the site is a preview
 (`PYODIDE` in `site/site.env`, `DEVELOPMENT_PLAN.md` §26 and §27): the competition page gets a

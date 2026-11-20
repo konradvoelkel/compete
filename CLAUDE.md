@@ -164,11 +164,13 @@ uv run python tools/moderate.py --repo DIR --serve
   Durchlaufs; `board_files()` in `evaluate.py` schreibt alles, was den Durchlauf nennt oder seine
   Bilder zeigt: die Bestenliste je Durchlauf (der laufende oben, `rank_runs()`), Daten-,
   Entwickeln- und Abgabeseiten, die Vorschaublätter. Die Bilddatei eines späteren Durchlaufs liegt
-  im Baum des Auswerters. Im Probierstand (`tools/dev.py serve`) zieht der Knopf sofort, in
-  `.dev/seeds/`, und der Auswerter schreibt wie auf dem Server in einen eigenen Baum
-  (`.dev/board/`), den die Dateien bevorzugen. Im Netz seit dem 2026-11-19, 19:35, eingeschaltet
+  im Baum des Auswerters, unter derselben Adresse wie die von Durchlauf 1; gespeichert wird sie
+  als `<slug>-run<n>.npz`, und so nennen sie alle Seiten (`data_name()`, §40.5). Im
+  Probierstand (`tools/dev.py serve`) zieht der Knopf sofort, in `.dev/seeds/`, und der
+  Auswerter schreibt wie auf dem Server in einen eigenen Baum (`.dev/board/`), den die Dateien
+  bevorzugen. Im Netz seit dem 2026-11-19, 19:35, eingeschaltet
   in der Rolle um 20:08 (`--seeds`, `--draws`, `compete-draw`; §40.3), die Seed-Felder seit
-  23:35 (§40.4); gezogen ist noch nichts.
+  23:35 (§40.4). Durchlauf 2 läuft seit dem 2026-11-20, 00:41.
 - **Die Seite „Über“** (`/ueber/`, `/en/about/`; `about_page()` in `tools/sitelib.py`,
   `DEVELOPMENT_PLAN.md` §36) sagt, was im Browser läuft, was nicht, und was auf dem Server.
   Jede Fassung darin kommt aus `tools/pyodide_files.py` und der Lock-Datei, nie aus einem

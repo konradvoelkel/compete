@@ -608,7 +608,8 @@ def test_the_shown_lines_write_the_file_the_page_writes(
     PyTorch, because the real PyTorch is no dependency of this repository; with PyTorch on a
     machine the script was run by hand (DEVELOPMENT_PLAN.md §34.3)."""
     rng = np.random.default_rng(0)
-    name = ev.COMPETITION.training.rsplit("/", 1)[-1]
+    # Saved as the page names it, with the run (§40.5): the script loads that name.
+    name = sitelib.data_name(ev.COMPETITION)
     home = tmp_path / "home"
     home.mkdir()
     np.savez_compressed(

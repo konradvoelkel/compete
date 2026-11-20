@@ -12,7 +12,7 @@ from typing import Any
 import build as build_module
 import pytest
 import sitelib
-from sitelib import Site
+from sitelib import Run, Site
 from test_build import files
 
 
@@ -75,7 +75,7 @@ def test_competition_texts_have_the_same_shape(ev: ModuleType) -> None:
         assert (
             placeholders(text)
             == placeholders(reference)
-            == {"n_test", "pictures", "data", "format"}
+            == {"n_test", "pictures", "data", "name", "format"}
         ), lang
         assert shape(text) == shape(reference), lang
     # The data page's own text: the same steps, the same code, the same numbers filled in.
@@ -83,10 +83,10 @@ def test_competition_texts_have_the_same_shape(ev: ModuleType) -> None:
         assert (
             placeholders(text)
             == placeholders(ev.DATA_TEXT["en"])
-            == {"pictures", "n_train", "n_test"}
+            == {"pictures", "n_train", "n_test", "name"}
         ), lang
         assert shape(text) == shape(ev.DATA_TEXT["en"]), lang
-        assert 'data = np.load("geomforms1.npz")' in text, lang
+        assert 'data = np.load("{name}")' in text, lang
     assert set(ev.DATA_TEXT) == set(ev.PICTURES) == set(ev.TEXT)
     assert all(
         shape(text) == shape(ev.PICTURES["en"]) for text in ev.PICTURES.values()
@@ -648,12 +648,13 @@ def test_the_competition_page_offers_the_two_things_one_comes_for(
         board = f'<h2 id="board">{sitelib.STRINGS[lang]["board.heading"]}</h2>'
         block = text.split('<div class="options">')[1].split(board)[0]
         assert text.index('<div class="options">') < text.index(board)
+        # Saved under a name with the run (§40.5); the address is the same in every run.
         pictures = sitelib.esc(
-            sitelib.t(lang, "option.data.training", name="geomforms1.npz")
+            sitelib.t(lang, "option.data.training", name="geomforms1-run1.npz")
         )
         assert (
-            f'<a href="/geomforms1/data/geomforms1.npz" download>{pictures}</a>'
-            in block
+            f'<a href="/geomforms1/data/geomforms1.npz" download="geomforms1-run1.npz">'
+            f"{pictures}</a>" in block
         ), rel
         assert (
             'href="/geomforms1/data/sample_submission.csv" download' in block
@@ -686,16 +687,20 @@ def test_the_competition_page_offers_the_two_things_one_comes_for(
 def test_the_pictures_are_offered_by_the_name_of_their_file(
     public_site: Site,
 ) -> None:
+    """The address is the file's own; the name it is saved under carries the run (§40.5)."""
     ours = build_module.load_competition("geomforms1").COMPETITION
     competition = replace(ours, slug="x", training="data/train.npz")
     for lang in ("de", "en"):
-        block = sitelib.options(public_site, competition=competition, lang=lang)
+        block = sitelib.options(
+            public_site, competition=competition, lang=lang, run=Run(3, None)
+        )
         label = sitelib.esc(
-            sitelib.t(lang, "option.data.training", name="train.npz")
+            sitelib.t(lang, "option.data.training", name="train-run3.npz")
         )
         assert (
-            "train.npz" in label
-            and f'<a href="/x/data/train.npz" download>{label}</a>' in block
+            "train-run3.npz" in label
+            and f'<a href="/x/data/train.npz" download="train-run3.npz">{label}</a>'
+            in block
         )
         assert sitelib.STRINGS[lang]["option.data.pending"] not in block
 

@@ -61,6 +61,7 @@ from sitelib import (  # noqa: E402
     check_page,
     check_paths,
     competition_paths,
+    data_name,
     data_page,
     data_paths,
     develop_page,
@@ -135,7 +136,8 @@ everything right is practically out of reach.</p>""",
 }
 
 # The task, per language. Trusted HTML; {n_test} is filled in, {pictures} is the paragraph
-# above, {data} the address of the data page, and {format} is the contract of the file in
+# above, {data} the address of the data page, {name} the name the file of pictures is saved
+# under (sitelib.data_name(), with the run), and {format} is the contract of the file in
 # words, the same section for every competition (sitelib.format_section()). How to get the data
 # and how to submit is not said here either: that comes from sitelib.options(). The shared
 # words of the leaderboard (headings, columns, problems) live in sitelib.STRINGS.
@@ -148,7 +150,7 @@ beide Zahlen nur für die Hälfte der Testbilder.</p>
 
 <h2>Die Bilder</h2>
 {pictures}
-<p>Wie die Datei <code>geomforms1.npz</code> aufgebaut ist und wie du sie liest, steht auf der Seite
+<p>Wie die Datei <code>{name}</code> aufgebaut ist und wie du sie liest, steht auf der Seite
 <a href="{data}">Daten</a>. Dort kannst du auch alle Bilder durchblättern.</p>
 
 {format}
@@ -170,7 +172,7 @@ time. The leaderboard shows both numbers for half of the test images only.</p>
 
 <h2>The images</h2>
 {pictures}
-<p>How the file <code>geomforms1.npz</code> is built and how to read it is on the page
+<p>How the file <code>{name}</code> is built and how to read it is on the page
 <a href="{data}">Data</a>. There you can page through all images, too.</p>
 
 {format}
@@ -187,17 +189,17 @@ pl.DataFrame({{"index": range(len(pred)), "class": pred}}).write_csv("submission
 }
 
 # The file of pictures, per language, for the data page. Trusted HTML; {pictures} is the
-# paragraph above, {n_train} and {n_test} are filled in.
+# paragraph above, {n_train} and {n_test} are filled in, and {name} as in TEXT.
 DATA_TEXT = {
     "de": """<h2>Die Bilder</h2>
 {pictures}
 
 <h2 id="format">Format der Datei</h2>
-<p><code>geomforms1.npz</code> ist ein NumPy-Archiv: eine ZIP-Datei, in der jedes Feld als eigene
+<p><code>{name}</code> ist ein NumPy-Archiv: eine ZIP-Datei, in der jedes Feld als eigene
 <code>.npy</code>-Datei liegt. <code>np.load</code> öffnet sie, und jedes Feld kommt als Array heraus:</p>
 <pre>import numpy as np
 
-data = np.load("geomforms1.npz")
+data = np.load("{name}")
 x_train = data["x_train"]  # ({n_train}, 32, 32), uint8
 y_train = data["y_train"]  # ({n_train},), uint8
 x_test = data["x_test"]  # ({n_test}, 32, 32), uint8</pre>
@@ -217,11 +219,11 @@ vorher um und teile sie durch 255.</p>""",
 {pictures}
 
 <h2 id="format">Format of the file</h2>
-<p><code>geomforms1.npz</code> is a NumPy archive: a ZIP file that holds each array as a
+<p><code>{name}</code> is a NumPy archive: a ZIP file that holds each array as a
 <code>.npy</code> file of its own. <code>np.load</code> opens it, and each array comes out of it:</p>
 <pre>import numpy as np
 
-data = np.load("geomforms1.npz")
+data = np.load("{name}")
 x_train = data["x_train"]  # ({n_train}, 32, 32), uint8
 y_train = data["y_train"]  # ({n_train},), uint8
 x_test = data["x_test"]  # ({n_test}, 32, 32), uint8</pre>
@@ -795,7 +797,7 @@ def render_page(
 <p>{in_language(c.course, c.course_lang, lang)}</p>
 </header>
 
-{options(site, competition=c, lang=lang, n_train=n_train)}
+{options(site, competition=c, lang=lang, n_train=n_train, run=current)}
 
 <h2 id="board">{esc(t(lang, "board.heading"))}</h2>
 <p class="hint">{esc(which)}</p>
@@ -804,7 +806,7 @@ def render_page(
 {invalid_html}
 {earlier_html}
 
-{TEXT[lang].format(n_test=n_test, pictures=PICTURES[lang], data=data_paths(c.slug, c.languages)[lang], format=format_section(CONTRACT, lang))}"""
+{TEXT[lang].format(n_test=n_test, pictures=PICTURES[lang], data=data_paths(c.slug, c.languages)[lang], name=data_name(c, current), format=format_section(CONTRACT, lang))}"""
 
     return page(
         site,
@@ -907,7 +909,10 @@ def board_files(
         size = pictures.stat().st_size
         for lang, path in data_paths(slug, langs).items():
             about = DATA_TEXT[lang].format(
-                pictures=PICTURES[lang], n_train=n_train, n_test=n_test
+                pictures=PICTURES[lang],
+                n_train=n_train,
+                n_test=n_test,
+                name=data_name(COMPETITION, current),
             )
             files[rel_of(path)] = data_page(
                 site,

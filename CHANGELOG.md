@@ -2,6 +2,15 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-20: Die Nummer des Durchlaufs im Namen der Bilddatei
+
+Dein „Ja, so bauen“ (`DEVELOPMENT_PLAN.md` §40.5). Gebaut, nicht im Netz.
+
+- **Die Bilddatei wird als `geomforms1-run<n>.npz` gespeichert**, und so nennen sie alle Seiten,
+  auch in den Zeilen, die sie laden (`np.load`, `run.py`). Mit der Datei eines früheren
+  Durchlaufs scheitert das Laden laut statt still.
+- **Die Adresse bleibt dieselbe**, für Skripte, die die Datei holen, und für die Rolle.
+
 ## 2026-11-19: Seeds auf der Moderationsseite eingeben
 
 Dein „Ich will neue seeds direkt im Moderationsinterface eingeben“ und deine Wahl „mindestens
@@ -21,8 +30,8 @@ Dein „Ich will neue seeds direkt im Moderationsinterface eingeben“ und deine
 ## 2026-11-19: Durchläufe
 
 Dein Beschluss und dein „alle Vorschläge gut, mach es so“ (`DEVELOPMENT_PLAN.md` §40). Der Code
-ist seit 19:35 im Netz, die Rolle seit 20:08 eingeschaltet (§40.3). Gezogen ist noch nichts:
-Alles ist Durchlauf 1, bis du auf der Moderationsseite einen neuen anforderst.
+ist seit 19:35 im Netz, die Rolle seit 20:08 eingeschaltet (§40.3). **Durchlauf 2 läuft seit
+dem 2026-11-20, 00:41**, von dir auf der Moderationsseite angefordert.
 
 - **Ein neuer Durchlauf zieht die Daten neu**, auf dem Server, aus zwei Seeds, die er selbst
   würfelt. Angefordert wird er auf der Moderationsseite, mit einem Häkchen der Zustimmung.
