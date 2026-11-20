@@ -4,8 +4,8 @@ Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
 ## 2026-11-20: Die Bilder als Dataset, unter CC BY 4.0
 
-Dein Wunsch nach der SEO-Analyse und deine Lizenz (`DEVELOPMENT_PLAN.md` §41). Gebaut, nicht im
-Netz.
+Dein Wunsch nach der SEO-Analyse und deine Lizenz (`DEVELOPMENT_PLAN.md` §41). Im Netz seit
+09:10.
 
 - **Die Datenseite beschreibt die Bilder als `Dataset`** für Google Dataset Search: Name,
   Beschreibung, Durchlauf als Version, die Datei, Lizenz und Urheber. In Microdata, also ohne

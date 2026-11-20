@@ -150,8 +150,8 @@ uv run python tools/moderate.py --repo DIR --serve
   (`dataset_markup()`, `DEVELOPMENT_PLAN.md` §41): in Microdata, nicht JSON-LD, also ohne
   Skript (Nr. 5), mit dem Durchlauf als `version` und der Lizenz aus `COMPETITION.data_license`
   (CC BY 4.0, Konrad Völkel), die die Seite auch sichtbar nennt. Ein Test liest die Microdata
-  zurück. Wirksam erst mit der öffentlichen Fassung: Solange `robots.txt` sperrt, liest sie
-  niemand.
+  zurück. Im Netz seit dem 2026-11-20, 09:10; wirksam erst mit der öffentlichen Fassung:
+  Solange `robots.txt` sperrt, liest sie niemand.
 - **Die Startseite nennt den ersten Platz** (§32.2): `landing()` und `home_files()` in
   `tools/build.py`. Den Namen kennt nur der Auswerter, also schreibt er auch die Startseiten.
 - **Die Vorschaukarte und `security.txt`** (`DEVELOPMENT_PLAN.md` §39): `brand.card()` zeichnet

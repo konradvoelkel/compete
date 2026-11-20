@@ -5038,5 +5038,9 @@ verwendet, nennt Konrad. CC0 wäre nur besser, wenn die Nennung egal wäre.
 Google die Seite nicht (§4, `TODO.md`). Prüfen lässt sich die Auszeichnung vorher im Rich Results
 Test als Code-Ausschnitt, nicht über die Adresse.
 
-Nicht ausgeliefert. Dazu gehören beide Skripte: `site/deploy-app.sh` (der Auswerter schreibt die
-Datenseiten), gleich danach `site/deploy.sh`.
+**Ausgeliefert am 2026-11-20** (Konrads „Ja, alles drei“, Stand `4994b6d`): `site/deploy-app.sh`
+um 09:09, `site/deploy.sh` um 09:10. Danach von außen gelesen: Beide Datenseiten tragen das
+Dataset mit `version` 2 und dem Beginn von Durchlauf 2 als `dateModified`, der Leser aus dem Test
+liest jedes Feld zurück, auch Download, Lizenz und Urheber, die Datenseite hat weiter die Zeile der
+Prüfseiten, und die Wettbewerbsseite hat keine Microdata. `X-Robots-Tag: noindex` steht weiter
+im Kopf (`TODO.md`).

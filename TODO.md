@@ -15,8 +15,6 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   **Bis die Rolle die Historie sichert, gilt weiter:** Den Seed von Durchlauf 1 gibt es genau
   einmal, auf diesem Rechner; die Labels liegen hier und auf dem Server, dort außerhalb der
   Sicherung.
-- **Dataset und Lizenz ausliefern** (§41): gebaut, nicht im Netz. Zuerst `site/deploy-app.sh`,
-  gleich danach `site/deploy.sh`.
 - **Die Festlegungen in §40.2** ansehen, vor allem, ab wann ein Durchlauf gilt, und dass
   „Durchlauf 1“ schon jetzt auf den Seiten steht.
 
