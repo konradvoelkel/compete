@@ -5044,3 +5044,220 @@ Dataset mit `version` 2 und dem Beginn von Durchlauf 2 als `dateModified`, der L
 liest jedes Feld zurück, auch Download, Lizenz und Urheber, die Datenseite hat weiter die Zeile der
 Prüfseiten, und die Wettbewerbsseite hat keine Microdata. `X-Robots-Tag: noindex` steht weiter
 im Kopf (`TODO.md`).
+
+## §42 Geprüft gegen Googles „Modern Web Guidance“ (2026-11-21)
+
+Konrads Auftrag, über die Server-Sitzung: „We have to make sure that all our web applications
+respect the latest web standards.“ Jedes Projekt soll nachweislich gegen
+`GoogleChrome/modern-web-guidance` geprüft sein. **Quelle fest am Commit
+`64a6d708f5a43f2cd3fde5d4d7db3905ba1bdf65`** (16.11.2026, Apache-2.0), die Leitfäden als
+Markdown über `gh api` gelesen. Das Werkzeug des Repos (`npx modern-web-guidance`) lief nicht:
+In der Server-Sitzung ist es nicht freigegeben, und ob es das wird, entscheidet Konrad (dann nur
+exakt `@1.0.1`, Playbook §3.2).
+
+Geprüft am Stand `0153576`: der eigene Code, die gebauten Seiten in `dist/` als Beleg dessen,
+was ausgeliefert wird, und die Kopfzeilen im Netz. Vier Prüfer je Bereich, ihre Befunde
+stichprobenhaft nachgesehen. **Gelesen, nicht gemessen:** kein Browser, kein Screenreader,
+kein Kontrastmodus.
+
+### §42.1 Welche Leitfäden (52)
+
+- **HTML, CSS, Gestaltung:** `html/html`, `css/css`, `css/css-layout`, `css/responsive-design`,
+  `css/fluid-scaling`, `css/overflow-clipping-control`, `visual-design/dark-mode`,
+  `visual-design/color`, `visual-design/contrast-color`, `visual-design/typography`,
+  `visual-design/improve-text-layout-and-legibility`, `visual-design/browser-ui-theming`,
+  `visual-design/equal-width-text-lines`, `visual-design/visually-stable-font-fallbacks`,
+  `ui-atoms/responsive-table`, `ui-behaviors/sortable-table`, `ui-behaviors/motion`,
+  `ui-components/breadcrumbs`, `user-experience/content-first-noise-reduction`.
+- **Barrierefreiheit, Formulare:** `accessibility/accessibility`,
+  `accessibility/accessible-error-announcement`, `accessibility/accessible-generated-content`,
+  `accessibility/respect-os-text-scale`, `forms/forms`, `forms/validate-input-after-interaction`,
+  `forms/required-field-feedback`, `forms/form-fields-automatically-fit-contents`,
+  `forms/ime-safe-enter-submit`, `ui-components/checkbox`, `ui-components/progress`,
+  `ui-components/accordion`, `ui-behaviors/scroll-target-on-load`.
+- **Performance, JavaScript:** `performance/performance`, `js/js`,
+  `performance/optimize-image-priority`, `performance/deliver-optimized-decorative-images`,
+  `performance/optimize-script-priority`, `performance/optimize-preload-priority`,
+  `performance/break-up-long-tasks`, `performance/efficient-background-processing`,
+  `performance/identify-heavy-scripts`, `performance/improve-next-page-load-performance`,
+  `performance/conditional-async-dependencies`, `performance/deprioritize-background-fetches`,
+  `ui-behaviors/cross-document-transitions`.
+- **Sicherheit, Datenschutz:** `security/security`, `privacy/privacy`,
+  `security/sanitize-untrusted-html`, `security/validate-origins`; dazu `security/trusted-types`,
+  `security/restrict-outbound-connections` und `security/secure-external-subresources` nur für
+  die Frage, ob unser Code unter ihnen liefe. Die Kopfzeilen selbst prüft die Server-Sitzung.
+
+Nicht gelesen, weil die Seite das Muster nicht hat: `built-in-ai`, `pwa`, `webmcp`, `wasm`
+(Pyodide kommt fertig), Passkeys und Anmeldung (kein Konto; `basic_auth` ist Caddys), Karussell,
+Ziehen, Menüs, Dialoge, Tabs und die übrigen Bausteine.
+
+### §42.2 Zählung
+
+Je Leitfaden gezählt, bei den zwei großen (`accessibility`, `forms`) ungefähr: **264 erfüllt,
+87 Abweichungen, 24 bewusst anders.** Dieselbe Abweichung zählt dabei in mehreren Leitfäden
+(Landmarken, `lang`, Schriftgröße, Fokus). Zusammengelegt sind es die 33 Befunde in §42.3 und
+die 18 in §42.5.
+
+| Bereich | erfüllt | Abweichung | bewusst anders |
+|---|---|---|---|
+| HTML, CSS, Gestaltung | 69 | 26 | 6 |
+| Barrierefreiheit, Formulare | ≈125 | ≈46 | 5 |
+| Performance, JavaScript | 34 | 6 | 7 |
+| Sicherheit, Datenschutz | 36 | 9 | 6 |
+
+### §42.3 Abweichungen, alle ohne den Server
+
+Ein neuer sichtbarer Text braucht seinen Eintrag in `STRINGS` in jeder Sprache (Nr. 7). Abgabe-,
+Daten- und Entwickeln-Seite, Antwortseite und Bestenliste rendert auch der Auswerter: Wer dort
+etwas ändert, liefert beide Skripte aus (Nr. 27), und die Bestenliste hält ein Test Byte für Byte
+zwischen Bau und Auswerter.
+
+**Barrierefreiheit, das meiste Gewicht:**
+
+1. **Landmarken:** `<header>` und `<footer>` stehen in `<main>` und sind dort weder Banner noch
+   contentinfo; das Banner der Vorschau steht außerhalb jedes Bereichs; die `nav` im Fuß hat
+   keinen Namen, und Fuß und Sprachumschalter trennen Links mit „·“ statt einer Liste
+   (`tools/sitelib.py` `page()`).
+2. **Keine Rückmeldung am Feld:** nirgends `aria-invalid`, kein `:user-invalid`, und sagt der
+   Validator „ungültig“, hängt das Ergebnis nicht per `aria-describedby` am Dateifeld
+   (`web/check.js`, Abgabeformular in `tools/sitelib.py`).
+3. **Pflichtfelder sind nicht markiert**; nur das Aufklappfeld sagt „Optional:“.
+4. **Hinweise hängen nicht am Feld** (`aria-describedby`). Am schwersten: Der Ausweg aus dem
+   Editor („Esc, dann Tab“) steht weit unter dem `<textarea>` und wird beim Hineintabben nicht
+   vorgelesen.
+5. **Der Fokus geht verloren**, wenn der fokussierte Knopf gesperrt oder versteckt wird
+   (`web/browse.js` Vor/Zurück und Laden, `web/handover.js` „Nicht übernehmen“; `web/develop.js`
+   „Ausführen“ unsicher, das hängt am Browser).
+6. **Live-Regionen:** Der Stand des Ladens wird bei jedem Stück aus dem Netz neu angesagt
+   (`web/browse.js`), Zwischenstände wie „Wird gelesen …“ ebenso, die Entwickeln-Seite hat vier
+   Regionen. Besser ein `<progress>` und in der Region nur Beginn und Ende.
+7. **Englisch ohne `lang="en"`** auf deutschen Seiten: die Meldungen des Validators
+   (`web/check.js`) und die Ausgabe des Modells (`web/develop.js`).
+8. **Tabellen:** Der scrollende Behälter `.card` ist per Tastatur nicht erreichbar und hat keinen
+   Namen; kein `<caption>`, kein `scope`, kein Zeilenkopf (`geomforms1/evaluate.py`,
+   `service/mod.py`).
+9. **`<pre>` scrollt, ist per Tastatur nicht erreichbar**, und Code steht ohne `<code>`; die
+   Ausgabe des Modells wäre `<samp>`.
+10. **Der Pfad oben** („compete.konradvoelkel.com / geomforms1“) steht in einem `<p>` mit „/“ im
+    Text statt in `<nav aria-label><ol>` mit `aria-current="page"`.
+11. **Feste Schriftgröße:** `font: 16px/1.55` (`web/style.css`) übergeht die Grundschrift, die
+    jemand im Browser eingestellt hat; der Editor hat `.9rem`, und iOS zoomt beim Fokus hinein.
+12. **`<meta name="color-scheme" content="light dark">` fehlt.** Das Stylesheet setzt
+    `color-scheme` auf `html`, der Browser erfährt es aber erst mit dem Stylesheet.
+13. **Kontrastmodus von Windows:** Die gefüllten Knöpfe haben `border: 0` und verlieren dort
+    ihre Kante; `1px solid transparent` hielte sie.
+14. **Doppeltes Absenden:** Der Knopf der Abgabe bleibt nach dem Absenden aktiv, und jeder POST
+    zählt gegen das Tageskontingent (`web/remember.js` hat den Handler schon).
+15. **Seitentitel:** Die Antwortseite heißt bei Annahme und Ablehnung gleich; die Titel beginnen
+    mit dem Wettbewerb statt mit dem, was die Seite ist.
+16. **Moderationsseite:** Der Löschlink sagt sichtbar „Diese Abgabe löschen“, sein Name ist ein
+    anderer (`aria-label` überschreibt ihn); ein Häkchen ohne `for`/`id`; zwei Formulare ohne
+    Namen.
+17. **Zielgrößen auf Touch:** das Häkchen der Bedingungen und das Textfeld; die 24 px von WCAG
+    sind über das Label erfüllt, die 44 px der Leitfäden nicht.
+
+**Kleiner:**
+
+18. Der Enter-Handler an „Springe zu Bild“ prüft keine IME-Eingabe (`isComposing`, `keyCode 229`).
+19. Teamname ohne `autocorrect="off" autocapitalize="none" spellcheck="false"`; sein
+    `autocomplete="off"` hat keinen Grund, der irgendwo steht (unsicher, ob gewollt).
+20. `#example` lädt das Beispiel in den Editor, setzt aber weder Fokus noch Blick dorthin.
+21. Die Karten der Startseite sind `<div>` mit `<strong>` statt `<article>` mit `<h2>`.
+22. `title` als Tooltip neben `aria-label` (Bild-Browser, Moderationsseite).
+23. Satz und Stylesheet: Zeilen bis rund 110 Zeichen (besser `70ch` für Fließtext), kein
+    `text-wrap: balance`/`pretty`, physische statt logischer Eigenschaften, das `h1` springt per
+    `@media` statt `clamp()`, ein globaler `box-sizing`-Reset, die Filter der Datenseite nicht in
+    `<search>`, kein `overscroll-behavior` am Ausgabefeld.
+
+**JavaScript und Performance:**
+
+24. `replaceChildren()` statt der Schleifen mit `removeChild` (`web/check.js`, `web/browse.js`,
+    `web/develop.js`).
+25. `web/browse.js` verliert beim Entpacken die Ursache des Fehlers (`Error` mit `cause`).
+26. `web/develop.js` schreibt bei jedem Tastendruck den ganzen Editor in den `sessionStorage`;
+    entprellen und bei `pagehide` schreiben. Wirkung bei üblicher Größe vermutlich nicht messbar.
+27. Unsicher: `web/check.js` liest jede gewählte Datei ganz und prüft sie auf dem Hauptthread,
+    ohne Grenze; eine versehentlich gewählte große Datei hält den Tab fest. Eine Grenze aus
+    `tools/rules.py` vor dem Lesen, mit einem Satz „hier nicht geprüft“ (nie „gültig“, Nr. 3).
+28. Unsicher: `web/runner.js` holt die Bilddatei zugleich mit Pyodides Kern; mit
+    `priority: 'low'` stünde sie hinten an. Im Browser zu messen (Nr. 33).
+29. Wahlweise: Übergänge zwischen Seiten mit `@view-transition`, reines CSS, nur ohne
+    `prefers-reduced-motion`. Eine Geschmacksfrage.
+
+**Sicherheit und Datenschutz:**
+
+30. **Das Abgabeformular prüft `Sec-Fetch-Site` nicht** (`service/web.py`). Ablehnen, wenn der
+    Kopf da ist und nicht `same-origin` sagt; fehlt er (curl), weiter annehmen. Gewicht gering:
+    Ohne Konto und Cookie könnte eine fremde Seite nur die Browser ihrer Besucher als Absender
+    nutzen, etwa für das Kontingent eines bekannten Teamnamens, und das geht mit curl auch.
+31. **Der Rückfall auf `Origin` der Moderationsseite nimmt auch `http://` an**
+    (`service/mod.py`); auf dem Server nur `https://`, `http` nur mit `Desk`.
+32. **Trusted Types:** Die einzige Senke in unserem Code ist `new Worker(...)` in
+    `web/develop.js` (eine TrustedScriptURL). Sonst kein `innerHTML`, kein `eval`, kein
+    `document.write` in `web/*.js` und `tools/validate.js`. Nötig wird eine benannte Policy erst,
+    wenn der Server Trusted Types verlangt; dann zuerst sie, danach die Kopfzeile.
+33. Der Datenschutztext schweigt zum Speicher im Browser (steht schon in `TODO.md`).
+
+### §42.4 Was der Server dazu wissen muss
+
+Wünsche an die Rolle `compete`, aus dem, was im Netz zu sehen war:
+
+1. **`Permissions-Policy`** fehlt auf allen Antworten. Alles aus, bis auf `clipboard-write=(self)`:
+   „Kopieren“ auf der Entwickeln-Seite schreibt in die Zwischenablage.
+2. **`Cross-Origin-Resource-Policy: same-origin`** fehlt (gesetzt ist nur COOP).
+3. **`Content-Type` fehlt** für `/geomforms1/data/geomforms1.npz` und das PyTorch-Rad unter
+   `/pyodide/`, bei `nosniff`. Vorschlag `application/zip` für `.npz` und `.whl`, wie die
+   Microdata der Datenseite schon sagen (§41).
+4. **Trusted Types:** auf `/assets/runner.js` nicht möglich, weil Pyodide beim Laden von
+   `torch/_C.so` JavaScript aus Zeichenketten ausführt (§37.4, Nr. 31); dort ginge es nur mit
+   einer Policy, die alles durchreicht. Auf den Seiten erst, wenn `web/develop.js` seine Policy hat
+   (§42.3 Nr. 32).
+5. **Was unser Code ansteuert**, alles die eigene Herkunft: `fetch` auf die Bilddatei und
+   `/assets/harness.py`, der Worker `/assets/runner.js`, `import()` von `/pyodide/pyodide.mjs`
+   und danach alles unter `/pyodide/`, der POST an `/api/<slug>/submit`, `blob:` beim Speichern
+   des Codes. Der einzige Link nach außen ist die Lizenz auf den Datenseiten (§41); falls eine
+   Connection-Allowlist auch Navigationen erfasst, braucht er dort einen Eintrag.
+6. **Kein Meldeziel** für CSP oder Reporting API: Es bekäme Adresse, Seite und Browser jedes
+   Besuchs, und „Zugriffsprotokolle werden nicht geführt“ wäre nicht mehr wahr (Nr. 6).
+
+### §42.5 Bewusst anders
+
+1. Kein Inline-CSS, kein Inline-Skript, kein `style`-Attribut, also auch keine Speculation Rules
+   im Dokument: Nr. 5, §1.11.
+2. `script-src 'self'` statt Nonce und `'strict-dynamic'`: Nr. 5; auf der eigenen Herkunft liegt
+   nur, was die Allowlist baut (Nr. 2), und keine Abgabe wird ausgeliefert.
+3. Kein Bundler, kein Minifizieren: §18.1. `tools/validate.js` trägt seine Node-Schale mit (Nr. 3).
+4. PNG statt AVIF oder WebP für die Vorschaublätter: Sie schreibt auch der Auswerter, der nur
+   polars und numpy hat (Nr. 17, Nr. 27); ein Blatt hat rund 7 kB.
+5. `no-cache` mit ETag statt langer Cache-Zeit: Die Pfade tragen keine Fassung (§26.7).
+6. Keine Felddaten zur Geschwindigkeit, kein Meldeziel für die CSP: Die Seite schickt nichts und
+   führt keine Protokolle (Nr. 6, Nr. 19). Abgeleitet, nicht eigens entschieden.
+7. Kein Trusted Types im Worker: §42.4 Nr. 4.
+8. Der Teamname im `localStorage`: §31.2.
+9. Löschen per Mail statt Knopf: §4.1, ohne Konto wüsste ein Knopf nicht, wer fragt.
+10. Eine ungültige Datei sperrt das Absenden nicht: Im Browser wird nur gelesen, entschieden wird
+    im Dienst (§18.3, Nr. 3).
+11. Die Moderationsseite hat kein Skript: Nr. 23.
+12. Kein CAPTCHA und kein Honeypot, stattdessen Kontingente: Nr. 5, Nr. 13, Nr. 14.
+13. `autocomplete="off"` an den Seed-Feldern: Nr. 35.
+14. Die Meldungen des Validators sind englisch: §1.8, §18.4; ob übersetzt wird, ist offen (§14
+    Nr. 19). Nur das fehlende `lang` ist eine Abweichung (§42.3 Nr. 7).
+15. Fachwörter wie Accuracy und Macro-F1 ohne `lang`: §1.8; WCAG 3.1.2 nimmt sie aus.
+16. Auf schmalen Bildschirmen weicht die Spalte mit der Zeit, statt die Tabelle zu stapeln: §1.12.
+17. Die Bestenliste lässt sich nicht umsortieren: Sie hat eine Ordnung, den Rang, und die Seite
+    hat kein Skript (Nr. 5).
+18. Die schmale Scrollleiste im weichen Ton: §23.1, Konrads „die scrollbar ist hässlich“. Ihr
+    Griff hat auf `--card` nur 2,31 : 1 (hell) und 2,94 : 1 (dunkel); die Leitfäden verlangen
+    3 : 1. Zur neuen Entscheidung in `TODO.md`.
+
+### §42.6 Browser-Unterstützung: ein Vorschlag, nicht entschieden
+
+Das Repo hat keine Politik, die Leitfäden setzen „Baseline Widely available“ voraus. Vorschlag:
+
+- **Untergrenze ist Widely available.** Was die Seite tragen muss (Lesen, Prüfen, Abgeben, die
+  Bilder ansehen, ein Modell laufen lassen), nutzt nur das.
+- **Newly available und Limited nur als Zugabe**, ohne die die Seite dasselbe kann: heute schon
+  `scrollbar-color`; aus §42.3 `text-wrap`, `fetch(…, { priority })`, Übergänge zwischen Seiten.
+  `isComposing` nur mit dem Rückfall auf `keyCode 229`.
+- **Gesehen in Chromium, Firefox und Safari**, je einmal vor der öffentlichen Fassung. Bisher nur
+  Chromium (`TODO.md`).

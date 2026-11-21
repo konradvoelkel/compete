@@ -2,6 +2,16 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-21: Geprüft gegen Googles „Modern Web Guidance“
+
+Dein Auftrag über die Server-Sitzung (`DEVELOPMENT_PLAN.md` §42). Gelesen, nicht gemessen; am
+Code nichts geändert.
+
+- **52 Leitfäden** am festen Commit `64a6d70`, am Stand `0153576`: 33 Abweichungen, keine
+  braucht den Server; 18 Stellen sind mit Grund anders.
+- **Drei Wünsche an den Server:** `Permissions-Policy`, `Cross-Origin-Resource-Policy`,
+  `Content-Type` für die Bilddatei und das PyTorch-Rad.
+
 ## 2026-11-20: Die Bilder als Dataset, unter CC BY 4.0
 
 Dein Wunsch nach der SEO-Analyse und deine Lizenz (`DEVELOPMENT_PLAN.md` §41). Im Netz seit

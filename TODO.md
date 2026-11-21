@@ -46,6 +46,14 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 7. **Farbton 295** bestätigen oder einen eigenen aus dem Ledger vergeben (§1.9), und das
    **Logo** ansehen (`web/brand/`): Treppchen vor einem Dreieck nach deiner Vorgabe,
    Proportionen und Töne von einer Sitzung gewählt.
+8. **Die Prüfung gegen Modern Web Guidance** (§42, am 2026-11-21, auf deinen Auftrag über die
+   Server-Sitzung):
+   - Welche der 33 Abweichungen (§42.3) gebaut werden. Vorschlag: zuerst Nr. 1 bis 17 als ein
+     Bündel Barrierefreiheit, dann der Rest.
+   - Die Politik zur Browser-Unterstützung (Vorschlag §42.6: Untergrenze Widely available).
+   - Die schmale Scrollleiste bleibt unter dem Kontrast, den die Leitfäden verlangen (§42.5
+     Nr. 18): so lassen oder kräftiger.
+   - Übergänge zwischen Seiten (§42.3 Nr. 29): ja oder nein.
 
 ### Lesen und freigeben
 
@@ -141,6 +149,9 @@ Solange `STAGING=1` gilt, ist das alles nicht eilig; `STAGING=0` verlangt es.
   allen Bildern, auf diesem Rechner).
 - **`uv run --with numpy --with torch==2.13.0 run.py`** hat niemand ausgeführt (§34.3): Die
   Zeile lädt PyTorch herunter. Das Skript selbst lief mit einem vorhandenen PyTorch 2.13.
+- **Die Prüfung gegen Modern Web Guidance ist gelesen, nicht gemessen** (§42): kein
+  Screenreader, kein Kontrastmodus, kein Firefox oder Safari. Ihr Werkzeug
+  (`npx modern-web-guidance`) lief nicht; ob es darf, entscheidest du in der Server-Sitzung.
 
 ## Noch zu bauen
 
@@ -154,6 +165,13 @@ Solange `STAGING=1` gilt, ist das alles nicht eilig; `STAGING=0` verlangt es.
   - `history.follow()` verträgt kein `git fetch` von Hand (§24.11): erkennen oder in der
     Meldung sagen, wie man es behebt.
 - **Der statische Prüfer** für eingereichten Code (§19.4).
+- **Die Abweichungen aus der Prüfung gegen Modern Web Guidance** (§42.3), sobald du gewählt
+  hast. Keine braucht den Server. Wer Abgabe-, Daten-, Entwickeln- oder Antwortseite oder die
+  Bestenliste ändert, liefert beide Skripte aus (Nr. 27).
+- **Die Wünsche an den Server aus derselben Prüfung** (§42.4: `Permissions-Policy`,
+  `Cross-Origin-Resource-Policy`, `Content-Type` für `.npz` und `.whl`) stehen im TODO des
+  Server-Repos als B51 und warten dort auf dein Wort. Trusted Types auf den Seiten erst, wenn
+  `web/develop.js` seine Policy hat.
 - **Der Hook vor jedem Push dauert knapp sieben Minuten** (§38.4), weil jeder Test, der ein
   Modell in Pyodide laufen lässt, PyTorch neu lädt. Länger als GitHub eine stille Verbindung
   offen hält: Ohne `GIT_SSH_COMMAND="ssh -o ServerAliveInterval=30"` scheitert der Push nach
