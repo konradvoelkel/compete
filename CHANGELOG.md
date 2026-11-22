@@ -4,7 +4,7 @@ Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
 ## 2026-11-22: Der Rest der Prüfung, Nr. 18 bis 33
 
-Dein „Bau Nr. 18 bis 33 auch noch“ (`DEVELOPMENT_PLAN.md` §42.8). Gebaut, nicht im Netz.
+Dein „Bau Nr. 18 bis 33 auch noch“ (`DEVELOPMENT_PLAN.md` §42.8). Im Netz seit 15:24.
 
 - **Der Datenschutztext sagt, was der Browser speichert:** Teamname und Code, je auf dem
   Schalter, der sie speichert. Ein Entwurf, und eine Rechtsfrage zum Teamnamen für dich.

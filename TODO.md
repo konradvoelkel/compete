@@ -17,10 +17,9 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   Sicherung.
 - **Die Festlegungen in §40.2** ansehen, vor allem, ab wann ein Durchlauf gilt, und dass
   „Durchlauf 1“ schon jetzt auf den Seiten steht.
-- **Nr. 18 bis 33 ausliefern** (§42.8): gebaut, nicht committet, nicht im Netz. Zuerst
-  `site/deploy-app.sh` (Dienst, Moderationsseite, die Seiten des Auswerters), gleich danach
-  `site/deploy.sh`. Danach eine echte Abgabe aus dem Browser, damit gesehen ist, dass das eigene
-  Formular durch die neue Sperre kommt (§42.8 Nr. 30).
+- **Eine echte Abgabe aus dem Browser** (§42.8 Nr. 30): Seit dem 2026-11-22, 15:23 weist der
+  Dienst ein Formular von einer fremden Seite ab. Dass das eigene durchkommt, halten nur die
+  Tests; eine Abgabe von dir zeigt es im Netz.
 
 ### Entscheiden
 

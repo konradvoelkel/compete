@@ -244,7 +244,7 @@ uv run python tools/moderate.py --repo DIR --serve
   Kopf. `test_every_page_is_landmarks_lists_and_named_boxes` hält das für jede gebaute Seite;
   wer eine Seite baut, nimmt die Helfer. Ein Pflichtfeld bekommt Marke, Satz und
   `data-error` (`required_parts()` in `submit_page`), `web/form.js` hält `aria-invalid` dazu.
-  Im Netz seit dem 2026-11-22, 13:47. Seit §42.8 ist „Entwickeln“ bereit für Trusted Types:
+  Im Netz seit dem 2026-11-22, 13:47, §42.8 seit 15:24. Seit §42.8 ist „Entwickeln“ bereit für Trusted Types:
   der Läufer startet über die Policy `compete-worker`, und keine andere Seite hat eine Senke.
   Wer ein Skript baut, nimmt kein `innerHTML` und keinen Worker aus einer Zeichenkette.
 - `tools/palette.py` hält alle Farben und schreibt die zwei Farbblöcke oben in `web/style.css`.

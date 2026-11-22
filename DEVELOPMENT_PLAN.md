@@ -5412,3 +5412,13 @@ Editor; ein Lauf auf „Entwickeln“ über die Policy (7,8 s); Enter in „Spri
 die Seite mit Bild 500; kein Absatz breiter als `70ch` außer den Zeilen mit Knöpfen.
 **Nicht gesehen:** ein Formular von einer fremden Seite im echten Browser (nur der Test), die
 Übergänge zwischen Seiten, Firefox und Safari.
+
+**Ausgeliefert am 2026-11-22** (Konrads „Ja, alles drei“, Commit `66d6260`): `site/deploy-app.sh`
+um 15:23, `site/deploy.sh` um 15:24. Danach von außen gelesen: die Startseite mit dem Artikel
+(vom Auswerter geschrieben), der Abschnitt „Was Ihr Browser speichert“ mit beiden Absätzen, der
+Block `example-code`, die Policy in `assets/develop.js`, die Übergänge im Stylesheet, `<search>`
+und die Grenze der Prüfung auf ihren Seiten. Eine Anfrage mit `Sec-Fetch-Site: cross-site` an
+`/api/geomforms1/submit` bekam 403: Caddy reicht die Kopfzeile durch, und der Dienst weist ab,
+bevor er liest. Auf „Entwickeln“ im Netz: `#example` gibt den Fokus in den Editor, ein Lauf über
+die Policy war nach 12,3 s fertig, die Datei gültig, die Konsole leer. **Noch nicht gesehen:**
+eine echte Abgabe aus dem Browser seit der Sperre (`TODO.md`).
