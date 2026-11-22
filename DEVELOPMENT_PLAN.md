@@ -5275,7 +5275,7 @@ Das Repo hat keine Politik, die Leitfäden setzen „Baseline Widely available�
 ### §42.7 Gebaut: das Bündel Barrierefreiheit, Nr. 1 bis 17 (2026-11-22)
 
 Konrads „jetzt kannst du dich an die arbeit machen“ auf den Vorschlag, zuerst Nr. 1 bis 17 als
-ein Bündel zu bauen. Am Stand `f973cdf`, nicht ausgeliefert.
+ein Bündel zu bauen. Commit `3e3d66f`.
 
 1. **Landmarken:** Hinweis auf die Vorschau und Sprachumschalter stehen in einem
    `<header class="top">` vor `<main>`, der Fuß steht dahinter; Fuß und Umschalter sind
@@ -5340,5 +5340,10 @@ auf die Auswahl; ein Lauf auf „Entwickeln“ lässt den Fokus auf dem Knopf; b
 keine Seite seitlich. **Nicht gesehen:** ein Screenreader, der Kontrastmodus von Windows,
 Firefox und Safari.
 
-Die Bestenliste und die Seiten, die der Auswerter rendert, haben sich geändert: ausliefern mit
-`site/deploy-app.sh` und gleich danach `site/deploy.sh` (CLAUDE.md Nr. 27).
+**Ausgeliefert am 2026-11-22** (Konrads „Ja, alles drei“): `site/deploy-app.sh` um 13:46,
+`site/deploy.sh` um 13:47, weil der Auswerter die Bestenliste und die Unterseiten rendert (CLAUDE.md
+Nr. 27). Danach von außen gelesen, elf Seiten in beiden Sprachen: drei Landmarken, benannte
+Listen, der Pfad mit der Seite selbst, `color-scheme`, Codeblöcke mit `tabindex`; die Bestenliste
+mit Durchlauf 2 und Durchlauf 1 je ein benannter Bereich mit Zeilenköpfen; `assets/form.js` als
+JavaScript, und auf der echten Abgabeseite wurde ein verlassenes leeres Teamfeld markiert und
+angesagt (abgeschickt wurde nichts), die Konsole blieb leer.

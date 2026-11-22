@@ -17,9 +17,6 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   Sicherung.
 - **Die Festlegungen in §40.2** ansehen, vor allem, ab wann ein Durchlauf gilt, und dass
   „Durchlauf 1“ schon jetzt auf den Seiten steht.
-- **Das Bündel Barrierefreiheit ausliefern** (§42.7): gebaut, nicht committet, nicht im Netz.
-  Zuerst `site/deploy-app.sh` (der Auswerter rendert Bestenliste und Unterseiten), gleich danach
-  `site/deploy.sh` (es bringt `assets/form.js`).
 
 ### Entscheiden
 

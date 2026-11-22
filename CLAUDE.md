@@ -242,6 +242,7 @@ uv run python tools/moderate.py --repo DIR --serve
   Kopf. `test_every_page_is_landmarks_lists_and_named_boxes` hält das für jede gebaute Seite;
   wer eine Seite baut, nimmt die Helfer. Ein Pflichtfeld bekommt Marke, Satz und
   `data-error` (`required_parts()` in `submit_page`), `web/form.js` hält `aria-invalid` dazu.
+  Im Netz seit dem 2026-11-22, 13:47.
 - `tools/palette.py` hält alle Farben und schreibt die zwei Farbblöcke oben in `web/style.css`.
   `.githooks/pre-push` läuft die Befehle des CI-Workflows.
 

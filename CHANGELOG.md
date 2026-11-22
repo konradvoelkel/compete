@@ -4,8 +4,8 @@ Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
 ## 2026-11-22: Barrierefreiheit, das erste Bündel aus der Prüfung
 
-Dein „jetzt kannst du dich an die arbeit machen“ (`DEVELOPMENT_PLAN.md` §42.7). Gebaut, nicht
-im Netz.
+Dein „jetzt kannst du dich an die arbeit machen“ (`DEVELOPMENT_PLAN.md` §42.7). Im Netz seit
+13:47.
 
 - **Jede Seite in drei Landmarken:** Kopf, Inhalt, Fuß; Navigation und Pfad als Listen, der
   Pfad mit der Seite selbst als aktuellem Schritt.
