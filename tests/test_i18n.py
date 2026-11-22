@@ -109,7 +109,7 @@ def test_the_contract_reads_the_same_in_every_language(ev: ModuleType) -> None:
         return (
             html.count("<li>"),
             re.findall(r"<code>([^<]*)</code>", html),
-            re.findall(r"<pre>([^<]*)</pre>", html),
+            re.findall(r'<pre tabindex="0"><code>([^<]*)</code></pre>', html),
         )
 
     kinds = (
@@ -125,7 +125,7 @@ def test_the_contract_reads_the_same_in_every_language(ev: ModuleType) -> None:
         for lang, html in sections.items():
             assert (
                 f"<code>{kind.header}</code>" in html
-                and f"<pre>{kind.header}\n0," in html
+                and f'<pre tabindex="0"><code>{kind.header}\n0,' in html
             ), (kind, lang)
             assert (
                 f"<code>{kind.lines}</code>" in html
@@ -494,6 +494,7 @@ def test_the_browser_shell_has_no_words_of_its_own() -> None:
         "browse.js",
         "check.js",
         "develop.js",
+        "form.js",
         "handover.js",
         "remember.js",
         "runner.js",
@@ -572,9 +573,15 @@ def test_the_submit_page_exists_in_both_languages_and_says_its_rules_in_numbers(
             'name="submission"' not in optional
             and 'name="team"' not in optional
         )
+        # Three required fields: the predictions, the team name, the consent. Each has its mark,
+        # and the sentence before the form says what the mark means (§42.3 Nr. 3).
+        assert len(re.findall(r"<input[^>]*\srequired[\s>]", form)) == 3, rel
         assert (
-            form.count("required") == 3
-        )  # the predictions, the team name, the consent
+            form.count('<span class="req" aria-hidden="true">*</span>') == 3
+        ), rel
+        assert sitelib.esc(sitelib.STRINGS[lang]["submit.required"]) in form, (
+            rel
+        )
         assert sitelib.esc(sitelib.STRINGS[lang]["submit.terms"]) in form
         assert sitelib.esc(sitelib.STRINGS[lang]["submit.terms.read"]) in form
         # The check on the spot is the check page's: same script, same core, same words, and the
@@ -609,6 +616,7 @@ def test_the_submit_page_exists_in_both_languages_and_says_its_rules_in_numbers(
             "/tools/validate.js",
             "/assets/check.js",
             "/assets/remember.js",
+            "/assets/form.js",
         ]
         # The hint under the team name says that the browser keeps it, which that script does.
         hint = sitelib.t(lang, "submit.team.hint", n=rules.TEAM_MAX_LEN)

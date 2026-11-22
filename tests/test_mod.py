@@ -169,7 +169,8 @@ def main_of(page: str) -> str:
 def rows_of(page: str) -> list[list[str]]:
     body = page.split("<tbody>")[1].split("</tbody>")[0]
     return [
-        re.findall(r"<td[^>]*>(.*?)</td>", row)
+        # The team is the row's header (DEVELOPMENT_PLAN.md §42.3 Nr. 8), a cell like the others.
+        re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", row)
         for row in re.findall(r"<tr>(.*?)</tr>", body)
     ]
 
@@ -218,7 +219,7 @@ def test_the_list_shows_what_arrived_before_anybody_scored_it(
         "–",
         "–",
     ]
-    assert "<th>Eingang (UTC)</th>" in page
+    assert '<th scope="col">Eingang (UTC)</th>' in page
     # It reads and nothing else, and says where the rest happens.
     assert (
         "Diese Seite liest nur." in page
@@ -255,7 +256,7 @@ def test_a_strangers_code_is_text_and_nothing_else(
     )
     # One <pre> per file, each closed once: nothing in a file closed one early.
     assert (
-        shown.count("<pre>")
+        shown.count('<pre tabindex="0">')
         == shown.count("</pre>")
         == shown.count("<details")
         == 2
@@ -411,11 +412,11 @@ def test_what_the_service_did_not_write_is_listed_and_never_shown(
         sid = place.rsplit("/", 1)[-1]
         if mod.shape.SID.fullmatch(sid):
             status, _, answer = served.ask(f"{HERE}?id={sid}")
-            assert status == 404 and "<pre>" not in answer, place
+            assert status == 404 and "<pre" not in answer, place
             answers.append(answer)
     honest = first(r'href="(/[^"]*\?id=[^"]*)"', page)
     answers.append(served.ask(honest)[2])
-    assert answers[-1].count("<pre>") == 2
+    assert answers[-1].count('<pre tabindex="0">') == 2
     assert all(needle not in answer for answer in answers)
 
 
@@ -904,7 +905,7 @@ def test_scoring_is_a_button_and_only_this_pages_own(
         and scored[0]["commit"] in one
         and "print(&#x27;ada&#x27;)" in one
     )
-    assert ">Ada</td>" in at_home.ask(f"/{SLUG}/")[2]
+    assert ">Ada</th>" in at_home.ask(f"/{SLUG}/")[2]
     # No answer carried the labels (both files are wrong somewhere, so neither is the labels).
     needle = stack.truth(SLUG).read_text(encoding="utf-8").strip()
     assert needle not in page and needle not in one
@@ -1215,7 +1216,7 @@ def test_the_bin_takes_one_submission_out_of_the_history_and_nothing_else(
     listing = at_home.ask(HERE)[2]
     assert (
         listing.count('<a class="bin" href=') == 3
-        and '<th class="act" aria-label="Löschen"></th>' in listing
+        and '<th scope="col" class="act" aria-label="Löschen"></th>' in listing
     )
     assert (
         f'href="{HERE}?step=erase&amp;id={ids["bob"]}" title="Löschen: Bob, {ids["bob"]}"'

@@ -235,6 +235,13 @@ uv run python tools/moderate.py --repo DIR --serve
 - `tools/brand.py` hält die Form des Logos und schreibt `web/brand/` (Favicon in drei Formaten,
   Logo). Der Bau liefert drei davon aus und bricht ab, wenn das Verzeichnis nicht die Ausgabe des
   Generators ist; `sitelib.mark()` zeichnet dasselbe Zeichen inline vor zwei Überschriften.
+- **Barrierefreiheit** (`DEVELOPMENT_PLAN.md` §42, gebaut §42.7): `page()` legt jede Seite in
+  drei Landmarken (`<header class="top">`, `<main>`, `<footer>`), Links in einer Reihe sind
+  Listen (`listed_links()`), der Pfad kommt aus `crumbs()`, Code aus `code_block()` (erreichbar
+  mit `tabindex="0"`), und ein Kasten mit Tabelle ist ein benannter Bereich mit `scope` an jedem
+  Kopf. `test_every_page_is_landmarks_lists_and_named_boxes` hält das für jede gebaute Seite;
+  wer eine Seite baut, nimmt die Helfer. Ein Pflichtfeld bekommt Marke, Satz und
+  `data-error` (`required_parts()` in `submit_page`), `web/form.js` hält `aria-invalid` dazu.
 - `tools/palette.py` hält alle Farben und schreibt die zwei Farbblöcke oben in `web/style.css`.
   `.githooks/pre-push` läuft die Befehle des CI-Workflows.
 
@@ -269,8 +276,9 @@ uv run python tools/moderate.py --repo DIR --serve
    Skripten wie die Prüfseite. Die Rolle `compete` gibt die weite CSP mit `script-src 'self'` nur
    auf `/*/check/`, `/*/*/check/` und (mit `form-action 'self'`) auf den Abgabeseiten, überall
    sonst die enge ohne Skript. `/*/develop/` und `/*/*/develop/` tragen seit dem 2026-11-18,
-   23:25 die Zeile der Prüfseiten, ohne Formular. Die Abgabeseiten laden ein Skript mehr
-   (`web/remember.js`, es merkt sich den Teamnamen), mit „Entwickeln“ ein weiteres
+   23:25 die Zeile der Prüfseiten, ohne Formular. Die Abgabeseiten laden zwei Skripte mehr
+   (`web/remember.js`, es merkt sich den Teamnamen; seit §42.7 `web/form.js`, es sagt am Feld,
+   was fehlt, und schickt einmal), mit „Entwickeln“ ein weiteres
    (`web/handover.js`). `/geomforms1/check/index.html` trifft das Muster nicht; seit dem
    2026-11-18, 23:51 leitet der Server jede `…/index.html` auf ihr Verzeichnis um, davor war
    das eine stumme Seite: Prüfseiten nur mit Schrägstrich am Ende verlinken und nie tiefer als

@@ -2,6 +2,20 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-22: Barrierefreiheit, das erste Bündel aus der Prüfung
+
+Dein „jetzt kannst du dich an die arbeit machen“ (`DEVELOPMENT_PLAN.md` §42.7). Gebaut, nicht
+im Netz.
+
+- **Jede Seite in drei Landmarken:** Kopf, Inhalt, Fuß; Navigation und Pfad als Listen, der
+  Pfad mit der Seite selbst als aktuellem Schritt.
+- **Das Formular sagt am Feld, was fehlt**, nachdem man dort war, markiert Pflichtfelder mit
+  `*` und geht nur einmal ab (neu: `web/form.js`).
+- **Tastatur und Screenreader:** Tabellen und Codeblöcke sind erreichbar und benannt, Knöpfe
+  behalten den Fokus, Hinweise hängen an ihrem Feld, die Validator-Meldungen tragen ihre Sprache.
+- **Schrift in der Größe, die der Browser eingestellt hat**, Knöpfe mit Kante im Kontrastmodus,
+  mehr Platz für den Finger, die Titel der Unterseiten beginnen mit der Seite.
+
 ## 2026-11-21: Geprüft gegen Googles „Modern Web Guidance“
 
 Dein Auftrag über die Server-Sitzung (`DEVELOPMENT_PLAN.md` §42). Gelesen, nicht gemessen; am

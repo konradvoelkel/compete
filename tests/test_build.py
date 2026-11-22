@@ -21,7 +21,7 @@ import build as build_module
 import numpy as np
 import pytest
 import sitelib
-from conftest import SAMPLE, fake_distribution, write_csv
+from conftest import SAMPLE, fake_distribution, first, write_csv
 from sitelib import Site
 
 EXPECTED_FILES = [
@@ -31,6 +31,7 @@ EXPECTED_FILES = [
     "assets/browse.js",
     "assets/check.js",
     "assets/favicon.svg",
+    "assets/form.js",
     "assets/og-card.png",
     "assets/remember.js",
     "assets/style.css",
@@ -85,19 +86,22 @@ PICTURE_PAGES = (
     "geomforms1/en/index.html",
     *DATA_PAGES,
 )
-# The submit pages load one more: it puts the last team name back into the form.
+# The submit pages load two more: one puts the last team name back into the form, the other
+# says at a field what is missing and sends the form once.
 REMEMBER = "/assets/remember.js"
+FORM = "/assets/form.js"
 
 # The only pages that carry a form, and the one place it may post to (DEVELOPMENT_PLAN.md §19):
 # the role's CSP allows form-action only there.
 FORM_PAGES = ("geomforms1/en/submit/index.html", "geomforms1/submit/index.html")
 FORM_ACTION = "/api/geomforms1/submit"
-# What exists only together with the form: its two pages, the terms of use, and the script
-# that remembers the team name.
+# What exists only together with the form: its two pages, the terms of use, and the two
+# scripts of its fields.
 WITH_THE_FORM = (
     *FORM_PAGES,
     "nutzungsbedingungen/index.html",
     "assets/remember.js",
+    "assets/form.js",
 )
 
 
@@ -302,7 +306,7 @@ def test_pages_load_nothing_but_the_own_stylesheet(
                 {BROWSE}
                 if rel in DATA_PAGES
                 else ALLOWED_SCRIPTS
-                | ({REMEMBER} if rel in FORM_PAGES else set())
+                | ({REMEMBER, FORM} if rel in FORM_PAGES else set())
             )
             assert (
                 set(re.findall(r'<script[^>]*\ssrc="([^"]*)"', text)) == wanted
@@ -360,6 +364,128 @@ def test_pages_load_nothing_but_the_own_stylesheet(
     assert not re.search(
         r"url\(|@import", (out / "assets/style.css").read_text(encoding="utf-8")
     )
+
+
+def own_path(rel: str) -> str:
+    """The address a built file is served under: a directory for an index.html."""
+    return "/" + rel.removesuffix("index.html")
+
+
+def test_every_page_is_landmarks_lists_and_named_boxes(
+    tmp_path: Path, staging_site: Site, sources: dict[str, dict[str, Path]]
+) -> None:
+    """What the check against Modern Web Guidance asked of every page (DEVELOPMENT_PLAN.md
+    §42.3 Nr. 1, 8, 9, 10, 12): nothing outside a landmark, links in a row as a list in a named
+    nav, the path down to the page with the page itself marked, a table's box that scrolls
+    reachable and named by its heading, every column and row header said to be one, every
+    block of code reachable, and the colour scheme known before the stylesheet arrives."""
+    out = tmp_path / "dist"
+    build_module.build(out, staging_site, **sources)
+    tables = 0
+    for rel in files(out):
+        if not rel.endswith(".html"):
+            continue
+        text = (out / rel).read_text(encoding="utf-8")
+        assert (
+            text.count('<meta name="color-scheme" content="light dark">') == 1
+        ), rel
+        assert re.search(
+            r"<body>\n(<header class=\"top\">\n.*?\n</header>\n)?<main>\n.*\n</main>\n"
+            r"<footer>\n.*\n</footer>\n</body>",
+            text,
+            re.S,
+        ), rel
+        assert text.count("<footer>") == 1 and text.count("<main>") == 1, rel
+        navs = re.findall(r"<nav\b([^>]*)>(.*?)</nav>", text, re.S)
+        for attrs, inside in navs:
+            assert re.search(r'aria-label="[^"]+"', attrs), (rel, attrs)
+            assert re.fullmatch(r"<(ul|ol)>(<li>.*?</li>)+</\1>", inside), (
+                rel,
+                inside,
+            )
+            assert " · " not in inside and "> / <" not in inside, rel
+        path = [inside for attrs, inside in navs if 'class="crumbs"' in attrs]
+        if rel.startswith(("geomforms1/", "ueber/", "en/about/")):
+            assert len(path) == 1, rel
+            current = re.findall(
+                r'<a href="([^"]*)" aria-current="page">', path[0]
+            )
+            assert current == [own_path(rel)], rel
+            assert path[0].index('aria-current="page"') > path[0].rindex(
+                "<li>"
+            ), rel
+        ids = set(re.findall(r'\sid="([^"]+)"', text))
+        for match in re.finditer(r"<table\b", text):
+            tables += 1
+            box = text[: match.start()].rsplit("<div", 1)[1]
+            named = re.fullmatch(
+                r' class="card" role="region" tabindex="0" aria-labelledby="([^"]+)">',
+                box,
+            )
+            assert named and named.group(1) in ids, (rel, box)
+        for head in re.findall(r"<thead>(.*?)</thead>", text, re.S):
+            assert re.findall(r"<th\b[^>]*>", head) == re.findall(
+                r'<th scope="col"[^>]*>', head
+            ), rel
+        for body in re.findall(r"<tbody>(.*?)</tbody>", text, re.S):
+            assert re.findall(r"<th\b[^>]*>", body) == re.findall(
+                r'<th scope="row"[^>]*>', body
+            ), rel
+        for block in re.findall(r"<pre\b[^>]*>.{0,12}", text, re.S):
+            assert re.match(
+                r'<pre( id="[^"]+")? tabindex="0"( hidden)?><(code|samp)\b',
+                block,
+            ), (rel, block)
+    # The staging build has submissions: the board, and the rejected one in its own table.
+    assert tables >= 2
+
+
+def test_a_required_field_says_so_and_says_what_is_missing(
+    tmp_path: Path, staging_site: Site, sources: dict[str, dict[str, Path]]
+) -> None:
+    """The submit form (§42.3 Nr. 2, 3, 4): each required field has the mark behind its label,
+    hidden from a screen reader that hears "required" anyway, a sentence for when it is
+    missing, which web/form.js links once it shows, and its hint as its description. And it
+    starts as not invalid."""
+    out = tmp_path / "dist"
+    build_module.build(out, staging_site, **sources)
+    for rel in FORM_PAGES:
+        text = (out / rel).read_text(encoding="utf-8")
+        form = text.split("<form")[1].split("</form>")[0]
+        ids = set(re.findall(r'\sid="([^"]+)"', form))
+        required = re.findall(r"<input\b[^>]*\srequired[\s>][^>]*>?", form)
+        assert len(required) == 3, rel
+        for tag in required:
+            name = first(r'\sid="([^"]+)"', tag)
+            assert 'aria-invalid="false"' in tag, (rel, name)
+            error = first(r'data-error="([^"]+)"', tag)
+            assert re.search(
+                rf'<span class="error" id="{error}">[^<]+</span>', form
+            ), (rel, name)
+            # The error is no description from the start: it would be read while hidden.
+            assert (
+                error
+                not in (re.findall(r'aria-describedby="([^"]*)"', tag) or [""])[
+                    0
+                ]
+            )
+            label = first(rf'<label for="{name}">(.*?)</label>', form)
+            assert label.endswith(
+                '<span class="req" aria-hidden="true">*</span>'
+            ), rel
+        for described in re.findall(r'aria-describedby="([^"]+)"', form):
+            assert set(described.split()) <= ids, (rel, described)
+
+
+def test_the_text_takes_the_size_the_visitor_chose() -> None:
+    """No size in pixels for the text (§42.3 Nr. 11): the browser's own setting is 100 %, and
+    the editor is no smaller than that, or a phone zooms in when it is touched."""
+    css = (sitelib.ROOT / "web" / "style.css").read_text(encoding="utf-8")
+    body = first(r"(?s)\nbody \{(.*?)\n\}", css)
+    assert re.search(r"font: 100%/", body), body
+    assert not re.search(r"font(-size)?:\s*[\d.]+px", css)
+    editor = first(r"(?s)\.develop textarea \{(.*?)\n\}", css)
+    assert "font-size: 1rem;" in editor
 
 
 def test_an_address_that_leads_nowhere_has_a_page_in_each_language(
@@ -879,7 +1005,7 @@ def test_the_terms_say_what_the_owner_decided_and_every_page_leads_to_them(
             .split("<form")[1]
             .split("</form>")[0]
         )
-        box = f'<input id="terms" name="terms" type="checkbox" value="{rules.TERMS_VERSION}" required>'
+        box = f'<input id="terms" name="terms" type="checkbox" value="{rules.TERMS_VERSION}" required'
         assert box in form and form.index("<details>") < form.index(
             box
         ) < form.index("<button"), rel
@@ -1081,6 +1207,7 @@ def test_with_pyodide_every_page_loads_exactly_its_scripts(
                 "/tools/validate.js",
                 "/assets/check.js",
                 REMEMBER,
+                FORM,
                 "/assets/handover.js",
             ]
             for rel in FORM_PAGES
@@ -1172,16 +1299,17 @@ def test_the_develop_page_carries_everything_its_script_needs(
         # The editor, the example it starts from, and the folded text on what a model has to do.
         assert (
             '<textarea id="editor"' in text
-            and '<button type="button" id="run-go">' in text
+            and '<button type="button" id="run-go" aria-describedby="run-go-hint">'
+            in text
         )
         example = (sitelib.ROOT / "geomforms1" / examples[lang]).read_text(
             encoding="utf-8"
         )
-        assert f'<pre id="example">{sitelib.esc(example)}</pre>' in text, rel
+        assert sitelib.code_block(example, "example") in text, rel
         how = text.split('<details class="how">')[1].split("</details>")[0]
         assert (
             sitelib.esc(sitelib.STRINGS[lang]["develop.how"]) in how
-            and '<pre id="example">' in how
+            and '<pre id="example"' in how
         )
         for word in (
             "train(x, y)",
@@ -1306,12 +1434,16 @@ def test_the_develop_page_says_how_a_model_is_run_and_scored(
         )[0]
         said = sitelib.STRINGS[lang]
         assert f"<summary>{sitelib.esc(said['develop.eval'])}</summary>" in fold
-        assert f'<pre id="run-script">{sitelib.esc(run)}</pre>' in fold, rel
-        assert f'<pre id="score-script">{sitelib.esc(score)}</pre>' in fold
+        assert sitelib.code_block(run, "run-script") in fold, rel
+        assert sitelib.code_block(score, "score-script") in fold
         assert (
-            "<pre>uv run --with numpy --with torch==2.13.0 run.py</pre>" in fold
+            '<pre tabindex="0"><code>uv run --with numpy --with torch==2.13.0 run.py</code></pre>'
+            in fold
         )
-        assert "<pre>uv run --with polars score.py</pre>" in fold
+        assert (
+            '<pre tabindex="0"><code>uv run --with polars score.py</code></pre>'
+            in fold
+        )
         assert '<a href="/assets/harness.py">harness.py</a>' in fold
         counted = sitelib.t(
             lang, "develop.eval.accuracy", shown=rows // 2, all=rows
@@ -1619,7 +1751,10 @@ def test_the_data_page_has_the_preview_the_format_and_a_browser_that_waits(
     ):
         text = (out / rel).read_text(encoding="utf-8")
         said = sitelib.STRINGS[lang]
-        assert f'<a href="{comp}">geomforms1</a> / {said["data.crumb"]}' in text
+        assert (
+            f'<li><a href="{comp}">geomforms1</a></li><li><a href="{comp}data/" aria-current="page">'
+            f"{said['data.crumb']}</a></li>"
+        ) in text
         zoom = sitelib.PREVIEW_ZOOM
         for cls, src in enumerate(PREVIEWS):
             name = competition.class_names[lang][cls]

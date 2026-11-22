@@ -64,6 +64,8 @@
     files.forEach(function (file) { set(file.input, '', '', ''); });
     try { window.sessionStorage.removeItem(KEY); } catch (refused) { /* nothing to remove then */ }
     box.hidden = true;
+    // The button that had the focus is gone; the field that is empty now takes it (§42.3 Nr. 5).
+    fields.csv.focus();
   });
   note.appendChild(drop);
   box.appendChild(note);

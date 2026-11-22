@@ -82,7 +82,11 @@ PAIRS = [
     ),
     ("gold", "card", "rank of first place, warnings on the check page"),
     ("gold", "row", "rank of a shared first place in an even row"),
-    ("err", "card", "rejected submissions, errors on the check page"),
+    (
+        "err",
+        "card",
+        "rejected submissions, errors on the check page and at a field of the form",
+    ),
     ("err", "row", "rejected submissions in an even row"),
     ("bg", "accent", "the button of the submit form"),
 ]

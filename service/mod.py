@@ -420,8 +420,16 @@ def when(module: ModuleType, iso: str) -> str:
 
 def th(key: str, css: str = "") -> str:
     return (
-        f'<th class="{css}">{say(key)}</th>' if css else f"<th>{say(key)}</th>"
+        f'<th scope="col" class="{css}">{say(key)}</th>'
+        if css
+        else f'<th scope="col">{say(key)}</th>'
     )
+
+
+def card(named: str, table: str) -> str:
+    """A wide table in its box: it scrolls sideways where the page is narrow, so the keyboard
+    reaches it, and the heading above names it (DEVELOPMENT_PLAN.md §42.3 Nr. 8)."""
+    return f'<div class="card" role="region" tabindex="0" aria-labelledby="{named}">\n{table}\n</div>'
 
 
 @dataclass(frozen=True)
@@ -556,14 +564,13 @@ class Mod:
         return Answer(status, html)
 
     def crumbs(self, slug: str, leaf: bool) -> str:
-        home = f'<a href="{sitelib.home_path(LANG)}">{esc(self.site.host)}</a>'
-        competition = f'<a href="/{slug}/">{esc(slug)}</a>'
-        here = (
-            say("crumb")
-            if leaf
-            else f'<a href="/{slug}/mod/">{say("crumb")}</a>'
-        )
-        return f"<p>{home} / {competition} / {here}</p>"
+        """The way here, as on every page of the site. The list is the current page (*leaf*);
+        one submission or a question before acting is a step below it."""
+        trail = [(sitelib.home_path(LANG), self.site.host), (f"/{slug}/", slug)]
+        mod = (f"/{slug}/mod/", SAYS["crumb"])
+        if leaf:
+            return sitelib.crumbs(LANG, trail, mod)
+        return sitelib.crumbs(LANG, [*trail, mod])
 
     def token_field(self) -> str:
         return f'<input type="hidden" name="token" value="{esc(self.token)}">'
@@ -571,10 +578,12 @@ class Mod:
     def bin_link(self, slug: str, record: dict, words: bool = False) -> str:
         """The way to the page that asks before it erases. A link, not a button: nothing happens
         until that page's box is ticked."""
-        label = say("erase.link", team=record["team"], sid=record["id"])
-        text = f" {say('erase.one')}" if words else ""
         href = f"/{slug}/mod/?step=erase&amp;id={esc(record['id'])}"
-        return f'<a class="bin" href="{href}" title="{label}" aria-label="{label}">{BIN}{text}</a>'
+        if words:
+            # The words it shows are its name: a second one would not be what one sees.
+            return f'<a class="bin" href="{href}">{BIN} {say("erase.one")}</a>'
+        label = say("erase.link", team=record["team"], sid=record["id"])
+        return f'<a class="bin" href="{href}" title="{label}" aria-label="{label}">{BIN}</a>'
 
     def shape_cell(self, problems: list[Problem]) -> str:
         if not problems:
@@ -616,7 +625,7 @@ class Mod:
                 going += f'<br><span class="hint">{say("asked")}</span>'
             link = f'<a href="/{slug}/mod/?id={esc(record["id"])}">{esc(record["team"])}</a>'
             cells = [
-                f'<td class="name">{link}{going}</td>',
+                f'<th scope="row" class="name">{link}{going}</th>',
                 f"<td>{esc(when(module, record['received']))}</td>",
                 f'<td class="num">{code or "–"}</td>',
                 f'<td class="num">{esc(kb(record["bytes"]))}</td>',
@@ -644,12 +653,13 @@ class Mod:
         head = "".join(th(key, css) for key, css in heads)
         if self.can_erase:
             # The column of the bins has no heading to read, only one to hear.
-            head += f'<th class="act" aria-label="{say("th.erase")}"></th>'
+            head += f'<th scope="col" class="act" aria-label="{say("th.erase")}"></th>'
         if rows:
-            listing = (
-                f'<div class="card">\n<table class="tight">\n<thead><tr>{head}</tr></thead>\n<tbody>\n'
+            listing = card(
+                "listed",
+                f'<table class="tight">\n<thead><tr>{head}</tr></thead>\n<tbody>\n'
                 + "\n".join(rows)
-                + "\n</tbody>\n</table>\n</div>"
+                + "\n</tbody>\n</table>",
             )
         else:
             listing = (
@@ -669,7 +679,7 @@ class Mod:
         )
         body = [
             f"<header>\n{self.crumbs(slug, leaf=True)}\n"
-            f"<h1>{sitelib.mark()}{say('title', slug=slug)}</h1>\n<p>{count}</p>\n</header>"
+            f'<h1 id="listed">{sitelib.mark()}{say("title", slug=slug)}</h1>\n<p>{count}</p>\n</header>'
         ]
         if note:
             body.append(self.note(*note))
@@ -713,7 +723,7 @@ class Mod:
             )
             items.append(f"<li>{name}{mark}</li>")
         parts = [
-            f"<h2>{say('runs.heading')}</h2>",
+            f'<h2 id="runs">{say("runs.heading")}</h2>',
             "<ul>\n" + "\n".join(items) + "\n</ul>",
             f'<p class="hint">{say("runs.from.table")}</p>',
         ]
@@ -726,13 +736,13 @@ class Mod:
             )
             return "\n".join(parts)
         parts.append(
-            f'<form class="submit" method="post" action="/{slug}/mod/">\n{self.token_field()}\n'
+            f'<form class="submit" method="post" action="/{slug}/mod/" aria-labelledby="runs">\n{self.token_field()}\n'
             f'<input type="hidden" name="after" value="{current}">\n'
             f'<p class="hint">{say("draw.what")}</p>\n'
             f'<p class="hint">{say("draw.seeds", digits=draws.DIGITS, bits=draws.BITS)}</p>\n'
             + "".join(self.seed_field(name) for name in draws.SEEDS)
-            + f'<p><label><input type="checkbox" name="confirm" value="1" required> '
-            f"{say('draw.confirm', n=current + 1)}</label></p>\n"
+            + '<p class="consent"><input id="draw-confirm" name="confirm" type="checkbox" value="1" required>'
+            f'<label for="draw-confirm">{say("draw.confirm", n=current + 1)}</label></p>\n'
             f'<p><button type="submit" name="action" value="draw">{say("button.draw")}</button></p>\n'
             "</form>"
         )
@@ -782,8 +792,8 @@ class Mod:
             else ""
         )
         return (
-            f'<form class="submit" method="post" action="/{slug}/mod/">\n{self.token_field()}\n'
-            f'<p class="hint">{say("acting")}</p>\n'
+            f'<form class="submit" method="post" action="/{slug}/mod/" aria-labelledby="acting">\n{self.token_field()}\n'
+            f'<p class="hint" id="acting">{say("acting")}</p>\n'
             f'<p><button type="submit" name="action" value="evaluate">{say("button.evaluate")}</button></p>\n'
             f"{after}</form>"
         )
@@ -837,7 +847,7 @@ class Mod:
             if (record["key"], record["id"]) in marked:
                 facts.append(("dt.rule", say("rule.drop")))
             listed = "\n".join(
-                f'<tr><th>{say(key)}</th><td class="name">{value}</td></tr>'
+                f'<tr><th scope="row">{say(key)}</th><td class="name">{value}</td></tr>'
                 for key, value in facts
             )
             files = "\n".join(
@@ -888,7 +898,7 @@ class Mod:
         opened = "" if name.endswith(".csv") else " open"
         return (
             f"<details{opened}>\n<summary>{say('file.summary', name=name, size=kb(len(data)), lines=lines)}</summary>\n"
-            f"{note}<pre>{text}</pre>\n</details>"
+            f'{note}<pre tabindex="0"><code>{text}</code></pre>\n</details>'
         )
 
     def team_print(self, slug: str, key: str, team: list[dict]) -> str:
@@ -961,7 +971,7 @@ class Mod:
                 what_goes = f"<p>{say('erase.files', n=len(names), size=kb(weight))}</p>\n<ul>\n{files}\n</ul>\n"
                 mark = erasure.fingerprint([record])
             table = "\n".join(
-                f'<tr><th>{say(key)}</th><td class="name">{value}</td></tr>'
+                f'<tr><th scope="row">{say(key)}</th><td class="name">{value}</td></tr>'
                 for key, value in facts
             )
             others = ""
@@ -1007,7 +1017,7 @@ class Mod:
     def discard_page(self, slug: str) -> Answer:
         module = self.competitions[slug]
         dropped = self.would_drop(read_table(self.scores[slug]))
-        head = f"<header>\n{self.crumbs(slug, leaf=False)}\n<h1>{say('discard.title', slug=slug)}</h1>\n</header>"
+        head = f'<header>\n{self.crumbs(slug, leaf=False)}\n<h1 id="dropped">{say("discard.title", slug=slug)}</h1>\n</header>'
         back = f'<p><a href="/{slug}/mod/">{say("back")}</a></p>'
         if not dropped:
             body = f"{head}\n<p>{say('nothing.to.drop', best=rules.KEEP_BEST)}</p>\n{back}"
@@ -1016,7 +1026,7 @@ class Mod:
             )
         rows = "\n".join(
             "<tr>"
-            f'<td class="name"><a href="/{slug}/mod/?id={esc(row["id"])}">{esc(row["team"])}</a></td>'
+            f'<th scope="row" class="name"><a href="/{slug}/mod/?id={esc(row["id"])}">{esc(row["team"])}</a></th>'
             f"<td>{esc(when(module, row['submitted']))}</td>"
             f'<td class="num">{esc(number(row.get("accuracy")))}</td>'
             f'<td class="num">{esc(number(row.get("macro_f1")))}</td>'
@@ -1031,8 +1041,11 @@ class Mod:
         )
         body = (
             f"{head}\n<p>{say('discard.intro', n=len(dropped), best=rules.KEEP_BEST)}</p>\n"
-            f'<div class="card">\n<table>\n<thead><tr>{head_row}</tr></thead>\n'
-            f"<tbody>\n{rows}\n</tbody>\n</table>\n</div>\n"
+            + card(
+                "dropped",
+                f"<table>\n<thead><tr>{head_row}</tr></thead>\n<tbody>\n{rows}\n</tbody>\n</table>",
+            )
+            + "\n"
             f'<form class="submit" method="post" action="/{slug}/mod/">\n{self.token_field()}\n'
             f'<input type="hidden" name="set" value="{esc(erasure.fingerprint(dropped))}">\n'
             f"<p>{say('discard.what')}</p>\n"

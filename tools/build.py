@@ -310,6 +310,8 @@ def assemble(
     if site.submit:
         # The submit page's own: it puts the team name of the last submission back into the form.
         write("assets/remember.js", (ROOT / "web" / "remember.js").read_bytes())
+        # And its fields: what is missing is said at the field, and the form goes out once (§42.3).
+        write("assets/form.js", (ROOT / "web" / "form.js").read_bytes())
     if site.pyodide:
         # Variant B (§26, §27): the page "Develop" with its editor, the worker behind its button,
         # the harness that calls a model, the submit page's taking over, and the distribution

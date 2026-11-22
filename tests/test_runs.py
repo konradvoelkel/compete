@@ -677,7 +677,7 @@ def test_the_page_asks_for_a_new_run_only_with_the_box_ticked_and_the_run_unchan
     assert listing is not None
     assert "Durchläufe" in listing.html and "Durchlauf 1" in listing.html
     assert '<input type="hidden" name="after" value="1">' in listing.html
-    assert 'name="confirm" value="1" required' in listing.html
+    assert 'name="confirm" type="checkbox" value="1" required' in listing.html
     assert "Durchlauf 2 beginnen" in listing.html
     assert page.headers is mod.ACTING
 

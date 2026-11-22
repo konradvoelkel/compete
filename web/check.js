@@ -10,7 +10,12 @@
  *
  * No text of its own: every word it shows comes from data-* attributes that tools/sitelib.py
  * fills from STRINGS, so the catalogue stays the only place with visible text (CLAUDE.md,
- * "Was beisst" 7). The validator's own messages are English (DEVELOPMENT_PLAN.md §1.8, §18.4).
+ * "Was beisst" 7). The validator's own messages are English (DEVELOPMENT_PLAN.md §1.8, §18.4),
+ * and the page says in which language they are, so a screen reader reads them in it (§42.3).
+ *
+ * A file the check refuses marks the field as invalid and names the verdict as its
+ * description; one it accepts takes the mark back (§42.3 Nr. 2). What is missing from the
+ * submit form web/form.js says, and it leaves this mark alone.
  *
  * Never innerHTML: a file name and a validator message are untrusted input, and innerHTML in
  * a "static" page is how XSS gets in (PLAYBOOK, bb 743f986, hai 80b30ce and 08cc6bf).
@@ -35,6 +40,17 @@
     while (out.firstChild) out.removeChild(out.firstChild);
   }
 
+  // The verdict as the field's state: refused, it is invalid, and the verdict describes it.
+  function mark(refused) {
+    input.setAttribute('aria-invalid', refused ? 'true' : 'false');
+    var ids = ((input.getAttribute('aria-describedby') || '').match(/\S+/g) || []).filter(function (id) {
+      return id !== out.id;
+    });
+    if (refused) ids.push(out.id);
+    if (ids.length) input.setAttribute('aria-describedby', ids.join(' '));
+    else input.removeAttribute('aria-describedby');
+  }
+
   function line(className, content) {
     var p = document.createElement('p');
     p.className = className;
@@ -47,6 +63,7 @@
     if (!items.length) return;
     var ul = document.createElement('ul');
     ul.className = 'msgs ' + kind;
+    if (text('messages')) ul.lang = text('messages');
     items.forEach(function (item) {
       var li = document.createElement('li');
       var tag = document.createElement('strong');
@@ -69,6 +86,7 @@
     var result = window.CompeteValidator.validateBytes(new Uint8Array(buffer), contract, { fileName: file.name });
     clear();
     var bad = result.errors.length;
+    mark(bad > 0);
     line('verdict ' + (bad ? 'bad' : 'ok'),
       bad ? text('bad').replace('{n}', String(bad)) : text('ok'));
     line('checked', text('file').replace('{name}', file.name));
@@ -83,12 +101,17 @@
     // No file any more (the dialog was cancelled, or the code that made it changed on the page "Develop"): the
     // verdict on the last one says nothing about what would be sent now.
     clear();
-    if (!file) return;
+    if (!file) {
+      // Nothing to judge. Where a file is required, web/form.js says that it is missing.
+      if (!input.required) mark(false);
+      return;
+    }
     line('note', text('reading'));
     file.arrayBuffer()
       .then(function (buffer) { show(file, buffer); })
       .catch(function () {
         clear();
+        mark(true);
         line('verdict bad', text('unreadable'));
       });
   });

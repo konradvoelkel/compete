@@ -62,6 +62,7 @@ from sitelib import (  # noqa: E402
     check_page,
     check_paths,
     competition_paths,
+    crumbs,
     data_name,
     data_page,
     data_paths,
@@ -166,9 +167,9 @@ beide Zahlen nur für die Hälfte der Testbilder.</p>
 <h2>Die Datei schreiben</h2>
 <p>Ist <code>pred</code> deine Vorhersage für jedes Testbild, in der Reihenfolge von
 <code>x_test</code> und als ganze Zahlen, dann schreibt polars die Datei so:</p>
-<pre>import polars as pl
+<pre tabindex="0"><code>import polars as pl
 
-pl.DataFrame({{"index": range(len(pred)), "class": pred}}).write_csv("submission.csv")</pre>
+pl.DataFrame({{"index": range(len(pred)), "class": pred}}).write_csv("submission.csv")</code></pre>
 <p>Gibt dein Modell Wahrscheinlichkeiten aus, entscheide dich vorher: In der Datei stehen nur
 <code>0</code> und <code>1</code>, kein <code>0.0</code>, kein <code>0.73</code>, kein
 <code>True</code> und kein Wort.</p>""",
@@ -188,9 +189,9 @@ time. The leaderboard shows both numbers for half of the test images only.</p>
 <h2>Writing the file</h2>
 <p>If <code>pred</code> is your prediction for every test image, in the order of
 <code>x_test</code> and as whole numbers, polars writes the file like this:</p>
-<pre>import polars as pl
+<pre tabindex="0"><code>import polars as pl
 
-pl.DataFrame({{"index": range(len(pred)), "class": pred}}).write_csv("submission.csv")</pre>
+pl.DataFrame({{"index": range(len(pred)), "class": pred}}).write_csv("submission.csv")</code></pre>
 <p>If your model puts out probabilities, decide first: the file holds only
 <code>0</code> and <code>1</code>, no <code>0.0</code>, no <code>0.73</code>, no
 <code>True</code> and no word.</p>""",
@@ -205,12 +206,12 @@ DATA_TEXT = {
 <h2 id="format">Format der Datei</h2>
 <p><code>{name}</code> ist ein NumPy-Archiv: eine ZIP-Datei, in der jedes Feld als eigene
 <code>.npy</code>-Datei liegt. <code>np.load</code> öffnet sie, und jedes Feld kommt als Array heraus:</p>
-<pre>import numpy as np
+<pre tabindex="0"><code>import numpy as np
 
 data = np.load("{name}")
 x_train = data["x_train"]  # ({n_train}, 32, 32), uint8
 y_train = data["y_train"]  # ({n_train},), uint8
-x_test = data["x_test"]  # ({n_test}, 32, 32), uint8</pre>
+x_test = data["x_test"]  # ({n_test}, 32, 32), uint8</code></pre>
 <ul>
 <li><code>x_train</code> sind die {n_train} Trainingsbilder. <code>x_train[i]</code> ist ein Bild aus
 32 Zeilen und 32 Spalten; jeder Eintrag ist ein Grauwert von <code>0</code> (schwarz) bis
@@ -229,12 +230,12 @@ vorher um und teile sie durch 255.</p>""",
 <h2 id="format">Format of the file</h2>
 <p><code>{name}</code> is a NumPy archive: a ZIP file that holds each array as a
 <code>.npy</code> file of its own. <code>np.load</code> opens it, and each array comes out of it:</p>
-<pre>import numpy as np
+<pre tabindex="0"><code>import numpy as np
 
 data = np.load("{name}")
 x_train = data["x_train"]  # ({n_train}, 32, 32), uint8
 y_train = data["y_train"]  # ({n_train},), uint8
-x_test = data["x_test"]  # ({n_test}, 32, 32), uint8</pre>
+x_test = data["x_test"]  # ({n_test}, 32, 32), uint8</code></pre>
 <ul>
 <li><code>x_train</code> are the {n_train} training images. <code>x_train[i]</code> is one image of
 32 rows and 32 columns; each entry is a grey value from <code>0</code> (black) to
@@ -721,15 +722,23 @@ def render_page(
     paths = competition_paths(c.slug, c.languages)
 
     def th(key: str, css: str = "") -> str:
-        return f"<th{f' class="{css}"' if css else ''}>{esc(t(lang, key))}</th>"
+        return f'<th scope="col"{f' class="{css}"' if css else ""}>{esc(t(lang, key))}</th>'
 
-    def table(rows_of: list[Result]) -> str:
+    def card(named: str, head: str, rows: str) -> str:
+        """A table in its box. The box scrolls sideways where the page is narrow, so the keyboard
+        reaches it, and it is named by the heading above it (DEVELOPMENT_PLAN.md §42.3 Nr. 8)."""
+        return (
+            f'<div class="card" role="region" tabindex="0" aria-labelledby="{named}">'
+            f"<table><thead><tr>{head}</tr></thead><tbody>\n{rows}\n</tbody></table></div>"
+        )
+
+    def table(rows_of: list[Result], named: str) -> str:
         if not rows_of:
             return f'<div class="card"><p class="empty">{esc(t(lang, "board.empty"))}</p></div>'
         rows = "\n".join(
             f"<tr{' class="top1"' if r.rank == 1 else ''}>"
             f'<td class="rank">{r.rank}</td>'
-            f'<td class="name">{esc(r.participant)}</td>'
+            f'<th scope="row" class="name">{esc(r.participant)}</th>'
             f'<td class="num">{fmt_number(lang, r.shown[0])}</td>'
             f'<td class="num">{fmt_number(lang, r.shown[1])}</td>'
             f'<td class="when"><time datetime="{esc(r.submitted)}">{esc(fmt_time(r.submitted, lang))}</time></td>'
@@ -737,15 +746,15 @@ def render_page(
             for r in rows_of
         )
         head = (
-            "<th>#</th>"
+            '<th scope="col">#</th>'
             + th("col.name")
             + th("col.accuracy", "num")
             + th("col.f1", "num")
         )
         head += th("col.submitted", "when")
-        return f'<div class="card"><table><thead><tr>{head}</tr></thead><tbody>\n{rows}\n</tbody></table></div>'
+        return card(named, head, rows)
 
-    board = table(valid)
+    board = table(valid, "board")
     which = (
         t(
             lang,
@@ -778,20 +787,21 @@ def render_page(
                 else t(lang, "draw.span.first", n=run.number, until=until)
             )
             mine = [r for r in results if r.valid and r.run == run.number]
-            parts += [f"<h3>{esc(span)}</h3>", table(mine)]
+            named = f"run-{run.number}"
+            parts += [f'<h3 id="{named}">{esc(span)}</h3>', table(mine, named)]
         earlier_html = "\n".join(parts)
 
     invalid_html = ""
     if invalid:
         rows = "\n".join(
-            f'<tr><td class="name">{esc(r.participant)}</td><td class="when">{esc(fmt_time(r.submitted, lang))}</td>'
+            f'<tr><th scope="row" class="name">{esc(r.participant)}</th><td class="when">{esc(fmt_time(r.submitted, lang))}</td>'
             f'<td class="err">{esc("; ".join(p.text(lang) for p in r.problems))}</td></tr>'
             for r in invalid
         )
         head = th("col.name") + th("col.submitted", "when") + th("col.problem")
         invalid_html = (
-            f"<h2>{esc(t(lang, 'rejected.heading'))}</h2>"
-            f'<div class="card"><table><thead><tr>{head}</tr></thead><tbody>\n{rows}\n</tbody></table></div>'
+            f'<h2 id="rejected">{esc(t(lang, "rejected.heading"))}</h2>'
+            + card("rejected", head, rows)
         )
 
     last = max((r.submitted for r in results), default=None)
@@ -800,7 +810,7 @@ def render_page(
     )
 
     body = f"""<header>
-<p><a href="{home_path(lang)}">{esc(site.host)}</a> / {esc(c.slug)}</p>
+{crumbs(lang, [(home_path(lang), site.host)], (paths[lang], c.slug))}
 <h1>{mark()}{esc(c.title[lang])}</h1>
 <p>{in_language(c.course, c.course_lang, lang)}</p>
 </header>

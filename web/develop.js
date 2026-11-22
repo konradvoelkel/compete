@@ -24,6 +24,8 @@
   var go = document.getElementById('run-go');
   var state = document.getElementById('run-state');
   var log = document.getElementById('run-log');
+  // What the model prints, inside the box that scrolls: a program's output (<samp>).
+  var out = document.getElementById('run-out') || log;
   var note = document.getElementById('editor-state');
   var csv = document.getElementById('csv');
   var example = document.getElementById('example');
@@ -68,8 +70,13 @@
 
   function print(line) {
     log.hidden = false;
-    log.appendChild(document.createTextNode(line + '\n'));
+    out.appendChild(document.createTextNode(line + '\n'));
   }
+
+  // While a run goes, the button stays where it is and does nothing: one that is disabled
+  // while it has the focus drops it (DEVELOPMENT_PLAN.md §42.3 Nr. 5).
+  function busy(on) { go.setAttribute('aria-disabled', String(on)); }
+  function idle() { return go.getAttribute('aria-disabled') !== 'true'; }
 
   // ---- the editor ----
 
@@ -92,7 +99,7 @@
     // Ctrl+Enter (Cmd+Enter on a Mac) runs what is in the editor, as the button below it does.
     if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();
-      if (!go.disabled) go.click();
+      if (idle()) go.click();
       return;
     }
     if (event.key === 'Escape') { released = true; return; }
@@ -245,7 +252,7 @@
       over = true;
       window.clearTimeout(clock);
       worker.terminate();
-      go.disabled = false;
+      busy(false);
     }
     // The limit is for the model. How long Pyodide takes to arrive depends on the line.
     function limit() {
@@ -282,15 +289,16 @@
   }
 
   go.addEventListener('click', function () {
+    if (!idle()) return;
     var source = editor.value;
-    while (log.firstChild) log.removeChild(log.firstChild);
+    while (out.firstChild) out.removeChild(out.firstChild);
     log.hidden = true;
     stale();
     if (!source.trim()) {
       editor.focus();
       return say('empty');
     }
-    go.disabled = true;
+    busy(true);
     say('loading', { mb: text('mb') });
     start(source);
   });

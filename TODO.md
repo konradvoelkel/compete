@@ -17,6 +17,9 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   Sicherung.
 - **Die Festlegungen in §40.2** ansehen, vor allem, ab wann ein Durchlauf gilt, und dass
   „Durchlauf 1“ schon jetzt auf den Seiten steht.
+- **Das Bündel Barrierefreiheit ausliefern** (§42.7): gebaut, nicht committet, nicht im Netz.
+  Zuerst `site/deploy-app.sh` (der Auswerter rendert Bestenliste und Unterseiten), gleich danach
+  `site/deploy.sh` (es bringt `assets/form.js`).
 
 ### Entscheiden
 
@@ -48,8 +51,8 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
    Proportionen und Töne von einer Sitzung gewählt.
 8. **Die Prüfung gegen Modern Web Guidance** (§42, am 2026-11-21, auf deinen Auftrag über die
    Server-Sitzung):
-   - Welche der 33 Abweichungen (§42.3) gebaut werden. Vorschlag: zuerst Nr. 1 bis 17 als ein
-     Bündel Barrierefreiheit, dann der Rest.
+   - Ob und welche der übrigen Abweichungen Nr. 18 bis 33 (§42.3) gebaut werden; Nr. 1 bis 17
+     sind gebaut (§42.7).
    - Die Politik zur Browser-Unterstützung (Vorschlag §42.6: Untergrenze Widely available).
    - Die schmale Scrollleiste bleibt unter dem Kontrast, den die Leitfäden verlangen (§42.5
      Nr. 18): so lassen oder kräftiger.
@@ -149,9 +152,10 @@ Solange `STAGING=1` gilt, ist das alles nicht eilig; `STAGING=0` verlangt es.
   allen Bildern, auf diesem Rechner).
 - **`uv run --with numpy --with torch==2.13.0 run.py`** hat niemand ausgeführt (§34.3): Die
   Zeile lädt PyTorch herunter. Das Skript selbst lief mit einem vorhandenen PyTorch 2.13.
-- **Die Prüfung gegen Modern Web Guidance ist gelesen, nicht gemessen** (§42): kein
-  Screenreader, kein Kontrastmodus, kein Firefox oder Safari. Ihr Werkzeug
-  (`npx modern-web-guidance`) lief nicht; ob es darf, entscheidest du in der Server-Sitzung.
+- **Die Prüfung gegen Modern Web Guidance ist gelesen, nicht gemessen** (§42); was davon
+  gebaut ist (§42.7), ist nur in Chromium gesehen. Kein Screenreader, kein Kontrastmodus, kein
+  Firefox oder Safari. Ihr Werkzeug (`npx modern-web-guidance`) lief nicht; ob es darf,
+  entscheidest du in der Server-Sitzung.
 
 ## Noch zu bauen
 
@@ -165,13 +169,12 @@ Solange `STAGING=1` gilt, ist das alles nicht eilig; `STAGING=0` verlangt es.
   - `history.follow()` verträgt kein `git fetch` von Hand (§24.11): erkennen oder in der
     Meldung sagen, wie man es behebt.
 - **Der statische Prüfer** für eingereichten Code (§19.4).
-- **Die Abweichungen aus der Prüfung gegen Modern Web Guidance** (§42.3), sobald du gewählt
-  hast. Keine braucht den Server. Wer Abgabe-, Daten-, Entwickeln- oder Antwortseite oder die
-  Bestenliste ändert, liefert beide Skripte aus (Nr. 27).
-- **Die Wünsche an den Server aus derselben Prüfung** (§42.4: `Permissions-Policy`,
-  `Cross-Origin-Resource-Policy`, `Content-Type` für `.npz` und `.whl`) stehen im TODO des
-  Server-Repos als B51 und warten dort auf dein Wort. Trusted Types auf den Seiten erst, wenn
-  `web/develop.js` seine Policy hat.
+- **Die übrigen Abweichungen aus der Prüfung gegen Modern Web Guidance** (§42.3 Nr. 18 bis 33),
+  sobald du gewählt hast. Keine braucht den Server. Wer Abgabe-, Daten-, Entwickeln- oder
+  Antwortseite oder die Bestenliste ändert, liefert beide Skripte aus (Nr. 27).
+- **`Cross-Origin-Resource-Policy`** aus derselben Prüfung (§42.4 Nr. 2) fehlt im Netz noch;
+  `Permissions-Policy` und `Content-Type` für `.npz` und `.whl` sind seit dem 2026-11-22 da
+  (B51 im Server-Repo). Trusted Types auf den Seiten erst, wenn `web/develop.js` seine Policy hat.
 - **Der Hook vor jedem Push dauert knapp sieben Minuten** (§38.4), weil jeder Test, der ein
   Modell in Pyodide laufen lässt, PyTorch neu lädt. Länger als GitHub eine stille Verbindung
   offen hält: Ohne `GIT_SSH_COMMAND="ssh -o ServerAliveInterval=30"` scheitert der Push nach

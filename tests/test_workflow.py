@@ -109,7 +109,7 @@ def send(
     )
     # The box somebody ticks: required by the page, and its value is what the browser sends.
     ticked = first(
-        r'<input id="terms" name="terms" type="checkbox" value="([^"]*)" required>',
+        r'<input id="terms" name="terms" type="checkbox" value="([^"]*)" required[ >]',
         tag_and_after(page),
     )
     content_type, body = form({**hidden, "team": team, "terms": ticked}, files)
@@ -159,7 +159,7 @@ def board(stack: Any, path: str = "/geomforms1/") -> list[tuple[str, str, str]]:
         else ""
     )
     return re.findall(
-        r'<td class="rank">(\d+)</td><td class="name">([^<]*)</td><td class="num">([^<]*)</td>',
+        r'<td class="rank">(\d+)</td><th scope="row" class="name">([^<]*)</th><td class="num">([^<]*)</td>',
         table,
     )
 

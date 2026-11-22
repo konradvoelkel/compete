@@ -174,6 +174,9 @@
   var said = root.dataset;
   var load = document.getElementById('browse-load');
   var state = document.getElementById('browse-state');
+  // How far the file is. The sentence above it says once that it loads; the bar does the
+  // counting, so a screen reader is not told every piece that arrives (§42.3 Nr. 6).
+  var bar = document.getElementById('browse-progress');
   var tools = document.getElementById('browse-tools');
   var which = document.getElementById('browse-set');
   var byClass = document.getElementById('browse-class'); // absent where nothing is classified
@@ -297,8 +300,10 @@
     while (grid.firstChild) grid.removeChild(grid.firstChild);
     var shown = listed.slice(first, first + PAGE);
     shown.forEach(function (index) { grid.appendChild(cell(set, index)); });
-    back.disabled = first === 0;
-    on.disabled = first + PAGE >= listed.length;
+    // At the end of the way the button stays where it is and does nothing: one that is
+    // disabled while it has the focus drops it, and the keyboard is back at the top (§42.3 Nr. 5).
+    back.setAttribute('aria-disabled', String(first === 0));
+    on.setAttribute('aria-disabled', String(first + PAGE >= listed.length));
     where.textContent = shown.length
       ? fill(said.where, {
         page: first / PAGE + 1, pages: Math.ceil(listed.length / PAGE), n: listed.length,
@@ -337,11 +342,21 @@
   }
 
   load.addEventListener('click', function () {
-    load.disabled = true;
-    state.textContent = fill(said.loading, { mb: megabytes(0) });
+    // While the file comes, the button does nothing and keeps the focus. It goes away once
+    // the pictures are there; where it had the focus, the first control of the browser takes
+    // it, and the keyboard stays where the visitor is.
+    if (load.getAttribute('aria-disabled') === 'true') return;
+    var focused = document.activeElement === load;
+    load.setAttribute('aria-disabled', 'true');
+    var size = bar ? Number(bar.max) : 0;
+    state.textContent = fill(said.loading, { mb: megabytes(size) });
+    if (bar) { bar.value = 0; bar.hidden = false; }
     fetched(said.url, function (total) {
-      state.textContent = fill(said.loading, { mb: megabytes(total) });
+      if (!bar) return;
+      if (total > bar.max) bar.max = total;
+      bar.value = total;
     }).then(function (bytes) {
+      if (bar) bar.hidden = true;
       state.textContent = said.unpacking;
       return read(bytes);
     }).then(function (arrays) {
@@ -350,16 +365,23 @@
       load.hidden = true;
       tools.hidden = false;
       choose();
+      if (focused) which.focus();
     }).catch(function (error) {
-      load.disabled = false;
+      if (bar) bar.hidden = true;
+      load.setAttribute('aria-disabled', 'false');
       var kind = error && error.kind;
       state.textContent = kind === 'broken' || kind === 'unsupported' ? said[kind] : said.failed;
     });
   });
   which.addEventListener('change', choose);
   if (byClass) byClass.addEventListener('change', choose);
-  back.addEventListener('click', function () { first = Math.max(0, first - PAGE); draw(); });
-  on.addEventListener('click', function () { first += PAGE; draw(); });
+  function usable(button) { return button.getAttribute('aria-disabled') !== 'true'; }
+  back.addEventListener('click', function () {
+    if (usable(back)) { first = Math.max(0, first - PAGE); draw(); }
+  });
+  on.addEventListener('click', function () {
+    if (usable(on)) { first += PAGE; draw(); }
+  });
   jump.addEventListener('change', seek);
   jump.addEventListener('keydown', function (event) {
     if (event.key === 'Enter') { event.preventDefault(); seek(); }

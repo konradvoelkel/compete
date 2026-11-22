@@ -96,6 +96,8 @@ STRINGS = {
         "banner": "Vorschau: Diese Seite ist noch nicht fertig und kann sich jederzeit ändern. "
         "Die Rechtstexte sind Entwürfe.",
         "lang.label": "Sprache",
+        "nav.label": "Website",
+        "crumbs.label": "Pfad",
         "draw.current": "Durchlauf {n}",
         "draw.current.since": "Durchlauf {n}, seit {since}",
         "draw.earlier": "Frühere Durchläufe",
@@ -217,7 +219,7 @@ STRINGS = {
         "Dezimalpunkt. Also {good} und nicht {padded} oder {float}.",
         "format.rule.ends": "Zeilen enden mit LF oder CRLF. Die Datei beginnt nicht mit einer Byte-Order-Mark.",
         "format.strict": "Eine Datei, die davon abweicht, wird abgelehnt. Nichts wird stillschweigend berichtigt.",
-        "check.title": "{title} · Abgabe prüfen",
+        "check.title": "Abgabe prüfen · {title}",
         "check.description": "Prüft eine Abgabedatei für „{title}“ im Browser, ohne sie hochzuladen.",
         "check.heading": "Abgabe prüfen",
         "check.crumb": "prüfen",
@@ -231,7 +233,7 @@ STRINGS = {
         "check.file": "Geprüft: {name}",
         "check.reading": "Wird gelesen …",
         "check.unreadable": "Die Datei konnte nicht gelesen werden.",
-        "submit.title": "{title} · Einreichen",
+        "submit.title": "Einreichen · {title}",
         "submit.description": "Abgabe für „{title}“: Teamname, Vorhersagen und Code.",
         "submit.heading": "Einreichen",
         "submit.crumb": "einreichen",
@@ -244,6 +246,10 @@ STRINGS = {
         "submit.terms": "Ich akzeptiere die Nutzungsbedingungen: Ich lade keine personenbezogenen Daten hoch, "
         "und hochgeladenen Code gebe ich gemeinfrei.",
         "submit.terms.read": "Nutzungsbedingungen lesen",
+        "submit.required": "Felder mit * müssen ausgefüllt sein.",
+        "submit.csv.missing": "Die Datei mit den Vorhersagen fehlt.",
+        "submit.team.missing": "Der Teamname fehlt.",
+        "submit.terms.missing": "Ohne dein Einverständnis mit den Nutzungsbedingungen geht keine Abgabe ab.",
         "submit.csv": "Vorhersagen (submission.csv)",
         "submit.csv.hint": "Kopfzeile {header}, dann eine Zeile je Testfall; höchstens {kb} kB. Die Datei wird "
         "hier im Browser geprüft, sobald du sie gewählt hast; hochgeladen wird sie erst mit „Einreichen“.",
@@ -275,7 +281,7 @@ STRINGS = {
         "handover.note": "Aus „Entwickeln“ übernommen: {files}. Es fehlt nur noch dein Teamname.",
         "handover.drop": "Nicht übernehmen",
         "develop.crumb": "Entwickeln",
-        "develop.title": "{title} · Entwickeln",
+        "develop.title": "Entwickeln · {title}",
         "develop.description": "Ein Modell für „{title}“ im Browser schreiben, trainieren und prüfen, ohne etwas "
         "hochzuladen.",
         "develop.heading": "Entwickeln",
@@ -350,7 +356,7 @@ STRINGS = {
         "option.data.class": "Klasse {cls}: {name}",
         "option.data.preview": "{n} Trainingsbilder der Klasse {cls} ({name})",
         "option.data.first": "Die ersten {n} Trainingsbilder",
-        "data.title": "{title} · Daten",
+        "data.title": "Daten · {title}",
         "data.description": "Die Bilder zu „{title}“: eine Vorschau, das Format der Datei und alle Bilder zum "
         "Durchblättern.",
         "data.heading": "Daten",
@@ -428,7 +434,7 @@ STRINGS = {
         "Abgaben löschen, etwa bei Anhaltspunkten für Missbrauch.",
         "rule.winner": "Beim Gewinner prüfen wir von Hand, ob aus dem eingereichten Code die eingereichte Datei "
         "herauskommt. Reich deshalb deinen Code mit ein, auch wenn er hier unter „Optional“ steht.",
-        "result.title": "{title} · Abgabe",
+        "result.title": "{heading} · {title}",
         "result.description": "Antwort auf eine Abgabe für „{title}“.",
         "result.accepted.heading": "Angekommen",
         "result.accepted": "Die Abgabe für „{team}“ ist angekommen ({time}). Auf der Bestenliste erscheint sie "
@@ -464,6 +470,8 @@ STRINGS = {
     "en": {
         "banner": "Preview: this site is not final and may change at any time.",
         "lang.label": "Language",
+        "nav.label": "Site",
+        "crumbs.label": "Breadcrumbs",
         "draw.current": "Run {n}",
         "draw.current.since": "Run {n}, since {since}",
         "draw.earlier": "Earlier runs",
@@ -581,7 +589,7 @@ STRINGS = {
         "and not {padded} or {float}.",
         "format.rule.ends": "Lines end with LF or CRLF. The file does not start with a byte order mark.",
         "format.strict": "A file that deviates is rejected. Nothing is corrected silently.",
-        "check.title": "{title} · Check your submission",
+        "check.title": "Check your submission · {title}",
         "check.description": "Checks a submission file for {title} in your browser, without uploading it.",
         "check.heading": "Check your submission",
         "check.crumb": "check",
@@ -595,7 +603,7 @@ STRINGS = {
         "check.file": "Checked: {name}",
         "check.reading": "Reading …",
         "check.unreadable": "The file could not be read.",
-        "submit.title": "{title} · Submit",
+        "submit.title": "Submit · {title}",
         "submit.description": "Submit to {title}: team name, predictions and code.",
         "submit.heading": "Submit",
         "submit.crumb": "submit",
@@ -608,6 +616,10 @@ STRINGS = {
         "submit.terms": "I accept the terms of use: I upload no personal data, "
         "and I release the code I upload into the public domain.",
         "submit.terms.read": "Read the terms of use (in German)",
+        "submit.required": "Fields marked * are required.",
+        "submit.csv.missing": "The file with the predictions is missing.",
+        "submit.team.missing": "The team name is missing.",
+        "submit.terms.missing": "Without your consent to the terms of use, no submission goes out.",
         "submit.csv": "Predictions (submission.csv)",
         "submit.csv.hint": "Header {header}, then one line per test case; at most {kb} kB. The file is checked "
         "here in your browser as soon as you have picked it; it is uploaded only with “Submit”.",
@@ -637,7 +649,7 @@ STRINGS = {
         "handover.note": "Taken over from “Develop”: {files}. Only your team name is missing.",
         "handover.drop": "Do not take over",
         "develop.crumb": "Develop",
-        "develop.title": "{title} · Develop",
+        "develop.title": "Develop · {title}",
         "develop.description": "Write, train and check a model for “{title}” in the browser, without uploading "
         "anything.",
         "develop.heading": "Develop",
@@ -711,7 +723,7 @@ STRINGS = {
         "option.data.class": "Class {cls}: {name}",
         "option.data.preview": "{n} training images of class {cls} ({name})",
         "option.data.first": "The first {n} training images",
-        "data.title": "{title} · Data",
+        "data.title": "Data · {title}",
         "data.description": "The images of {title}: a preview, the format of the file, and all images to "
         "page through.",
         "data.heading": "Data",
@@ -791,7 +803,7 @@ STRINGS = {
         "and delete submissions, for example on signs of misuse.",
         "rule.winner": "For the winner we check by hand that the submitted code produces the submitted file. "
         "So hand in your code as well, even though it is listed under “Optional” here.",
-        "result.title": "{title} · Submission",
+        "result.title": "{heading} · {title}",
         "result.description": "Answer to a submission for {title}.",
         "result.accepted.heading": "Received",
         "result.accepted": "The submission for “{team}” has arrived ({time}). It appears on the leaderboard "
@@ -1031,7 +1043,43 @@ def switcher(lang: str, alternates: dict[str, str]) -> str:
         for code in LANG_NAMES
         if code in alternates
     ]
-    return f'<nav class="lang" aria-label="{esc(t(lang, "lang.label"))}">{" · ".join(items)}</nav>\n'
+    return f'<nav class="lang" aria-label="{esc(t(lang, "lang.label"))}">{listed_links(items)}</nav>'
+
+
+def listed_links(items: Sequence[str], tag: str = "ul") -> str:
+    """Links as the list they are, so a screen reader says how many there are. The dot or slash
+    between them is the stylesheet's, and it is not read out (DEVELOPMENT_PLAN.md §42.3 Nr. 1)."""
+    return (
+        f"<{tag}>" + "".join(f"<li>{item}</li>" for item in items) + f"</{tag}>"
+    )
+
+
+def crumbs(
+    lang: str,
+    trail: Sequence[tuple[str, str]],
+    here: tuple[str, str] | None = None,
+) -> str:
+    """Where a page stands: the way down from the home page, *trail* as (address, text), and the
+    page itself as the last link, marked as the current one (§42.3 Nr. 10). A page that is
+    no step of its own (an answer, a page of the moderation) has no *here*. Texts are plain
+    and escaped here."""
+    items = [f'<a href="{esc(href)}">{esc(text)}</a>' for href, text in trail]
+    if here:
+        href, text = here
+        items.append(
+            f'<a href="{esc(href)}" aria-current="page">{esc(text)}</a>'
+        )
+    return (
+        f'<nav class="crumbs" aria-label="{esc(t(lang, "crumbs.label"))}">'
+        f"{listed_links(items, 'ol')}</nav>"
+    )
+
+
+def code_block(text: str, ident: str = "", tag: str = "code") -> str:
+    """Code or a program's output as a block that scrolls sideways by itself, and that the
+    keyboard can reach, so it can scroll there too (§42.3 Nr. 9). *text* is plain."""
+    named = f' id="{ident}"' if ident else ""
+    return f'<pre{named} tabindex="0"><{tag}>{esc(text)}</{tag}></pre>'
 
 
 # Where the terms of use stand, German only like the other legal texts.
@@ -1132,9 +1180,22 @@ def page(
             )
     alternates = alternates or {lang: path}
     robots = f"\n{ROBOTS_META}" if site.staging else ""
+    # What stands above every page: the note that the site is a preview, and the way to the
+    # other language. Outside <main>, in the page's banner, so nothing on the page is outside
+    # a landmark (§42.3 Nr. 1).
+    top = [
+        part
+        for part in (
+            f"<div {BANNER_CLASS}>{esc(t(lang, 'banner'))}</div>"
+            if site.staging
+            else "",
+            switcher(lang, alternates),
+        )
+        if part
+    ]
     banner = (
-        f"\n<div {BANNER_CLASS}>{esc(t(lang, 'banner'))}</div>"
-        if site.staging
+        '\n<header class="top">\n' + "\n".join(top) + "\n</header>"
+        if top
         else ""
     )
     note = f"<p>{footer}</p>\n" if footer else ""
@@ -1142,7 +1203,7 @@ def page(
     script_tags = "".join(
         f'\n<script src="{esc(src)}" defer></script>' for src in scripts
     )
-    nav = " · ".join(
+    nav = listed_links(
         [
             f'<a href="{home_path(lang)}">{esc(site.host)}</a>',
             f'<a href="{about_path(lang)}">{esc(t(lang, "nav.about"))}</a>',
@@ -1162,7 +1223,8 @@ def page(
 <html lang="{esc(lang)}">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">{robots}
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">{robots}
 <title>{esc(title)}</title>
 <meta name="description" content="{esc(description)}">
 {head_links(site, path, alternates)}
@@ -1172,16 +1234,18 @@ def page(
 </head>
 <body>{banner}
 <main>
-{switcher(lang, alternates)}{body}
-<footer>
-{note}<nav>{nav}</nav>
-</footer>
+{body}
 </main>
+<footer>
+{note}<nav aria-label="{esc(t(lang, "nav.label"))}">{nav}</nav>
+</footer>
 </body>
 </html>
 """
 
 
+# The validator speaks English on every page (DEVELOPMENT_PLAN.md §1.8, §18.4).
+VALIDATOR_LANG = "en"
 # The one command the pages print verbatim, in every language (tests/test_i18n.py pins it).
 CLI_EXAMPLE = "node validate.js submission.csv"
 
@@ -1238,7 +1302,7 @@ def format_section(contract: Contract, lang: str) -> str:
     items = "\n".join(f"<li>{item}</li>" for item in rules_list)
     return f"""<h2>{esc(t(lang, "format.heading"))}</h2>
 <p>{say("format.intro", lines=contract.lines, rows=contract.rows)}</p>
-<pre>{esc(chr(10).join(example))}</pre>
+{code_block(chr(10).join(example))}
 <ul>
 {items}
 </ul>
@@ -1261,9 +1325,13 @@ def check_page(site: Site, *, competition: Competition, lang: str) -> str:
     contract = competition.contract
     attrs = check_attributes(lang, contract)
 
-    crumb = esc(t(lang, "check.crumb"))
+    trail = crumbs(
+        lang,
+        [(home_path(lang), site.host), (comp, slug)],
+        (paths[lang], t(lang, "check.crumb")),
+    )
     body = f"""<header>
-<p><a href="{home_path(lang)}">{esc(site.host)}</a> / <a href="{comp}">{esc(slug)}</a> / {crumb}</p>
+{trail}
 <h1>{esc(t(lang, "check.heading"))}</h1>
 <p>{esc(t(lang, "check.intro"))}</p>
 </header>
@@ -1271,7 +1339,7 @@ def check_page(site: Site, *, competition: Competition, lang: str) -> str:
 <div id="check" {attrs}>
 <p><label for="csv">{esc(t(lang, "check.pick"))}</label>
 <input id="csv" type="file" accept=".csv,text/csv"></p>
-<div id="result" role="status" aria-live="polite"></div>
+<div id="result" role="status"></div>
 </div>
 
 <noscript><p>{esc(t(lang, "check.noscript"))}</p></noscript>
@@ -1280,7 +1348,7 @@ def check_page(site: Site, *, competition: Competition, lang: str) -> str:
 
 <p>{esc(t(lang, "check.same"))}</p>
 <p>{esc(t(lang, "check.cli"))}</p>
-<pre>{esc(CLI_EXAMPLE)}</pre>"""
+{code_block(CLI_EXAMPLE)}"""
 
     return page(
         site,
@@ -1305,6 +1373,8 @@ def check_attributes(lang: str, contract: Contract, bad_note: str = "") -> str:
         "file": t(lang, "check.file", name="{name}"),
         "reading": t(lang, "check.reading"),
         "unreadable": t(lang, "check.unreadable"),
+        # The language of the validator's own messages (§1.8), for the list that shows them.
+        "messages": VALIDATOR_LANG,
     }
     if bad_note:
         data["badnote"] = bad_note
@@ -1452,7 +1522,7 @@ def evaluated(competition: Competition, lang: str, run: Run = Run()) -> str:
     )
     parts = [
         f"<p>{say('develop.eval.run', train=code('train'), predict=code('predict'), harness=harness)}</p>",
-        f'<pre id="run-script">{esc(script)}</pre>',
+        code_block(script, "run-script"),
         "<p>"
         + say(
             "develop.eval.local",
@@ -1462,10 +1532,10 @@ def evaluated(competition: Competition, lang: str, run: Run = Run()) -> str:
             csv=code(PREDICTIONS_NAME),
         )
         + "</p>",
-        f"<pre>{esc(uv_line(script, RUN_NAME))}</pre>",
+        code_block(uv_line(script, RUN_NAME)),
         f"<p>{say('develop.eval.differs')}</p>",
         f"<p>{say('develop.eval.server', csv=code(PREDICTIONS_NAME), labels=code(LABELS_NAME))}</p>",
-        f'<pre id="score-script">{esc(score)}</pre>',
+        code_block(score, "score-script"),
         "<p>"
         + say(
             "develop.eval.accuracy",
@@ -1474,7 +1544,7 @@ def evaluated(competition: Competition, lang: str, run: Run = Run()) -> str:
         )
         + "</p>",
         f"<p>{say('develop.eval.holdout', score=code(SCORE_NAME))}</p>",
-        f"<pre>{esc(uv_line(score, SCORE_NAME))}</pre>",
+        code_block(uv_line(score, SCORE_NAME)),
     ]
     return (
         '<details class="how" id="evaluated">\n'
@@ -1563,7 +1633,7 @@ def about_page(site: Site, *, lang: str, numpy: str = "") -> str:
         )
     legal = "" if lang == LEGAL_LANG else f' hreflang="{LEGAL_LANG}"'
     body = f"""<header>
-<p><a href="{home_path(lang)}">{esc(site.host)}</a> / {esc(t(lang, "nav.about"))}</p>
+{crumbs(lang, [(home_path(lang), site.host)], (about_path(lang), t(lang, "nav.about")))}
 <h1>{mark()}{esc(t(lang, "about.title"))}</h1>
 <p>{say("about.intro")}</p>
 </header>
@@ -1702,10 +1772,14 @@ def develop_page(
             f'<span class="hint">{esc(t(lang, "develop.next.hint", csv=PREDICTIONS_NAME))}</span></p>\n'
         )
 
-    crumb = esc(t(lang, "develop.crumb"))
+    trail = crumbs(
+        lang,
+        [(home_path(lang), site.host), (comp, slug)],
+        (paths[lang], t(lang, "develop.crumb")),
+    )
     kb = rules.kb(rules.CODE_MAX)
     body = f"""<header>
-<p><a href="{home_path(lang)}">{esc(site.host)}</a> / <a href="{comp}">{esc(slug)}</a> / {crumb}</p>
+{trail}
 <h1>{esc(t(lang, "develop.heading"))}</h1>
 <p>{esc(t(lang, "develop.intro"))}</p>
 <p class="hint">{esc(t(lang, "draw.develop", n=run.number))}</p>
@@ -1718,8 +1792,8 @@ def develop_page(
 {explained}
 <div class="example">
 <button type="button" id="example-copy" hidden>{esc(t(lang, "develop.copy"))}</button>
-<pre id="example">{esc(example)}</pre>
-<p id="example-state" class="note" role="status" aria-live="polite"></p>
+{code_block(example, "example")}
+<p id="example-state" class="note" role="status"></p>
 </div>
 </details>
 
@@ -1727,21 +1801,21 @@ def develop_page(
 
 <div id="develop" class="develop" hidden {attrs}>
 <p><label for="editor">{esc(t(lang, "develop.editor", name=MODEL_NAME))}</label>
-<textarea id="editor" rows="24" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></p>
-<p><button type="button" id="run-go">{esc(t(lang, "develop.go"))}</button>
-<span class="hint">{esc(t(lang, "develop.go.hint", mb=mb))}</span></p>
-<p id="run-state" class="note" role="status" aria-live="polite"></p>
-<pre id="run-log" hidden></pre>
+<textarea id="editor" rows="24" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="editor-keys"></textarea></p>
+<p><button type="button" id="run-go" aria-describedby="run-go-hint">{esc(t(lang, "develop.go"))}</button>
+<span class="hint" id="run-go-hint">{esc(t(lang, "develop.go.hint", mb=mb))}</span></p>
+<p id="run-state" class="note" role="status"></p>
+<pre id="run-log" tabindex="0" hidden><samp id="run-out"></samp></pre>
 <div id="check" {check_attributes(lang, contract)}>
 <input id="csv" type="file" hidden>
-<div id="result" role="status" aria-live="polite"></div>
+<div id="result" role="status"></div>
 </div>
 {going_on}<p id="file"><label for="load">{esc(t(lang, "develop.file"))}</label>
-<input id="load" type="file" accept=".py,text/x-python,text/plain">
-<span class="hint">{esc(t(lang, "develop.file.hint", kb=kb))}</span></p>
-<p id="editor-state" class="note" role="status" aria-live="polite"></p>
+<input id="load" type="file" accept=".py,text/x-python,text/plain" aria-describedby="load-hint">
+<span class="hint" id="load-hint">{esc(t(lang, "develop.file.hint", kb=kb))}</span></p>
+<p id="editor-state" class="note" role="status"></p>
 <p class="tools"><button type="button" id="save">{esc(t(lang, "develop.save"))}</button></p>
-<p class="hint">{esc(t(lang, "develop.keys"))}</p>
+<p class="hint" id="editor-keys">{esc(t(lang, "develop.keys"))}</p>
 </div>"""
 
     return page(
@@ -2083,9 +2157,13 @@ def data_page(
     opening, closing = dataset_markup(
         competition, lang, run, n_train, paths[lang]
     )
-    crumb = esc(t(lang, "data.crumb"))
+    trail = crumbs(
+        lang,
+        [(home_path(lang), site.host), (comp, slug)],
+        (paths[lang], t(lang, "data.crumb")),
+    )
     body = f"""<header>
-<p><a href="{home_path(lang)}">{esc(site.host)}</a> / <a href="{comp}">{esc(slug)}</a> / {crumb}</p>
+{trail}
 <h1>{esc(t(lang, "data.heading"))}</h1>
 <p>{esc(t(lang, "data.intro"))}</p>
 <p class="hint">{esc(t(lang, "draw.data", n=run.number))}</p>
@@ -2106,7 +2184,8 @@ def data_page(
 <h2>{esc(t(lang, "data.browse"))}</h2>
 <p>{esc(t(lang, "data.browse.intro", mb=mb))}</p>
 <p><button type="button" id="browse-load">{esc(t(lang, "data.browse.load"))}</button></p>
-<p id="browse-state" class="note" role="status" aria-live="polite"></p>
+<p id="browse-state" class="note" role="status"></p>
+<progress id="browse-progress" max="{size}" value="0" aria-labelledby="browse-state" hidden></progress>
 <div id="browse-tools" hidden>
 <p class="tools"><label for="browse-set">{esc(t(lang, "data.browse.set"))}</label>
 <select id="browse-set"><option value="train">{esc(t(lang, "data.browse.train", n=n_train))}</option><option value="test">{esc(t(lang, "data.browse.test", n=contract.rows))}</option></select>
@@ -2114,7 +2193,7 @@ def data_page(
 <input id="browse-jump" type="number" min="0" step="1" inputmode="numeric"></p>
 <p class="tools"><button type="button" id="browse-prev">{esc(t(lang, "data.browse.prev"))}</button>
 <button type="button" id="browse-next">{esc(t(lang, "data.browse.next"))}</button>
-<span id="browse-where" role="status" aria-live="polite"></span></p>
+<span id="browse-where" role="status"></span></p>
 <p id="browse-legend-train" class="hint">{coded(lang, "data.browse.legend.train", x=x_train, y=y_train)}</p>
 <p id="browse-legend-test" class="hint" hidden>{coded(lang, "data.browse.legend.test", x=x_test, index=contract.header.split(",")[0])}</p>
 <div id="browse-grid"></div>
@@ -2218,16 +2297,47 @@ def submit_page(
     paths = submit_paths(slug, competition.languages)
     check_only = check_paths(slug, competition.languages)[lang]
 
-    def field_row(name: str, key: str, attrs: str, **params: object) -> str:
+    def field_row(
+        name: str, key: str, attrs: str, field: str = "", **params: object
+    ) -> str:
+        """One field with its label and the hint under it, which the field names as its
+        description (§42.3 Nr. 4). A required field has its mark and its error (required_parts)."""
+        mark, error, linked = (
+            required_parts(name, key) if "required" in attrs else ("", "", "")
+        )
         return (
-            f'<p><label for="{name}">{esc(t(lang, key))}</label>\n'
-            f'<input id="{name}" name="{name}" {attrs}>\n'
-            f'<span class="hint">{esc(t(lang, key + ".hint", **params))}</span></p>'
+            f'<p><label for="{name}">{esc(t(lang, key))}{mark}</label>\n'
+            f'<input id="{name}" name="{field or name}" {attrs} aria-describedby="{name}-hint"{linked}>\n'
+            f"{error}"
+            f'<span class="hint" id="{name}-hint">{esc(t(lang, key + ".hint", **params))}</span></p>'
+        )
+
+    def required_parts(name: str, key: str) -> tuple[str, str, str]:
+        """What a required field has beyond the attribute: the mark behind its label, which
+        screen readers skip because the attribute says it already, the sentence that says what
+        is missing, shown by the stylesheet once the visitor was there (:user-invalid), and
+        what links the two for web/form.js (§42.3 Nr. 2, 3). It starts as not invalid:
+        Firefox and Safari would call an empty required field invalid before anybody typed."""
+        return (
+            '<span class="req" aria-hidden="true">*</span>',
+            f'<span class="error" id="{name}-error">{esc(t(lang, key + ".missing"))}</span>\n',
+            f' aria-invalid="false" data-error="{name}-error"',
         )
 
     text_attrs = f'type="text" required maxlength="{rules.TEAM_MAX_LEN}" autocomplete="off"'
-    csv_attrs = 'type="file" accept=".csv,text/csv"'
+    csv_attrs = 'type="file" accept=".csv,text/csv" required'
     team = field_row("team", "submit.team", text_attrs, n=rules.TEAM_MAX_LEN)
+    predictions = field_row(
+        "csv",
+        "submit.csv",
+        csv_attrs,
+        field="submission",
+        header=competition.contract.header,
+        kb=rules.kb(rules.CSV_MAX),
+    )
+    terms_mark, terms_error, terms_linked = required_parts(
+        "terms", "submit.terms"
+    )
     optional = "\n".join(
         [
             field_row(
@@ -2268,10 +2378,14 @@ def submit_page(
     terms_lang = "" if lang == LEGAL_LANG else f' hreflang="{LEGAL_LANG}"'
 
     taken = handover_block(site, competition=competition, lang=lang)
-    crumb = esc(t(lang, "submit.crumb"))
+    trail = crumbs(
+        lang,
+        [(home_path(lang), site.host), (comp, slug)],
+        (paths[lang], t(lang, "submit.crumb")),
+    )
     # The file input is named "submission" for the service and has the id "csv" for check.js.
     body = f"""<header>
-<p><a href="{home_path(lang)}">{esc(site.host)}</a> / <a href="{comp}">{esc(slug)}</a> / {crumb}</p>
+{trail}
 <h1>{esc(t(lang, "submit.heading"))}</h1>
 <p>{esc(t(lang, "submit.intro"))}</p>
 <p class="hint">{esc(t(lang, "draw.submit", n=run.number))}</p>
@@ -2279,11 +2393,10 @@ def submit_page(
 
 <form class="submit" method="post" enctype="multipart/form-data" action="{api_path(slug)}">
 <input type="hidden" name="lang" value="{esc(lang)}">
+<p class="hint">{esc(t(lang, "submit.required"))}</p>
 {taken}<div id="check" {attrs}>
-<p><label for="csv">{esc(t(lang, "submit.csv"))}</label>
-<input id="csv" name="submission" {csv_attrs} required>
-<span class="hint">{esc(t(lang, "submit.csv.hint", header=contract.header, kb=rules.kb(rules.CSV_MAX)))}</span></p>
-<div id="result" role="status" aria-live="polite"></div>
+{predictions}
+<div id="result" role="status"></div>
 <noscript><p class="hint">{esc(t(lang, "submit.noscript"))}</p></noscript>
 </div>
 {team}
@@ -2291,9 +2404,9 @@ def submit_page(
 <summary>{esc(t(lang, "submit.optional"))}</summary>
 {optional}
 </details>
-<p class="consent"><input id="terms" name="terms" type="checkbox" value="{rules.TERMS_VERSION}" required>
-<label for="terms">{esc(t(lang, "submit.terms"))}</label>
-<span class="hint"><a href="{TERMS_PATH}"{terms_lang}>{esc(t(lang, "submit.terms.read"))}</a></span></p>
+<p class="consent"><input id="terms" name="terms" type="checkbox" value="{rules.TERMS_VERSION}" required{terms_linked}>
+<label for="terms">{esc(t(lang, "submit.terms"))}{terms_mark}</label>
+{terms_error}<span class="hint"><a href="{TERMS_PATH}"{terms_lang}>{esc(t(lang, "submit.terms.read"))}</a></span></p>
 <p><button type="submit">{esc(t(lang, "submit.send"))}</button></p>
 </form>
 
@@ -2316,6 +2429,7 @@ def submit_page(
             "/tools/validate.js",
             "/assets/check.js",
             "/assets/remember.js",
+            "/assets/form.js",
             *(("/assets/handover.js",) if taken else ()),
         ),
     )
@@ -2352,9 +2466,16 @@ def result_page(
         (f"<p>{esc(line)}</p>" for line in lines[:1]),
         (f"<p>{esc(line)}</p>" for line in lines[1:]),
     )
-    crumb = esc(t(lang, "submit.crumb"))
+    trail = crumbs(
+        lang,
+        [
+            (home_path(lang), site.host),
+            (comp, slug),
+            (back, t(lang, "submit.crumb")),
+        ],
+    )
     body = f"""<header>
-<p><a href="{home_path(lang)}">{esc(site.host)}</a> / <a href="{comp}">{esc(slug)}</a> / {crumb}</p>
+{trail}
 <h1>{esc(heading)}</h1>
 </header>
 
@@ -2369,7 +2490,7 @@ def result_page(
         site,
         lang=lang,
         path=back,
-        title=t(lang, "result.title", title=title),
+        title=t(lang, "result.title", heading=heading, title=title),
         description=t(lang, "result.description", title=title),
         body=body,
     )

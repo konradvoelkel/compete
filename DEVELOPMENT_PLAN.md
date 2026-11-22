@@ -5220,6 +5220,16 @@ Wünsche an die Rolle `compete`, aus dem, was im Netz zu sehen war:
 6. **Kein Meldeziel** für CSP oder Reporting API: Es bekäme Adresse, Seite und Browser jedes
    Besuchs, und „Zugriffsprotokolle werden nicht geführt“ wäre nicht mehr wahr (Nr. 6).
 
+**Nachtrag 2026-11-22:** Nr. 1 und Nr. 3 sind seit 13:04 im Netz (Server-Repo B51, auf Konrads
+„Yes, roll out“ in der Server-Sitzung): `Permissions-Policy: camera=(), microphone=(),
+geolocation=(), payment=(), usb=()`, `clipboard-write` bleibt bei der Vorgabe `self`; `.npz` und
+`.whl` kommen als `application/zip`. Von hier aus nachgesehen, an der echten Seite in Chromium:
+die Kopfzeilen mit `curl -I`, ein Lauf auf „Entwickeln“ mit Pyodide und torch (18,4 s, die
+Datei gültig), `allowsFeature('clipboard-write')` wahr (geschrieben wurde nicht), der
+Bild-Browser der Datenseite mit allen 16 384 Bildern, die Konsole ohne Meldung. Nr. 2
+(`Cross-Origin-Resource-Policy`) fehlt noch; Nr. 4 bis 6 gelten weiter als Grenze, für alle
+Sites der Server-Sitzung.
+
 ### §42.5 Bewusst anders
 
 1. Kein Inline-CSS, kein Inline-Skript, kein `style`-Attribut, also auch keine Speculation Rules
@@ -5261,3 +5271,74 @@ Das Repo hat keine Politik, die Leitfäden setzen „Baseline Widely available�
   `isComposing` nur mit dem Rückfall auf `keyCode 229`.
 - **Gesehen in Chromium, Firefox und Safari**, je einmal vor der öffentlichen Fassung. Bisher nur
   Chromium (`TODO.md`).
+
+### §42.7 Gebaut: das Bündel Barrierefreiheit, Nr. 1 bis 17 (2026-11-22)
+
+Konrads „jetzt kannst du dich an die arbeit machen“ auf den Vorschlag, zuerst Nr. 1 bis 17 als
+ein Bündel zu bauen. Am Stand `f973cdf`, nicht ausgeliefert.
+
+1. **Landmarken:** Hinweis auf die Vorschau und Sprachumschalter stehen in einem
+   `<header class="top">` vor `<main>`, der Fuß steht dahinter; Fuß und Umschalter sind
+   benannte `<nav>` mit einer Liste (`listed_links()`), der Punkt dazwischen kommt aus dem
+   Stylesheet und wird nicht vorgelesen (`content: "·" / ""`, davor die Zeile ohne Alternativtext
+   als Rückfall).
+2. **Fehler am Feld:** jedes Pflichtfeld des Formulars beginnt mit `aria-invalid="false"`, hat
+   einen Satz `submit.*.missing`, den das Stylesheet über `:user-invalid` zeigt, und das neue
+   `web/form.js` hält `aria-invalid` und `aria-describedby` dazu im Gleichtakt, nach dem Skript
+   des Leitfadens `forms/validate-input-after-interaction`: der Fehler wird beim Verlassen des
+   Feldes einmal angesagt, über eine Region, die man nicht sieht. Eine Datei, die die Prüfung
+   ablehnt, markiert `web/check.js` als ungültig und nennt das Urteil als Beschreibung;
+   `web/form.js` lässt diese Markierung stehen.
+3. **Pflichtfelder:** ein `*` hinter dem Label, für Screenreader verborgen, und der Satz
+   `submit.required` vor dem Formular.
+4. **Hinweise:** jedes Feld nennt seinen Hinweis per `aria-describedby`, auch der Editor seinen
+   Ausweg (Esc, dann Tab), der Knopf „Ausführen“ und das Laden einer Datei ihren.
+5. **Fokus:** Vor/Zurück im Bild-Browser, der Knopf, der die Bilder lädt, und „Ausführen“ werden
+   nicht mehr `disabled`, sondern `aria-disabled` und tun dann nichts; so behalten sie den
+   Fokus. Sind die Bilder da, geht der Fokus auf die erste Auswahl; „Nicht übernehmen“ gibt ihn an
+   das Dateifeld.
+6. **Live-Regionen:** Der Bild-Browser sagt einmal, dass und wie viel er lädt, und zählt die
+   Bytes in einem `<progress>`, nicht mehr im Satz. `aria-live` neben `role="status"` ist
+   gestrichen. Die vier Regionen auf „Entwickeln“ bleiben: Jede antwortet auf eine eigene
+   Handlung (Beispiel, Lauf, Prüfung, Datei) und spricht nur dann.
+7. **Sprache:** Die Liste der Validator-Meldungen trägt `lang="en"` (`VALIDATOR_LANG`, als
+   `data-messages` an die Seite). **Bewusst anders:** Die Ausgabe eines Modells bekommt keine
+   Sprache, denn sie ist die, in der das Modell druckt.
+8. **Tabellen:** Spaltenköpfe mit `scope="col"`, der Teamname als Zeilenkopf, und jeder Kasten
+   mit Tabelle ist ein Bereich, den die Tastatur erreicht und den die Überschrift darüber benennt
+   (Bestenliste, jeder frühere Durchlauf, die abgelehnten, auf der Moderationsseite Liste und
+   Verwerfen). Die Schlüssel der kleinen Tabellen dort sind Zeilenköpfe.
+9. **Codeblöcke:** `code_block()` schreibt `<pre tabindex="0"><code>`, die Ausgabe des Modells
+   steht in `<samp>`; die Blöcke im Text des Wettbewerbs und die Dateien der Moderationsseite
+   ebenso.
+10. **Pfad:** `crumbs()` schreibt `<nav class="crumbs">` mit `<ol>`, die Seite selbst als Link mit
+    `aria-current="page"`; eine Antwort und die Unterseiten der Moderation haben keinen eigenen
+    Schritt.
+11. **Schriftgröße:** `font: 100%/1.55`, der Editor `1rem`.
+12. **`<meta name="color-scheme" content="light dark">`** in jeder Seite.
+13. **Kontrastmodus:** die gefüllten Knöpfe haben `border: 1px solid transparent`; der aktuelle
+    Schritt des Pfads ist dort unterstrichen.
+14. **Einmal absenden:** `web/form.js` sperrt den Knopf, nachdem der Browser das Formular
+    genommen hat, und gibt ihn frei, wenn die Seite wieder gezeigt wird (`pageshow`).
+15. **Seitentitel:** die Unterseiten zuerst mit dem, was sie sind („Daten · Dreiecke gegen
+    Quadrate“), die Antwort mit ihrer Überschrift („Angekommen · …“, „Nicht angenommen · …“).
+16. **Moderationsseite:** der Löschlink mit Worten hat kein `aria-label` mehr, das Häkchen beim
+    neuen Durchlauf `id` und `for`, die zwei Formulare einen Namen.
+17. **Zielgrößen:** unter `pointer: coarse` sind Häkchen und Felder größer, Knöpfe mindestens
+    2,75 rem hoch.
+
+**Gehalten von Tests:** `test_every_page_is_landmarks_lists_and_named_boxes` (jede gebaute
+Seite), `test_a_required_field_says_so_and_says_what_is_missing`,
+`test_the_text_takes_the_size_the_visitor_chose`; `web/form.js` steht in der Allowlist und im
+Test, der Skripte ohne eigene Wörter verlangt.
+
+**Gesehen im Probierstand, in Chromium:** Leer abgeschickt zeigt das Formular alle drei Sätze,
+`aria-invalid` ist `true`, der Fokus steht im ersten Feld; ein verlassenes leeres Feld wird mit
+„Teamname: Der Teamname fehlt.“ angesagt, Tippen nimmt alles zurück; eine abgelehnte Datei
+markiert das Dateifeld, eine gültige nicht mehr; Bilder laden mit Balken, der Fokus geht danach
+auf die Auswahl; ein Lauf auf „Entwickeln“ lässt den Fokus auf dem Knopf; bei 375 px scrollt
+keine Seite seitlich. **Nicht gesehen:** ein Screenreader, der Kontrastmodus von Windows,
+Firefox und Safari.
+
+Die Bestenliste und die Seiten, die der Auswerter rendert, haben sich geändert: ausliefern mit
+`site/deploy-app.sh` und gleich danach `site/deploy.sh` (CLAUDE.md Nr. 27).
