@@ -233,6 +233,8 @@ STRINGS = {
         "check.file": "Geprüft: {name}",
         "check.reading": "Wird gelesen …",
         "check.unreadable": "Die Datei konnte nicht gelesen werden.",
+        "check.toolarge": "Größer als {kb} kB: So groß ist keine Abgabe, und der Dienst nähme sie nicht an. "
+        "Geprüft wird sie hier nicht.",
         "submit.title": "Einreichen · {title}",
         "submit.description": "Abgabe für „{title}“: Teamname, Vorhersagen und Code.",
         "submit.heading": "Einreichen",
@@ -446,6 +448,7 @@ STRINGS = {
         "result.back": "Zurück zum Formular",
         "result.board": "Zur Bestenliste",
         "sub.request": "Die Anfrage war kein ausgefülltes Abgabeformular.",
+        "sub.foreign": "Die Abgabe kam nicht aus dem Formular dieser Seite.",
         "sub.toolarge": "Die Abgabe ist insgesamt größer als {kb} kB.",
         "sub.terms": "Die Nutzungsbedingungen in der Fassung vom {version} müssen akzeptiert sein. Setz das "
         "Häkchen; lade die Abgabeseite vorher neu, falls sie schon länger offen ist.",
@@ -603,6 +606,8 @@ STRINGS = {
         "check.file": "Checked: {name}",
         "check.reading": "Reading …",
         "check.unreadable": "The file could not be read.",
+        "check.toolarge": "Larger than {kb} kB: no submission is that large, and the service would not "
+        "take it. It is not checked here.",
         "submit.title": "Submit · {title}",
         "submit.description": "Submit to {title}: team name, predictions and code.",
         "submit.heading": "Submit",
@@ -815,6 +820,7 @@ STRINGS = {
         "result.back": "Back to the form",
         "result.board": "To the leaderboard",
         "sub.request": "The request was not a filled-in submission form.",
+        "sub.foreign": "The submission did not come from the form of this site.",
         "sub.toolarge": "The submission is larger than {kb} kB in total.",
         "sub.terms": "The terms of use in the version of {version} have to be accepted. Tick the box; "
         "reload the submit page first if it has been open for a while.",
@@ -1373,6 +1379,9 @@ def check_attributes(lang: str, contract: Contract, bad_note: str = "") -> str:
         "file": t(lang, "check.file", name="{name}"),
         "reading": t(lang, "check.reading"),
         "unreadable": t(lang, "check.unreadable"),
+        # A file larger than any submission is not read (§42.3 Nr. 27): the service's limit.
+        "max": str(rules.CSV_MAX),
+        "toolarge": t(lang, "check.toolarge", kb=rules.kb(rules.CSV_MAX)),
         # The language of the validator's own messages (§1.8), for the list that shows them.
         "messages": VALIDATOR_LANG,
     }
@@ -1792,7 +1801,7 @@ def develop_page(
 {explained}
 <div class="example">
 <button type="button" id="example-copy" hidden>{esc(t(lang, "develop.copy"))}</button>
-{code_block(example, "example")}
+{code_block(example, "example-code")}
 <p id="example-state" class="note" role="status"></p>
 </div>
 </details>
@@ -2187,10 +2196,10 @@ def data_page(
 <p id="browse-state" class="note" role="status"></p>
 <progress id="browse-progress" max="{size}" value="0" aria-labelledby="browse-state" hidden></progress>
 <div id="browse-tools" hidden>
-<p class="tools"><label for="browse-set">{esc(t(lang, "data.browse.set"))}</label>
+<search><p class="tools"><label for="browse-set">{esc(t(lang, "data.browse.set"))}</label>
 <select id="browse-set"><option value="train">{esc(t(lang, "data.browse.train", n=n_train))}</option><option value="test">{esc(t(lang, "data.browse.test", n=contract.rows))}</option></select>
 {by_class}<label for="browse-jump">{esc(t(lang, "data.browse.jump"))}</label>
-<input id="browse-jump" type="number" min="0" step="1" inputmode="numeric"></p>
+<input id="browse-jump" type="number" min="0" step="1" inputmode="numeric"></p></search>
 <p class="tools"><button type="button" id="browse-prev">{esc(t(lang, "data.browse.prev"))}</button>
 <button type="button" id="browse-next">{esc(t(lang, "data.browse.next"))}</button>
 <span id="browse-where" role="status"></span></p>
@@ -2324,7 +2333,13 @@ def submit_page(
             f' aria-invalid="false" data-error="{name}-error"',
         )
 
-    text_attrs = f'type="text" required maxlength="{rules.TEAM_MAX_LEN}" autocomplete="off"'
+    # No autocomplete: the browser would offer names it knows from other forms, the visitor's
+    # own among them, and the hint asks for a pseudonym. No correction and no capital either:
+    # a team name is no word of a dictionary (§42.3 Nr. 19).
+    text_attrs = (
+        f'type="text" required maxlength="{rules.TEAM_MAX_LEN}" autocomplete="off" '
+        'autocorrect="off" autocapitalize="none" spellcheck="false"'
+    )
     csv_attrs = 'type="file" accept=".csv,text/csv" required'
     team = field_row("team", "submit.team", text_attrs, n=rules.TEAM_MAX_LEN)
     predictions = field_row(

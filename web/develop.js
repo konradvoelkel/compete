@@ -28,7 +28,10 @@
   var out = document.getElementById('run-out') || log;
   var note = document.getElementById('editor-state');
   var csv = document.getElementById('csv');
-  var example = document.getElementById('example');
+  // The example's block is not called #example: that is the address of the way in "start with
+  // the example", and a block of that name, reachable by the keyboard, would take the focus
+  // the address is meant to give the editor (§42.3 Nr. 20).
+  var example = document.getElementById('example-code');
   if (!box || !editor || !go || !state || !log || !note || !csv || !example) return;
   // Without these there is no way to run anything or to hand the result to the check.
   if (!window.Worker || !window.DataTransfer || !window.File || !window.CompeteValidator) return;
@@ -58,6 +61,20 @@
     if (!store) return;
     try { store.setItem(key, value); } catch (full) { /* then it is not kept */ }
   }
+  // The editor is kept a moment after the last key, not with every key: it may hold a file of
+  // a quarter of a megabyte, and writing it each time slows the typing (§42.3 Nr. 26). Leaving
+  // the page writes at once.
+  var later = 0;
+  function keepSoon() {
+    window.clearTimeout(later);
+    later = window.setTimeout(function () { later = 0; keep(KEPT, editor.value); }, 300);
+  }
+  window.addEventListener('pagehide', function () {
+    if (!later) return;
+    window.clearTimeout(later);
+    later = 0;
+    keep(KEPT, editor.value);
+  });
 
   function fill(sentence, params) {
     Object.keys(params || {}).forEach(function (name) {
@@ -91,7 +108,7 @@
     stale();
   }
 
-  editor.addEventListener('input', function () { keep(KEPT, editor.value); remark(''); stale(); });
+  editor.addEventListener('input', function () { keepSoon(); remark(''); stale(); });
 
   // Tab indents. Escape lets the next Tab through, so the keyboard gets out of the editor.
   var released = false;
@@ -107,7 +124,7 @@
     if (released || event.shiftKey) { released = false; return; }
     event.preventDefault();
     editor.setRangeText(INDENT, editor.selectionStart, editor.selectionEnd, 'end');
-    keep(KEPT, editor.value);
+    keepSoon();
     stale();
   });
   editor.addEventListener('blur', function () { released = false; });
@@ -243,9 +260,30 @@
 
   // ---- the run ----
 
+  // Where the page may start a worker from, said once: the runner on this origin, under
+  // /assets/, and nothing else. Under Trusted Types (require-trusted-types-for 'script' and
+  // trusted-types compete-worker in the CSP) a worker starts only from what this policy let
+  // through; without them it changes nothing (DEVELOPMENT_PLAN.md §42.3 Nr. 32).
+  var policy = null;
+  try {
+    policy = window.trustedTypes ? window.trustedTypes.createPolicy('compete-worker', {
+      createScriptURL: function (address) {
+        var url = new URL(address, window.location.href);
+        if (url.origin !== window.location.origin || url.pathname.indexOf('/assets/') !== 0) {
+          throw new TypeError('no worker from there');
+        }
+        return url.href;
+      },
+    }) : null;
+  } catch (refused) {
+    // A CSP that names other policies: the run will say that it could not start.
+    policy = null;
+  }
+
   function start(source) {
     // A module worker: Pyodide's loader is a module and runs in no classic worker.
-    var worker = new Worker(text('worker'), { type: 'module' });
+    var from = policy ? policy.createScriptURL(text('worker')) : text('worker');
+    var worker = new Worker(from, { type: 'module' });
     var over = false;
     var clock = 0;
     function end() {
@@ -291,7 +329,7 @@
   go.addEventListener('click', function () {
     if (!idle()) return;
     var source = editor.value;
-    while (out.firstChild) out.removeChild(out.firstChild);
+    out.replaceChildren();
     log.hidden = true;
     stale();
     if (!source.trim()) {
@@ -300,7 +338,13 @@
     }
     busy(true);
     say('loading', { mb: text('mb') });
-    start(source);
+    try {
+      start(source);
+    } catch (refused) {
+      // No worker at all (a policy refused it): say so, and the button is free again.
+      busy(false);
+      say('broken');
+    }
   });
 
   // ---- arriving ----
@@ -319,6 +363,9 @@
   } else if (window.location.hash === '#example') {
     put(example.textContent);
   }
+  // Asked for the example: the editor it went into (or the work that stays) is where one lands
+  // (§42.3 Nr. 20).
+  if (window.location.hash === '#example') editor.focus();
   if (window.location.hash === '#file' && load) {
     load.focus();
     load.scrollIntoView();

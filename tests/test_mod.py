@@ -1219,7 +1219,7 @@ def test_the_bin_takes_one_submission_out_of_the_history_and_nothing_else(
         and '<th scope="col" class="act" aria-label="Löschen"></th>' in listing
     )
     assert (
-        f'href="{HERE}?step=erase&amp;id={ids["bob"]}" title="Löschen: Bob, {ids["bob"]}"'
+        f'href="{HERE}?step=erase&amp;id={ids["bob"]}" aria-label="Löschen: Bob, {ids["bob"]}"'
         in listing
     )
     page, fields = erase_form(at_home, ids["bob"])
@@ -1632,6 +1632,13 @@ def test_on_the_server_the_bin_asks_and_the_worker_erases(
     assert (
         served.ask(
             HERE, send, {"Host": OWN["Host"], "Origin": "https://evil.example"}
+        )[0]
+        == 403
+    )
+    # Without Sec-Fetch-Site, the Origin of the site itself, but over http: another page's form.
+    assert (
+        served.ask(
+            HERE, send, {"Host": OWN["Host"], "Origin": f"http://{OWN['Host']}"}
         )[0]
         == 403
     )

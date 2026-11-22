@@ -151,11 +151,13 @@ def landing(
             )
             board = f"{said} · {board}"
         actions.append(f'<span class="lead">{board}</span>')
+        # A card is an article with its own heading, so the page has an outline and a screen
+        # reader can jump from competition to competition (DEVELOPMENT_PLAN.md §42.3 Nr. 21).
         cards.append(
-            f'<div class="comp"><a href="{paths[shown]}"{attrs}>'
-            f"<strong>{esc(c.slug)} · {esc(c.title[shown])}</strong></a>{note}"
-            f"<br>{esc(c.summary[shown])}"
-            f'<p class="actions">{" ".join(actions)}</p></div>'
+            f'<article class="comp"><h2><a href="{paths[shown]}"{attrs}>'
+            f"{esc(c.slug)} · {esc(c.title[shown])}</a>{note}</h2>\n"
+            f"<p>{esc(c.summary[shown])}</p>\n"
+            f'<p class="actions">{" ".join(actions)}</p></article>'
         )
     first = competitions[0]
     course = in_language(first.course, first.course_lang, lang)
@@ -254,6 +256,25 @@ def legal_page(site: Site, name: str) -> str:
     )
     text = text.replace(
         "__AUSWERTUNG__", where.read_text(encoding="utf-8").rstrip("\n")
+    )
+    # What the browser keeps, each part on the switch of what keeps it: the team name with the
+    # form (web/remember.js), the code with the page "Develop" (web/develop.js). Neither: no
+    # section (DEVELOPMENT_PLAN.md §42.3 Nr. 33).
+    kept = [
+        (ROOT / "texte" / f"datenschutz-browser-{part}.html")
+        .read_text(encoding="utf-8")
+        .rstrip("\n")
+        for part, on in (("team", site.submit), ("code", site.pyodide))
+        if on
+    ]
+    frame = (ROOT / "texte" / "datenschutz-browser.html").read_text(
+        encoding="utf-8"
+    )
+    text = text.replace(
+        "__BROWSER__",
+        frame.rstrip("\n").replace("__SPEICHER__", "\n\n".join(kept))
+        if kept
+        else "",
     )
     text = text.replace("__BEHALTEN__", str(rules.KEEP_PER_TEAM))
     text = text.replace("__KONTAKT__", esc(site.kontakt))

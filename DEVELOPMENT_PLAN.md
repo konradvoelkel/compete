@@ -5347,3 +5347,68 @@ Listen, der Pfad mit der Seite selbst, `color-scheme`, Codeblöcke mit `tabindex
 mit Durchlauf 2 und Durchlauf 1 je ein benannter Bereich mit Zeilenköpfen; `assets/form.js` als
 JavaScript, und auf der echten Abgabeseite wurde ein verlassenes leeres Teamfeld markiert und
 angesagt (abgeschickt wurde nichts), die Konsole blieb leer.
+
+### §42.8 Gebaut: Nr. 18 bis 33 (2026-11-22)
+
+Konrads „Bau Nr. 18 bis 33 auch noch“, am selben Tag. Damit ist jede Abweichung aus §42.3
+gebaut; offen bleiben die Browser-Politik (§42.6) und die Scrollleiste (§42.5 Nr. 18).
+
+18. **Enter in „Springe zu Bild“** prüft `isComposing` und `keyCode 229`: das Enter, das ein Wort
+    einer Eingabemethode beendet, springt nicht.
+19. **Teamname:** `autocorrect="off" autocapitalize="none" spellcheck="false"`. **Bewusst
+    behalten:** `autocomplete="off"`, und jetzt mit Grund im Code: Der Browser böte sonst Namen
+    aus anderen Formularen an, den eigenen darunter, und der Hinweis verlangt ein Pseudonym.
+20. **`#example`** setzt den Fokus in den Editor. Dafür heißt der Beispielblock jetzt
+    `example-code`: Unter dem alten Namen war er seit Nr. 9 fokussierbar und nahm sich als Ziel
+    der Adresse den Fokus selbst (im Probierstand gesehen und behoben).
+21. **Die Karten der Startseite** sind `<article>` mit `<h2>`; die Startseite hat eine Gliederung.
+22. **Keine Tooltips** neben `aria-label`: im Bild-Browser und am Mülleimer der Moderationsseite.
+23. **Satz und Stylesheet:** Fließtext höchstens `70ch` breit (nicht die Zeilen mit Knöpfen),
+    `text-wrap: balance` für Überschriften und `pretty` für Absätze, logische statt physischer
+    Seiten (`margin-inline-start`, `text-align: start`, `inset-inline-end` …), das `h1` wächst mit
+    `clamp()` statt bei einer Breite zu springen, `box-sizing` nur noch dort, wo eine Breite
+    gesetzt ist (Spalte, Felder, Zellen), die Filter der Datenseite in `<search>`,
+    `overscroll-behavior: contain` am Ausgabefeld.
+24. **`replaceChildren()`** statt der Schleifen mit `removeChild`.
+25. **`web/browse.js`** gibt die Ursache eines Fehlers beim Entpacken mit (`Error` mit `cause`);
+    die Seite zeigt weiter nur die Art.
+26. **Der Editor** wird 300 ms nach der letzten Taste gespeichert und beim Verlassen der Seite
+    sofort, nicht mehr bei jeder Taste.
+27. **Eine Datei, größer als jede Abgabe** (`CSV_MAX` aus `tools/rules.py`), liest die Prüfung
+    im Browser nicht: Sie sagt `check.toolarge` („hier nicht geprüft“, nie „gültig“, Nr. 3) und
+    markiert das Feld.
+28. **Die Bilddatei** holt der Läufer mit `priority: 'low'`, hinter dem Interpreter. **Nicht
+    gemessen**, ob ein Lauf dadurch früher beginnt (Nr. 33); ein Browser ohne Priorität
+    übergeht sie.
+29. **Übergänge zwischen Seiten:** `@view-transition { navigation: auto; }`, nur ohne
+    `prefers-reduced-motion`. Das war die offene Geschmacksfrage; Konrads „auch noch“ hat sie
+    beantwortet.
+30. **Der Dienst lehnt ein Formular von einer anderen Seite ab:** Sagt der Browser mit
+    `Sec-Fetch-Site` etwas anderes als `same-origin`, antwortet er mit 403 und `sub.foreign`,
+    bevor er etwas liest, einreiht oder zählt. Ohne die Kopfzeile (curl) geht es weiter.
+31. **Der Rückfall auf `Origin`** der Moderationsseite nimmt auf dem Server nur `https://` an,
+    `http://` nur mit `Desk`; ein Test schickt `Origin: http://<host>` und bekommt 403.
+32. **Trusted Types:** `web/develop.js` legt die Policy `compete-worker` an, die einen Worker nur
+    von der eigenen Herkunft unter `/assets/` zulässt, und startet den Läufer über sie. Ohne
+    Trusted Types in der CSP ändert das nichts; mit `require-trusted-types-for 'script'` und
+    `trusted-types compete-worker` liefe „Entwickeln“ weiter, und keine andere Seite hat eine
+    Senke. Lehnt eine CSP die Policy ab, sagt die Seite, dass der Lauf nicht starten konnte, und
+    der Knopf ist wieder frei. Auf `/assets/runner.js` bleibt es bei §42.4 Nr. 4.
+33. **Der Datenschutztext sagt, was der Browser speichert:** ein Abschnitt „Was Ihr Browser
+    speichert“ (`texte/datenschutz-browser.html`) mit dem Teamnamen im `localStorage`, nur mit
+    dem Formular (`-team.html`), und dem Code im `sessionStorage`, nur mit „Entwickeln“
+    (`-code.html`); ohne beides kein Abschnitt. Ein Test hält Schalter, Text und die Schlüssel
+    der Skripte zusammen. **Entwurf**, wie die anderen Rechtstexte; ob der Teamname im
+    `localStorage` nach § 25 TDDDG eine Einwilligung braucht, ist eine Rechtsfrage für Konrad
+    (der Eintrag entsteht erst mit dem Absenden).
+
+**Gehalten von Tests:** `test_a_form_from_another_page_is_refused_before_anything_counts`,
+`test_the_privacy_text_says_what_the_browser_keeps_exactly_when_something_keeps_it`, der Fall mit
+`Origin: http://` in `tests/test_mod.py`, die Grenze und ihr Satz im Test des Formulars.
+
+**Gesehen im Probierstand, in Chromium:** die Startseite mit der Karte als Artikel; eine Datei
+von 200 kB auf der Prüfseite nicht gelesen und als zu groß gemeldet; `#example` mit dem Fokus im
+Editor; ein Lauf auf „Entwickeln“ über die Policy (7,8 s); Enter in „Springe zu Bild“ führt auf
+die Seite mit Bild 500; kein Absatz breiter als `70ch` außer den Zeilen mit Knöpfen.
+**Nicht gesehen:** ein Formular von einer fremden Seite im echten Browser (nur der Test), die
+Übergänge zwischen Seiten, Firefox und Safari.

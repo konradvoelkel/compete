@@ -2,6 +2,20 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-22: Der Rest der Prüfung, Nr. 18 bis 33
+
+Dein „Bau Nr. 18 bis 33 auch noch“ (`DEVELOPMENT_PLAN.md` §42.8). Gebaut, nicht im Netz.
+
+- **Der Datenschutztext sagt, was der Browser speichert:** Teamname und Code, je auf dem
+  Schalter, der sie speichert. Ein Entwurf, und eine Rechtsfrage zum Teamnamen für dich.
+- **Ein Formular von einer anderen Seite wird abgewiesen**, bevor etwas zählt; die
+  Moderationsseite nimmt auf dem Server nur `https://` als Herkunft an.
+- **„Entwickeln“ ist bereit für Trusted Types** (eine Policy für den Läufer), lädt die Bilder
+  nachrangig und speichert den Editor nicht mehr bei jeder Taste.
+- **Kleineres:** Übergänge zwischen Seiten, Zeilen von höchstens 70 Zeichen, logische
+  Eigenschaften im Stylesheet, die Startseite mit Überschriften je Wettbewerb, keine Tooltips,
+  eine zu große Datei wird im Browser nicht gelesen.
+
 ## 2026-11-22: Barrierefreiheit, das erste Bündel aus der Prüfung
 
 Dein „jetzt kannst du dich an die arbeit machen“ (`DEVELOPMENT_PLAN.md` §42.7). Im Netz seit

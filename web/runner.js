@@ -105,14 +105,16 @@
     self.onmessage = function (event) {
       var job = event.data;
       function post(kind, value) { self.postMessage({ kind: kind, value: value }); }
-      function fetched(url) {
-        return fetch(url).then(function (response) {
+      function fetched(url, priority) {
+        return fetch(url, priority ? { priority: priority } : undefined).then(function (response) {
           if (!response.ok) throw new Error('could not load ' + url);
           return response.arrayBuffer();
         }).then(function (buffer) { return new Uint8Array(buffer); });
       }
       // The pictures and the harness travel while the interpreter starts; Pyodide fetches the wheels.
-      var parts = Promise.all([fetched(job.data.url), fetched(job.harness)]);
+      // The pictures are wanted last, after numpy and torch: they wait behind the interpreter
+      // (DEVELOPMENT_PLAN.md §42.3 Nr. 28; a browser that knows no priority ignores it).
+      var parts = Promise.all([fetched(job.data.url, 'low'), fetched(job.harness)]);
       // Where Pyodide lies, as a whole address: it joins the names of packages to it as it is.
       var home = new URL(job.pyodide, self.location.href).href;
       import(home + 'pyodide.mjs').then(function (loader) {

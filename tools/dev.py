@@ -301,8 +301,14 @@ class Stack:
         stack = self
 
         class DevApp(App):
-            def submit(self, slug: str, content_type: str, body: bytes) -> Any:
-                response = super().submit(slug, content_type, body)
+            def submit(
+                self,
+                slug: str,
+                content_type: str,
+                body: bytes,
+                fetched: str | None = None,
+            ) -> Any:
+                response = super().submit(slug, content_type, body, fetched)
                 if (
                     work_after_submit
                     and response is not None

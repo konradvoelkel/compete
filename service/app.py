@@ -122,9 +122,19 @@ class App:
         return Response(413, html)
 
     def submit(
-        self, slug: str, content_type: str, body: bytes
+        self,
+        slug: str,
+        content_type: str,
+        body: bytes,
+        fetched: str | None = None,
     ) -> Response | None:
-        """Answer one POST. None for a competition that does not exist."""
+        """Answer one POST. None for a competition that does not exist.
+
+        *fetched* is the browser's Sec-Fetch-Site. A browser says where the form stood, and one
+        that stood on another page is refused before anything is read or counted: else any page
+        could use its visitors' browsers to spend a team's submissions of the day. A client
+        that sends no such header (curl, a script) is not a browser on another page, and goes
+        on (DEVELOPMENT_PLAN.md §42.3 Nr. 30)."""
         module = self.competitions.get(slug)
         if module is None:
             return None
@@ -161,6 +171,10 @@ class App:
                 ),
                 problems,
             )
+
+        # 0. where the form stood
+        if fetched is not None and fetched != "same-origin":
+            return refuse(403, [Problem("sub.foreign")])
 
         # 1. the form
         try:

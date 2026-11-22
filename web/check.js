@@ -37,7 +37,7 @@
   };
 
   function clear() {
-    while (out.firstChild) out.removeChild(out.firstChild);
+    out.replaceChildren();
   }
 
   // The verdict as the field's state: refused, it is invalid, and the verdict describes it.
@@ -104,6 +104,15 @@
     if (!file) {
       // Nothing to judge. Where a file is required, web/form.js says that it is missing.
       if (!input.required) mark(false);
+      return;
+    }
+    // A file larger than any submission is not read: picked by mistake (the pictures, say),
+    // it would hold the tab while it is checked. This says "not checked here", never "valid"
+    // (§42.3 Nr. 27); the limit is the service's (tools/rules.py).
+    if (file.size > (parseInt(text('max'), 10) || Infinity)) {
+      mark(true);
+      line('verdict bad', text('toolarge'));
+      line('checked', text('file').replace('{name}', file.name));
       return;
     }
     line('note', text('reading'));

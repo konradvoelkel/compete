@@ -237,11 +237,11 @@ def test_both_languages_point_at_each_other(
         in head(out, "geomforms1/en/index.html")[2]
     )
     assert (
-        '<div class="comp"><a href="/geomforms1/">'
+        '<article class="comp"><h2><a href="/geomforms1/">'
         in head(out, "index.html")[2]
     )
     assert (
-        '<div class="comp"><a href="/geomforms1/en/">'
+        '<article class="comp"><h2><a href="/geomforms1/en/">'
         in head(out, "en/index.html")[2]
     )
     # The legal texts are German only, and the English pages say so on the link.
@@ -296,11 +296,11 @@ def test_a_competition_in_one_language(
     same = head(out, home[only])[2]
     foreign = head(out, home[other])[2]
     assert (
-        '<div class="comp"><a href="/geomforms1/">' in same
+        '<article class="comp"><h2><a href="/geomforms1/">' in same
         and "only" not in same.split("<main>")[1]
     )
     assert (
-        f'<div class="comp"><a href="/geomforms1/" hreflang="{only}" lang="{only}">'
+        f'<article class="comp"><h2><a href="/geomforms1/" hreflang="{only}" lang="{only}">'
         in foreign
     )
     assert f'<span class="only" lang="{other}">{note}</span>' in foreign

@@ -21,9 +21,10 @@
 (function () {
   // ---- the core: a NumPy archive as arrays ----
 
-  // What went wrong, by the name of the sentence the page has for it.
-  function Stop(kind, what) {
-    var error = new Error(what);
+  // What went wrong, by the name of the sentence the page has for it, and what it came from:
+  // the page shows only the kind, the console of somebody looking finds the cause (§42.3 Nr. 25).
+  function Stop(kind, what, cause) {
+    var error = cause === undefined ? new Error(what) : new Error(what, { cause: cause });
     error.kind = kind;
     return error;
   }
@@ -95,12 +96,12 @@
     if (stream) {
       whole = new Response(stream).arrayBuffer().then(
         function (buffer) { return new Uint8Array(buffer); },
-        function () { throw Stop('broken', 'an entry does not unpack'); }
+        function (cause) { throw Stop('broken', 'an entry does not unpack', cause); }
       );
     } else if (typeof require === 'function' && typeof process === 'object') {
       whole = new Promise(function (resolve) {
         resolve(new Uint8Array(require('node:zlib').inflateRawSync(packed)));
-      }).catch(function () { throw Stop('broken', 'an entry does not unpack'); });
+      }).catch(function (cause) { throw Stop('broken', 'an entry does not unpack', cause); });
     } else {
       return Promise.reject(Stop('unsupported', 'no way to unpack raw deflate'));
     }
@@ -287,8 +288,8 @@
         called = fill(said.pictureClass, { index: index, cls: cls, name: names[cls] });
       }
     }
+    // Its name, for a screen reader. No tooltip: one appears only under a mouse (§42.3 Nr. 22).
     button.setAttribute('aria-label', called);
-    button.title = called;
     button.addEventListener('click', function () {
       button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'));
     });
@@ -297,9 +298,8 @@
 
   function draw() {
     var set = sets[which.value];
-    while (grid.firstChild) grid.removeChild(grid.firstChild);
     var shown = listed.slice(first, first + PAGE);
-    shown.forEach(function (index) { grid.appendChild(cell(set, index)); });
+    grid.replaceChildren.apply(grid, shown.map(function (index) { return cell(set, index); }));
     // At the end of the way the button stays where it is and does nothing: one that is
     // disabled while it has the focus drops it, and the keyboard is back at the top (§42.3 Nr. 5).
     back.setAttribute('aria-disabled', String(first === 0));
@@ -384,7 +384,11 @@
   });
   jump.addEventListener('change', seek);
   jump.addEventListener('keydown', function (event) {
-    if (event.key === 'Enter') { event.preventDefault(); seek(); }
+    // Not the Enter that ends a word an input method is still composing (§42.3 Nr. 18).
+    if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) {
+      event.preventDefault();
+      seek();
+    }
   });
 
   // Until here the block is hidden: a page whose script did not run shows no dead button.

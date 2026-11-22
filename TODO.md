@@ -17,6 +17,10 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   Sicherung.
 - **Die Festlegungen in §40.2** ansehen, vor allem, ab wann ein Durchlauf gilt, und dass
   „Durchlauf 1“ schon jetzt auf den Seiten steht.
+- **Nr. 18 bis 33 ausliefern** (§42.8): gebaut, nicht committet, nicht im Netz. Zuerst
+  `site/deploy-app.sh` (Dienst, Moderationsseite, die Seiten des Auswerters), gleich danach
+  `site/deploy.sh`. Danach eine echte Abgabe aus dem Browser, damit gesehen ist, dass das eigene
+  Formular durch die neue Sperre kommt (§42.8 Nr. 30).
 
 ### Entscheiden
 
@@ -48,12 +52,11 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
    Proportionen und Töne von einer Sitzung gewählt.
 8. **Die Prüfung gegen Modern Web Guidance** (§42, am 2026-11-21, auf deinen Auftrag über die
    Server-Sitzung):
-   - Ob und welche der übrigen Abweichungen Nr. 18 bis 33 (§42.3) gebaut werden; Nr. 1 bis 17
-     sind gebaut (§42.7).
    - Die Politik zur Browser-Unterstützung (Vorschlag §42.6: Untergrenze Widely available).
    - Die schmale Scrollleiste bleibt unter dem Kontrast, den die Leitfäden verlangen (§42.5
      Nr. 18): so lassen oder kräftiger.
-   - Übergänge zwischen Seiten (§42.3 Nr. 29): ja oder nein.
+   - Ob der Teamname im `localStorage` nach § 25 TDDDG eine Einwilligung braucht (§42.8
+     Nr. 33); der Eintrag entsteht erst mit dem Absenden. Eine Rechtsfrage.
 
 ### Lesen und freigeben
 
@@ -65,6 +68,8 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
     als Ort der Vorlesung. Die Anschrift in `site/site.env` ist nicht bestätigt.
   - `texte/nutzungsbedingungen.html`: einfache Sprache nach dem Muster von hAInrich2, nicht
     juristisch geprüft.
+  - Der neue Abschnitt „Was Ihr Browser speichert“ (`texte/datenschutz-browser*.html`, §42.8
+    Nr. 33): der Teamname im `localStorage`, der Code im `sessionStorage`.
   - Im Datenschutztext vor allem: „Wo ausgewertet wird“ (niemand sieht eine Abgabe vorher an,
     der Teamname erscheint ungeprüft), und die Absätze zur Abgabe mit zwei Zusagen, die du
     dann halten musst: Löschen auf Wunsch auch aus der Versionsgeschichte, und dass der
@@ -98,8 +103,6 @@ Solange `STAGING=1` gilt, ist das alles nicht eilig; `STAGING=0` verlangt es.
 - **Lizenztexte** für Pyodide, CPython, numpy, sympy, mpmath und PyTorch (dessen Rad nennt rund
   hundert Lizenzdateien seiner Bestandteile) auf der Seite. Ein Test
   hält `PYODIDE` an `STAGING`, bis sie da sind.
-- **Der Datenschutztext sagt noch nichts zum Browser:** dass der Code dort läuft, und was der
-  Browser sich merkt (Code und Übergabe im `sessionStorage`, der Teamname im `localStorage`).
 - Englische Fassung von Impressum und Datenschutz.
 - `sitemap.xml` mit `hreflang`, und die Sitemap in der Search Console einreichen (die Property
   `sc-domain:compete.konradvoelkel.com` gibt es seit dem 2026-11-17).
@@ -166,12 +169,10 @@ Solange `STAGING=1` gilt, ist das alles nicht eilig; `STAGING=0` verlangt es.
   - `history.follow()` verträgt kein `git fetch` von Hand (§24.11): erkennen oder in der
     Meldung sagen, wie man es behebt.
 - **Der statische Prüfer** für eingereichten Code (§19.4).
-- **Die übrigen Abweichungen aus der Prüfung gegen Modern Web Guidance** (§42.3 Nr. 18 bis 33),
-  sobald du gewählt hast. Keine braucht den Server. Wer Abgabe-, Daten-, Entwickeln- oder
-  Antwortseite oder die Bestenliste ändert, liefert beide Skripte aus (Nr. 27).
 - **`Cross-Origin-Resource-Policy`** aus derselben Prüfung (§42.4 Nr. 2) fehlt im Netz noch;
   `Permissions-Policy` und `Content-Type` für `.npz` und `.whl` sind seit dem 2026-11-22 da
-  (B51 im Server-Repo). Trusted Types auf den Seiten erst, wenn `web/develop.js` seine Policy hat.
+  (B51 im Server-Repo). Für Trusted Types auf den Seiten hat `web/develop.js` seine Policy
+  `compete-worker` (§42.8 Nr. 32); die Kopfzeile ist Sache der Server-Sitzung.
 - **Der Hook vor jedem Push dauert knapp sieben Minuten** (§38.4), weil jeder Test, der ein
   Modell in Pyodide laufen lässt, PyTorch neu lädt. Länger als GitHub eine stille Verbindung
   offen hält: Ohne `GIT_SSH_COMMAND="ssh -o ServerAliveInterval=30"` scheitert der Push nach

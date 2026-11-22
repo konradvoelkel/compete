@@ -20,6 +20,7 @@ from typing import Any, cast
 import moderate as moderation
 import pytest
 import rules
+import sitelib
 from conftest import csv_bytes, form
 from sitelib import Site
 
@@ -280,6 +281,26 @@ def test_a_good_submission_is_queued_whole_and_answered_in_the_page_language(
     )
     # Shown is what this request wrote; the key is the same team.
     assert [m["key"] for m in queued(store)] == ["team alpha", "team alpha"]
+
+
+def test_a_form_from_another_page_is_refused_before_anything_counts(
+    app: App, store: Store, good: bytes
+) -> None:
+    """A browser says where the form stood (Sec-Fetch-Site). One on another page, of another
+    site or a sibling under the same domain, is refused before anything is read, queued or
+    counted (DEVELOPMENT_PLAN.md §42.3 Nr. 30); this site's own form and a client that says
+    nothing (curl) go on."""
+    fields = {"team": "Team Alpha", "terms": rules.TERMS_VERSION}
+    request = form(fields, [("submission", "s.csv", good)])
+    for elsewhere in ("cross-site", "same-site", "none"):
+        response = app.submit("geomforms1", *request, fetched=elsewhere)
+        assert response is not None and response.status == 403, elsewhere
+        assert sitelib.esc(sitelib.t("de", "sub.foreign")) in response.html
+        assert queued(store) == [] and store.totals("geomforms1") == (0, 0)
+    for own in ("same-origin", None):
+        response = app.submit("geomforms1", *request, fetched=own)
+        assert response is not None and response.status == 200, own
+    assert len(queued(store)) == 2
 
 
 def test_the_answer_escapes_what_it_repeats(app: App, good: bytes) -> None:
@@ -1331,7 +1352,9 @@ def test_an_error_in_the_web_process_is_named_by_its_kind_only(
     from service import web
 
     class Broken(App):
-        def submit(self, slug: Any, content_type: Any, body: Any) -> None:
+        def submit(
+            self, slug: Any, content_type: Any, body: Any, fetched: Any = None
+        ) -> None:
             raise ValueError(
                 "could not convert 'Team Geheimname' from the submitted file"
             )

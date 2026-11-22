@@ -582,8 +582,9 @@ class Mod:
         if words:
             # The words it shows are its name: a second one would not be what one sees.
             return f'<a class="bin" href="{href}">{BIN} {say("erase.one")}</a>'
+        # Its name, for a screen reader; no tooltip, which appears only under a mouse (§42.3 Nr. 22).
         label = say("erase.link", team=record["team"], sid=record["id"])
-        return f'<a class="bin" href="{href}" title="{label}" aria-label="{label}">{BIN}</a>'
+        return f'<a class="bin" href="{href}" aria-label="{label}">{BIN}</a>'
 
     def shape_cell(self, problems: list[Problem]) -> str:
         if not problems:
@@ -1422,10 +1423,14 @@ def make_handler(
                 return site == "same-origin"
             origin = self.headers.get("Origin")
             host = self.headers.get("Host", "")
-            return origin is None or origin in (
-                f"http://{host}",
-                f"https://{host}",
+            # On the server the page is only ever served over https, so a form from http is
+            # another page's; plain http is the desk's, on this machine (§42.3 Nr. 31).
+            own = (
+                (f"https://{host}",)
+                if mod.desk is None
+                else (f"http://{host}", f"https://{host}")
             )
+            return origin is None or origin in own
 
         def do_GET(self) -> Any:  # noqa: N802
             url = urllib.parse.urlsplit(self.path)

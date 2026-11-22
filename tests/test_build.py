@@ -475,6 +475,14 @@ def test_a_required_field_says_so_and_says_what_is_missing(
             ), rel
         for described in re.findall(r'aria-describedby="([^"]+)"', form):
             assert set(described.split()) <= ids, (rel, described)
+        # A file larger than any submission is not read in the browser (§42.3 Nr. 27): the
+        # limit is the service's, and the page says so in its own language.
+        import rules
+
+        lang = "en" if "/en/" in rel else "de"
+        assert f'data-max="{rules.CSV_MAX}"' in form, rel
+        said = sitelib.t(lang, "check.toolarge", kb=rules.kb(rules.CSV_MAX))
+        assert f'data-toolarge="{sitelib.esc(said)}"' in form, rel
 
 
 def test_the_text_takes_the_size_the_visitor_chose() -> None:
@@ -874,6 +882,45 @@ def test_gate_brand_files_that_are_not_the_generators(
             build_module.build(tmp_path / "dist", staging_site, **sources)
     finally:
         build_module.brand_files.cache_clear()
+
+
+def test_the_privacy_text_says_what_the_browser_keeps_exactly_when_something_keeps_it(
+    tmp_path: Path,
+    staging_site: Site,
+    sources: dict[str, dict[str, Path]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """What a page leaves in the browser stands in the privacy text, each part on the switch of
+    what leaves it (DEVELOPMENT_PLAN.md §42.3 Nr. 33): the team name with the form, the code
+    with the page "Develop"; with neither there is no such section. And the keys it names are
+    the ones the scripts use."""
+    from dataclasses import replace
+
+    distribution = fake_distribution(tmp_path / "pyodide", monkeypatch)
+
+    def privacy(name: str, site: Site) -> str:
+        build_module.build(
+            tmp_path / name, site, **sources, pyodide=distribution
+        )
+        return (tmp_path / name / "datenschutz/index.html").read_text(
+            encoding="utf-8"
+        )
+
+    heading = "<h2>Was Ihr Browser speichert</h2>"
+    team, code = "<code>compete.team</code>", "<code>sessionStorage</code>"
+    both = privacy("both", replace(staging_site, pyodide=True))
+    form_only = privacy("form", staging_site)
+    neither = privacy("neither", replace(staging_site, submit=False))
+    assert heading in both and team in both and code in both
+    assert heading in form_only and team in form_only and code not in form_only
+    assert (
+        heading not in neither and team not in neither and code not in neither
+    )
+    web = sitelib.ROOT / "web"
+    assert "'compete.team'" in (web / "remember.js").read_text(encoding="utf-8")
+    assert "window.sessionStorage" in (web / "develop.js").read_text(
+        encoding="utf-8"
+    )
 
 
 def test_the_privacy_text_speaks_of_submitting_exactly_when_the_form_is_built(
@@ -1305,11 +1352,11 @@ def test_the_develop_page_carries_everything_its_script_needs(
         example = (sitelib.ROOT / "geomforms1" / examples[lang]).read_text(
             encoding="utf-8"
         )
-        assert sitelib.code_block(example, "example") in text, rel
+        assert sitelib.code_block(example, "example-code") in text, rel
         how = text.split('<details class="how">')[1].split("</details>")[0]
         assert (
             sitelib.esc(sitelib.STRINGS[lang]["develop.how"]) in how
-            and '<pre id="example"' in how
+            and '<pre id="example-code"' in how
         )
         for word in (
             "train(x, y)",
@@ -1451,7 +1498,7 @@ def test_the_develop_page_says_how_a_model_is_run_and_scored(
         assert sitelib.esc(counted) in fold, rel
         assert sitelib.esc(said["develop.eval.differs"]) in fold, rel
         assert (
-            text.index('id="example"')
+            text.index('id="example-code"')
             < text.index('id="evaluated"')
             < text.index('id="develop"')
         ), rel

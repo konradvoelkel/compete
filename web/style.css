@@ -32,7 +32,9 @@
   }
 }
 
-* { box-sizing: border-box; }
+/* Width with padding and edge where a width is set (§42.3 Nr. 23): the column, the fields, the
+   table cells. Not on everything: a block without a width fills its line either way. */
+main, body > footer, .top nav.lang, input, select, textarea, button, th, td { box-sizing: border-box; }
 /* The browser draws what the page does not: scrollbars, the file chooser, a tick box. Told that
    the page has a light and a dark side, it draws them in the one that is showing; untold, it
    drew light scrollbars into the dark page. */
@@ -71,13 +73,24 @@ nav.crumbs [aria-current="page"] { color: inherit; text-decoration: none; }
 }
 /* What scrolls by itself can be reached by the keyboard (§42.3 Nr. 8, 9); it shows when it is. */
 .card:focus-visible, pre:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-h1 { margin: .2rem 0 .4rem; font-size: 1.9rem; letter-spacing: -.01em; }
+/* The title grows with the window between the two sizes, instead of jumping at one width. */
+h1 { margin: .2rem 0 .4rem; font-size: clamp(1.5rem, 1.1rem + 2vw, 1.9rem); letter-spacing: -.01em; }
 h2 { margin: 2.2rem 0 .8rem; font-size: 1.2rem; }
 a { color: var(--accent); }
+/* Lines a reader can follow (§42.3 Nr. 23): about seventy characters, headings in balanced
+   lines, no word alone on the last line of a paragraph where the browser can help it. */
+main :is(p, li):not(.actions, .tools) { max-width: 70ch; }
+h1, h2, h3 { text-wrap: balance; }
+p, li { text-wrap: pretty; }
+/* From page to page the browser fades instead of cutting, unless the visitor asked for less
+   motion (§42.3 Nr. 29). A browser that knows no such transition simply cuts. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+}
 
 .staging {
   background: var(--tint);
-  border-bottom: 1px solid var(--line);
+  border-block-end: 1px solid var(--line);
   padding: .5rem 1rem;
   font-size: .9rem;
   text-align: center;
@@ -85,7 +98,7 @@ a { color: var(--accent); }
 
 /* The mark in a heading (tools/brand.py holds its shape): the podium in the brand tone, the
    triangle behind it in the softer one. Both follow the colour scheme through the variables. */
-.mark { height: 1.15em; width: auto; vertical-align: -.2em; margin-right: .4em; }
+.mark { height: 1.15em; width: auto; vertical-align: -.2em; margin-inline-end: .4em; }
 .mark .triangle { fill: var(--soft); }
 .mark .podium { fill: var(--accent); }
 
@@ -102,10 +115,13 @@ nav.lang [aria-current] { color: var(--fg); font-weight: 600; }
   padding: 1rem 1.2rem;
   margin: 1rem 0;
 }
-.comp .only { color: var(--muted); font-size: .85rem; }
+/* Each card is an article with its heading (§42.3 Nr. 21), at the size of the text around it. */
+.comp h2 { margin: 0; font-size: 1.05rem; }
+.comp > p { margin: .2rem 0 0; }
+.comp .only { color: var(--muted); font-size: .85rem; font-weight: 400; }
 /* The ways in, in a row; who leads and the leaderboard at its end, or below where it is narrow. */
 .comp .actions { margin: .8rem 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; }
-.comp .actions .lead { margin-left: auto; overflow-wrap: anywhere; }
+.comp .actions .lead { margin-inline-start: auto; overflow-wrap: anywhere; }
 
 /* A link that is the next step. Same tones as the button of the form. */
 a.button {
@@ -165,15 +181,15 @@ details.how summary { cursor: pointer; font-weight: 600; }
   color: var(--fg);
   font-weight: 400;
 }
-.develop #run-log { max-height: 16rem; overflow: auto; }
+.develop #run-log { max-height: 16rem; overflow: auto; overscroll-behavior: contain; }
 pre samp { font: inherit; }
 /* The example with its button in the corner: room above the first line, so the two never meet. */
 .example { position: relative; }
-.example pre { padding-top: 2.6rem; }
+.example pre { padding-block-start: 2.6rem; }
 .example button {
   position: absolute;
-  top: .5rem;
-  right: .6rem;
+  inset-block-start: .5rem;
+  inset-inline-end: .6rem;
   font: inherit;
   padding: .2rem .7rem;
   border: 1px solid var(--muted);
@@ -227,7 +243,7 @@ pre samp { font: inherit; }
   color: var(--fg);
   font: inherit;
   font-size: .75rem;
-  text-align: left;
+  text-align: start;
   cursor: zoom-in;
 }
 .pic canvas { grid-column: 1 / -1; display: block; width: 100%; height: auto; margin-bottom: .2rem; image-rendering: pixelated; }
@@ -239,17 +255,17 @@ pre samp { font: inherit; }
 .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; margin: 1.2rem 0; }
 .options section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: .2rem 1.2rem .6rem; }
 .options h2 { margin: .8rem 0 .5rem; }
-.options ul { margin: 0; padding-left: 1.2rem; }
+.options ul { margin: 0; padding-inline-start: 1.2rem; }
 
 /* Leaderboard */
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-th, td { padding: .6rem .8rem; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--line); }
+th, td { padding: .6rem .8rem; text-align: start; white-space: nowrap; border-block-end: 1px solid var(--line); }
 th { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; }
-tbody tr:last-child :is(td, th) { border-bottom: 0; }
+tbody tr:last-child :is(td, th) { border-block-end: 0; }
 th.name { font: inherit; text-transform: none; letter-spacing: normal; color: inherit; font-weight: 400; }
 tbody tr:nth-child(even) { background: var(--row); }
-td.num, th.num { text-align: right; }
+td.num, th.num { text-align: end; }
 td.rank { font-weight: 700; width: 3.5rem; }
 tr.top1 td.rank { color: var(--gold); }
 td.err { color: var(--err); white-space: normal; min-width: 14rem; }
@@ -284,7 +300,7 @@ footer p { margin: 0 0 .4rem; }
   margin: 1.2rem 0;
 }
 #check p { margin: 0; }
-#check label { font-weight: 600; margin-right: .5rem; }
+#check label { font-weight: 600; margin-inline-end: .5rem; }
 #check input { max-width: 100%; }
 .verdict { font-weight: 700; margin: 1rem 0 .2rem; overflow-wrap: anywhere; }
 .verdict.ok { color: var(--accent); }
@@ -292,7 +308,7 @@ footer p { margin: 0 0 .4rem; }
 /* The file name comes from the user: without this, 80 characters without a hyphen push the
    whole page sideways (measured at 375 px, 707 px wide). Same lesson as td.name below. */
 .checked, .note { margin: .2rem 0; color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; }
-ul.msgs { margin: .7rem 0 0; padding-left: 1.2rem; }
+ul.msgs { margin: .7rem 0 0; padding-inline-start: 1.2rem; }
 ul.msgs li { margin: .45rem 0; overflow-wrap: anywhere; }
 ul.msgs strong { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .85em; }
 ul.msgs.errors strong { color: var(--err); }
@@ -321,7 +337,7 @@ form.submit input[type="text"] {
 }
 form.submit .hint { display: block; margin-top: .2rem; }
 /* What is required, and what is missing once the visitor was there (§42.3 Nr. 2, 3). */
-.req { margin-left: .2em; color: var(--err); }
+.req { margin-inline-start: .2em; color: var(--err); }
 .error { display: none; margin-top: .2rem; color: var(--err); font-weight: 600; }
 p:has(> :user-invalid) > .error { display: block; }
 form.submit :user-invalid, form.submit [aria-invalid="true"] { outline: 2px solid var(--err); outline-offset: 2px; }
@@ -333,7 +349,7 @@ form.submit details { margin: 1rem 0; border-top: 1px solid var(--line); padding
 form.submit summary { cursor: pointer; font-weight: 600; }
 /* The consent: a box and its sentence on one line, the link to the terms under it. */
 form.submit .consent label { display: inline; font-weight: 400; }
-form.submit .consent input { margin-right: .4rem; }
+form.submit .consent input { margin-inline-end: .4rem; }
 form.submit button {
   font: inherit;
   font-weight: 600;
@@ -371,7 +387,7 @@ form.submit button:disabled { opacity: .6; cursor: default; }
    bin. Tighter cells and a narrower reason, so that it fits the page without a bar. */
 table.tight th, table.tight td { padding: .55rem .55rem; }
 table.tight td.err { min-width: 9rem; }
-td.act, th.act { width: 1%; text-align: right; }
+td.act, th.act { width: 1%; text-align: end; }
 .icon { display: block; }
 a.bin { display: inline-flex; align-items: center; gap: .4rem; padding: .15rem; border-radius: 6px; color: var(--muted); }
 a.bin:hover, a.bin:focus-visible { color: var(--err); }
@@ -396,9 +412,9 @@ a.bin:hover, a.bin:focus-visible { color: var(--err); }
   td.err { min-width: 0; }
 }
 @media (max-width: 26rem) {
-  h1 { font-size: 1.5rem; hyphens: auto; overflow-wrap: anywhere; }
+  h1 { hyphens: auto; overflow-wrap: anywhere; }
   main { padding-top: 20px; }
-  ol { padding-left: 1.3rem; }
+  ol { padding-inline-start: 1.3rem; }
   th, td { padding: .45rem .35rem; }
   th { font-size: .72rem; letter-spacing: 0; }
   td.rank { width: auto; }

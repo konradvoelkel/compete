@@ -202,7 +202,9 @@ uv run python tools/moderate.py --repo DIR --serve
   2026-11-18): Der Bau liest keine Tabelle aus dem Depot mehr, sein Rückfall der Bestenliste
   trägt keinen Teamnamen. `tools/moderate.py` gibt es noch, für den Probierstand; seine Zeilen
   sind dieselben (`service/scoring.py`). `tools/dev.py`
-  spielt alle Teile lokal, `tools/rules.py` hält jede Zahl der Regeln.
+  spielt alle Teile lokal, `tools/rules.py` hält jede Zahl der Regeln. Ein Formular, das laut
+  `Sec-Fetch-Site` auf einer anderen Seite stand, weist der Dienst mit 403 ab, bevor er etwas
+  zählt (§42.8 Nr. 30); ohne die Kopfzeile (curl) geht es weiter.
 - **Die Moderationsseite** (`DEVELOPMENT_PLAN.md` §22) ist `service/mod.py`, eine Adresse je
   Wettbewerb: `/<slug>/mod/`, die einzelne Abgabe mit `?id=`. Auf dem Server liest sie den Klon
   des Workers (`python -m service.mod`, hinter Caddys `basic_auth`; im Netz seit dem
@@ -242,7 +244,9 @@ uv run python tools/moderate.py --repo DIR --serve
   Kopf. `test_every_page_is_landmarks_lists_and_named_boxes` hält das für jede gebaute Seite;
   wer eine Seite baut, nimmt die Helfer. Ein Pflichtfeld bekommt Marke, Satz und
   `data-error` (`required_parts()` in `submit_page`), `web/form.js` hält `aria-invalid` dazu.
-  Im Netz seit dem 2026-11-22, 13:47.
+  Im Netz seit dem 2026-11-22, 13:47. Seit §42.8 ist „Entwickeln“ bereit für Trusted Types:
+  der Läufer startet über die Policy `compete-worker`, und keine andere Seite hat eine Senke.
+  Wer ein Skript baut, nimmt kein `innerHTML` und keinen Worker aus einer Zeichenkette.
 - `tools/palette.py` hält alle Farben und schreibt die zwei Farbblöcke oben in `web/style.css`.
   `.githooks/pre-push` läuft die Befehle des CI-Workflows.
 
@@ -526,7 +530,9 @@ uv run python tools/moderate.py --repo DIR --serve
     Wer die Schnittstelle ändert, ändert Harness, Seite, Beispiele und die Sätze in jeder
     Sprache, und sagt es den Teilnehmenden: Ihr Code hängt daran.
     Was die Seite im Browser ablegt (`sessionStorage`: der Code im Editor, die Übergabe an das
-    Formular), steht noch in keinem Datenschutztext (`TODO.md`).
+    Formular; `localStorage`: der Teamname), steht seit §42.8 im Datenschutztext
+    (`texte/datenschutz-browser*.html`, je auf seinem Schalter, Entwurf). Wer einen Schlüssel
+    dazunimmt oder ändert, ändert am selben Tag diese Dateien; ein Test hält die Schlüssel fest.
 33. **`import torch` ist das echte PyTorch, aber ein inoffizieller Bau, und so wird er
     behandelt** (`DEVELOPMENT_PLAN.md` §37, §38; Konrads „Ja, umstellen“ vom 2026-11-19). Das Rad
     aus `mmtftr/pyodide-pytorch` (2.13.0, für Pyodide 314.0.2 gebaut, in 314.0.8 gemessen)

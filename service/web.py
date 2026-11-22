@@ -105,6 +105,7 @@ def make_handler(
                         found.group(1),
                         self.headers.get("Content-Type", ""),
                         b"".join(chunks),
+                        fetched=self.headers.get("Sec-Fetch-Site"),
                     )
                 else:
                     response = app.too_large(found.group(1))
