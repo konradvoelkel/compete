@@ -237,8 +237,11 @@ uv run python tools/moderate.py --repo DIR --serve
   spielt alle Teile lokal, `tools/rules.py` hält jede Zahl der Regeln. Ein Formular, das laut
   `Sec-Fetch-Site` auf einer anderen Seite stand, weist der Dienst mit 403 ab, bevor er etwas
   zählt (§42.8 Nr. 30); ohne die Kopfzeile (curl) geht es weiter.
-- **Die Moderationsseite** (`DEVELOPMENT_PLAN.md` §22) ist `service/mod.py`, eine Adresse je
-  Wettbewerb: `/<slug>/mod/`, die einzelne Abgabe mit `?id=`. Auf dem Server liest sie den Klon
+- **Die Moderationsseite** (`DEVELOPMENT_PLAN.md` §22, §45) ist `service/mod.py`, zwei Arten
+  Adresse: **`/mod/`, die Übersicht** über alle Wettbewerbe, mit Anlegen, Umlegen, Zurücksetzen
+  und Löschen (Konrads Wunsch vom 2026-11-23); und **`/<slug>/mod/`** für einen Wettbewerb, mit
+  seinen Abgaben (die einzelne mit `?id=`), dem Mülleimer, den Durchläufen und den
+  Vorschaublättern (`?bild=`). Das Kürzel `mod` ist gesperrt. Auf dem Server liest sie den Klon
   des Workers (`python -m service.mod`, hinter Caddys `basic_auth`; im Netz seit dem
   2026-11-18, 02:53) und hat dort einen Knopf, den Mülleimer: Er bittet den Worker um eine
   Löschung (Nr. 24, eingeschaltet seit 04:13 desselben Tages). Bei Konrad gibt ihr `Desk` in

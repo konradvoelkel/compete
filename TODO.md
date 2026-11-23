@@ -7,10 +7,13 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 
 ### Tun
 
-- **Auf der Moderationsseite** (§43.8, seit dem 2026-11-23, 16:16 im Netz): geomforms1
-  zurücksetzen und Durchlauf 1 ziehen. Sobald die Rolle Verzeichnis und Route hat, die zwei neuen
-  Wettbewerbe anlegen (Kürzel wählst du dort; im Probierstand hießen sie `geomforms0` und
-  `geomarea1`), Durchlauf 1 ziehen, die Vorschaublätter ansehen, umlegen.
+- **Auf der Moderationsseite** (§43.8): geomforms1 zurücksetzen und Durchlauf 1 ziehen; die zwei
+  neuen Wettbewerbe anlegen (Kürzel wählst du dort; im Probierstand hießen sie `geomforms0` und
+  `geomarea1`), Durchlauf 1 ziehen, die Vorschaublätter ansehen, umlegen. Die Rolle kann es seit
+  dem 2026-11-23, 16:35; im Netz steht der Code, der das noch auf `/geomforms1/mod/` anbietet.
+  Nach der Auslieferung von §45 auf `/mod/`.
+- **Ob `/var/lib/compete-competitions` in die Sicherung kommt** (Frage der Server-Sitzung): Die
+  Einträge sind klein, nicht geheim und aus nichts anderem herzustellen.
 - **Die Festlegungen in §43.8** ansehen, vor allem RMSE als Metrik der Regression und die
   Fläche des ganzen Dreiecks auch hinter einem Kreis.
 - **Die Festlegungen in §40.2** ansehen, vor allem, ab wann ein Durchlauf gilt, und dass
@@ -146,9 +149,8 @@ Solange `STAGING=1` gilt, ist das alles nicht eilig; `STAGING=0` verlangt es.
   `compete-worker` (§42.8 Nr. 32); die Kopfzeile ist Sache der Server-Sitzung.
 - **Ein Smoke-Test im Browser**, der die laufende Seite misst (fremde Anfragen, Konsole, Prüf-,
   Entwickeln- und Datenseite); die Audit-Matrix des Playbooks (§4) führt ihn als fehlend.
-- **Die Rolle `compete` für §43.7** (Bitte in §43.8, an die Server-Sitzung, auf dein Wort dort):
-  ein Verzeichnis für die Einträge mit `--competitions` für die vier Dienste, und Caddy nimmt den
-  Baum des Auswerters für jeden Pfad zuerst statt der Liste `compete_score_wettbewerbe`. Bis dahin
-  gibt es im Netz den Reset, aber keine neuen Wettbewerbe.
+- **Die Rolle `compete` für `/mod/`** (Nachtrag in §45, an die Server-Sitzung, auf dein Wort
+  dort): Anmeldung, Weiterleitung, CSP und Ausnahmen auch für `/mod`, `/mod/`, `/mod/*`. Erst
+  danach `site/deploy-app.sh` mit §45: Anlegen und Zurücksetzen sind auf `/mod/` umgezogen.
 - **Tags zum Versionsschema**: Wir stehen bei 0.1.0 ohne Tag; der Schnitt zur veröffentlichten
   1.0.0 kommt nach deinem Wort voraussichtlich bei 0.9.0.

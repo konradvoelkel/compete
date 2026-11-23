@@ -24,6 +24,8 @@ Since §43.6 and §43.7 a request may ask for three more things, each named by `
   true or false).
 * `create`: make a competition of a kind (`definition`: slug, kind, parameters, titles; never a
   seed). It is not public until a `public` request says so.
+* `delete` (§45): put a competition made on the moderation page aside, one that is not public:
+  its definition, history and labels; its slug stays taken.
 
 The draw does not take the page's word for more than that (§19.10 applies here as it does to the
 queue): the page shows strangers' files, and whoever took it over could write here. A request is
@@ -58,7 +60,7 @@ LONGEST = len(str((1 << BITS) - 1))
 TYPED = re.compile(rf"[1-9][0-9]{{{DIGITS - 1},{LONGEST - 1}}}")
 SEEDS = ("train_seed", "test_seed")
 NEEDED = {"competition", "after"}
-ACTIONS = ("reset", "public", "create")
+ACTIONS = ("reset", "public", "create", "delete")
 
 
 class Repeated(Exception):
@@ -101,6 +103,12 @@ def valid(record: object) -> bool:
         )
     if action == "reset":
         return set(record) == {"action", *NEEDED} and slug_and_run(record)
+    if action == "delete":
+        return (
+            set(record) == {"action", "competition"}
+            and isinstance(record["competition"], str)
+            and bool(shape.SLUG.fullmatch(record["competition"]))
+        )
     if action == "public":
         return (
             set(record) == {"action", "competition", "public"}

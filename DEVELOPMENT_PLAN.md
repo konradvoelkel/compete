@@ -5725,6 +5725,14 @@ das Ziehen auf dem Server.
    legt es in der Seed-Historie an, `retired/` im Verzeichnis der Labels, beides seins. Die
    CSP-Muster gelten schon für jedes Kürzel.
 
+**Die Rolle steht seit dem 2026-11-23, 16:35** (Server-Sitzung, auf Konrads Wort dort, Server-Commit
+`2553fd2`): `/var/lib/compete-competitions` (compete-score, 0755) statt eines Unterverzeichnisses von
+`/var/lib/compete`, das compete-web gehört; `--competitions` an allen vier Diensten; Caddy nimmt
+den Baum des Auswerters für jeden Pfad zuerst, ausgenommen `/api/*`, `/*/mod*` und jeder Pfad mit
+einem Glied, das mit einem Punkt beginnt (auch `%2E`); ein Verzeichnis, das nur im Baum liegt,
+bekommt 308 auf den Schrägstrich. Von ihr gemessen: Punktpfade 404, `/geomforms1/mod/` 401.
+Offen bei Konrad: ob das Verzeichnis in die Sicherung kommt.
+
 **Reihenfolge im Netz:** zuerst `site/deploy-app.sh` (der neue Code liest ohne `--competitions`
 nur geomforms1 und tut für ihn, was er bisher tat: Durchlauf 1 bleibt der mitgebrachte, bis zum
 Reset; die Bilder von Durchlauf 2 legt das Ziehen beim ersten Lauf aus den Seeds neben die
@@ -5784,3 +5792,47 @@ Standardbibliothek und einander.
 
 **Gesehen:** die Karten der Website, von geomforms1 in beiden Sprachen, und der zwei Wettbewerbe
 aus dem Probierstand. **Nicht gesehen:** eine Karte in einem Messenger.
+
+## §45 Die Moderation in zwei Adressen: `/mod/` und `/<slug>/mod/` (2026-11-23)
+
+Konrad: „als pfade später möchte ich https://compete.konradvoelkel.com/mod/ für das
+Moderationsinterface für alle Wettbewerbe, wo man zurücksetzen, neue hinzufügen, löschen, etc.
+kann. auf https://compete.konradvoelkel.com/geomforms1/mod/ dann nur die moderation für diesen
+einen wettbewerb.“ Gebaut, nicht committet, nicht im Netz.
+
+- **`/mod/`, die Übersicht:** alle Wettbewerbe in einer Tabelle (Kürzel mit Link auf ihre Seite,
+  Titel, Art, laufender Durchlauf, Abgaben im Klon, öffentlich), darunter je Wettbewerb seine
+  Formulare (Umlegen, Zurücksetzen, Löschen, jedes mit Häkchen) und je Art ein Formular zum
+  Anlegen. Die Formulare schicken an `/mod/` und nennen den Wettbewerb im Feld `competition`.
+  `/mod` leitet auf `/mod/`.
+- **`/<slug>/mod/`:** Abgaben, die einzelne Abgabe, Mülleimer, Durchläufe ziehen, die
+  Vorschaublätter des laufenden Durchlaufs, ob er auf der Website steht, und ein Link auf die
+  Übersicht. Die Formulare, die zur Übersicht gezogen sind, nimmt diese Adresse nicht mehr an.
+- **Löschen ist neu** und baut auf dem Reset auf: nur ein Wettbewerb aus der Moderation, und nur,
+  wenn er nicht öffentlich ist (die Übersicht bietet es sonst nicht an, und das Ziehen verweigert
+  einen Auftrag, der trotzdem kommt). Das Ziehen legt Eintrag, Seed-Historie und Labels beiseite
+  (`<competitions>/.retired/<slug>-<Zeitpunkt>.json`, die anderen wie beim Reset), nimmt, was der
+  Auswerter neben die Tabellen gelegt hat (Tabelle, Bilddatei, Vorschaublätter; das entsteht aus
+  dem Rest neu), und räumt seinen Ordner im Baum. **Das Kürzel bleibt vergeben**: Abgaben im
+  Depot und beiseitegelegte Seeds tragen es, und ein neuer Wettbewerb gleichen Namens erbte sie.
+  Ein Wettbewerb aus dem Depot wird nicht gelöscht, nur zurückgesetzt.
+- **Ein Fund dabei:** Die Regel „höchstens fünf je Team“ des Schreibtischs im Probierstand
+  (`tools/moderate.py`) kannte nur Accuracy und brach bei einer Regression mit Abgaben (500 auf
+  `/geomarea1/mod/` im Probierstand). Sie reiht jetzt nach den Metriken der Zeile. Der Server hat
+  keinen Schreibtisch und war nicht betroffen.
+- **Nebenbei, aus der Server-Sitzung:** `site/deploy-app.sh` und `site/deploy.sh` lasen
+  `site/deploy.local.env` nach der Umgebung, ein `VPS_HOST` für eine Test-VM landete so auf dem
+  Server. Jetzt gewinnt die Umgebung.
+
+**Was die Rolle braucht** (Nachtrag an die Server-Sitzung, 2026-11-23): Anmeldung, Weiterleitung an
+die Socket-Datei von compete-mod (GET und POST, 4 KB), `no-store`, die CSP der Moderationsseite
+und die Ausnahmen von „Baum zuerst“ und den 404-Seiten auch für `/mod`, `/mod/`, `/mod/*`.
+**Reihenfolge:** erst die Rolle, dann `site/deploy-app.sh`; mit dem alten Code antwortet
+compete-mod auf `/mod/` mit 404, andersherum wären Anlegen und Zurücksetzen bis zur Rolle nicht
+erreichbar.
+
+**Gehalten von Tests:** die Übersicht mit ihren Formularen und Routen, Löschen nur außerhalb der
+Website und mit Häkchen, das Kürzel bleibt vergeben, die Seite eines Wettbewerbs hat keines der
+Formulare der Übersicht, Feindfälle des neuen Auftrags, die Regel der fünf für eine Regression.
+**Gesehen im Probierstand:** die Übersicht, `geomarea1` über sie heruntergenommen (das Löschen
+erscheint) und wieder umgelegt, `/geomarea1/mod/` mit dem Link auf die Übersicht.

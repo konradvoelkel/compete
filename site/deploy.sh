@@ -11,7 +11,11 @@
 #   DRY_RUN=1     zeigt, was rsync täte, lädt nichts hoch
 set -euo pipefail
 cd "$(dirname "$0")"
+# A VPS_HOST from the environment wins over the file: a run aimed at a test machine must not
+# land on the server because the file says so (found by the server session, 2026-11-23).
+given_host=${VPS_HOST-}
 [ -f ./deploy.local.env ] && . ./deploy.local.env
+VPS_HOST=${given_host:-${VPS_HOST-}}
 VPS_HOST=${VPS_HOST:?VPS_HOST=user@host in site/deploy.local.env setzen}
 VPS_WWW=${VPS_WWW:-/srv/compete/www}
 out=${COMPETE_OUT:-../dist}

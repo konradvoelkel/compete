@@ -78,7 +78,8 @@ def fast(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(draw, "carry_out", carry)
 
 
-def post(stand: dev.Stack, slug: str, fields: dict[str, str]) -> Any:
+def post(stand: dev.Stack, slug: str | None, fields: dict[str, str]) -> Any:
+    """A form of the moderation page: of /<slug>/mod/, or of the overview /mod/ for None."""
     page = stand.moderation_page()
     answer = page.post(
         slug,
@@ -107,7 +108,7 @@ def create(stand: dev.Stack, definition: dict) -> Any:
             if params.get(name)
         },
     }
-    return post(stand, GEOM, fields)
+    return post(stand, None, fields)
 
 
 def submit_to(stand: dev.Stack, slug: str, team: str, data: bytes) -> Any:
@@ -224,7 +225,14 @@ def test_a_competition_made_on_the_page_shows_nowhere_until_it_is_switched_on(
 
     # Switched on: pages, landing page, submissions.
     on = post(
-        stack, "formen1", {"action": "public", "public": "1", "confirm": "1"}
+        stack,
+        None,
+        {
+            "competition": "formen1",
+            "action": "public",
+            "public": "1",
+            "confirm": "1",
+        },
     )
     assert "formen1: public" in on.html
     assert (stack.board / "formen1" / "index.html").is_file()
@@ -244,7 +252,14 @@ def test_a_competition_made_on_the_page_shows_nowhere_until_it_is_switched_on(
 
     # Switched off again: gone from the site, the run and the submission stay.
     off = post(
-        stack, "formen1", {"action": "public", "public": "0", "confirm": "1"}
+        stack,
+        None,
+        {
+            "competition": "formen1",
+            "action": "public",
+            "public": "0",
+            "confirm": "1",
+        },
     )
     assert "formen1: not public" in off.html
     assert not (stack.board / "formen1").exists()
@@ -259,7 +274,16 @@ def test_a_regression_made_on_the_page_takes_values(
     stack.score()
     create(stack, AREA)
     post(stack, "flaeche1", {"action": "draw", "after": "0", "confirm": "1"})
-    post(stack, "flaeche1", {"action": "public", "public": "1", "confirm": "1"})
+    post(
+        stack,
+        None,
+        {
+            "competition": "flaeche1",
+            "action": "public",
+            "public": "1",
+            "confirm": "1",
+        },
+    )
     contest = competitions.find(stack.competitions, "flaeche1")
     assert contest is not None
     rows = contest.CONTRACT.rows
@@ -293,7 +317,7 @@ def test_the_page_makes_nothing_that_is_no_definition(
     assert "Nichts angelegt: formen: at least two" in one_shape.html
     unticked = post(
         stack,
-        GEOM,
+        None,
         {"action": "create", "kind": "formen", "slug": "formen1"},
     )
     assert "Nichts angelegt: Das Häkchen fehlte." in unticked.html
@@ -303,10 +327,20 @@ def test_the_page_makes_nothing_that_is_no_definition(
     fields = {
         "token": page.token,
         "action": "public",
+        "competition": GEOM,
         "public": "0",
         "confirm": "1",
     }
-    assert page.post(GEOM, {k: [v] for k, v in fields.items()}) is None
+    assert page.post(None, {k: [v] for k, v in fields.items()}) is None
+    # Nor can it be deleted, and the slug page has none of the overview's forms.
+    fields = {**fields, "action": "delete"}
+    del fields["public"]
+    assert page.post(None, {k: [v] for k, v in fields.items()}) is None
+    own = page.get(GEOM, {})
+    assert own is not None
+    for action in ("create", "public", "reset", "delete"):
+        assert f'value="{action}"' not in own.html, action
+    assert 'href="/mod/"' in own.html
     assert competitions.find(stack.competitions, GEOM, public_only=True)
 
 
@@ -325,7 +359,9 @@ def test_a_reset_puts_history_and_labels_aside_and_leaves_no_run(
     before = json.loads((stack.seeds / GEOM / "2.json").read_text("utf-8"))
 
     answer = post(
-        stack, GEOM, {"action": "reset", "after": "2", "confirm": "1"}
+        stack,
+        None,
+        {"competition": GEOM, "action": "reset", "after": "2", "confirm": "1"},
     )
     assert f"{GEOM}: reset, no run" in answer.html, answer.html
     assert runs.history(stack.seeds, GEOM) == []
@@ -370,7 +406,9 @@ def test_a_reset_that_was_overtaken_does_nothing(
 ) -> None:
     stack.score()
     answer = post(
-        stack, GEOM, {"action": "reset", "after": "5", "confirm": "1"}
+        stack,
+        None,
+        {"competition": GEOM, "action": "reset", "after": "5", "confirm": "1"},
     )
     assert "Seit dem Laden dieser Seite" in answer.html
     assert not (stack.seeds / runs.RETIRED).exists()
@@ -405,7 +443,7 @@ def test_on_the_server_the_page_only_asks(
         "title_de": "Fläche",
         "title_en": "Area",
     }
-    answer = page.post(GEOM, {name: [value] for name, value in fields.items()})
+    answer = page.post(None, {name: [value] for name, value in fields.items()})
     assert (
         answer is not None
         and "Angefordert: flaeche1 wird angelegt" in answer.html
@@ -434,3 +472,119 @@ def test_on_the_server_the_page_only_asks(
     assert not well and len(said) == 1
     assert "no place for competitions" in said[0]
     assert draws.read_all(stack.draws) == []
+
+
+def test_the_overview_lists_every_competition_with_its_forms(
+    stack: dev.Stack,  # noqa: F811
+    fast: None,
+) -> None:
+    """/mod/ (§45): every competition with kind, run, submissions and switch; per competition
+    the forms that switch, reset and delete it, and one form per kind to make a new one."""
+    stack.score()
+    create(stack, BEGINNERS)
+    page = stack.moderation_page()
+    answer = page.get(None, {})
+    assert answer is not None and answer.status == 200
+    html = answer.html
+    for slug in (GEOM, "formen1"):
+        assert f'href="/{slug}/mod/"' in html
+        assert f'id="manage-{slug}"' in html
+    assert html.count('action="/mod/"') >= 4
+    # geomforms1 has a run to reset and no switch; formen1 a switch and a delete, no reset.
+    assert (
+        'id="reset-geomforms1"' in html and 'id="public-geomforms1"' not in html
+    )
+    assert 'id="public-formen1"' in html and 'id="delete-formen1"' in html
+    assert 'id="reset-formen1"' not in html
+    assert 'value="create"' in html and 'name="kind" value="flaeche"' in html
+    assert page.get(None, {"x": ["1"]}) is None
+    # The handler takes /mod/ and leads /mod there.
+    from service import mod
+
+    assert (
+        mod.owns("/mod/") and mod.owns("/mod") and mod.owns("/geomforms1/mod/")
+    )
+    assert not mod.owns("/mod/x") and not mod.owns("/a/b/mod/")
+
+
+def test_a_competition_is_deleted_only_off_the_site_and_its_slug_stays_taken(
+    stack: dev.Stack,  # noqa: F811
+    fast: None,
+) -> None:
+    stack.score()
+    create(stack, BEGINNERS)
+    post(stack, "formen1", {"action": "draw", "after": "0", "confirm": "1"})
+    post(
+        stack,
+        None,
+        {
+            "competition": "formen1",
+            "action": "public",
+            "public": "1",
+            "confirm": "1",
+        },
+    )
+    page = stack.moderation_page()
+    listing = page.get(None, {})
+    assert listing is not None and 'id="delete-formen1"' not in listing.html
+    # A request that comes anyway, for a public one, is refused by the draw.
+    refused = post(
+        stack,
+        None,
+        {"competition": "formen1", "action": "delete", "confirm": "1"},
+    )
+    assert "public, not deleted" in refused.html
+    assert (stack.competitions / "formen1.json").is_file()
+
+    post(
+        stack,
+        None,
+        {
+            "competition": "formen1",
+            "action": "public",
+            "public": "0",
+            "confirm": "1",
+        },
+    )
+    unticked = post(stack, None, {"competition": "formen1", "action": "delete"})
+    assert "Nichts gelöscht: Das Häkchen fehlte." in unticked.html
+    gone = post(
+        stack,
+        None,
+        {"competition": "formen1", "action": "delete", "confirm": "1"},
+    )
+    assert "formen1: deleted, put aside" in gone.html, gone.html
+    assert not (stack.competitions / "formen1.json").exists()
+    assert [
+        p.name.split("-")[0]
+        for p in (stack.competitions / ".retired").iterdir()
+    ] == ["formen1"]
+    assert competitions.find(stack.competitions, "formen1") is None
+    assert stack.moderation_page().get("formen1", {}) is None
+    assert not (stack.base / "tables" / "formen1.npz").exists()
+    assert not (stack.base / "labels" / "formen1.1.csv").exists()
+    assert list((stack.seeds / runs.RETIRED).iterdir())
+    # The slug stays taken: submissions and seeds put aside still carry it.
+    again = create(stack, BEGINNERS)
+    assert "Nichts angelegt: slug: taken" in again.html
+
+
+def test_the_rule_of_five_ranks_a_regression_by_its_own_metrics() -> None:
+    """The desk's rule (tools/moderate.py, §4.9) keeps a team's best and newest: for a
+    regression the smallest RMSE is the best (§43.7)."""
+    import moderate
+
+    rows = [
+        {
+            "key": "ada",
+            "id": f"{i:02d}",
+            "valid": True,
+            "submitted": f"2026-11-23T10:{i:02d}:00+00:00",
+            "rmse": rmse,
+            "mae": rmse,
+        }
+        for i, rmse in enumerate([9.0, 1.0, 5.0, 3.0, 7.0, 2.0, 8.0])
+    ]
+    dropped = {row["id"] for row in moderate.to_drop(rows)}
+    # Kept: the four smallest RMSE (01, 05, 03, 02) and the newest (06).
+    assert dropped == {"00", "04"}

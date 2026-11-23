@@ -424,26 +424,10 @@ def draw(
     )
 
 
-def reset(
-    contest: Contest,
-    after: int,
-    seeds: Path,
-    labels: Path,
-    tables: Path,
-    board: Path,
-    now: Callable[[], dt.datetime] = utc_now,
-) -> bool:
-    """Set *contest* back to no run (§43.6), if *after* is its current run: its history and its
-    labels go aside under the moment, nothing is deleted, and a new history holds reset.json.
-    The pictures go, next to the tables and from the board's tree; the scorer takes the pages
-    that need a run after them.
-    Returns False for a request that was overtaken."""
+def put_aside(contest: Contest, seeds: Path, labels: Path, stamp: str) -> None:
+    """The history of *contest* and its labels, aside under *stamp*: nothing is deleted
+    (§43.6). Seeds of a history put aside count as used ever after (used())."""
     slug = contest.slug
-    history = history_of(contest, seeds)
-    if (history[-1].number if history else 0) != after:
-        return False
-    moment = now().astimezone(dt.UTC).replace(microsecond=0)
-    stamp = moment.strftime("%Y%m%dT%H%M%SZ")
     home = seeds / slug
     if home.is_symlink():
         raise Refused(f"{slug}/ in the seed history is a link")
@@ -469,6 +453,32 @@ def reset(
         shelf = secret_dir(secret_dir(labels / "retired") / f"{slug}-{stamp}")
         for path in kept:
             os.rename(path, shelf / path.name)
+
+
+def stamp_of(now: Callable[[], dt.datetime]) -> tuple[dt.datetime, str]:
+    moment = now().astimezone(dt.UTC).replace(microsecond=0)
+    return moment, moment.strftime("%Y%m%dT%H%M%SZ")
+
+
+def reset(
+    contest: Contest,
+    after: int,
+    seeds: Path,
+    labels: Path,
+    tables: Path,
+    board: Path,
+    now: Callable[[], dt.datetime] = utc_now,
+) -> bool:
+    """Set *contest* back to no run (§43.6), if *after* is its current run: its history and its
+    labels go aside under the moment, nothing is deleted, and a new history holds reset.json.
+    The pictures go, next to the tables and from the board's tree; the scorer takes the pages
+    that need a run after them. Returns False for a request that was overtaken."""
+    slug = contest.slug
+    history = history_of(contest, seeds)
+    if (history[-1].number if history else 0) != after:
+        return False
+    moment, stamp = stamp_of(now)
+    put_aside(contest, seeds, labels, stamp)
     folder = history_dir(seeds, slug)
     write_secret(
         folder / runs.RESET,
@@ -486,14 +496,45 @@ def reset(
     return True
 
 
+def delete(
+    contest: Contest,
+    folder: Path,
+    seeds: Path,
+    labels: Path,
+    tables: Path,
+    board: Path,
+    now: Callable[[], dt.datetime] = utc_now,
+) -> None:
+    """Take a competition made on the moderation page off the list (§45): its definition, its
+    history and its labels go aside under the moment, what the scorer made of it next to the
+    tables goes (it is made from the rest), and its slug stays taken. Requires one that is not
+    public: its pages are out of the board's tree already."""
+    slug = contest.slug
+    _, stamp = stamp_of(now)
+    put_aside(contest, seeds, labels, stamp)
+    competitions.retire(folder, slug, stamp)
+    for name in [
+        f"{slug}.json",
+        score.pictures_name(slug),
+        *(
+            score.preview_name(slug, sheet)
+            for sheet in sitelib.preview_names(contest.COMPETITION)
+        ),
+    ]:
+        (tables / name).unlink(missing_ok=True)
+    score.prune(board, slug, set())
+
+
 def create(
     folder: Path, definition: dict, now: Callable[[], dt.datetime] = utc_now
 ) -> tuple[str, bool]:
     """Keep a new competition from a request's definition, not public (§43.7). Returns what
     happened, one line (made, or why not: a slug that is taken), and whether it was made."""
-    taken = competitions.code_slugs() | {
-        d.slug for d in competitions.read_all(folder)[0]
-    }
+    taken = (
+        competitions.code_slugs()
+        | {d.slug for d in competitions.read_all(folder)[0]}
+        | competitions.retired_slugs(folder)
+    )
     moment = now().astimezone(dt.UTC).replace(microsecond=0)
     try:
         made = kinds.checked(
@@ -589,6 +630,29 @@ def carry_out(
                     f"{slug}: {'public' if record['public'] else 'not public'}"
                 )
                 continue
+            if action == "delete":
+                draws.remove(requests, name)
+                if contest.origin != "moderation" or folder is None:
+                    well = False
+                    said.append(
+                        f"{slug}: not made on the moderation page, not deleted"
+                    )
+                    continue
+                if contest.public:
+                    well = False
+                    said.append(
+                        f"{slug}: public, not deleted; switch it off first"
+                    )
+                    continue
+                try:
+                    delete(contest, folder, seeds, labels, tables, board, now)
+                except (Refused, kinds.Unfit, OSError) as error:
+                    well = False
+                    said.append(f"{slug}: not deleted ({describe(error)})")
+                    continue
+                changed = True
+                said.append(f"{slug}: deleted, put aside")
+                continue
             if action == "reset":
                 try:
                     done = reset(
@@ -675,12 +739,16 @@ def carry_out(
 
 
 # The order requests are carried out in, by their action.
-ORDER = {"create": 0, "public": 1, "reset": 2, "draw": 3}
+ORDER = {"create": 0, "public": 1, "reset": 2, "draw": 3, "delete": 4}
 
 
 def describe(error: Exception) -> str:
     """What a failure may say: a refusal its own text (places and numbers), anything else its kind."""
-    return str(error) if isinstance(error, Refused) else type(error).__name__
+    return (
+        str(error)
+        if isinstance(error, (Refused, kinds.Unfit))
+        else type(error).__name__
+    )
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -34,7 +34,11 @@ case "${DRY_RUN-}" in
     ;;
 esac
 
+# A VPS_HOST from the environment wins over the file: a run aimed at a test machine must not
+# land on the server because the file says so (found by the server session, 2026-11-23).
+given_host=${VPS_HOST-}
 [ -f site/deploy.local.env ] && . site/deploy.local.env
+VPS_HOST=${given_host:-${VPS_HOST-}}
 VPS_HOST=${VPS_HOST:?VPS_HOST=user@host in site/deploy.local.env setzen}
 VPS_APP=${VPS_APP:-/srv/compete/app}
 VPS_VENV=${VPS_VENV:-/srv/compete/venv}

@@ -516,7 +516,7 @@ HOSTILE = {
     "a path for a slug": {"competition": "../geomforms1", "after": 1},
     "a list": [SLUG, 1],
     # The requests of §43.6 and §43.7.
-    "an action nobody knows": {"action": "delete", "competition": SLUG},
+    "an action nobody knows": {"action": "rename", "competition": SLUG},
     "a reset with seeds": {
         "action": "reset",
         "competition": SLUG,
@@ -540,6 +540,13 @@ HOSTILE = {
         "competition": "../x",
         "public": True,
     },
+    "a delete with a run": {
+        "action": "delete",
+        "competition": SLUG,
+        "after": 1,
+    },
+    "a delete of a path": {"action": "delete", "competition": "../x"},
+    "a delete without a name": {"action": "delete"},
     "a definition already public": {
         "action": "create",
         "definition": {

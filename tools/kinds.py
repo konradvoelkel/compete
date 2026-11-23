@@ -49,7 +49,7 @@ LICENSE = DataLicense(
 # to twenty-four of them. Not one the site uses for itself.
 SLUG = re.compile(r"[a-z][a-z0-9]{2,23}")
 RESERVED = frozenset(
-    {"api", "assets", "pyodide", "tools", "impressum", "datenschutz"}
+    {"api", "assets", "pyodide", "tools", "impressum", "datenschutz", "mod"}
     | {"nutzungsbedingungen", "ueber", "about", "imprint", "privacy", "favicon"}
 )
 # Titles and short texts: one line, a sensible length, no markup (they are escaped anyway).

@@ -33,6 +33,9 @@ NAME = re.compile(r"([a-z][a-z0-9]{2,23})\.json")
 MAX = 4_000
 # The web process and the moderation page are other users: they read, the draw writes.
 MODE = 0o644
+# Where a deleted competition's definition is put aside, as <slug>-<moment>.json (§45).
+RETIRED = ".retired"
+STAMP = re.compile(r"([a-z][a-z0-9]{2,23})-[0-9]{8}T[0-9]{6}Z\.json")
 
 
 def code_slugs() -> frozenset[str]:
@@ -159,3 +162,33 @@ def published(folder: Path, slug: str, public: bool) -> kinds.Definition | None:
                 write(folder, changed)
             return changed
     return None
+
+
+def retired_slugs(folder: Path | None) -> frozenset[str]:
+    """The slugs of deleted competitions: taken for good, because submissions in the repository
+    and seeds put aside still carry them (§45)."""
+    if folder is None:
+        return frozenset()
+    try:
+        names = os.listdir(folder / RETIRED)
+    except OSError:
+        return frozenset()
+    return frozenset(
+        found.group(1) for name in names if (found := STAMP.fullmatch(name))
+    )
+
+
+def retire(folder: Path, slug: str, stamp: str) -> None:
+    """Put the definition of *slug* aside under <folder>/.retired/<slug>-<stamp>.json, in one
+    rename; nothing is deleted. Raises kinds.Unfit where there is no such file or a link."""
+    source = folder / f"{slug}.json"
+    if source.is_symlink() or not source.is_file():
+        raise kinds.Unfit(f"{slug}.json: not a definition to put aside")
+    shelf = folder / RETIRED
+    if shelf.is_symlink():
+        raise kinds.Unfit(f"{RETIRED}/ is a link")
+    shelf.mkdir(mode=0o755, exist_ok=True)
+    target = shelf / f"{slug}-{stamp}.json"
+    if target.exists():
+        raise kinds.Unfit(f"{target.name} lies aside already")
+    os.rename(source, target)

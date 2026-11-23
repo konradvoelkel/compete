@@ -100,24 +100,22 @@ def score(repo: Path, slug: str, truth: pl.Series) -> list[dict]:
 def to_drop(rows: list[dict]) -> list[dict]:
     """§4.9: a team keeps the KEEP_BEST best ranked of its submissions and, on top, the newest.
 
-    Rank is accuracy, then macro F1, then the earlier submission (§1.6). A rejected submission
-    has no rank and goes first -- unless it is the newest, which always stays, so its reason
-    stays readable.
+    Rank is accuracy, then macro F1, then the earlier submission (§1.6); for a regression
+    RMSE, then MAE, smaller first (§43.7). A rejected submission has no rank and goes first --
+    unless it is the newest, which always stays, so its reason stays readable.
     """
+
+    def rank_of(r: dict) -> tuple:
+        if "rmse" in r:
+            return (r["rmse"], r["mae"], r["submitted"], r["id"])
+        return (-r["accuracy"], -r["macro_f1"], r["submitted"], r["id"])
+
     teams: dict[str, list[dict]] = {}
     for row in rows:
         teams.setdefault(row["key"], []).append(row)
     dropped = []
     for group in teams.values():
-        ranked = sorted(
-            (r for r in group if r["valid"]),
-            key=lambda r: (
-                -r["accuracy"],
-                -r["macro_f1"],
-                r["submitted"],
-                r["id"],
-            ),
-        )
+        ranked = sorted((r for r in group if r["valid"]), key=rank_of)
         newest = max(group, key=lambda r: (r["submitted"], r["id"]))
         keep = {r["id"] for r in ranked[: rules.KEEP_BEST]} | {newest["id"]}
         dropped += [r for r in group if r["id"] not in keep]

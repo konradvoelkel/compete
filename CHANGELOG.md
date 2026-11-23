@@ -2,6 +2,19 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-23: Die Moderation in zwei Adressen
+
+Dein Wunsch nach `/mod/` (`DEVELOPMENT_PLAN.md` §45). Nicht committet, nicht im Netz; die Rolle
+braucht dafür einen Nachtrag.
+
+- **`/mod/`** ist die Übersicht über alle Wettbewerbe: anlegen, auf die Website stellen oder
+  herunternehmen, zurücksetzen, löschen.
+- **`/<slug>/mod/`** hat nur noch, was diesen einen Wettbewerb betrifft: Abgaben, Mülleimer,
+  Durchläufe, Vorschaublätter.
+- **Löschen** legt einen Wettbewerb aus der Moderation beiseite, wenn er nicht auf der Website
+  steht; gelöscht wird nichts, und sein Kürzel bleibt vergeben.
+- Die Auslieferungsskripte nehmen ein `VPS_HOST` aus der Umgebung vor dem aus der Datei.
+
 ## 2026-11-23: Wettbewerbe aus der Moderation, Reset, Regression
 
 Deine Antworten vom 2026-11-23 (`DEVELOPMENT_PLAN.md` §43, §44). Im Netz seit 16:17 (Dienst
