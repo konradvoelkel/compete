@@ -10,6 +10,10 @@ give back:
     predict(x)     x: the test pictures, in the same form; returns a tensor of whole numbers,
                       (n,), one class per picture and in their order
 
+In a regression (the header's column is `target`, DEVELOPMENT_PLAN.md §43.7) y holds the values,
+float32, and predict() returns a tensor of floating-point numbers, one value per picture; each is
+written as the float32 it is.
+
 train() is called once, then predict() once. The file is written here, from what predict()
 returned, and nothing is bent into shape on the way: a list, a tensor of decimals or of truth
 values, or another shape is refused and said. Whether the classes are ones the competition
@@ -36,6 +40,7 @@ from typing import Any
 # two against each other.
 X_DTYPE = "float32"
 Y_DTYPE = "int64"
+TARGET_DTYPE = "float32"
 X_SCALE = 255
 FUNCTIONS = ("train", "predict")
 
@@ -67,9 +72,9 @@ def own_traceback(error: BaseException, home: str) -> str:
     )
 
 
-def classes(result: Any, rows: int) -> Any:
-    """What predict() returned, as a NumPy array of whole numbers with one entry per test
-    picture. Raises Refused for anything else."""
+def classes(result: Any, rows: int, target: bool = False) -> Any:
+    """What predict() returned, as a NumPy array with one entry per test picture: whole numbers,
+    or floating-point numbers where *target* (a regression). Raises Refused for anything else."""
     import numpy as np
     import torch
 
@@ -81,7 +86,8 @@ def classes(result: Any, rows: int) -> Any:
     # detach(): a tensor of decimals that still carries its gradient would raise in numpy()
     # before its type could be said. Nothing about the values changes.
     values = result.detach().numpy()
-    if not np.issubdtype(values.dtype, np.integer):
+    wanted = np.floating if target else np.integer
+    if not np.issubdtype(values.dtype, wanted):
         raise Refused("dtype", got=str(values.dtype))
     return values
 
@@ -110,9 +116,11 @@ def run(module: str, data: str, out: str, header: str) -> dict[str, Any]:
     import torch
 
     home = os.getcwd()
+    target = header.split(",")[-1] == "target"
+    y_dtype = TARGET_DTYPE if target else Y_DTYPE
     with np.load(data, allow_pickle=False) as archive:
         x_train = torch.tensor(archive["x_train"].astype(X_DTYPE) / X_SCALE)
-        y_train = torch.tensor(archive["y_train"].astype(Y_DTYPE))
+        y_train = torch.tensor(archive["y_train"].astype(y_dtype))
         x_test = torch.tensor(archive["x_test"].astype(X_DTYPE) / X_SCALE)
     rows = int(x_test.shape[0])
     try:
@@ -121,7 +129,7 @@ def run(module: str, data: str, out: str, header: str) -> dict[str, Any]:
             if not callable(getattr(model, name, None)):
                 raise Refused("missing", name=name)
         model.train(x_train, y_train)
-        values = classes(model.predict(x_test), rows)
+        values = classes(model.predict(x_test), rows, target)
     except Refused as refused:
         return {"ok": False, "kind": refused.kind, **refused.values}
     except SystemExit as stop:
@@ -134,7 +142,13 @@ def run(module: str, data: str, out: str, header: str) -> dict[str, Any]:
         }
     with open(out, "w", encoding="utf-8", newline="\n") as stream:
         stream.write(header + "\n")
-        stream.writelines(
-            f"{index},{int(value)}\n" for index, value in enumerate(values)
-        )
+        if target:
+            stream.writelines(
+                f"{index},{np.float32(value)}\n"
+                for index, value in enumerate(values)
+            )
+        else:
+            stream.writelines(
+                f"{index},{int(value)}\n" for index, value in enumerate(values)
+            )
     return {"ok": True, "versions": versions()}

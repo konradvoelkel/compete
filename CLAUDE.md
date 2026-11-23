@@ -4,7 +4,7 @@ Bestenliste im Kaggle-Stil zur Vorlesung „Einführung in Deep Learning“: Stu
 Vorhersagen als CSV ab, `evaluate.py` wertet sie gegen verborgene Labels aus, die Seite zeigt die
 Rangliste. Die Seite ist statisch; dazu kommt ein kleiner Dienst, der Abgaben annimmt (`service/`,
 seit dem 2026-11-17 im Betrieb) und sie seit dem 2026-11-18 auf dem Server selbst auswertet. Läuft unter `compete.konradvoelkel.com`; erster Wettbewerb ist `geomforms1` (Dreiecke
-gegen Quadrate).
+gegen Quadrate), weitere entstehen auf der Moderationsseite (§43.7).
 
 Cross-Projekt-Regeln stehen in `~/files/work/PLAYBOOK.md` (§5 Startliste, §3.10 Deploy). Den Server
 verwaltet nur `~/files/work/server` (Rolle `compete`); dieses Repo liefert nur Dateien.
@@ -27,6 +27,14 @@ uv sync --frozen
 
 ```bash
 uv run pytest
+```
+
+Die Tests laufen auf allen Kernen (`-n auto` in `pyproject.toml`), rund anderthalb Minuten; einen
+einzelnen zum Debuggen mit `-n0`. `tests/test_browser.py` braucht Playwrights Chromium (die
+Fassung im Lockfile nennt den Build; fehlt er, scheitern die Tests):
+
+```bash
+uv run playwright install chromium-headless-shell
 ```
 
 ```bash
@@ -104,8 +112,13 @@ uv run python tools/moderate.py --repo DIR --serve
 
 ## Aufbau
 
-- `geomforms1/evaluate.py` wertet aus und rendert die Seite des Wettbewerbs. Ein Wettbewerb ist ein
-  Verzeichnis mit eigener `evaluate.py`; `tools/build.py` führt sie in `COMPETITIONS`.
+- **Ein Wettbewerb ist ein Objekt von `Contest`** (`tools/contest.py`, seit §43.7): Bewerten
+  (Accuracy und Macro-F1 bei einer Klassifikation, RMSE und MAE bei einer Regression, `METRICS`),
+  Reihen und alle Seiten, für jeden Wettbewerb derselbe Code. Er kommt aus dem Depot (ein
+  Verzeichnis mit `evaluate.py`, die nur noch Definition und Texte trägt und ihr `CONTEST`
+  macht; `tools/build.py` führt sie in `COMPETITIONS`, `load_competition()`) oder von der
+  Moderationsseite (ein Eintrag, siehe unten). `geomforms1/evaluate.py` reicht jeden Namen des
+  Objekts als Modulnamen durch (`__getattr__`), wie die Tests ihn kennen.
 - `tools/build.py` ist die einzige Stelle, die `dist/` schreibt. `tools/sitelib.py` hält Seitenhülle,
   den Sprachkatalog `STRINGS` und `site/site.env`, die eine Datei mit Adresse, Kontakt und
   Vorschau-Schalter.
@@ -154,24 +167,39 @@ uv run python tools/moderate.py --repo DIR --serve
   Solange `robots.txt` sperrt, liest sie niemand.
 - **Die Startseite nennt den ersten Platz** (§32.2): `landing()` und `home_files()` in
   `tools/build.py`. Den Namen kennt nur der Auswerter, also schreibt er auch die Startseiten.
-- **Die Vorschaukarte und `security.txt`** (`DEVELOPMENT_PLAN.md` §39): `brand.card()` zeichnet
-  `/assets/og-card.png` bei jedem Bau aus dem Zeichen und Bildern des ersten Wettbewerbs;
-  `open_graph()` in `tools/sitelib.py` schreibt die Tags in jede Seite. `security.txt` zeigt auf
+- **Die Vorschaukarten und `security.txt`** (`DEVELOPMENT_PLAN.md` §39, §44): `brand.card()`
+  zeichnet Zeichen, das Wort „compete“, Titel und Kurztext in der **eigenen Strichschrift**
+  (`tools/lettering.py`: Glyphen aus Linien und Bögen, gefüllt mit 8 × 8 Abtastpunkten, nur
+  Standardbibliothek; was keine Glyphe hat, wird ein leeres Kästchen) und rechts neun Bilder.
+  Die Website hat `/assets/og-card.png` (Vorlesung, Bilder des ersten Wettbewerbs), jeder
+  Wettbewerb `/<slug>/og-card-<sprache>.png` (`Contest.card_files()`, Teil von `board_files()`,
+  also schreibt sie für einen Wettbewerb aus der Moderation der Auswerter). Die Bilder einer
+  Karte zieht der Generator des Wettbewerbs aus `ILLUSTRATION` (Seeds 0 und 1, die kein
+  Durchlauf haben kann): Die Karte ist in jedem Durchlauf dieselbe und braucht keine Datei
+  eines Durchlaufs. `open_graph()` in `tools/sitelib.py` schreibt die Tags in jede Seite, jede
+  Seite eines Wettbewerbs mit dessen Karte in ihrer Sprache (`competition_card()`). `security.txt` zeigt auf
   das Impressum und läuft am `SECURITY_EXPIRES` ab; ein Test schlägt zwei Monate vorher an.
   `SECURITY.md` sagt, wie man meldet.
 - **Durchläufe** (`DEVELOPMENT_PLAN.md` §40; Konrads Beschluss vom 2026-11-19): Ein Durchlauf
-  ist eine Ziehung der Daten. Durchlauf 1 ist der Satz aus dem Depot; jeden weiteren fordert die
-  Moderationsseite an (Häkchen, Auftrag über `service/draws.py`), und `service/draw.py` zieht ihn
-  auf dem Server unter dem Benutzer des Auswerters, aus zwei Seeds: was Konrad auf der
-  Moderationsseite eingibt, den Rest würfelt es selbst (§40.4).
+  ist eine Ziehung der Daten. Bei geomforms1 ist Durchlauf 1 der Satz aus dem Depot, bis Konrad
+  ihn auf der Moderationsseite zurücksetzt (§43.6, `reset.json` in der Historie); danach, und bei
+  jedem Wettbewerb aus der Moderation, ist jeder Durchlauf gezogen, auch der erste, und davor gibt
+  es keinen. Jeden fordert die Moderationsseite an (Häkchen, Auftrag über `service/draws.py`),
+  und `service/draw.py` zieht ihn auf dem Server unter dem Benutzer des Auswerters, aus zwei
+  Seeds: was Konrad auf der Moderationsseite eingibt, den Rest würfelt es selbst (§40.4).
   `service/runs.py` sagt, welche Durchläufe es gibt (Seed-Historie `<seeds>/<slug>/<n>.json`), wo
-  ihre Labels liegen (`<slug>.csv` für Durchlauf 1, `<slug>.<n>.csv` danach) und zu welchem eine
-  Abgabe gehört (nach ihrem Eingang). Der Auswerter wertet jede Abgabe gegen die Labels ihres
+  ihre Labels liegen (`<slug>.csv` für einen mitgebrachten Durchlauf 1, `<slug>.<n>.csv` für
+  jeden gezogenen) und zu welchem eine Abgabe gehört (nach ihrem Eingang; 0, keiner, vor dem
+  ersten gezogenen). Der Auswerter wertet jede Abgabe gegen die Labels ihres
   Durchlaufs; `board_files()` in `evaluate.py` schreibt alles, was den Durchlauf nennt oder seine
   Bilder zeigt: die Bestenliste je Durchlauf (der laufende oben, `rank_runs()`), Daten-,
-  Entwickeln- und Abgabeseiten, die Vorschaublätter. Die Bilddatei eines späteren Durchlaufs liegt
-  im Baum des Auswerters, unter derselben Adresse wie die von Durchlauf 1; gespeichert wird sie
-  als `<slug>-run<n>.npz`, und so nennen sie alle Seiten (`data_name()`, §40.5). Im
+  Entwickeln- und Abgabeseiten, die Vorschaublätter, seit §43.7 auch Prüfseiten und
+  Beispielabgabe. Die Bilddatei eines gezogenen Durchlaufs legt das Ziehen neben die Tabellen des
+  Auswerters (`<tables>/<slug>.npz`, nicht ausgeliefert), und der Auswerter gibt sie nur für einen
+  öffentlichen Wettbewerb in seinen Baum, unter derselben Adresse in jedem Durchlauf;
+  gespeichert wird sie als `<slug>-run<n>.npz`, und so nennen sie alle Seiten (`data_name()`,
+  §40.5). Ohne Durchlauf gibt es nur Wettbewerbsseite, Prüfseiten und Beispielabgabe; was nicht
+  mehr dazugehört, nimmt der Auswerter aus seinem Baum (`prune()`). Im
   Probierstand (`tools/dev.py serve`) zieht der Knopf sofort, in `.dev/seeds/`, und der
   Auswerter schreibt wie auf dem Server in einen eigenen Baum (`.dev/board/`), den die Dateien
   bevorzugen. Im Netz seit dem 2026-11-19, 19:35, eingeschaltet
@@ -189,8 +217,12 @@ uv run python tools/moderate.py --repo DIR --serve
   Datei und zeigt die Meldungen; was gültig ist, entscheidet nur der Kern, und wogegen geprüft
   wird, schreibt der Bau als `data-*` auf die Seite. Hochgeladen wird dabei nichts.
 - `web/style.css`, `texte/*.html` (Rechtstexte als HTML-Fragmente mit `__KONTAKT__`, `__ANSCHRIFT__`).
-  `texte/nutzungsbedingungen.html` gibt es nur zusammen mit dem Formular; ihre Fassung ist
-  `TERMS_VERSION` in `tools/rules.py`.
+  **Impressum und Datenschutz gibt es seit §43.2 auch englisch** (`/en/imprint/`,
+  `/en/privacy/`): jeder Teil unter demselben Namen in `texte/en/`, und wer einen deutschen Teil
+  ändert, ändert am selben Tag den englischen (ein Test hält Platzhalter und Überschriften
+  gleich). Verbindlich ist die deutsche Fassung; die englische sagt das oben.
+  `texte/nutzungsbedingungen.html` gibt es nur deutsch und nur zusammen mit dem Formular; ihre
+  Fassung ist `TERMS_VERSION` in `tools/rules.py`.
 - **Der Abgabeweg** (`DEVELOPMENT_PLAN.md` §19) hat vier Teile an drei Orten. `service/web.py` und
   `service/app.py` nehmen das Formular an, zählen und prüfen; `service/store.py` hält Zähler,
   Hauptbuch und Warteschlange; `service/worker.py` schreibt je Abgabe einen Commit in das
@@ -211,14 +243,29 @@ uv run python tools/moderate.py --repo DIR --serve
   2026-11-18, 02:53) und hat dort einen Knopf, den Mülleimer: Er bittet den Worker um eine
   Löschung (Nr. 24, eingeschaltet seit 04:13 desselben Tages). Bei Konrad gibt ihr `Desk` in
   `tools/moderate.py` die zwei Knöpfe Auswerten und Verwerfen.
-- **Auf den Server** geht vom Dienst nur, was `tools/app_files.py` beim Namen nennt (31 Dateien,
+- **Wettbewerbe aus der Moderationsseite** (`DEVELOPMENT_PLAN.md` §43.7, Konrads Wunsch vom
+  2026-11-23): Eine **Art** ist Code (`tools/kinds.py`: Parameter, Vertrag, Texte beider Sprachen,
+  Ziehen, Beispielmodell unter `kinds/examples/`), mit dem Generator `tools/shapes.py`: `formen`
+  (Klassifikation aus zwei oder drei von Dreieck, Quadrat, Kreis) und `flaeche` (Regression,
+  Flächeninhalt des Dreiecks). Ein **Wettbewerb** einer Art ist ein Eintrag
+  `<competitions>/<slug>.json` (`service/competitions.py`), den nur das Ziehen schreibt, auf
+  einen Auftrag der Moderationsseite (`create`, `public`, `reset` in `service/draws.py`); Dienst,
+  Moderationsseite, Auswerter und Ziehen lesen ihn. Nicht öffentlich heißt: keine Seite, kein
+  Eintrag auf der Startseite, keine Abgabe; die Moderationsseite zeigt ihn mit den
+  Vorschaublättern seines Durchlaufs (`?bild=`, neben den Tabellen) und dem Schalter. Im
+  Probierstand führt der Schreibtisch die Aufträge sofort aus (`StackDesk.carry`).
+  `tools/validate.js` prüft gegen einen ganz genannten Vertrag (`--rows N --classes K` oder
+  `--regression`), und das druckt jede Prüfseite (`cli_line()`).
+- **Auf den Server** geht vom Dienst nur, was `tools/app_files.py` beim Namen nennt (40 Dateien,
   seit dem Löschen aus der Geschichte auch `service/erasure.py` und `service/history.py`, seit
   §24 `service/score.py` und `service/scoring.py`, seit §25 `tools/contract.py` und dafür die
   Beispielabgabe nicht mehr, seit §26 `tools/pyodide_files.py`, weil die Seitenhülle es
   importiert, seit §40 `service/runs.py`, `service/draws.py`, `service/draw.py`,
   `tools/make_data.py`, der Generator und die Beispielmodelle, seit §40.4 das Manifest von
-  Durchlauf 1 für seinen Trainings-Seed; Labels und verborgene Seeds nie, ein Test sucht ihren
-  Inhalt in jeder Datei der Liste),
+  Durchlauf 1 für seinen Trainings-Seed, seit §43.7 `tools/contest.py`, `tools/kinds.py`,
+  `tools/shapes.py`, `service/competitions.py` und die vier Beispielmodelle der Arten, seit §44
+  `tools/lettering.py`, weil der Auswerter die Karten zeichnet; Labels und
+  verborgene Seeds nie, ein Test sucht ihren Inhalt in jeder Datei der Liste),
   geliefert von `site/deploy-app.sh` nach `/srv/compete/app`; installiert wird dort
   `service/requirements.txt`. Was die Rolle `compete` dafür bereitstellt, steht in
   `DEVELOPMENT_PLAN.md` §19.8. Die Abgaben liegen im privaten Depot
@@ -296,13 +343,14 @@ uv run python tools/moderate.py --repo DIR --serve
 7. **Kein sichtbarer Text außerhalb der Kataloge.** Was die Seite sagt, steht in `STRINGS`
    (`tools/sitelib.py`) oder im `TEXT` des Wettbewerbs, jeweils für jede Sprache; `tests/test_i18n.py`
    verlangt gleiche Schlüssel, gleiche Platzhalter und gleichen Aufbau. Ein fest verdrahtetes Wort
-   in `render_page` fällt nur in der anderen Sprache auf. Die Rechtstexte gibt es nur deutsch, der
-   Validator meldet sich nur englisch; die Seiten sagen beides.
+   in `render_page` fällt nur in der anderen Sprache auf. Die Nutzungsbedingungen gibt es nur
+   deutsch, der Validator meldet sich nur englisch; die Seiten sagen beides.
 8. **`hreflang`, Canonical und die Open-Graph-Tags sind die einzigen absoluten Adressen der
    eigenen Herkunft**, und nur Crawler sehen sie. Der Build liest sie aus den fertigen Seiten
    zurück: eigene Herkunft, gebaute Zielseite, richtige Sprache, gegenseitig gleich; `og:url` ist
-   das Canonical, und die Vorschaukarte hat die Größe, die die Seite erklärt (`check_cards()`,
-   seit §39). Nach außen zeigt seit §41 genau ein Link: auf den Text der Lizenz, auf den
+   das Canonical, die Vorschaukarte ist gebaut und hat die Größe, die die Seite erklärt, und eine
+   Seite eines Wettbewerbs nennt dessen Karte in ihrer Sprache, jede andere die der Website
+   (`check_cards()`, seit §39, §44). Nach außen zeigt seit §41 genau ein Link: auf den Text der Lizenz, auf den
    Datenseiten; die Microdata nennen ihre Adressen relativ, bis auf ihn und die Schema-Typen.
 9. **Der Build ist deterministisch.** Kein „erzeugt am“ in der Seite; die Abgabezeit ist der letzte
    Commit der Datei, außerhalb von Git die mtime.
@@ -406,7 +454,10 @@ uv run python tools/moderate.py --repo DIR --serve
     im Validator werden von Bau und Tests daran gehalten. Wer sie ändert, macht jede frühere
     Abgabe ungültig und liefert Dienst und Seite zusammen aus: Beide tragen den Vertrag.
     Test-Bauten nehmen eine kleine Ersatzdatei (`small_data` in `tests/conftest.py`),
-    sonst kopierte jeder von ihnen neun Megabyte.
+    sonst kopierte jeder von ihnen neun Megabyte. **Seit §43.6 liefert der Bau für die Seite
+    keine Bilddatei mehr aus** (nur mit `training=`, für Tests und Probierstand): Was im Netz gilt,
+    zieht und prüft der Server, und eine Datei im Bau wäre unter derselben Adresse ein alter
+    Durchlauf.
 23. **Die Moderationsseite zeigt fremden Code, und auf dem Server kann sie nur um eine Löschung
     bitten** (Nr. 24). Gelesen
     wird nur mit `worker.read_item` (ein Link im Klon brächte sonst eine Datei dieser Maschine
@@ -574,6 +625,23 @@ uv run python tools/moderate.py --repo DIR --serve
     der nächste Lauf aus den Seeds nach. Durchläufe werden nicht miteinander gereiht; eine
     Abgabe gehört zu dem Durchlauf, der vor ihrem Eingang begann. Auswerter und Ziehen schreiben
     unter derselben Sperre (`score.locked()`). `tools/moderate.py` kennt nur Durchlauf 1.
+36. **Eine Art ist ein Rezept wie ein Generator, und ein Eintrag ist nur ein Name dafür**
+    (`tools/kinds.py`, `tools/shapes.py`, `DEVELOPMENT_PLAN.md` §43.7). `tools/shapes.py` und die
+    Funktionen `generate_*` in `tools/kinds.py` ändern jeden Durchlauf, der aus ihnen gezogen
+    wurde, wie Nr. 21: Sobald einer existiert, sind sie eingefroren, und
+    `test_the_recipe_of_each_kind_is_pinned` nagelt je Art die Hashes eines kleinen Zugs fest.
+    Texte und Parameterprüfung derselben Datei dürfen sich ändern. Ein Eintrag hält nie einen
+    Seed oder ein Label; `kinds.checked()` prüft jedes Feld (Kürzel aus `[a-z][a-z0-9]{2,23}`,
+    nicht `RESERVED`, nicht vergeben; Titel einzeilig, ohne Steuerzeichen), und wer ein Feld
+    dazunimmt, gibt ihm einen Fall in `tests/test_kinds.py` und unter `HOSTILE` in
+    `tests/test_runs.py`. **Nicht öffentlich ist nichts öffentlich**: keine Datei im Baum des
+    Auswerters (der räumt ihn leer), auch nicht die Bilddatei; wer dem Auswerter für einen
+    verdeckten Wettbewerb etwas zu schreiben gibt, schreibt es neben die Tabellen.
+37. **Ein Reset legt beiseite und löscht nichts** (§43.6). Historie nach
+    `<seeds>/.retired/<slug>-<Zeitpunkt>/`, Labels nach `<labels>/retired/<slug>-<Zeitpunkt>/`,
+    dazu `reset.json` (ohne Seed). Ab dann ist jeder Durchlauf gezogen. Die Seeds beiseitegelegter
+    Historien zählen für `draw.used()` weiter: Ein Trainingssatz, der öffentlich war, bleibt
+    öffentlich, und ein Test-Seed, der ihn wiederholt, veröffentlicht die Testbilder.
 
 ## Nur lokal, gitignored
 

@@ -7,7 +7,10 @@ service that takes submissions through a form.
 
 | Path | Purpose |
 |---|---|
-| `geomforms1/evaluate.py` | Scores every `submissions/*.csv` (accuracy, macro F1) and renders the competition page |
+| `geomforms1/evaluate.py` | The competition *geomforms1*: its contract, texts in both languages, example model and generator |
+| `tools/contest.py` | What every competition does: scores (accuracy and macro F1 for a classification, RMSE and MAE for a regression), ranks and renders its pages (`DEVELOPMENT_PLAN.md` §43.7) |
+| `tools/kinds.py`, `tools/shapes.py`, `kinds/examples/` | Kinds of competition the moderation page can make one of: shapes to classify (two or three of triangle, square, circle) and the area of a triangle (a regression); their generator and example models |
+| `service/competitions.py` | The competitions made on the moderation page, one small JSON file each on the server: kind, parameters, titles, public or not. Never a seed or a label |
 | `tools/contract.py` | The contract of a submission file, said once: how many lines, which header, what a prediction is. Pages, service, scorer and data tool read it from the competition's declaration |
 | `geomforms1/data/sample_submission.csv` | Public example of the format: a valid submission that predicts class 0 everywhere |
 | `geomforms1/data/ground_truth.csv` | Hidden labels, a file under the same contract: **git-ignored**, never part of the site |
@@ -93,16 +96,26 @@ with the same code and to the same bytes as a build from the same table. Nothing
 the owner's machine any more; what a build writes is the fallback under the server's pages. The
 local stack below runs the scorer after every submission.
 
-A competition has runs (`DEVELOPMENT_PLAN.md` §40): a run is one draw of its data. Run 1 came
-with the repository; a later one is asked for on the moderation page, with a box to tick, and
-drawn on the server by `service/draw.py`, under the scorer's user, from two seeds: what the
-owner typed into the form (at least twenty digits, none that a run had before), the rest drawn
-by itself (`secrets`). The seeds go into a history only that user reads (`service/runs.py`), the
-labels next to run 1's, the pictures into the scorer's tree. Every submission is scored against
+A competition has runs (`DEVELOPMENT_PLAN.md` §40): a run is one draw of its data. geomforms1's
+run 1 came with the repository, until the owner resets it on the moderation page (§43.6); since
+then every run is drawn, run 1 too. A run is asked for on the moderation page, with a box to
+tick, and drawn on the server by `service/draw.py`, under the scorer's user, from two seeds: what
+the owner typed into the form (at least twenty digits, none that a run had before), the rest
+drawn by itself (`secrets`). The seeds go into a history only that user reads
+(`service/runs.py`), the labels next to the others, the pictures next to the score tables, from
+where the scorer publishes them while the competition is public. Every submission is scored against
 the labels of the run it arrived in; the leaderboard shows the current run on top and every
 earlier one below it, each ranked on its own. Public is the number of a run and when it began,
 never a seed. The picture file keeps its address in every run; it is saved as
 `geomforms1-run<n>.npz`, and every page names it so (`DEVELOPMENT_PLAN.md` §40.5).
+
+New competitions are made on the moderation page (§43.7): a kind, its parameters, a slug and a
+title in each language. The draw keeps the definition; the competition is not public until a
+switch on the same page says so, and until then no page names it and the service takes no
+submission for it. Its runs can be drawn and their pictures looked at on the moderation page
+before. The command-line validator checks against a contract named in full
+(`node validate.js submission.csv --rows 4000 --classes 3`, or `--regression`), which is what
+every check page prints.
 
 A second way to make the predictions is built as a trial, while the site is a preview
 (`PYODIDE` in `site/site.env`, `DEVELOPMENT_PLAN.md` §26 and §27): the competition page gets a

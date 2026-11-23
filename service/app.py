@@ -21,14 +21,14 @@ import secrets
 import zoneinfo
 from collections.abc import Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
-import build as site_build
 import rules
 import sitelib
 from sitelib import Problem, Site, t
 
-from service import multipart, shape, teams
+from service import competitions, multipart, shape, teams
 from service.store import Store
 
 
@@ -88,18 +88,26 @@ class App:
         self,
         store: Store,
         site: Site,
-        slugs: tuple[str, ...] = site_build.COMPETITIONS,
         now: Any = utc_now,
+        folder: Path | None = None,
     ) -> None:
         self.store = store
         self.site = site
         self.now = now
-        # Each competition brings its contract; the service checks a file's form against it and
-        # never holds a label.
-        self.competitions = {
-            slug: site_build.load_competition(slug) for slug in slugs
-        }
+        # Where the competitions made on the moderation page lie (service/competitions.py,
+        # §43.7). Read again for every submission: one that was switched on takes submissions
+        # from that moment, one that was switched off no more.
+        self.folder = folder
         self.zone = zoneinfo.ZoneInfo(rules.DAY_ZONE)
+
+    @property
+    def competitions(self) -> dict[str, Any]:
+        """Every competition the site shows, by slug. Each brings its contract; the service
+        checks a file's form against it and never holds a label."""
+        return {
+            contest.slug: contest
+            for contest in competitions.every(self.folder, public_only=True)
+        }
 
     def too_large(self, slug: str) -> Response | None:
         """The answer to a body nobody read because it was over the limit. The page language is

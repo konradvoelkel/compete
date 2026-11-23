@@ -25,7 +25,10 @@ sys.path.insert(0, str(ROOT))  # the package service/
 
 import build as build_module  # noqa: E402
 import pyodide_files  # noqa: E402
+from contest import Contest  # noqa: E402
 from sitelib import Site  # noqa: E402
+
+import kinds  # noqa: E402
 
 SAMPLE = ROOT / "geomforms1" / "data" / "sample_submission.csv"
 EXAMPLES = ROOT / "geomforms1" / "examples"
@@ -34,6 +37,34 @@ ZEROS = EXAMPLES / "zeros.py"
 NULLEN = EXAMPLES / "nullen.py"
 RUNNER = ROOT / "web" / "runner.js"
 HARNESS = ROOT / "web" / "harness.py"
+
+# The two competitions of §43.7, as the moderation page makes them: the beginners' shapes and
+# the area of a triangle. Not public, no run; a test that needs one draws or builds it.
+BEGINNERS: dict[str, Any] = {
+    "slug": "formen1",
+    "kind": "formen",
+    "params": {
+        "formen": ["dreieck", "quadrat", "kreis"],
+        "stoerkreise": False,
+        "kontrast": False,
+    },
+    "title": {
+        "de": "Dreiecke, Quadrate, Kreise",
+        "en": "Triangles, squares, circles",
+    },
+}
+AREA: dict[str, Any] = {
+    "slug": "flaeche1",
+    "kind": "flaeche",
+    "params": {"stoerkreise": True, "kontrast": True},
+    "title": {"de": "Flächeninhalt", "en": "Area"},
+}
+
+
+def made(definition: dict) -> Contest:
+    """A competition as the moderation page makes it from *definition*."""
+    return kinds.make(kinds.checked(definition))
+
 
 # Tests that run a model in real Pyodide, under Node. CI has no distribution (it is megabytes and
 # git-ignored), so they are skipped there, and a skip reads like a pass: TODO.md says so.
@@ -44,8 +75,9 @@ IN_PYODIDE = pytest.mark.skipif(
 
 
 @pytest.fixture(scope="session")
-def ev() -> ModuleType:
-    """geomforms1/evaluate.py as a module."""
+def ev() -> Contest:
+    """geomforms1 as its competition object (CONTEST in geomforms1/evaluate.py), with every name
+    that file had as a module (tools/contest.py)."""
     return build_module.load_competition("geomforms1")
 
 

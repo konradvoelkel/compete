@@ -80,9 +80,9 @@ def test_what_arrives_is_scored_and_stands_on_the_board(
     submit(stack, "Bob", predictions(labels, 40))
     assert ranked(stack) == []
 
-    assert stack.score() == {
-        SLUG: (2, 4)
-    }  # the table and the three files of the board
+    # The table, the three files of the board, and the two preview sheets the moderation page
+    # shows next to the table (§43.7).
+    assert stack.score() == {SLUG: (2, 6)}
 
     rows = table(stack)
     assert rows["competition"] == SLUG and rows["n_test"] == len(labels)
@@ -441,9 +441,12 @@ def test_the_command_fails_by_kind_and_names_no_team(
     stack.score()  # puts the labels where the stack keeps them
     assert score.main([*arguments, "--labels", str(stack.base / "labels")]) == 0
     printed = capfd.readouterr()
-    # The table and every file of the board.
+    # The table, every file of the board, and the preview sheets beside the table (§43.7).
+    contest = build_module.load_competition(SLUG)
     changed = (
-        len(build_module.load_competition(SLUG).board_names(stack.site)) + 1
+        len(contest.board_names(stack.site))
+        + 1
+        + len(score.sitelib.preview_names(contest.COMPETITION))
     )
     assert (
         printed.out
@@ -516,9 +519,14 @@ def test_the_scorer_runs_from_the_shipped_files_with_polars_and_numpy_alone(
     names = build_module.load_competition(SLUG).board_names(
         score.sitelib.load_site(shipped / "site" / "site.env")
     )
-    # The table and every file of the board.
+    # The table, every file of the board, and the preview sheets beside the table (§43.7).
+    sheets = len(
+        score.sitelib.preview_names(
+            build_module.load_competition(SLUG).COMPETITION
+        )
+    )
     assert (
-        f"service.score: {SLUG}: 1 submission(s) scored, {len(names) + 1} file(s) changed"
+        f"service.score: {SLUG}: 1 submission(s) scored, {len(names) + 1 + sheets} file(s) changed"
         in run.stdout
     )
     assert (
@@ -555,4 +563,5 @@ def test_the_worker_and_the_scorer_keep_their_hands_off_each_other(
         row["id"] for row in table(stack)["scored"]
     }
     shutil.rmtree(stack.base / "tables")
-    assert stack.score() == {SLUG: (1, 1)}
+    # The table, and the two preview sheets beside it.
+    assert stack.score() == {SLUG: (1, 3)}

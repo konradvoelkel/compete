@@ -15,7 +15,9 @@ dependencies = [
 [dependency-groups]
 dev = [
     "mypy>=1.11",
+    "playwright==1.65.2",
     "pytest>=8.3",
+    "pytest-xdist>=3.8.0",
     "ruff>=0.6",
     # Only the tests' oracle: the evaluator counts accuracy and F1 itself.
     "scikit-learn>=1.3",
@@ -35,6 +37,10 @@ package = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# On every core, and a free worker takes over what a busy one has not started (DEVELOPMENT_PLAN.md
+# §43.5): the tests that run a model in Pyodide take 8 to 25 s each, one after the other they made
+# the hook before every push wait almost eight minutes. To debug one test alone: -n0.
+addopts = "-n auto --dist worksteal"
 
 # Lint, format and types as the lecture notes of EiPy set them (part-tools/code-quality), with one
 # difference that is still open: their line length is 80, and this repository is written at 120.
@@ -65,8 +71,10 @@ warn_redundant_casts = true
 warn_unused_ignores = true
 disallow_untyped_defs = true
 disallow_incomplete_defs = true
-# Built trees hold a copy of web/harness.py, which mypy would take for a second module.
-exclude = ['^dist/', '^\.dev/', '^vendor/']
+# Built trees hold a copy of web/harness.py, which mypy would take for a second module. The
+# kinds' example models share their names with geomforms1's (nullen.py, zeros.py), which mypy
+# checks; the regression's two are held by tests/test_kinds.py, which runs them.
+exclude = ['^dist/', '^\.dev/', '^vendor/', '^kinds/examples/']
 
 # Frozen while a data set is installed (CLAUDE.md, "Was beißt" 21): three of its functions carry
 # no annotations, and adding them would change the file's hash.

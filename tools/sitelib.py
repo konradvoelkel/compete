@@ -84,7 +84,8 @@ BANNER_CLASS = 'class="staging"'
 LANG_NAMES = {"de": "Deutsch", "en": "English"}
 # Languages of the site's own pages (landing page); the first is the default at "/".
 SITE_LANGS = ("de", "en")
-# The legal texts exist in German only; that version is the binding one.
+# The legal texts are German; imprint and privacy have an English translation since §43.2, the
+# terms of use do not. Where the two differ, the German text is the binding one.
 LEGAL_LANG = "de"
 # hreflang="x-default": what a visitor with neither language gets, where the page has it.
 X_DEFAULT = "en"
@@ -99,6 +100,8 @@ STRINGS = {
         "nav.label": "Website",
         "crumbs.label": "Pfad",
         "draw.current": "Durchlauf {n}",
+        "draw.none": "Noch kein Durchlauf: Bilder und Abgabe gibt es, sobald Durchlauf 1 beginnt.",
+        "draw.none.short": "Noch kein Durchlauf",
         "draw.current.since": "Durchlauf {n}, seit {since}",
         "draw.earlier": "Frühere Durchläufe",
         "draw.earlier.note": "Diese Abgaben liefen auf den Daten eines früheren Durchlaufs, mit anderen "
@@ -111,8 +114,9 @@ STRINGS = {
         "draw.submit": "Abgaben zählen für den laufenden Durchlauf {n}. Die Vorhersagen müssen zu dessen "
         "Testbildern gehören.",
         "nav.about": "Über",
-        "og.alt": "Das Zeichen von compete, ein Treppchen vor einem Dreieck, und daneben zwölf "
-        "Trainingsbilder aus einem Wettbewerb.",
+        "og.alt": "Das Zeichen von compete, der Name der Vorlesung und neun Bilder aus einem Wettbewerb.",
+        "og.alt.competition": "Das Zeichen von compete, der Titel „{title}“ und neun Bilder, wie der "
+        "Wettbewerb sie zeigt.",
         "about.title": "Über diese Seite",
         "about.description": "Was hier technisch passiert: was in deinem Browser läuft, was auf dem Server, und "
         "was nicht geht.",
@@ -163,6 +167,8 @@ STRINGS = {
         "about.privacy": "Was dabei mit deinen Daten geschieht, steht im Datenschutztext.",
         "nav.imprint": "Impressum",
         "nav.privacy": "Datenschutz",
+        "legal.impressum.description": "Impressum und Kontakt.",
+        "legal.datenschutz.description": "Welche Daten diese Website verarbeitet.",
         "nav.terms": "Nutzungsbedingungen",
         "only.de": "nur auf Deutsch",
         "only.en": "nur auf Englisch",
@@ -182,6 +188,8 @@ STRINGS = {
         "col.name": "Name",
         "col.accuracy": "Accuracy",
         "col.f1": "Macro-F1",
+        "col.rmse": "RMSE",
+        "col.mae": "MAE",
         "col.submitted": "Eingereicht",
         "col.problem": "Problem",
         "rejected.heading": "Abgelehnte Abgaben",
@@ -246,7 +254,7 @@ STRINGS = {
         "Buchstaben, Ziffern, Leerzeichen, - und _, höchstens {n} Zeichen. Dein Browser merkt sich den Namen "
         "für die nächste Abgabe.",
         "submit.terms": "Ich akzeptiere die Nutzungsbedingungen: Ich lade keine personenbezogenen Daten hoch, "
-        "und hochgeladenen Code gebe ich gemeinfrei.",
+        "hochgeladenen Code gebe ich gemeinfrei, und mein Browser merkt sich den Teamnamen.",
         "submit.terms.read": "Nutzungsbedingungen lesen",
         "submit.required": "Felder mit * müssen ausgefüllt sein.",
         "submit.csv.missing": "Die Datei mit den Vorhersagen fehlt.",
@@ -278,6 +286,8 @@ STRINGS = {
         "run.type": "predict hat keinen Tensor zurückgegeben, sondern {got}.",
         "run.shape": "predict hat die Form {got} zurückgegeben. Erwartet ist {want}: eine Klasse je Testbild.",
         "run.dtype": "predict hat einen Tensor vom Typ {got} zurückgegeben. Erwartet sind ganze Zahlen.",
+        "run.shape.target": "predict hat die Form {got} zurückgegeben. Erwartet ist {want}: ein Wert je Testbild.",
+        "run.dtype.target": "predict hat einen Tensor vom Typ {got} zurückgegeben. Erwartet sind Kommazahlen.",
         "run.env": "Die Vorhersagen sind im Browser entstanden, auf der Seite „Entwickeln“, aus dem "
         "eingereichten Code.",
         "handover.note": "Aus „Entwickeln“ übernommen: {files}. Es fehlt nur noch dein Teamname.",
@@ -312,6 +322,19 @@ STRINGS = {
         "develop.how.limits": "Ein Lauf darf {seconds} Sekunden dauern. Dein Code hat kein Netz und sieht keine "
         "anderen Dateien. Was er mit print ausgibt, steht unter dem Editor.",
         "develop.how.example": "Das kleinste gültige Modell lernt nichts und sagt für jedes Bild die Klasse {first}:",
+        "develop.how.interface.target": "Deine Datei stellt zwei Funktionen bereit. {train} bekommt die "
+        "Trainingsbilder und ihre Werte und wird einmal aufgerufen. Danach wird {predict} einmal mit den "
+        "Testbildern aufgerufen und gibt für jedes Bild einen Wert zurück. Was dein Modell gelernt hat, behält "
+        "deine Datei selbst, zum Beispiel in einer Variablen des Moduls.",
+        "develop.how.input.target": "{x} ist ein torch-Tensor vom Typ {xtype} mit der Form (n, Höhe, Breite): "
+        "die Bilder aus {data}, geteilt durch {scale}, also Werte von {low} bis {high}. {y} ist ein Tensor vom "
+        "Typ {ytype} mit n Einträgen, den Werten aus {labels}.",
+        "develop.how.output.target": "{predict} gibt einen Tensor mit Kommazahlen zurück: einen Wert je "
+        "Testbild, in der Reihenfolge der Bilder. Daraus schreibt die Seite {csv} und prüft sie; du schreibst "
+        "keine Datei selbst. Zurechtgebogen wird nichts: ganze Zahlen, Wahrheitswerte oder eine andere Form "
+        "lehnt die Seite ab.",
+        "develop.how.example.target": "Das kleinste gültige Modell lernt nur den Mittelwert der Trainingswerte "
+        "und sagt ihn für jedes Bild:",
         "develop.eval": "Wie dein Code evaluiert wird",
         "develop.eval.run": "In deinem Browser führt die Seite deine Datei mit diesen Zeilen aus. Davor prüft "
         "sie, ob es {train} und {predict} gibt, und danach, ob {predict} einen Tensor ganzer Zahlen mit einem "
@@ -324,6 +347,18 @@ STRINGS = {
         "develop.eval.server": "Auf dem Server läuft dein Code nicht. Bewertet wird nur {csv}: Die Datei wird "
         "auf ihre Form geprüft und dann mit den verborgenen Klassen der Testbilder verglichen. Vereinfacht, "
         "wobei {labels} für die verborgene Datei steht, die wie eine Abgabe aufgebaut ist:",
+        "develop.eval.run.target": "In deinem Browser führt die Seite deine Datei mit diesen Zeilen aus. Davor "
+        "prüft sie, ob es {train} und {predict} gibt, und danach, ob {predict} einen Tensor mit Kommazahlen und "
+        "einem Eintrag je Testbild zurückgegeben hat. Das ganze Skript ist {harness}.",
+        "develop.eval.server.target": "Auf dem Server läuft dein Code nicht. Bewertet wird nur {csv}: Die Datei "
+        "wird auf ihre Form geprüft und dann mit den verborgenen Werten der Testbilder verglichen. Vereinfacht, "
+        "wobei {labels} für die verborgene Datei steht, die wie eine Abgabe aufgebaut ist:",
+        "develop.eval.rmse": "Die Zahl, die das ausgibt, ist der RMSE: die Wurzel aus dem mittleren quadratischen "
+        "Fehler, kleiner ist besser. Auf der Bestenliste steht er für {shown} der {all} Testbilder; gereiht wird "
+        "nach dem RMSE auf allen.",
+        "develop.eval.holdout.target": "Die Werte der Testbilder bekommst du nicht. Um ein Modell vorher "
+        "einzuschätzen, halte einen Teil der Trainingsbilder zurück und vergleiche darauf genauso; als {score} "
+        "gespeichert, läuft das Skript mit:",
         "develop.eval.accuracy": "Die Zahl, die das ausgibt, ist die Accuracy: der Anteil der Testbilder mit "
         "der richtigen Klasse. Auf der Bestenliste steht sie für {shown} der {all} Testbilder; gereiht wird "
         "nach der Accuracy auf allen.",
@@ -476,6 +511,8 @@ STRINGS = {
         "nav.label": "Site",
         "crumbs.label": "Breadcrumbs",
         "draw.current": "Run {n}",
+        "draw.none": "No run yet: images and submitting come once run 1 begins.",
+        "draw.none.short": "No run yet",
         "draw.current.since": "Run {n}, since {since}",
         "draw.earlier": "Earlier runs",
         "draw.earlier.note": "These submissions ran on the data of an earlier run, with other test images. "
@@ -488,8 +525,9 @@ STRINGS = {
         "draw.submit": "Submissions count for the current run {n}. The predictions have to belong to its "
         "test images.",
         "nav.about": "About",
-        "og.alt": "The mark of compete, a podium in front of a triangle, and next to it twelve training "
-        "images from a competition.",
+        "og.alt": "The mark of compete, the name of the course and nine images from a competition.",
+        "og.alt.competition": "The mark of compete, the title “{title}” and nine images like those of the "
+        "competition.",
         "about.title": "About this site",
         "about.description": "What happens here technically: what runs in your browser, what runs on the server, "
         "and what does not work.",
@@ -537,9 +575,11 @@ STRINGS = {
         "about.static": "Everything else is finished files. The pages load one stylesheet and, where something "
         "is checked, drawn or computed, scripts of their own from this address. Nothing comes from other "
         "servers.",
-        "about.privacy": "What happens to your data on the way is in the privacy notice (in German).",
-        "nav.imprint": "Legal notice (in German)",
-        "nav.privacy": "Privacy (in German)",
+        "about.privacy": "What happens to your data on the way is in the privacy notice.",
+        "nav.imprint": "Legal notice",
+        "nav.privacy": "Privacy",
+        "legal.impressum.description": "Legal notice and contact.",
+        "legal.datenschutz.description": "What data this website processes.",
         "nav.terms": "Terms (in German)",
         "only.de": "in German only",
         "only.en": "in English only",
@@ -558,6 +598,8 @@ STRINGS = {
         "col.name": "Participant",
         "col.accuracy": "Accuracy",
         "col.f1": "Macro F1",
+        "col.rmse": "RMSE",
+        "col.mae": "MAE",
         "col.submitted": "Submitted",
         "col.problem": "Problem",
         "rejected.heading": "Rejected submissions",
@@ -619,7 +661,7 @@ STRINGS = {
         "Letters, digits, spaces, - and _, at most {n} characters. Your browser remembers the name for "
         "your next submission.",
         "submit.terms": "I accept the terms of use: I upload no personal data, "
-        "and I release the code I upload into the public domain.",
+        "I release the code I upload into the public domain, and my browser remembers the team name.",
         "submit.terms.read": "Read the terms of use (in German)",
         "submit.required": "Fields marked * are required.",
         "submit.csv.missing": "The file with the predictions is missing.",
@@ -649,6 +691,8 @@ STRINGS = {
         "run.missing": "Your file has no function {name}.",
         "run.type": "predict did not return a tensor but {got}.",
         "run.shape": "predict returned the shape {got}. Expected is {want}: one class per test image.",
+        "run.shape.target": "predict returned the shape {got}. Expected is {want}: one value per test image.",
+        "run.dtype.target": "predict returned a tensor of type {got}. Expected are floating-point numbers.",
         "run.dtype": "predict returned a tensor of type {got}. Expected are whole numbers.",
         "run.env": "The predictions were made in the browser, on the page “Develop”, from the code handed in.",
         "handover.note": "Taken over from “Develop”: {files}. Only your team name is missing.",
@@ -682,6 +726,18 @@ STRINGS = {
         "develop.how.limits": "A run may take {seconds} seconds. Your code has no network and sees no other "
         "files. What it prints is shown below the editor.",
         "develop.how.example": "The smallest valid model learns nothing and predicts class {first} for every image:",
+        "develop.how.interface.target": "Your file provides two functions. {train} gets the training images and "
+        "their values and is called once. Then {predict} is called once with the test images and returns one "
+        "value for every image. What your model learnt, your file keeps itself, for instance in a variable of "
+        "the module.",
+        "develop.how.input.target": "{x} is a torch tensor of type {xtype} with the shape (n, height, width): "
+        "the images from {data}, divided by {scale}, so values from {low} to {high}. {y} is a tensor of type "
+        "{ytype} with n entries, the values from {labels}.",
+        "develop.how.output.target": "{predict} returns a tensor of floating-point numbers: one value per test "
+        "image, in the order of the images. From it the page writes {csv} and checks it; you write no file "
+        "yourself. Nothing is bent into shape: whole numbers, truth values or another shape are refused.",
+        "develop.how.example.target": "The smallest valid model learns only the mean of the training values and "
+        "predicts it for every image:",
         "develop.eval": "How your code is evaluated",
         "develop.eval.run": "In your browser, the page runs your file with these lines. Before them it checks "
         "that {train} and {predict} exist, and after them that {predict} returned a tensor of whole numbers "
@@ -694,6 +750,18 @@ STRINGS = {
         "develop.eval.server": "Your code does not run on the server. Only {csv} is scored: the file is "
         "checked for its form and then compared with the hidden classes of the test images. Simplified, with "
         "{labels} standing for the hidden file, which is built like a submission:",
+        "develop.eval.run.target": "In your browser, the page runs your file with these lines. Before them it "
+        "checks that there are {train} and {predict}, and after them that {predict} returned a tensor of "
+        "floating-point numbers with one entry per test image. The whole script is {harness}.",
+        "develop.eval.server.target": "Your code does not run on the server. Only {csv} is scored: the file is "
+        "checked for its form and then compared with the hidden values of the test images. Simplified, with "
+        "{labels} standing for the hidden file, which is built like a submission:",
+        "develop.eval.rmse": "The number this prints is the RMSE: the root of the mean squared error, smaller is "
+        "better. The leaderboard shows it for {shown} of the {all} test images; the ranking follows the RMSE on "
+        "all of them.",
+        "develop.eval.holdout.target": "You do not get the values of the test images. To judge a model "
+        "beforehand, hold back part of the training images and compare on them the same way; saved as {score}, "
+        "the script runs with:",
         "develop.eval.accuracy": "The number this prints is the accuracy: the share of test images with the "
         "right class. The leaderboard shows it for {shown} of the {all} test images; the ranking goes by the "
         "accuracy on all of them.",
@@ -1088,12 +1156,39 @@ def code_block(text: str, ident: str = "", tag: str = "code") -> str:
     return f'<pre{named} tabindex="0"><{tag}>{esc(text)}</{tag}></pre>'
 
 
-# Where the terms of use stand, German only like the other legal texts.
+# Where the terms of use stand, German only.
 TERMS_PATH = "/nutzungsbedingungen/"
+# Imprint and privacy, in each language of the site (DEVELOPMENT_PLAN.md §43.2). The German text
+# lies in texte/, the English one in texte/en/, under the same file names.
+LEGAL_PATHS = {
+    "impressum": {"de": "/impressum/", "en": "/en/imprint/"},
+    "datenschutz": {"de": "/datenschutz/", "en": "/en/privacy/"},
+}
+
+
+def legal_path(name: str, lang: str) -> str:
+    """Where the legal text *name* (impressum, datenschutz) stands in *lang*."""
+    return LEGAL_PATHS[name][lang]
+
 
 # The sharing card every page names for Open Graph (brand.card(), drawn by tools/build.py),
 # and the locale each language announces there.
 CARD_PATH = "/assets/og-card.png"
+
+
+def card_path(slug: str, lang: str) -> str:
+    """The sharing card of a competition in *lang*: its title and pictures (DEVELOPMENT_PLAN.md
+    §44). Every page of the competition in that language names it."""
+    return f"/{slug}/og-card-{lang}.png"
+
+
+def competition_card(competition: Competition, lang: str) -> tuple[str, str]:
+    """(path, alt text) of the card a page of *competition* in *lang* names."""
+    return card_path(competition.slug, lang), t(
+        lang, "og.alt.competition", title=competition.title[lang]
+    )
+
+
 OG_LOCALES = {"de": "de_DE", "en": "en_US"}
 # Where security.txt lies (RFC 9116), and until when it holds: a test warns weeks before.
 SECURITY_TXT = "/.well-known/security.txt"
@@ -1107,10 +1202,14 @@ def open_graph(
     title: str,
     description: str,
     alternates: dict[str, str],
+    card: tuple[str, str] | None = None,
 ) -> str:
     """The Open Graph tags of a page: what a link shows when it is pasted into a messenger. Like
     canonical and hreflang they know no relative form, so they are the only other absolute
-    addresses on the site; tools/build.py reads them back from the built pages."""
+    addresses on the site; tools/build.py reads them back from the built pages. *card* is the
+    path and alt text of the page's card: a competition's own (competition_card()), or the
+    site's where it is None."""
+    image, alt = card or (CARD_PATH, t(lang, "og.alt"))
     width, height = brand.CARD
     tags = [
         ("property", "og:type", "website"),
@@ -1124,11 +1223,11 @@ def open_graph(
         ("property", "og:url", site.origin + path),
         ("property", "og:title", title),
         ("property", "og:description", description),
-        ("property", "og:image", site.origin + CARD_PATH),
+        ("property", "og:image", site.origin + image),
         ("property", "og:image:type", "image/png"),
         ("property", "og:image:width", str(width)),
         ("property", "og:image:height", str(height)),
-        ("property", "og:image:alt", t(lang, "og.alt")),
+        ("property", "og:image:alt", alt),
         ("name", "twitter:card", "summary_large_image"),
     ]
     return "\n".join(
@@ -1169,8 +1268,10 @@ def page(
     alternates: dict[str, str] | None = None,
     footer: str = "",
     scripts: tuple[str, ...] = (),
+    card: tuple[str, str] | None = None,
 ) -> str:
-    """Wrap *body* (trusted HTML) into the full page at *path*.
+    """Wrap *body* (trusted HTML) into the full page at *path*. *card*: the sharing card it
+    names, where it is not the site's (open_graph()).
 
     *alternates* maps language -> path for every language this page exists in, itself included.
 
@@ -1213,8 +1314,8 @@ def page(
         [
             f'<a href="{home_path(lang)}">{esc(site.host)}</a>',
             f'<a href="{about_path(lang)}">{esc(t(lang, "nav.about"))}</a>',
-            f'<a href="/impressum/"{legal}>{esc(t(lang, "nav.imprint"))}</a>',
-            f'<a href="/datenschutz/"{legal}>{esc(t(lang, "nav.privacy"))}</a>',
+            f'<a href="{legal_path("impressum", lang)}">{esc(t(lang, "nav.imprint"))}</a>',
+            f'<a href="{legal_path("datenschutz", lang)}">{esc(t(lang, "nav.privacy"))}</a>',
             # The terms exist only together with the form (tools/build.py, TERMS).
             *(
                 [
@@ -1234,7 +1335,7 @@ def page(
 <title>{esc(title)}</title>
 <meta name="description" content="{esc(description)}">
 {head_links(site, path, alternates)}
-{open_graph(site, lang, path, title, description, alternates)}
+{open_graph(site, lang, path, title, description, alternates, card)}
 <link rel="stylesheet" href="/assets/style.css">
 {ICON_LINKS}{script_tags}
 </head>
@@ -1252,8 +1353,19 @@ def page(
 
 # The validator speaks English on every page (DEVELOPMENT_PLAN.md §1.8, §18.4).
 VALIDATOR_LANG = "en"
-# The one command the pages print verbatim, in every language (tests/test_i18n.py pins it).
+# The command the pages print, in every language (tests/test_i18n.py pins it), followed by the
+# contract of the competition (cli_line()).
 CLI_EXAMPLE = "node validate.js submission.csv"
+
+
+def cli_line(contract: Contract) -> str:
+    """The command that checks a file against *contract* on one's own machine: the contract
+    named in full, so that it is right for every competition, also one the validator's own
+    table does not know (§43.7)."""
+    told = (
+        f"--classes {contract.classes}" if contract.classes else "--regression"
+    )
+    return f"{CLI_EXAMPLE} --rows {contract.rows} {told}"
 
 
 def format_section(contract: Contract, lang: str) -> str:
@@ -1354,10 +1466,11 @@ def check_page(site: Site, *, competition: Competition, lang: str) -> str:
 
 <p>{esc(t(lang, "check.same"))}</p>
 <p>{esc(t(lang, "check.cli"))}</p>
-{code_block(CLI_EXAMPLE)}"""
+{code_block(cli_line(competition.contract))}"""
 
     return page(
         site,
+        card=competition_card(competition, lang),
         lang=lang,
         path=paths[lang],
         alternates=paths,
@@ -1400,7 +1513,22 @@ PREDICTIONS_NAME = "submission.csv"
 # What web/harness.py hands to train() and predict(); a test holds these against that file.
 X_DTYPE = "float32"
 Y_DTYPE = "int64"
+# y and what predict() returns in a regression (§43.7).
+TARGET_DTYPE = "float32"
 X_SCALE = 255
+
+
+def regression(contract: Contract) -> bool:
+    return contract.column == "target"
+
+
+def phrase(lang: str, key: str, contract: Contract) -> str:
+    """The key of a sentence for *contract*: its variant for a regression (".target"), where
+    the catalogue has one, else the sentence itself."""
+    variant = f"{key}.target"
+    return variant if regression(contract) and variant in STRINGS[lang] else key
+
+
 # Where the real PyTorch for Pyodide comes from (tools/pyodide_files.py, DEVELOPMENT_PLAN.md §38).
 TORCH_SOURCE = "github.com/mmtftr/pyodide-pytorch"
 # What web/develop.js says about a run, and what it fills in itself, per run.
@@ -1460,6 +1588,10 @@ def run_script(competition: Competition, run: Run = Run()) -> str:
     name = data_name(competition, run)
     x_train, y_train, x_test = PICTURE_ARRAYS
     module = MODEL_NAME.removesuffix(".py")
+    # A class is written as the whole number it is, a value as the float32 it is (web/harness.py).
+    target = regression(competition.contract)
+    y_dtype = TARGET_DTYPE if target else Y_DTYPE
+    written = "np.float32(value)" if target else "int(value)"
     return f'''import numpy as np
 import torch
 
@@ -1467,7 +1599,7 @@ import {module}
 
 with np.load("{name}") as archive:
     {x_train} = torch.tensor(archive["{x_train}"].astype("{X_DTYPE}") / {X_SCALE})
-    {y_train} = torch.tensor(archive["{y_train}"].astype("{Y_DTYPE}"))
+    {y_train} = torch.tensor(archive["{y_train}"].astype("{y_dtype}"))
     {x_test} = torch.tensor(archive["{x_test}"].astype("{X_DTYPE}") / {X_SCALE})
 
 {module}.train({x_train}, {y_train})
@@ -1476,7 +1608,7 @@ values = {module}.predict({x_test}).numpy()
 with open("{PREDICTIONS_NAME}", "w", encoding="utf-8", newline="\\n") as stream:
     stream.write("{competition.contract.header}\\n")
     stream.writelines(
-        f"{{index}},{{int(value)}}\\n" for index, value in enumerate(values)
+        f"{{index}},{{{written}}}\\n" for index, value in enumerate(values)
     )
 '''
 
@@ -1486,11 +1618,16 @@ def score_script(competition: Competition) -> str:
     labels, each put in the order of the index, and the share of places where they agree.
     The page shows it; a test holds its number against the evaluator's accuracy."""
     index, column = competition.contract.header.split(",")
+    compared = (
+        "((pred - truth) ** 2).mean() ** 0.5"
+        if regression(competition.contract)
+        else "(pred == truth).mean()"
+    )
     return f'''import polars as pl
 
 pred = pl.read_csv("{PREDICTIONS_NAME}").sort("{index}")["{column}"]
 truth = pl.read_csv("{LABELS_NAME}").sort("{index}")["{column}"]
-print((pred == truth).mean())
+print({compared})
 '''
 
 
@@ -1530,7 +1667,7 @@ def evaluated(competition: Competition, lang: str, run: Run = Run()) -> str:
         f'<a href="{HARNESS_PATH}">{esc(HARNESS_PATH.rsplit("/", 1)[-1])}</a>'
     )
     parts = [
-        f"<p>{say('develop.eval.run', train=code('train'), predict=code('predict'), harness=harness)}</p>",
+        f"<p>{say(phrase(lang, 'develop.eval.run', contract), train=code('train'), predict=code('predict'), harness=harness)}</p>",
         code_block(script, "run-script"),
         "<p>"
         + say(
@@ -1543,16 +1680,18 @@ def evaluated(competition: Competition, lang: str, run: Run = Run()) -> str:
         + "</p>",
         code_block(uv_line(script, RUN_NAME)),
         f"<p>{say('develop.eval.differs')}</p>",
-        f"<p>{say('develop.eval.server', csv=code(PREDICTIONS_NAME), labels=code(LABELS_NAME))}</p>",
+        f"<p>{say(phrase(lang, 'develop.eval.server', contract), csv=code(PREDICTIONS_NAME), labels=code(LABELS_NAME))}</p>",
         code_block(score, "score-script"),
         "<p>"
         + say(
-            "develop.eval.accuracy",
+            "develop.eval.rmse"
+            if regression(contract)
+            else "develop.eval.accuracy",
             shown=str(contract.rows // 2),
             all=str(contract.rows),
         )
         + "</p>",
-        f"<p>{say('develop.eval.holdout', score=code(SCORE_NAME))}</p>",
+        f"<p>{say(phrase(lang, 'develop.eval.holdout', contract), score=code(SCORE_NAME))}</p>",
         code_block(uv_line(score, SCORE_NAME)),
     ]
     return (
@@ -1640,7 +1779,6 @@ def about_page(site: Site, *, lang: str, numpy: str = "") -> str:
             )
             + "\n\n"
         )
-    legal = "" if lang == LEGAL_LANG else f' hreflang="{LEGAL_LANG}"'
     body = f"""<header>
 {crumbs(lang, [(home_path(lang), site.host)], (about_path(lang), t(lang, "nav.about")))}
 <h1>{mark()}{esc(t(lang, "about.title"))}</h1>
@@ -1654,7 +1792,7 @@ def about_page(site: Site, *, lang: str, numpy: str = "") -> str:
 {listed(*browser)}
 
 {not_here}{server}<p>{say("about.static")}</p>
-<p><a href="/datenschutz/"{legal}>{say("about.privacy")}</a></p>"""
+<p><a href="{legal_path("datenschutz", lang)}">{say("about.privacy")}</a></p>"""
     return page(
         site,
         lang=lang,
@@ -1729,7 +1867,9 @@ def develop_page(
         "mb": mb,
         **{
             key: t(
-                lang, f"run.{key}", **{name: "{" + name + "}" for name in names}
+                lang,
+                phrase(lang, f"run.{key}", contract),
+                **{name: "{" + name + "}" for name in names},
             )
             for key, names in RUN_STATES.items()
         },
@@ -1741,14 +1881,19 @@ def develop_page(
 
     train, predict = "train(x, y)", "predict(x)"
     how = [
-        coded(lang, "develop.how.interface", train=train, predict=predict),
         coded(
             lang,
-            "develop.how.input",
+            phrase(lang, "develop.how.interface", contract),
+            train=train,
+            predict=predict,
+        ),
+        coded(
+            lang,
+            phrase(lang, "develop.how.input", contract),
             x="x",
             y="y",
             xtype=X_DTYPE,
-            ytype=Y_DTYPE,
+            ytype=TARGET_DTYPE if regression(contract) else Y_DTYPE,
             data=data_name(competition, run),
             labels="y_train",
             scale=X_SCALE,
@@ -1756,7 +1901,10 @@ def develop_page(
             high=1,
         ),
         coded(
-            lang, "develop.how.output", predict=predict, csv=PREDICTIONS_NAME
+            lang,
+            phrase(lang, "develop.how.output", contract),
+            predict=predict,
+            csv=PREDICTIONS_NAME,
         ),
         coded(
             lang,
@@ -1769,7 +1917,11 @@ def develop_page(
         ),
         esc(t(lang, "develop.how.speed")),
         esc(t(lang, "develop.how.limits", seconds=rules.RUN_SECONDS_MAX)),
-        esc(t(lang, "develop.how.example", first=0)),
+        esc(
+            t(lang, "develop.how.example.target")
+            if regression(contract)
+            else t(lang, "develop.how.example", first=0)
+        ),
     ]
     explained = "\n".join(f"<p>{sentence}</p>" for sentence in how)
 
@@ -1829,6 +1981,7 @@ def develop_page(
 
     return page(
         site,
+        card=competition_card(competition, lang),
         lang=lang,
         path=paths[lang],
         alternates=paths,
@@ -2211,6 +2364,7 @@ def data_page(
 
     return page(
         site,
+        card=competition_card(competition, lang),
         lang=lang,
         path=paths[lang],
         alternates=paths,
@@ -2434,6 +2588,7 @@ def submit_page(
 
     return page(
         site,
+        card=competition_card(competition, lang),
         lang=lang,
         path=paths[lang],
         alternates=paths,

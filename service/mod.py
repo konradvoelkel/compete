@@ -65,15 +65,14 @@ import urllib.parse
 from dataclasses import dataclass, field, replace
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
-from types import ModuleType
 from typing import Any, cast
 
-import build as site_build
 import rules
 import sitelib
 from sitelib import Problem, Site, esc, fmt_number
 
-from service import draws, erasure, shape, web, worker
+import kinds
+from service import competitions, draws, erasure, shape, web, worker
 
 LANG = "de"
 PORT = 8773
@@ -133,6 +132,9 @@ SAYS = {
     "th.shape": "Form",
     "th.accuracy": "Accuracy",
     "th.f1": "Macro-F1",
+    "th.macro_f1": "Macro-F1",
+    "th.rmse": "RMSE",
+    "th.mae": "MAE",
     "shape.ok": "gültig",
     "unscored": "nicht bewertet",
     "rule.drop": "würde verworfen",
@@ -279,7 +281,77 @@ SAYS = {
     "begonnen. Sieh dir die Liste noch einmal an.",
     "done.drawn": "Durchlauf {n} hat begonnen, seit {since}. Die Seiten dieses Probierstands sind neu geschrieben.",
     "step.draw": "Neuer Durchlauf",
+    "runs.none": "Noch kein Durchlauf: keine Bilder, keine Abgaben. Durchlauf 1 ziehst du unten wie jeden.",
+    "comps.heading": "Wettbewerbe",
+    "comps.slug": "Kürzel",
+    "comps.title": "Titel",
+    "comps.kind": "Art",
+    "comps.run": "Durchlauf",
+    "comps.public": "Öffentlich",
+    "comps.code": "aus dem Depot",
+    "comps.yes": "ja",
+    "comps.no": "nein",
+    "comps.norun": "keiner",
+    "comps.unread": "Nicht gelesen, liegt aber im Verzeichnis der Wettbewerbe:",
+    "preview.heading": "Bilder des laufenden Durchlaufs",
+    "preview.alt": "Die ersten Trainingsbilder von {slug}, {sheet}",
+    "public.heading": "Auf der Website",
+    "public.on": "{slug} ist öffentlich: Er steht auf der Startseite, hat seine Seiten und nimmt Abgaben an.",
+    "public.off": "{slug} ist nicht öffentlich: Keine Seite nennt ihn, und der Dienst nimmt keine Abgabe an. "
+    "Seine Durchläufe kannst du schon ziehen und hier ansehen.",
+    "public.confirm.on": "Ja, {slug} öffentlich machen.",
+    "public.confirm.off": "Ja, {slug} von der Website nehmen. Abgaben bleiben im Depot.",
+    "button.public.on": "Öffentlich machen",
+    "button.public.off": "Nicht mehr öffentlich",
+    "public.code": "{slug} kommt aus dem Depot und ist immer öffentlich.",
+    "reset.heading": "Zurücksetzen",
+    "reset.what": "Legt Seed-Historie und Labels von {slug} beiseite; gelöscht wird nichts. Danach hat der "
+    "Wettbewerb keinen Durchlauf, bis du Durchlauf 1 ziehst, und die Seiten sagen das. Abgaben von vorher "
+    "bleiben im Depot, stehen aber auf keiner Bestenliste mehr.",
+    "reset.confirm": "Ja, {slug} zurücksetzen.",
+    "button.reset": "Zurücksetzen",
+    "create.heading": "Neuer Wettbewerb: {kind}",
+    "create.what": "Ein neuer Wettbewerb ist nicht öffentlich, bis du ihn umlegst. Durchlauf 1 ziehst du danach "
+    "auf seiner Seite. Kürzel und Art lassen sich später nicht ändern.",
+    "create.slug": "Kürzel",
+    "create.slug.hint": "3 bis 24 Kleinbuchstaben und Ziffern, vorn ein Buchstabe. Es steht in der Adresse.",
+    "create.title.de": "Titel, deutsch",
+    "create.title.en": "Titel, englisch",
+    "create.summary.de": "Kurztext, deutsch",
+    "create.summary.en": "Kurztext, englisch",
+    "create.summary.hint": "Leer: der Satz der Art, mit Aufgabe und Metrik.",
+    "create.shapes": "Formen, mindestens zwei (sie werden in dieser Reihenfolge zu den Klassen 0, 1, 2)",
+    "create.distractors": "Störkreise vor und hinter der Form",
+    "create.faded": "Kontrast von Bild zu Bild verringert",
+    "create.confirm": "Ja, diesen Wettbewerb anlegen.",
+    "button.create": "Anlegen",
+    "done.reset.unconfirmed": "Nichts zurückgesetzt: Das Häkchen fehlte.",
+    "done.public.unconfirmed": "Nichts umgestellt: Das Häkchen fehlte.",
+    "done.create.unconfirmed": "Nichts angelegt: Das Häkchen fehlte.",
+    "done.create.unfit": "Nichts angelegt: {reason}",
+    "done.reset.asked": "Angefordert: {slug} wird zurückgesetzt. Danach hat er keinen Durchlauf.",
+    "done.public.asked": "Angefordert: {slug} wird {state}.",
+    "done.create.asked": "Angefordert: {slug} wird angelegt, nicht öffentlich. In einigen Sekunden steht er "
+    "unter /{slug}/mod/.",
+    "done.change.again": "Das ist schon angefordert.",
+    "done.create.go": "Zur Moderationsseite von {slug}",
+    "state.public": "öffentlich",
+    "state.hidden": "nicht öffentlich",
+    "step.change": "Auftrag",
 }
+
+# What the form "new competition" sends, besides token, action and the box.
+CREATE_FIELDS = (
+    "kind",
+    "slug",
+    "title_de",
+    "title_en",
+    "summary_de",
+    "summary_en",
+    *(f"shape_{shape}" for shape in ("dreieck", "quadrat", "kreis")),
+    "stoerkreise",
+    "kontrast",
+)
 
 # The bin. Drawn here, in the colour of the text around it; no file, no script, no style.
 BIN = (
@@ -413,7 +485,7 @@ def number(value: object) -> str:
     return fmt_number(LANG, value) if isinstance(value, float) else "–"
 
 
-def when(module: ModuleType, iso: str) -> str:
+def when(module: Any, iso: str) -> str:
     """The competition's own way of writing a time, without the zone: the column's head names it."""
     return module.fmt_time(iso, LANG).removesuffix(" UTC")
 
@@ -436,6 +508,9 @@ def card(named: str, table: str) -> str:
 class Answer:
     status: int
     html: str
+    # A file instead of a page: the preview sheets of a competition the site does not show yet.
+    body: bytes = b""
+    content_type: str = ""
 
 
 class Mod:
@@ -453,7 +528,8 @@ class Mod:
         draws: Path | None = None,
         run_tables: dict[str, Path] | None = None,
         scored_here: bool = False,
-        slugs: tuple[str, ...] = site_build.COMPETITIONS,
+        folder: Path | None = None,
+        tables: Path | None = None,
     ) -> None:
         if desk is not None and requests is not None:
             raise ValueError(
@@ -473,26 +549,36 @@ class Mod:
         # public; it says so in a header of its own.
         self.site = replace(site, staging=False)
         self.desk = desk
-        # Each competition brings its contract: the form of a file is checked against it,
-        # without a label.
-        self.competitions = {
-            slug: site_build.load_competition(slug) for slug in slugs
-        }
-        self.scores = {
-            slug: (scores or {}).get(slug) or module.SCORES
-            for slug, module in self.competitions.items()
-        }
-        # Where the runs are read from: the scorer's table, which on the server is the one the
-        # numbers come from as well; at a desk its own table knows run 1 only.
-        self.run_tables = {
-            slug: (run_tables or {}).get(slug) or self.scores[slug]
-            for slug in self.competitions
-        }
+        # The competitions made on this page (service/competitions.py, §43.7), and the scorer's
+        # directory: its tables and, next to them, the preview sheets of every current run.
+        self.folder = folder
+        self.tables = tables
+        self.given_scores = scores or {}
+        self.given_runs = run_tables or {}
         self.token = secrets.token_urlsafe(24)
         self.busy = threading.Lock()
         # What the check said, by the digest of the bytes it was said about: a submission does
         # not change, and the list is read on every visit.
         self.checked: dict[tuple[str, bytes], list[Problem]] = {}
+
+    def contest(self, slug: str) -> Any:
+        """The competition *slug*, public or not, or None where there is none. Each brings its
+        contract: the form of a file is checked against it, without a label."""
+        return competitions.find(self.folder, slug)
+
+    def score_table(self, slug: str) -> Path:
+        """The table the numbers come from: the scorer's on the server."""
+        given = self.given_scores.get(slug)
+        if given is not None:
+            return given
+        if self.tables is not None:
+            return self.tables / f"{slug}.json"
+        return self.contest(slug).SCORES
+
+    def run_table(self, slug: str) -> Path:
+        """Where the runs are read from: the scorer's table, which on the server is the one the
+        numbers come from as well; at a desk its own table knows run 1 only."""
+        return self.given_runs.get(slug) or self.score_table(slug)
 
     @property
     def can_erase(self) -> bool:
@@ -511,7 +597,7 @@ class Mod:
     def runs(self, slug: str) -> list[sitelib.Run]:
         """The competition's runs as the score table names them, oldest first. Never from the
         seed history: this page does not get to read it."""
-        return self.competitions[slug].runs_of(self.run_tables[slug])
+        return self.contest(slug).runs_of(self.run_table(slug))
 
     def drawing(self, slug: str) -> list[int]:
         """The runs asked for and not yet drawn, by the number they will have."""
@@ -520,7 +606,8 @@ class Mod:
         return sorted(
             record["after"] + 1
             for record in draws.asked(self.draws)
-            if record["competition"] == slug
+            # Only requests for a run; a reset, a switch or a new competition is none.
+            if "action" not in record and record["competition"] == slug
         )
 
     def asked(self, slug: str) -> set[tuple[str, str | None]]:
@@ -542,7 +629,7 @@ class Mod:
         data = entry.files["submission.csv"]
         key = (slug, hashlib.sha256(data).digest())
         if key not in self.checked:
-            self.checked[key] = self.competitions[slug].check_submission(data)
+            self.checked[key] = self.contest(slug).check_submission(data)
         return self.checked[key]
 
     def would_drop(self, table: dict[tuple[str, str], dict]) -> list[dict]:
@@ -594,11 +681,12 @@ class Mod:
     def list_page(
         self, slug: str, note: tuple[bool, list[str]] | None = None
     ) -> Answer:
-        module = self.competitions[slug]
+        module = self.contest(slug)
+        first, second = module.metrics
         entries = read_clone(self.clone, slug)
         good = [entry for entry in entries if entry.record]
         odd = [entry for entry in entries if not entry.record]
-        table = read_table(self.scores[slug])
+        table = read_table(self.score_table(slug))
         dropped = self.would_drop(table)
         marked = {(row["key"], row["id"]) for row in dropped}
         asked = self.asked(slug)
@@ -632,8 +720,8 @@ class Mod:
                 f'<td class="num">{esc(kb(record["bytes"]))}</td>',
                 f"<td>{esc(record['terms'])}</td>",
                 self.shape_cell(self.shape_of(slug, entry)),
-                f'<td class="num">{esc(number(scored.get("accuracy")))}</td>',
-                f'<td class="num">{esc(number(scored.get("macro_f1")))}</td>',
+                f'<td class="num">{esc(number(scored.get(first.key)))}</td>',
+                f'<td class="num">{esc(number(scored.get(second.key)))}</td>',
             ]
             if self.can_erase:
                 cells.append(
@@ -648,8 +736,8 @@ class Mod:
             ("th.size", "num"),
             ("th.terms", ""),
             ("th.shape", ""),
-            ("th.accuracy", "num"),
-            ("th.f1", "num"),
+            (f"th.{first.key}", "num"),
+            (f"th.{second.key}", "num"),
         ]
         head = "".join(th(key, css) for key, css in heads)
         if self.can_erase:
@@ -689,6 +777,7 @@ class Mod:
         )
         body.append(listing)
         body.append(self.runs_section(slug))
+        body.append(self.competitions_section(slug))
         if odd:
             items = "\n".join(
                 f"<li><code>{esc(entry.where)}</code>: <code>{esc(entry.refused)}</code></li>"
@@ -703,9 +792,9 @@ class Mod:
 
     def runs_section(self, slug: str) -> str:
         """The runs, the current one marked, and where the page can ask for a new one, the form."""
-        module = self.competitions[slug]
+        module = self.contest(slug)
         known = self.runs(slug)
-        current = known[-1].number
+        current = known[-1].number if known else 0
         items = []
         for run in reversed(known):
             name = (
@@ -725,7 +814,9 @@ class Mod:
             items.append(f"<li>{name}{mark}</li>")
         parts = [
             f'<h2 id="runs">{say("runs.heading")}</h2>',
-            "<ul>\n" + "\n".join(items) + "\n</ul>",
+            "<ul>\n" + "\n".join(items) + "\n</ul>"
+            if items
+            else f"<p>{say('runs.none')}</p>",
             f'<p class="hint">{say("runs.from.table")}</p>',
         ]
         if not self.can_draw:
@@ -762,6 +853,339 @@ class Mod:
             f'spellcheck="false">\n'
             f'<span class="hint">{say("draw.empty")}</span></p>\n'
         )
+
+    def competitions_section(self, slug: str) -> str:
+        """Every competition with its kind, its run and whether the site shows it; for this one
+        the pictures of its current run, its switch and its reset; and the forms that make a new
+        competition (DEVELOPMENT_PLAN.md §43.6, §43.7)."""
+        contest = self.contest(slug)
+        rows = []
+        for other in competitions.every(self.folder):
+            known = other.runs_of(self.run_table(other.slug))
+            kind = (
+                kinds.KINDS[other.kind].label
+                if other.origin == "moderation"
+                else say("comps.code")
+            )
+            rows.append(
+                "<tr>"
+                f'<th scope="row" class="name"><a href="/{other.slug}/mod/">{esc(other.slug)}</a></th>'
+                f"<td>{esc(other.COMPETITION.title[LANG])}</td>"
+                f"<td>{esc(kind)}</td>"
+                f'<td class="num">{known[-1].number if known else say("comps.norun")}</td>'
+                f"<td>{say('comps.yes' if other.public else 'comps.no')}</td>"
+                "</tr>"
+            )
+        head = "".join(
+            th(key)
+            for key in (
+                "comps.slug",
+                "comps.title",
+                "comps.kind",
+                "comps.run",
+                "comps.public",
+            )
+        )
+        parts = [
+            f'<h2 id="comps">{say("comps.heading")}</h2>',
+            card(
+                "comps",
+                f'<table class="tight">\n<thead><tr>{head}</tr></thead>\n<tbody>\n'
+                + "\n".join(rows)
+                + "\n</tbody>\n</table>",
+            ),
+        ]
+        unread = competitions.read_all(self.folder)[1]
+        if unread:
+            parts.append(
+                f'<p class="note">{say("comps.unread")}</p>\n<ul class="msgs errors">\n'
+                + "\n".join(
+                    f"<li><code>{esc(line)}</code></li>" for line in unread
+                )
+                + "\n</ul>"
+            )
+        parts.append(self.preview_figures(slug))
+        if not self.can_draw:
+            return "\n".join(part for part in parts if part)
+        parts.append(f'<h3 id="public">{say("public.heading")}</h3>')
+        if contest.origin != "moderation" or self.folder is None:
+            parts.append(f"<p>{say('public.code', slug=slug)}</p>")
+        else:
+            on = contest.public
+            parts.append(
+                f"<p>{say('public.on' if on else 'public.off', slug=slug)}</p>\n"
+                f'<form class="submit" method="post" action="/{slug}/mod/" aria-labelledby="public">\n'
+                f"{self.token_field()}\n"
+                f'<input type="hidden" name="public" value="{"0" if on else "1"}">\n'
+                '<p class="consent"><input id="public-confirm" name="confirm" type="checkbox" value="1" required>'
+                f'<label for="public-confirm">{say("public.confirm.off" if on else "public.confirm.on", slug=slug)}</label></p>\n'
+                f'<p><button type="submit" name="action" value="public">{say("button.public.off" if on else "button.public.on")}</button></p>\n'
+                "</form>"
+            )
+        known = self.runs(slug)
+        # While a run is asked for, nothing else is: the request names the run it comes after.
+        if known and not self.drawing(slug):
+            parts.append(
+                f'<h3 id="reset">{say("reset.heading")}</h3>\n'
+                f"<p>{say('reset.what', slug=slug)}</p>\n"
+                f'<form class="submit" method="post" action="/{slug}/mod/" aria-labelledby="reset">\n'
+                f"{self.token_field()}\n"
+                f'<input type="hidden" name="after" value="{known[-1].number}">\n'
+                '<p class="consent"><input id="reset-confirm" name="confirm" type="checkbox" value="1" required>'
+                f'<label for="reset-confirm">{say("reset.confirm", slug=slug)}</label></p>\n'
+                f'<p><button type="submit" name="action" value="reset">{say("button.reset")}</button></p>\n'
+                "</form>"
+            )
+        if self.folder is not None:
+            for each in kinds.KINDS.values():
+                parts.append(self.create_form(slug, each))
+        return "\n".join(part for part in parts if part)
+
+    def create_form(self, slug: str, kind: Any) -> str:
+        """The form that makes a competition of *kind*. Without script: one form per kind, each
+        with the fields its kind takes."""
+        name = kind.name
+
+        def field_of(
+            key: str, label: str, hint: str = "", needed: bool = False
+        ) -> str:
+            ident = f"{name}-{key}"
+            limit = (
+                kinds.TITLE_MAX
+                if key.startswith("title")
+                else kinds.SUMMARY_MAX
+            )
+            pattern = (
+                f' pattern="{esc(kinds.SLUG.pattern)}" maxlength="24"'
+                if key == "slug"
+                else f' maxlength="{limit}"'
+            )
+            note = f'\n<span class="hint">{hint}</span>' if hint else ""
+            return (
+                f'<p><label for="{ident}">{label}</label>\n'
+                f'<input id="{ident}" name="{key}" type="text"{pattern}{" required" if needed else ""} '
+                f'autocomplete="off" spellcheck="false">{note}</p>\n'
+            )
+
+        def box(key: str, label: str, checked: bool = False) -> str:
+            ident = f"{name}-{key}"
+            return (
+                f'<p class="consent"><input id="{ident}" name="{key}" type="checkbox" value="1"'
+                f'{" checked" if checked else ""}><label for="{ident}">{label}</label></p>\n'
+            )
+
+        heading = f"create-{name}"
+        fields = [
+            field_of("slug", say("create.slug"), say("create.slug.hint"), True),
+            field_of("title_de", say("create.title.de"), needed=True),
+            field_of("title_en", say("create.title.en"), needed=True),
+            field_of(
+                "summary_de",
+                say("create.summary.de"),
+                say("create.summary.hint"),
+            ),
+            field_of(
+                "summary_en",
+                say("create.summary.en"),
+                say("create.summary.hint"),
+            ),
+        ]
+        if name == "formen":
+            fields.append(f"<p>{say('create.shapes')}</p>\n")
+            fields += [
+                box(f"shape_{shape}", kinds.NAMES[LANG][shape], checked=True)
+                for shape in kinds.shapes.SHAPES
+            ]
+        fields += [
+            box("stoerkreise", say("create.distractors")),
+            box("kontrast", say("create.faded")),
+        ]
+        return (
+            f'<h3 id="{heading}">{say("create.heading", kind=esc(kind.label))}</h3>\n'
+            f"<p>{say('create.what')}</p>\n"
+            f'<form class="submit" method="post" action="/{slug}/mod/" aria-labelledby="{heading}">\n'
+            f"{self.token_field()}\n"
+            f'<input type="hidden" name="kind" value="{name}">\n'
+            + "".join(fields)
+            + f'<p class="consent"><input id="{name}-confirm" name="confirm" type="checkbox" value="1" required>'
+            f'<label for="{name}-confirm">{say("create.confirm")}</label></p>\n'
+            f'<p><button type="submit" name="action" value="create">{say("button.create")}</button></p>\n'
+            "</form>"
+        )
+
+    def preview_sheets(self, slug: str) -> list[str]:
+        """The preview sheets the scorer left next to its tables for *slug*, by their names."""
+        if self.tables is None:
+            return []
+        contest = self.contest(slug)
+        return [
+            name.rsplit("/", 1)[-1]
+            for name in sitelib.preview_names(contest.COMPETITION)
+            if (self.tables / f"{slug}.{name.rsplit('/', 1)[-1]}").is_file()
+        ]
+
+    def preview_figures(self, slug: str) -> str:
+        sheets = self.preview_sheets(slug)
+        if not sheets:
+            return ""
+        contest = self.contest(slug)
+        width, height = sitelib.preview_size(contest.COMPETITION.picture)
+        names = (contest.COMPETITION.class_names or {}).get(LANG, ())
+
+        def caption(sheet: str) -> str:
+            """The class and its name, from the sheet's number (preview-<class>.png)."""
+            number = sheet.removeprefix("preview-").removesuffix(".png")
+            if number.isdigit() and int(number) < len(names):
+                return sitelib.t(
+                    LANG,
+                    "option.data.class",
+                    cls=number,
+                    name=names[int(number)],
+                )
+            return sitelib.t(
+                LANG,
+                "option.data.first",
+                n=sitelib.PREVIEW_COLUMNS * sitelib.PREVIEW_ROWS,
+            )
+
+        figures = "\n".join(
+            f'<figure><img src="/{slug}/mod/?bild={esc(sheet)}" width="{width}" height="{height}" '
+            f'alt="{esc(say("preview.alt", slug=slug, sheet=caption(sheet)))}">'
+            f"<figcaption>{esc(caption(sheet))}</figcaption></figure>"
+            for sheet in sheets
+        )
+        return f'<h3>{say("preview.heading")}</h3>\n<div class="previews">\n{figures}\n</div>'
+
+    def preview(self, slug: str, sheet: str) -> Answer | None:
+        """One preview sheet, read from beside the tables through the directory, never through a
+        link: only a name the competition has a sheet under."""
+        if sheet not in self.preview_sheets(slug) or self.tables is None:
+            return None
+        try:
+            folder = os.open(
+                self.tables, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+            )
+        except OSError:
+            return None
+        try:
+            handle = os.open(
+                f"{slug}.{sheet}", os.O_RDONLY | os.O_NOFOLLOW, dir_fd=folder
+            )
+        except OSError:
+            return None
+        finally:
+            os.close(folder)
+        try:
+            if not stat.S_ISREG(os.fstat(handle).st_mode):
+                return None
+            data = os.read(handle, 1_000_000)
+        finally:
+            os.close(handle)
+        return Answer(200, "", data, "image/png")
+
+    def change(self, slug: str, action: str, one: dict) -> Answer | None:
+        """Reset, switch or make a competition: a request for the draw where the page has a
+        place for them, carried out at once where its desk can (tools/dev.py)."""
+        if one.get("confirm") != "1":
+            return self.list_page(
+                slug, (False, [say(f"done.{action}.unconfirmed")])
+            )
+        contest = self.contest(slug)
+        target = slug
+        if action == "reset":
+            known = self.runs(slug)
+            current = known[-1].number if known else 0
+            if one.get("after") != str(current):
+                return self.list_page(slug, (False, [say("done.draw.changed")]))
+            record: dict[str, Any] = {
+                "action": "reset",
+                "competition": slug,
+                "after": current,
+            }
+            asked = say("done.reset.asked", slug=slug)
+        elif action == "public":
+            if contest.origin != "moderation" or one.get("public") not in (
+                "0",
+                "1",
+            ):
+                return None
+            public = one["public"] == "1"
+            record = {"action": "public", "competition": slug, "public": public}
+            asked = say(
+                "done.public.asked",
+                slug=slug,
+                state=SAYS["state.public" if public else "state.hidden"],
+            )
+        else:
+            kind = kinds.KINDS.get(one.get("kind", ""))
+            if kind is None or self.folder is None:
+                return None
+            params: dict[str, Any] = {
+                "stoerkreise": one.get("stoerkreise") == "1",
+                "kontrast": one.get("kontrast") == "1",
+            }
+            if kind.name == "formen":
+                params["formen"] = [
+                    shape
+                    for shape in kinds.shapes.SHAPES
+                    if one.get(f"shape_{shape}") == "1"
+                ]
+            definition = {
+                "slug": one.get("slug", ""),
+                "kind": kind.name,
+                "params": params,
+                "title": {
+                    lang: one.get(f"title_{lang}", "") for lang in kinds.LANGS
+                },
+                "summary": {
+                    lang: text
+                    for lang in kinds.LANGS
+                    if (text := one.get(f"summary_{lang}", ""))
+                },
+            }
+            taken = frozenset(c.slug for c in competitions.every(self.folder))
+            try:
+                kinds.checked(definition, taken=taken)
+            except kinds.Unfit as unfit:
+                return self.list_page(
+                    slug, (False, [say("done.create.unfit", reason=str(unfit))])
+                )
+            record = {"action": "create", "definition": definition}
+            target = definition["slug"]
+            asked = say("done.create.asked", slug=target)
+        if self.draws is None:
+            return None
+        try:
+            fresh = draws.leave(self.draws, record)
+        except (OSError, ValueError) as error:
+            print(
+                f"service.mod: {type(error).__name__} while asking for a change",
+                file=sys.stderr,
+                flush=True,
+            )
+            failed = say(
+                "failed", step=SAYS["step.change"], kind=type(error).__name__
+            )
+            return self.list_page(slug, (False, [failed]))
+        # A new competition has a page of its own: the answer stays on this one and leads there.
+        there = (
+            [
+                f'<a href="/{target}/mod/">{say("done.create.go", slug=target)}</a>'
+            ]
+            if target != slug
+            else []
+        )
+        carry = getattr(self.desk, "carry", None)
+        if callable(carry):
+            with self.busy:
+                lines, well = carry()
+            made = [esc(line) for line in lines]
+            if self.contest(target) is None:
+                there = []
+            return self.list_page(slug, (well, made + there))
+        if not fresh:
+            return self.list_page(slug, (True, [say("done.change.again")]))
+        return self.list_page(slug, (True, [asked, *there]))
 
     def what_next(self) -> str:
         """After the table was written: what it takes until the leaderboard shows it."""
@@ -800,7 +1224,7 @@ class Mod:
         )
 
     def one_page(self, slug: str, sid: str) -> Answer:
-        module = self.competitions[slug]
+        module = self.contest(slug)
         entries = [
             e
             for e in read_clone(self.clone, slug)
@@ -812,7 +1236,7 @@ class Mod:
                 f'<p>{say("one.missing")}</p>\n<p><a href="/{slug}/mod/">{say("back")}</a></p>'
             )
             return self.shell(slug, SAYS["one.missing.title"], body, status=404)
-        table = read_table(self.scores[slug])
+        table = read_table(self.score_table(slug))
         marked = {(row["key"], row["id"]) for row in self.would_drop(table)}
 
         # Two teams can, once in millions, draw the same id in the same second: then both are shown.
@@ -912,7 +1336,7 @@ class Mod:
     def erase_page(self, slug: str, sid: str, whole: bool = False) -> Answer:
         """What will go, what that means, what it does not reach, and a box to tick. *whole*:
         everything of the team this submission belongs to."""
-        module = self.competitions[slug]
+        module = self.contest(slug)
         everything = [
             entry for entry in read_clone(self.clone, slug) if entry.record
         ]
@@ -1016,8 +1440,8 @@ class Mod:
         return self.shell(slug, title, "\n\n".join(parts))
 
     def discard_page(self, slug: str) -> Answer:
-        module = self.competitions[slug]
-        dropped = self.would_drop(read_table(self.scores[slug]))
+        module = self.contest(slug)
+        dropped = self.would_drop(read_table(self.score_table(slug)))
         head = f'<header>\n{self.crumbs(slug, leaf=False)}\n<h1 id="dropped">{say("discard.title", slug=slug)}</h1>\n</header>'
         back = f'<p><a href="/{slug}/mod/">{say("back")}</a></p>'
         if not dropped:
@@ -1061,10 +1485,12 @@ class Mod:
 
     def get(self, slug: str, query: dict[str, list[str]]) -> Answer | None:
         """The page for one address, or None where there is none."""
-        if slug not in self.competitions:
+        if self.contest(slug) is None:
             return None
         if not query:
             return self.list_page(slug)
+        if set(query) == {"bild"} and len(query["bild"]) == 1:
+            return self.preview(slug, query["bild"][0])
         if (
             set(query) == {"id"}
             and len(query["id"]) == 1
@@ -1091,10 +1517,7 @@ class Mod:
         """One of the buttons. Only ever reached where the page can do something, and only by a
         form of this process (the handler has checked Host and Sec-Fetch-Site, this checks the
         token)."""
-        if (
-            not (self.can_erase or self.can_draw)
-            or slug not in self.competitions
-        ):
+        if not (self.can_erase or self.can_draw) or self.contest(slug) is None:
             return None
         one = {
             name: values[0]
@@ -1111,6 +1534,9 @@ class Mod:
             "discard": {"token", "action", "set", "confirm"},
             "erase": {"token", "action", "set", "confirm", "id", "key", "all"},
             "draw": {"token", "action", "after", "confirm", *draws.SEEDS},
+            "reset": {"token", "action", "after", "confirm"},
+            "public": {"token", "action", "public", "confirm"},
+            "create": {"token", "action", "confirm", *CREATE_FIELDS},
         }
         if (
             action not in fields_of
@@ -1120,6 +1546,8 @@ class Mod:
             return None
         if action == "draw":
             return self.draw(slug, one) if self.can_draw else None
+        if action in ("reset", "public", "create"):
+            return self.change(slug, action, one) if self.can_draw else None
         if action == "erase" and not self.can_erase:
             return None
         # Scoring and discarding need the labels: only with a desk.
@@ -1212,7 +1640,7 @@ class Mod:
                 gone = self.desk.discard(slug, one.get("set", ""))
                 if gone is None:
                     return self.list_page(slug, (False, [say("done.changed")]))
-                left = len(read_table(self.scores[slug]))
+                left = len(read_table(self.score_table(slug)))
                 return self.list_page(
                     slug,
                     (
@@ -1250,7 +1678,8 @@ class Mod:
         current one: a form sent twice draws once."""
         if one.get("confirm") != "1":
             return self.list_page(slug, (False, [say("done.draw.unconfirmed")]))
-        current = self.runs(slug)[-1].number
+        known = self.runs(slug)
+        current = known[-1].number if known else 0
         if one.get("after") != str(current):
             return self.list_page(slug, (False, [say("done.draw.changed")]))
         # What the owner typed; an empty field is rolled by the draw. Never said back.
@@ -1285,7 +1714,7 @@ class Mod:
                     return self.list_page(
                         slug, (False, [say("done.draw.changed")])
                     )
-                since = self.competitions[slug].fmt_time(made.since, LANG)
+                since = self.contest(slug).fmt_time(made.since, LANG)
                 return self.list_page(
                     slug,
                     (True, [say("done.drawn", n=made.number, since=since)]),
@@ -1381,6 +1810,18 @@ def make_handler(
             self.end_headers()
 
         def page(self, answer: Answer | None) -> None:
+            if answer is not None and answer.body:
+                self.send_response(answer.status)
+                for name, value in {
+                    "Content-Type": answer.content_type,
+                    "Content-Length": str(len(answer.body)),
+                    "Cache-Control": "no-store",
+                    "X-Content-Type-Options": "nosniff",
+                }.items():
+                    self.send_header(name, value)
+                self.end_headers()
+                self.wfile.write(answer.body)
+                return None
             if answer is None or not answer.html:
                 return self.bare(404 if answer is None else answer.status)
             data = answer.html.encode("utf-8")
@@ -1595,21 +2036,22 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         help="where the scorer writes its tables, <slug>.json (service/score.py)",
     )
+    p.add_argument(
+        "--competitions",
+        type=Path,
+        help="the competitions made on this page, <slug>.json (read; the draw writes them)",
+    )
     args = p.parse_args(argv)
     # No desk: started like this, the page reads, and with --requests it can ask for an erasure.
     # With --tables it shows the numbers the scorer on this server counted.
-    scores = (
-        {slug: args.tables / f"{slug}.json" for slug in site_build.COMPETITIONS}
-        if args.tables
-        else None
-    )
     page = Mod(
         args.clone,
         sitelib.load_site(),
         requests=args.requests,
         draws=args.draws,
-        scores=scores,
         scored_here=bool(args.tables),
+        folder=args.competitions,
+        tables=args.tables,
     )
     server = serve(page, args.port, args.socket)
     place = args.socket or f"127.0.0.1:{args.port}"

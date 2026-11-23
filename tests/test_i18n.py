@@ -213,9 +213,32 @@ def test_both_languages_point_at_each_other(
                 "x-default": f"{origin}/geomforms1/en/",
             },
         ),
-        "impressum/index.html": ("de", {}),
-        "datenschutz/index.html": ("de", {}),
+        # Since §43.2 in English as well, each naming the other.
+        "impressum/index.html": (
+            "de",
+            {
+                "de": f"{origin}/impressum/",
+                "en": f"{origin}/en/imprint/",
+                "x-default": f"{origin}/en/imprint/",
+            },
+        ),
+        "datenschutz/index.html": (
+            "de",
+            {
+                "de": f"{origin}/datenschutz/",
+                "en": f"{origin}/en/privacy/",
+                "x-default": f"{origin}/en/privacy/",
+            },
+        ),
     }
+    expected["en/imprint/index.html"] = (
+        "en",
+        expected["impressum/index.html"][1],
+    )
+    expected["en/privacy/index.html"] = (
+        "en",
+        expected["datenschutz/index.html"][1],
+    )
     expected["geomforms1/en/index.html"] = (
         "en",
         expected["geomforms1/index.html"][1],
@@ -244,10 +267,14 @@ def test_both_languages_point_at_each_other(
         '<article class="comp"><h2><a href="/geomforms1/en/">'
         in head(out, "en/index.html")[2]
     )
-    # The legal texts are German only, and the English pages say so on the link.
+    # Imprint and privacy in the page's own language (§43.2); the terms are German only, and
+    # the English pages say so on the link.
+    english = head(out, "en/index.html")[2]
+    assert '<a href="/en/imprint/">Legal notice</a>' in english
+    assert '<a href="/en/privacy/">Privacy</a>' in english
     assert (
-        '<a href="/impressum/" hreflang="de">Legal notice (in German)</a>'
-        in head(out, "en/index.html")[2]
+        '<a href="/nutzungsbedingungen/" hreflang="de">Terms (in German)</a>'
+        in english
     )
     assert '<a href="/impressum/">Impressum</a>' in head(out, "index.html")[2]
 
@@ -753,3 +780,28 @@ def test_the_landing_page_offers_both_per_competition(
         assert 'id="board"' in (out / comp.strip("/") / "index.html").read_text(
             encoding="utf-8"
         )
+
+
+def test_the_english_legal_texts_are_the_german_ones_part_for_part() -> None:
+    """Imprint and privacy have an English translation (DEVELOPMENT_PLAN.md §43.2): every part of
+    the German text has its English counterpart under the same name, with the same placeholders
+    and the same headings in the same order, so that a switch fills both alike. The terms of use
+    stay German only."""
+    german = sitelib.ROOT / "texte"
+    english = german / "en"
+    parts = sorted(
+        path.name
+        for path in german.glob("*.html")
+        if not path.name.startswith("nutzungsbedingungen")
+    )
+    assert sorted(path.name for path in english.glob("*.html")) == parts
+    marker = re.compile(r"__[A-Z]+__")
+    heading = re.compile(r"<(h[1-3])>")
+    for name in parts:
+        de = (german / name).read_text(encoding="utf-8")
+        en = (english / name).read_text(encoding="utf-8")
+        assert marker.findall(en) == marker.findall(de), name
+        assert heading.findall(en) == heading.findall(de), name
+        # The English text says that it is a translation and links the German one.
+        if name in ("impressum.html", "datenschutz.html"):
+            assert f'href="/{name.removesuffix(".html")}/" hreflang="de"' in en

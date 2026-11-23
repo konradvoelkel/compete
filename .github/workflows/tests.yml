@@ -45,5 +45,9 @@ jobs:
       # tests/test_parity.py skips without Node, and a skip reads like a pass.
       - name: Node is present
         run: node --version
+      # Playwright's own Chromium, pinned by the version of Playwright in the lock file: the
+      # tests in tests/test_browser.py run the pages in it, and fail without it.
+      - name: Browser for the tests
+        run: uv run playwright install chromium-headless-shell
       - name: Tests
         run: uv run pytest

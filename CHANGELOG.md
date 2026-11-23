@@ -2,6 +2,33 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-23: Wettbewerbe aus der Moderation, Reset, Regression
+
+Deine Antworten vom 2026-11-23 (`DEVELOPMENT_PLAN.md` §43). Nicht committet, nicht im Netz.
+
+- **Neue Wettbewerbe entstehen auf der Moderationsseite**, aus zwei Arten: Formen erkennen (zwei
+  oder drei von Dreieck, Quadrat, Kreis; Störkreise und Kontrast schaltbar) und den
+  Flächeninhalt des Dreiecks schätzen (Regression, RMSE). Ein neuer Wettbewerb ist nicht
+  öffentlich, bis du ihn umlegst; seine Durchläufe und Bilder siehst du vorher auf der
+  Moderationsseite. Im Probierstand sind so `geomforms0` und `geomarea1` entstanden; im Netz
+  legst du sie selbst an, nachdem die Rolle das Verzeichnis und die Route hat.
+- **Reset**: Die Moderationsseite setzt einen Wettbewerb auf „kein Durchlauf“ zurück, legt Historie
+  und Labels beiseite und löscht nichts; Durchlauf 1 ziehst du danach mit Seeds aus der
+  Oberfläche. Der Bau liefert keine Bilddatei mehr aus.
+- **Eine Klasse `Contest`** trägt Bewerten, Reihen und Seiten für jeden Wettbewerb; „Entwickeln“,
+  Harness, Validator und Skripte kennen die Regression.
+- **Der Hook dauert anderthalb statt acht Minuten**: Die Tests laufen auf allen Kernen.
+- **Integrationstests im Browser** (Playwright, Chromium): sieben Abläufe vom Prüfen bis zur
+  Abgabe und „Entwickeln“.
+- **Nutzungsbedingungen, neue Fassung vom 2026-11-23**: Mit dem Häkchen willigst du ein, dass
+  der Browser den Teamnamen behält.
+- **Impressum und Datenschutz auf Englisch**, mit `hreflang`; verbindlich bleibt die deutsche
+  Fassung.
+- **`modern-web-guidance` gelaufen**: 0 Funde im Scan, mit abgeschalteter Telemetrie.
+- **Vorschaukarten mit eigener Schrift**: Die Karte trägt jetzt Titel und Kurztext, gesetzt in
+  einer runden Strichschrift, die der Code selbst zeichnet (`tools/lettering.py`); jeder
+  Wettbewerb hat je Sprache seine eigene Karte, die Website eine mit dem Namen der Vorlesung.
+
 ## 2026-11-22: Der Rest der Prüfung, Nr. 18 bis 33
 
 Dein „Bau Nr. 18 bis 33 auch noch“ (`DEVELOPMENT_PLAN.md` §42.8). Im Netz seit 15:24.

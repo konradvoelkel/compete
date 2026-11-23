@@ -204,8 +204,13 @@ def main(argv: list[str] | None = None) -> int:
         help="directory for counters, ledger and queue",
     )
     p.add_argument("--port", type=int, default=8772)
+    p.add_argument(
+        "--competitions",
+        type=Path,
+        help="the competitions made on the moderation page, <slug>.json (read)",
+    )
     args = p.parse_args(argv)
-    app = App(Store(args.state), sitelib.load_site())
+    app = App(Store(args.state), sitelib.load_site(), folder=args.competitions)
     server = serve(app, "127.0.0.1", args.port)
     print(
         f"service.web: 127.0.0.1:{args.port}, state in {args.state}", flush=True

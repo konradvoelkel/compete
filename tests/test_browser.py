@@ -1,0 +1,347 @@
+"""The pages in a real browser (DEVELOPMENT_PLAN.md §43.3; the owner, 2026-11-23: "Integration
+Tests, zunächst einfache Abläufe").
+
+Everything else checks the pieces: the validator under Node, the service over HTTP, the runner
+under Node. Here the pages' own scripts run where they are meant to run, in Chromium, under the
+CSP each page gets from the server (tools/dev.py sends Caddy's lines), against the whole local
+stack: the check page reads a file, the form goes out and the team ends up on the leaderboard,
+the data page pages through the pictures, and no page asks another origin for anything.
+
+The browser is Playwright's own build of Chromium, pinned by the version of Playwright in the
+lock file; `uv run playwright install chromium-headless-shell` puts it in place (the hook and the
+workflow run it). Missing, the tests fail instead of skipping: a skip reads like a pass.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
+
+import build as site_build
+import pytest
+import sitelib
+from conftest import IN_PYODIDE, csv_bytes, guess_source
+from playwright.sync_api import (
+    Browser,
+    ConsoleMessage,
+    FilePayload,
+    Page,
+    Request,
+    expect,
+    sync_playwright,
+)
+from test_workflow import Clock, stack  # noqa: F401  (the stack is a fixture)
+
+# How long a page may take for something it does at once: reading a file, answering a form.
+QUICK = 10_000
+CONTRACT = site_build.load_competition("geomforms1").CONTRACT
+
+
+@pytest.fixture(scope="module")
+def browser() -> Iterator[Browser]:
+    with sync_playwright() as playwright:
+        launched = playwright.chromium.launch()
+        yield launched
+        launched.close()
+
+
+@dataclass
+class Watched:
+    """What a page did besides showing itself: messages on the console, errors thrown by its
+    scripts, and every address it asked for."""
+
+    page: Page
+    origin: str
+    console: list[str] = field(default_factory=list)
+    errors: list[str] = field(default_factory=list)
+    asked: list[str] = field(default_factory=list)
+
+    def foreign(self) -> list[str]:
+        return [
+            url
+            for url in self.asked
+            if urlsplit(url).scheme in ("http", "https")
+            and f"{urlsplit(url).scheme}://{urlsplit(url).netloc}"
+            != self.origin
+        ]
+
+
+@pytest.fixture
+def tab(browser: Browser, stack: Any) -> Iterator[Watched]:  # noqa: F811
+    context = browser.new_context(locale="de-DE")
+    page = context.new_page()
+    page.set_default_timeout(QUICK)
+    watched = Watched(page, stack.url)
+
+    def said(message: ConsoleMessage) -> None:
+        if message.type in ("error", "warning"):
+            watched.console.append(f"{message.type}: {message.text}")
+
+    def asked(request: Request) -> None:
+        watched.asked.append(request.url)
+
+    page.on("console", said)
+    page.on("pageerror", lambda error: watched.errors.append(str(error)))
+    page.on("request", asked)
+    yield watched
+    context.close()
+
+
+def valid_file(value: int = 0) -> bytes:
+    """A valid submission: one line per test case, all the same class."""
+    return csv_bytes((index, value) for index in range(CONTRACT.rows))
+
+
+def csv_file(data: bytes, name: str = "submission.csv") -> FilePayload:
+    return {"name": name, "mimeType": "text/csv", "buffer": data}
+
+
+def test_every_page_loads_from_its_own_origin_and_says_nothing_on_the_console(
+    tab: Watched,
+    stack: Any,  # noqa: F811
+) -> None:
+    """Each page as a visitor opens it: no request leaves the origin, no script fails, and the
+    console stays empty, which it would not if the CSP refused a script, a style or an image."""
+    for path in (
+        "/",
+        "/en/",
+        "/geomforms1/",
+        "/geomforms1/en/",
+        "/geomforms1/data/",
+        "/geomforms1/check/",
+        "/geomforms1/submit/",
+        "/geomforms1/en/submit/",
+        "/ueber/",
+        "/en/about/",
+        "/impressum/",
+        "/en/imprint/",
+        "/datenschutz/",
+        "/en/privacy/",
+        "/nutzungsbedingungen/",
+    ):
+        response = tab.page.goto(stack.url + path)
+        assert response is not None and response.status == 200, path
+        tab.page.wait_for_load_state("load")
+    assert tab.foreign() == []
+    assert tab.errors == []
+    assert tab.console == []
+
+
+def test_the_check_page_reads_a_file_and_says_whether_it_is_valid(
+    tab: Watched,
+    stack: Any,  # noqa: F811
+) -> None:
+    """The validator in the browser: a valid file is called valid, a broken one gets its
+    problems, the field is marked invalid, and the file leaves the browser in neither case."""
+    page = tab.page
+    page.goto(stack.url + "/geomforms1/check/")
+    field = page.locator("#csv")
+    result = page.locator("#result")
+
+    field.set_input_files(csv_file(valid_file()))
+    expect(result).to_contain_text(sitelib.t("de", "check.ok"))
+    expect(field).to_have_attribute("aria-invalid", "false")
+
+    field.set_input_files(csv_file(b"index,class\n0,banana\n", "kaputt.csv"))
+    expect(field).to_have_attribute("aria-invalid", "true")
+    expect(result.locator("ul")).to_have_attribute("lang", "en")
+    assert sitelib.t("de", "check.ok") not in result.inner_text()
+
+    sent = [url for url in tab.asked if "/api/" in url]
+    assert sent == []
+    assert tab.errors == [] and tab.console == []
+
+
+def test_somebody_submits_in_the_browser_and_finds_the_team_on_the_leaderboard(
+    tab: Watched,
+    stack: Any,  # noqa: F811
+) -> None:
+    """The whole way through the page's own form: fill it, send it, read the answer; after the
+    worker and the scorer the team stands on the leaderboard, and the next visit to the form has
+    the team name back (web/remember.js, with the consent of the terms, §43.1)."""
+    page = tab.page
+    page.goto(stack.url + "/geomforms1/submit/")
+    page.locator("#team").fill("Browser Team")
+    page.locator("#csv").set_input_files(csv_file(valid_file()))
+    page.locator("#terms").check()
+    with page.expect_navigation():
+        page.locator("form.submit button[type=submit]").click()
+    assert "/api/geomforms1/submit" in page.url
+    answer = page.locator("main").inner_text()
+    assert "Browser Team" in answer
+    assert (
+        page.evaluate("() => window.localStorage.getItem('compete.team')")
+        == "Browser Team"
+    )
+
+    # The worker and the scorer run behind the service, as on the server.
+    page.goto(stack.url + "/geomforms1/")
+    expect(page.locator("#board ~ .card").first).to_contain_text("Browser Team")
+
+    page.goto(stack.url + "/geomforms1/submit/")
+    expect(page.locator("#team")).to_have_value("Browser Team")
+    assert tab.foreign() == []
+    assert tab.errors == []
+
+
+def test_a_form_without_what_it_needs_says_so_at_the_fields_and_sends_nothing(
+    tab: Watched,
+    stack: Any,  # noqa: F811
+) -> None:
+    """Sending an empty form: the browser does not send it, every required field is marked
+    invalid and names its error, and nothing reached the service."""
+    page = tab.page
+    page.goto(stack.url + "/geomforms1/submit/")
+    page.locator("form.submit button[type=submit]").click()
+    for name in ("csv", "team", "terms"):
+        field = page.locator(f"#{name}")
+        expect(field).to_have_attribute("aria-invalid", "true")
+        error = page.locator(f"#{name}-error")
+        expect(error).to_be_visible()
+        assert f"{name}-error" in (
+            field.get_attribute("aria-describedby") or ""
+        )
+    assert page.url.endswith("/geomforms1/submit/")
+    assert [url for url in tab.asked if "/api/" in url] == []
+    # Nothing is remembered from a form that did not go out.
+    assert (
+        page.evaluate("() => window.localStorage.getItem('compete.team')")
+        is None
+    )
+
+
+def test_the_data_page_loads_the_pictures_and_pages_through_them(
+    tab: Watched,
+    stack: Any,  # noqa: F811
+) -> None:
+    """The picture browser reads the file of pictures in the browser and draws a page of them;
+    the next page shows other indices, the test set the test pictures."""
+    page = tab.page
+    page.goto(stack.url + "/geomforms1/data/")
+    page.locator("#browse-load").click()
+    expect(page.locator("#browse-tools")).to_be_visible()
+    tiles = page.locator("#browse-grid canvas")
+    expect(tiles.first).to_be_visible()
+    # The stand-in file has six training pictures: all on the first page.
+    assert tiles.count() == 6
+    page.locator("#browse-set").select_option("test")
+    expect(tiles.first).to_be_visible()
+    first_page = page.locator("#browse-grid").inner_text()
+    page.locator("#browse-next").click()
+    expect(page.locator("#browse-grid")).not_to_have_text(first_page)
+    assert tab.foreign() == []
+    assert tab.errors == [] and tab.console == []
+
+
+def test_the_page_speaks_the_other_language_after_one_click(
+    tab: Watched,
+    stack: Any,  # noqa: F811
+) -> None:
+    page = tab.page
+    page.goto(stack.url + "/geomforms1/")
+    page.locator(".lang a[hreflang=en]").click()
+    page.wait_for_url("**/geomforms1/en/")
+    assert page.locator("html").get_attribute("lang") == "en"
+    page.locator("footer a", has_text="Privacy").click()
+    page.wait_for_url("**/en/privacy/")
+    assert page.locator("html").get_attribute("lang") == "en"
+
+
+@IN_PYODIDE
+def test_a_model_runs_on_the_develop_page_and_its_file_goes_to_the_form(
+    browser: Browser, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Variant B in the browser (§26, §27): the guess model runs in Pyodide in the page's worker,
+    under the worker's own CSP, writes a valid file, and the way on to the form takes code and
+    file along (web/handover.js). Needs the pinned distribution in vendor/pyodide/."""
+    import threading
+
+    import dev
+    from conftest import write_csv
+
+    for who in ("AUTHOR", "COMMITTER"):
+        monkeypatch.setenv(f"GIT_{who}_NAME", "Moderation")
+        monkeypatch.setenv(f"GIT_{who}_EMAIL", "moderation@example.invalid")
+    import numpy as np
+
+    contract = CONTRACT
+    pictures = tmp_path / "geomforms1.npz"
+    rng = np.random.default_rng(3)
+    np.savez_compressed(
+        pictures,
+        x_train=rng.integers(0, 255, (20, 32, 32), dtype=np.uint8),
+        y_train=np.array([0, 1] * 10, np.uint8),
+        x_test=rng.integers(0, 255, (contract.rows, 32, 32), dtype=np.uint8),
+    )
+    truth = write_csv(
+        tmp_path / "ground_truth.csv",
+        ((i, i % 2) for i in range(contract.rows)),
+    )
+    empty = tmp_path / "no-flat-files"
+    empty.mkdir()
+    site = sitelib.Site(
+        "https://compete.example",
+        "mail [at] compete [punkt] example",
+        ("Musterstr. 1", "12345 Ort"),
+        True,
+        submit=True,
+    )
+    local: Any = dev.Stack(
+        tmp_path / "stack",
+        site,
+        sources={
+            "ground_truth": {"geomforms1": truth},
+            "submissions": {"geomforms1": empty},
+            "training": {"geomforms1": pictures},
+        },
+        now=Clock(),
+        pyodide=True,
+    )
+    local.rebuild()
+    server = local.server(0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_address[1]}"
+    context = browser.new_context(locale="de-DE")
+    try:
+        page = context.new_page()
+        # Pyodide and PyTorch load in a worker: under a full parallel test run that takes longer
+        # than a page does for anything else here.
+        page.set_default_timeout(60_000)
+        errors: list[str] = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(url + "/geomforms1/develop/")
+        page.locator("#editor").fill(guess_source(1).decode("utf-8"))
+        page.locator("#run-go").click()
+        next_step = page.locator("#next")
+        # Loading Pyodide and PyTorch, then the run: 10 s alone, much more under a full parallel
+        # test run with other processes of Pyodide beside it.
+        expect(next_step).to_be_visible(timeout=300_000)
+        with page.expect_navigation():
+            page.locator("#next-go").click()
+        assert page.url.endswith("/geomforms1/submit/")
+        expect(page.locator("#handover")).to_be_visible()
+        # The form holds what the run made: the predictions, the code, the note on the
+        # environment, each as the file the service expects.
+        for name, file in (
+            ("csv", "submission.csv"),
+            ("code", "model.py"),
+            ("environment", "UMGEBUNG.md"),
+        ):
+            held = page.locator(f"#{name}").evaluate(
+                "field => Array.from(field.files, file => file.name)"
+            )
+            assert held == [file], name
+        handed = page.locator("#csv").evaluate("field => field.files[0].text()")
+        assert CONTRACT.check(handed.encode("utf-8")) == []
+        # Under a loaded machine Chromium now and then gives up the transition between two
+        # pages (@view-transition, DEVELOPMENT_PLAN.md §42.8) and reports it as an unhandled
+        # rejection; the page arrives all the same. Not an error of the page's scripts.
+        aborted = "Transition was aborted because of invalid state"
+        assert [error for error in errors if aborted not in error] == []
+    finally:
+        context.close()
+        server.shutdown()
+        server.server_close()

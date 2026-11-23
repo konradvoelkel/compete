@@ -25,6 +25,7 @@ because a picture of 1200 x 630 pixels is too large for the packer above.
 
 from __future__ import annotations
 
+import functools
 import math
 import struct
 import sys
@@ -35,6 +36,7 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
+import lettering
 import palette
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -499,37 +501,112 @@ def tile_png(size: int, rounded: bool = True) -> bytes:
 # The sharing card: the size Open Graph wants for a large card (below 600 x 315 crawlers fall
 # back to the small square one), the mark on the left, the pictures in a grid on the right.
 CARD = (1200, 630)
-CARD_MARK = 360
-CARD_GRID = (4, 3)  # columns, rows
+CARD_MARGIN = 72
+CARD_MARK = 96  # the tile in the head of the card
+CARD_WORD = "compete"  # set next to it, in the brand's colour
+CARD_WORD_CAP = 44
+CARD_GRID = (3, 3)  # columns, rows of pictures
 CARD_CELL = 128
-CARD_GAP = 16
-CARD_MARGIN = 80
+CARD_GAP = 14
+CARD_TITLE = (
+    72,
+    64,
+    56,
+    50,
+    44,
+    38,
+)  # cap heights tried for the title, largest first
+CARD_TITLE_LINES = 3
+CARD_NOTE = (28, 25, 22)
+CARD_NOTE_LINES = 2
 
 
-def card(pictures: list[bytes], picture: tuple[int, int]) -> bytes:
-    """The sharing card as a PNG: the mark on its tile, and up to twelve grey *pictures* of
-    *picture* (height, width), each enlarged by whole pixels to fill a cell, row by row. Without
-    pictures the card shows the mark alone. Requires pictures of exactly that size; raises
-    ValueError for one of another."""
+@functools.cache
+def card_mark(size: int) -> tuple[bytes, ...]:
+    """The mark on its tile, rows of RGBA bytes: the same on every card, drawn once."""
+    return tuple(rasterise(size, layers(LIGHT, True)))
+
+
+def card_text(
+    title: str, note: str, width: int, height: int
+) -> tuple[list[str], int, list[str], int]:
+    """Title and note set to fit a column *width* pixels wide and *height* high: the largest
+    sizes of CARD_TITLE and CARD_NOTE at which both fit, the title at most CARD_TITLE_LINES
+    lines, the note at most CARD_NOTE_LINES."""
+    note_lines, note_cap = (
+        lettering.fit(note, width, CARD_NOTE_LINES, CARD_NOTE)
+        if note
+        else ([], 0)
+    )
+    note_height = round(0.5 * note_cap + len(note_lines) * 1.6 * note_cap)
+    # Fewer lines first, the largest size that gives them: a title in two lines of 64 pixels
+    # reads better than in three of 72.
+    for most in range(1, CARD_TITLE_LINES + 1):
+        for cap in CARD_TITLE:
+            lines = lettering.balanced(title, width * lettering.CAP / cap)
+            if lines is None or len(lines) > most:
+                continue
+            if cap < CARD_TITLE[2] and most < CARD_TITLE_LINES:
+                continue  # rather one line more than letters this small
+            if block_height(len(lines), cap) + note_height <= height:
+                return lines, cap, note_lines, note_cap
+    lines, cap = lettering.fit(title, width, CARD_TITLE_LINES, CARD_TITLE[-1:])
+    return lines, cap, note_lines, note_cap
+
+
+def block_height(lines: int, cap: int) -> int:
+    """From the highest ink of a title's first line to the lowest of its last."""
+    ascent = lettering.ASCENT * cap // lettering.CAP
+    descent = lettering.DESCENT * cap // lettering.CAP
+    return ascent + (lines - 1) * round(1.3 * cap) + descent
+
+
+def card(
+    pictures: list[bytes],
+    picture: tuple[int, int],
+    title: str = "",
+    note: str = "",
+) -> bytes:
+    """The sharing card; see drawn(). The same card is drawn once per process."""
+    return drawn(tuple(pictures), picture, title, note)
+
+
+@functools.lru_cache(maxsize=32)
+def drawn(
+    pictures: tuple[bytes, ...],
+    picture: tuple[int, int],
+    title: str,
+    note: str,
+) -> bytes:
+    """The sharing card as a PNG (DEVELOPMENT_PLAN.md §39, §44): in its head the mark on its tile
+    and the word compete, under it the *title* large and the *note* small, in the site's own
+    lettering (tools/lettering.py); on the right up to nine grey *pictures* of *picture* (height,
+    width), each enlarged by whole pixels to fill a cell. Without pictures the text takes the
+    whole width. Requires pictures of exactly that size; raises ValueError for one of another."""
     width, height = CARD
     bg = palette.rgb8(palette.LIGHT["bg"])
     canvas = bytearray(bytes(bg) * (width * height))
 
-    def put(x: int, y: int, rgb: tuple[int, ...] | bytes) -> None:
-        at = 3 * (y * width + x)
-        canvas[at : at + 3] = bytes(rgb)
-
-    top = (height - CARD_MARK) // 2
-    for row, line in enumerate(rasterise(CARD_MARK, layers(LIGHT, True))):
-        y = top + row
+    for row, line in enumerate(card_mark(CARD_MARK)):
+        y = CARD_MARGIN + row
         for column in range(CARD_MARK):
             r, g, b, a = line[4 * column : 4 * column + 4]
             if a:
-                mixed = tuple(
+                mixed = bytes(
                     (c * a + base * (255 - a) + 127) // 255
                     for c, base in zip((r, g, b), bg, strict=True)
                 )
-                put(CARD_MARGIN + column, y, mixed)
+                at = 3 * (y * width + CARD_MARGIN + column)
+                canvas[at : at + 3] = mixed
+    lettering.draw(
+        canvas,
+        width,
+        CARD_WORD,
+        CARD_MARGIN + CARD_MARK + 28,
+        CARD_MARGIN + (CARD_MARK + CARD_WORD_CAP) // 2,
+        CARD_WORD_CAP,
+        palette.rgb8(palette.LIGHT["accent"]),
+    )
 
     rows, cols = picture
     scale = max(1, CARD_CELL // max(rows, cols))
@@ -538,7 +615,8 @@ def card(pictures: list[bytes], picture: tuple[int, int]) -> bytes:
     grid_height = lines * CARD_CELL + (lines - 1) * CARD_GAP
     left = width - CARD_MARGIN - grid_width
     upper = (height - grid_height) // 2
-    for place, grey in enumerate(pictures[: columns * lines]):
+    shown = pictures[: columns * lines]
+    for place, grey in enumerate(shown):
         if len(grey) != rows * cols:
             raise ValueError(
                 f"card(): a picture of {len(grey)} bytes is not {cols} x {rows}"
@@ -550,6 +628,49 @@ def card(pictures: list[bytes], picture: tuple[int, int]) -> bytes:
             line = bytes(v for value in source for v in (value,) * (3 * scale))
             at = 3 * ((y0 + y) * width + x0)
             canvas[at : at + len(line)] = line
+
+    if title:
+        column = (left - 56 if shown else width - CARD_MARGIN) - CARD_MARGIN
+        top = CARD_MARGIN + CARD_MARK + 40
+        room = height - CARD_MARGIN - top
+        title_lines, cap, note_lines, note_cap = card_text(
+            title, note, column, room
+        )
+        note_height = round(0.5 * note_cap + len(note_lines) * 1.6 * note_cap)
+        used = block_height(len(title_lines), cap) + note_height
+        baseline = (
+            top
+            + max(0, (room - used) // 2)
+            + lettering.ASCENT * cap // lettering.CAP
+        )
+        ink = palette.rgb8(palette.LIGHT["fg"])
+        for number, text in enumerate(title_lines):
+            lettering.draw(
+                canvas,
+                width,
+                text,
+                CARD_MARGIN,
+                baseline + number * round(1.3 * cap),
+                cap,
+                ink,
+            )
+        baseline += (len(title_lines) - 1) * round(
+            1.3 * cap
+        ) + lettering.DESCENT * cap // lettering.CAP
+        muted = palette.rgb8(palette.LIGHT["muted"])
+        for number, text in enumerate(note_lines):
+            lettering.draw(
+                canvas,
+                width,
+                text,
+                CARD_MARGIN,
+                baseline
+                + round(0.5 * note_cap)
+                + round((number + 1) * 1.6 * note_cap)
+                - round(0.35 * note_cap),
+                note_cap,
+                muted,
+            )
 
     raw = b"".join(
         b"\0" + bytes(canvas[3 * width * y : 3 * width * (y + 1)])

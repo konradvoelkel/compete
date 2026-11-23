@@ -17,6 +17,7 @@ from types import ModuleType
 
 import build as build_module
 import pytest
+import sitelib
 from conftest import ROOT, SAMPLE
 from contract import Contract
 
@@ -529,6 +530,42 @@ def test_the_command_line_knows_its_competitions_and_nothing_else(
         run.returncode == 0
         and "[WARNING] File does not end in .csv: s.txt" in run.stdout
     )
+
+
+def test_the_command_line_takes_a_contract_named_in_full(
+    tmp_path: Path,
+) -> None:
+    """What the check page of every competition prints (sitelib.cli_line()): the contract by
+    rows and classes, or rows and a regression, for a competition the validator's own table
+    does not know (§43.7). The same verdict as the contract's own check."""
+    regression = Contract.regression(rows=3)
+    three = Contract.classification(rows=3, classes=3)
+    cases = {
+        "values": (b"index,target\n0,1.5\n1,-2\n2,3e-2\n", regression),
+        "classes": (b"index,class\n0,2\n1,0\n2,1\n", three),
+        "a class too far": (b"index,class\n0,3\n1,0\n2,1\n", three),
+    }
+    for name, (data, contract) in cases.items():
+        path = tmp_path / "s.csv"
+        path.write_bytes(data)
+        command = sitelib.cli_line(contract).split()[3:]
+        run = on_the_command_line(path, *command)
+        assert run.returncode == (1 if contract.check(data) else 0), name
+        assert "for this contract" in run.stdout, name
+    path = tmp_path / "s.csv"
+    for wrong in (
+        ["--rows", "3"],
+        ["--rows", "3", "--classes", "3", "--regression"],
+        ["--rows", "3", "--classes", "1"],
+        ["--rows", "03", "--regression"],
+        ["--rows", "-3", "--regression"],
+        ["--rows", "3", "--regression", "--competition", "geomforms1"],
+        ["--classes", "3"],
+    ):
+        run = on_the_command_line(path, *wrong)
+        assert run.returncode == 2 and "a contract is --rows N" in run.stderr, (
+            wrong
+        )
 
 
 def test_the_browser_shell_carries_no_checking_of_its_own() -> None:

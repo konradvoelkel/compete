@@ -661,12 +661,20 @@ def test_every_length_and_every_distance_code_is_read_back() -> None:
         )  # the second copy costs next to nothing
 
 
-def test_the_script_needs_nothing_but_the_standard_library() -> None:
-    tree = ast.parse((ROOT / "tools" / "brand.py").read_text(encoding="utf-8"))
+@pytest.mark.parametrize(
+    ("script", "own"),
+    [("brand.py", {"palette", "lettering"}), ("lettering.py", set())],
+)
+def test_the_script_needs_nothing_but_the_standard_library(
+    script: str, own: set[str]
+) -> None:
+    """The mark and the lettering of the cards (§44): the standard library and the site's own
+    tools, nothing to install, so that the scorer on the server draws the same."""
+    tree = ast.parse((ROOT / "tools" / script).read_text(encoding="utf-8"))
     names = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             names |= {alias.name.split(".")[0] for alias in node.names}
         elif isinstance(node, ast.ImportFrom):
             names.add((node.module or "").split(".")[0])
-    assert names - set(sys.stdlib_module_names) == {"palette"}
+    assert names - set(sys.stdlib_module_names) == own

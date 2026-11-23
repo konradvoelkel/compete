@@ -22,6 +22,7 @@ import shutil
 import struct
 import sys
 import tempfile
+from dataclasses import replace
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -31,6 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import brand  # noqa: E402
 import pyodide_files  # noqa: E402
 import rules  # noqa: E402
+from contest import Contest  # noqa: E402
 from sitelib import (  # noqa: E402
     BANNER_CLASS,
     CARD_PATH,
@@ -45,10 +47,12 @@ from sitelib import (  # noqa: E402
     SECURITY_TXT,
     SITE_LANGS,
     STRINGS,
+    TERMS_PATH,
     Competition,
     Site,
     about_page,
     about_path,
+    card_path,
     competition_paths,
     data_paths,
     develop_paths,
@@ -56,6 +60,7 @@ from sitelib import (  # noqa: E402
     esc,
     home_path,
     in_language,
+    legal_path,
     load_site,
     mark,
     missing_path,
@@ -67,11 +72,11 @@ from sitelib import (  # noqa: E402
 # One directory per competition, each with its own evaluate.py.
 COMPETITIONS = ("geomforms1",)
 
-LEGAL = {
-    "impressum": ("Impressum", "Impressum und Kontakt."),
-    "datenschutz": ("Datenschutz", "Welche Daten diese Website verarbeitet."),
-}
-# The terms belong to submitting and exist only with the form (the same switch, SUBMIT).
+# Imprint and privacy, in every language of the site (sitelib.LEGAL_PATHS, §43.2): the title is
+# the word of the footer's link, the description stands in sitelib.STRINGS.
+LEGAL = {"impressum": "nav.imprint", "datenschutz": "nav.privacy"}
+# The terms belong to submitting and exist only with the form (the same switch, SUBMIT). German
+# only, the binding version.
 TERMS = {
     "nutzungsbedingungen": ("Nutzungsbedingungen", "Was für eine Abgabe gilt.")
 }
@@ -89,7 +94,7 @@ OPEN_GRAPH = re.compile(
 
 
 @functools.cache
-def load_competition(slug: str) -> ModuleType:
+def code_module(slug: str) -> ModuleType:
     """The competition's evaluate.py as a module, loaded once. Requires the directory *slug*
     with that file; raises ImportError where there is none to load."""
     spec = importlib.util.spec_from_file_location(
@@ -105,17 +110,30 @@ def load_competition(slug: str) -> ModuleType:
     return module
 
 
+def load_competition(slug: str) -> Contest:
+    """A competition of this repository (COMPETITIONS) as its object: what its evaluate.py
+    calls CONTEST. Raises ImportError where there is none. Competitions made on the moderation
+    page come from service/competitions.py instead."""
+    contest: Contest = code_module(slug).CONTEST
+    return contest
+
+
 def landing(
     site: Site,
     lang: str,
     competitions: list[Competition],
     leaders: dict[str, str] | None = None,
+    running: set[str] | None = None,
 ) -> str:
     """The landing page in one language: a card for each competition with the ways into it.
     *leaders* names the team in first place by the competition's slug, where there is one; the
-    card says it next to the link to the leaderboard. A team's name is what a stranger typed."""
+    card says it next to the link to the leaderboard. A team's name is what a stranger typed.
+    *running* names the competitions that have a run (all, where it is None): one without has
+    no pictures, no page to develop on and no form yet, and its card says so (§43.6)."""
     cards = []
     for c in competitions:
+        if running is not None and c.slug not in running:
+            c = replace(c, training=None, example=None)
         paths = competition_paths(c.slug, c.languages)
         # A competition that has no page in this language is listed in its own first one, and says so.
         shown = lang if lang in paths else c.languages[0]
@@ -131,13 +149,19 @@ def landing(
             if c.training
             else f"{paths[shown]}#data"
         )
-        actions = [f'<a href="{look}"{attrs}>{esc(t(lang, "option.data"))}</a>']
+        actions = (
+            [f'<a href="{look}"{attrs}>{esc(t(lang, "option.data"))}</a>']
+            if running is None or c.slug in running
+            else [
+                f'<span class="hint">{esc(t(lang, "draw.none.short"))}</span>'
+            ]
+        )
         if develops(site, c):
             editor = develop_paths(c.slug, c.languages)[shown]
             actions.append(
                 f'<a class="button" href="{editor}"{attrs}>{esc(t(lang, "option.develop"))}</a>'
             )
-        if site.submit:
+        if site.submit and (running is None or c.slug in running):
             go = submit_paths(c.slug, c.languages)[shown]
             actions.append(
                 f'<a class="button" href="{go}"{attrs}>{esc(t(lang, "option.submit"))}</a>'
@@ -179,14 +203,21 @@ def home_names() -> list[str]:
 
 
 def home_files(
-    site: Site, leaders: dict[str, str] | None = None
+    site: Site,
+    leaders: dict[str, str] | None = None,
+    competitions: list[Competition] | None = None,
+    running: set[str] | None = None,
 ) -> dict[str, bytes]:
     """The landing page in each language, by its path in the built tree. One definition for the
     build and for the scorer on the server, which writes these pages again after every
-    submission, because they name who leads (*leaders*, by slug; see landing())."""
-    competitions = [load_competition(slug).COMPETITION for slug in COMPETITIONS]
+    submission, because they name who leads (*leaders*, by slug; see landing()).
+    *competitions* are the public ones in their order (this repository's where None),
+    *running* those of them that have a run (see landing())."""
+    shown = competitions or [
+        load_competition(slug).COMPETITION for slug in COMPETITIONS
+    ]
     return {
-        name: landing(site, lang, competitions, leaders).encode("utf-8")
+        name: landing(site, lang, shown, leaders, running).encode("utf-8")
         for name, lang in zip(home_names(), SITE_LANGS, strict=True)
     }
 
@@ -232,44 +263,50 @@ def brand_files() -> dict[str, bytes]:
     return {name: (brand.OUT / name).read_bytes() for name in brand.files()}
 
 
-def legal_page(site: Site, name: str) -> str:
-    title, description = (LEGAL | TERMS)[name]
-    text = (ROOT / "texte" / f"{name}.html").read_text(encoding="utf-8")
+def legal_text(lang: str, name: str) -> str:
+    """A legal text or one of its parts, as written: German in texte/, English in texte/en/."""
+    folder = ROOT / "texte" if lang == LEGAL_LANG else ROOT / "texte" / lang
+    return (folder / f"{name}.html").read_text(encoding="utf-8")
+
+
+def legal_page(site: Site, name: str, lang: str = LEGAL_LANG) -> str:
+    """A legal text in *lang*. Imprint and privacy exist in every language of the site, each
+    naming the others as alternates; the terms in German alone."""
+    if name in LEGAL:
+        title = t(lang, LEGAL[name])
+        description = t(lang, f"legal.{name}.description")
+        path = legal_path(name, lang)
+        alternates = {code: legal_path(name, code) for code in SITE_LANGS}
+    elif lang == LEGAL_LANG:
+        title, description = TERMS[name]
+        path, alternates = TERMS_PATH, None
+    else:
+        raise ValueError(f"legal_page(): {name} exists in {LEGAL_LANG} only")
+    text = legal_text(lang, name)
     day = dt.date.fromisoformat(rules.TERMS_VERSION)
     text = text.replace("__FASSUNG__", f"{day.day}.{day.month}.{day.year}")
     # What the privacy text says about submitting hangs on the same switch as the form itself:
     # the form and the paragraphs about what it stores go online together or not at all.
-    part = (
-        ROOT
-        / "texte"
-        / f"datenschutz-abgabe-{'an' if site.submit else 'aus'}.html"
+    part = legal_text(
+        lang, f"datenschutz-abgabe-{'an' if site.submit else 'aus'}"
     )
-    text = text.replace(
-        "__ABGABE__", part.read_text(encoding="utf-8").rstrip("\n")
-    )
+    text = text.replace("__ABGABE__", part.rstrip("\n"))
     # Where submissions are scored, and with it whether anybody looks before a team name is
     # public, hangs on the switch that hands the leaderboard to the server (§24).
-    where = (
-        ROOT
-        / "texte"
-        / f"datenschutz-auswertung-{'server' if site.board_on_server else 'rechner'}.html"
+    where = legal_text(
+        lang,
+        f"datenschutz-auswertung-{'server' if site.board_on_server else 'rechner'}",
     )
-    text = text.replace(
-        "__AUSWERTUNG__", where.read_text(encoding="utf-8").rstrip("\n")
-    )
+    text = text.replace("__AUSWERTUNG__", where.rstrip("\n"))
     # What the browser keeps, each part on the switch of what keeps it: the team name with the
     # form (web/remember.js), the code with the page "Develop" (web/develop.js). Neither: no
     # section (DEVELOPMENT_PLAN.md §42.3 Nr. 33).
     kept = [
-        (ROOT / "texte" / f"datenschutz-browser-{part}.html")
-        .read_text(encoding="utf-8")
-        .rstrip("\n")
+        legal_text(lang, f"datenschutz-browser-{part}").rstrip("\n")
         for part, on in (("team", site.submit), ("code", site.pyodide))
         if on
     ]
-    frame = (ROOT / "texte" / "datenschutz-browser.html").read_text(
-        encoding="utf-8"
-    )
+    frame = legal_text(lang, "datenschutz-browser")
     text = text.replace(
         "__BROWSER__",
         frame.rstrip("\n").replace("__SPEICHER__", "\n\n".join(kept))
@@ -283,8 +320,9 @@ def legal_page(site: Site, name: str) -> str:
     )
     return page(
         site,
-        lang=LEGAL_LANG,
-        path=f"/{name}/",
+        lang=lang,
+        path=path,
+        alternates=alternates,
         title=f"{title} · {site.host}",
         description=description,
         body=text,
@@ -381,25 +419,25 @@ def assemble(
             (scores or {}).get(slug),
             (training or {}).get(slug),
         )
-        # After build(): it has checked the file of pictures, or stopped.
+        # The site's card shows the pictures of the first competition's own cards (§44).
         competition = module.COMPETITION
-        if not pictures and competition.training and competition.picture:
-            source = (training or {}).get(slug) or (
-                module.HERE / competition.training
-            )
-            pictures, picture = (
-                module.card_pictures(source),
-                competition.picture,
-            )
+        if not pictures and competition.picture:
+            pictures, picture = module.illustration(), competition.picture
         written.extend(f.relative_to(out).as_posix() for f in files)
         first = module.leader(results[slug])
         if first:
             leaders[slug] = first
 
-    for name, content in home_files(site, leaders).items():
+    # A competition has run 1 in the build only where its pictures were handed in (the local
+    # stand, the tests); on the server the scorer writes these pages with the runs it knows.
+    running = {slug for slug in COMPETITIONS if (training or {}).get(slug)}
+    for name, content in home_files(site, leaders, running=running).items():
         write(name, content)
-    # The sharing card every page names (§39): the mark and pictures of the first competition.
-    write(CARD_PATH.lstrip("/"), brand.card(pictures, picture))
+    # The site's sharing card (§39, §44): the mark, the course and pictures of the first
+    # competition. A competition's pages name a card of its own, which its build wrote.
+    first_one = load_competition(COMPETITIONS[0]).COMPETITION
+    course, _, place = first_one.course.partition(" – ")
+    write(CARD_PATH.lstrip("/"), brand.card(pictures, picture, course, place))
     write(SECURITY_TXT.lstrip("/"), security_txt(site))
     for lang in SITE_LANGS:
         write(missing_path(lang).lstrip("/"), missing(site, lang))
@@ -407,8 +445,15 @@ def assemble(
             f"{about_path(lang).lstrip('/')}index.html",
             about_page(site, lang=lang, numpy=numpy_version),
         )
-    for name in LEGAL | (TERMS if site.submit else {}):
-        write(f"{name}/index.html", legal_page(site, name))
+    for name in LEGAL:
+        for lang in SITE_LANGS:
+            write(
+                f"{legal_path(name, lang).lstrip('/')}index.html",
+                legal_page(site, name, lang),
+            )
+    if site.submit:
+        for name in TERMS:
+            write(f"{TERMS_PATH.lstrip('/')}index.html", legal_page(site, name))
     write(
         "robots.txt",
         "User-agent: *\nDisallow: /\n"
@@ -474,14 +519,11 @@ def check_tree(
 def check_cards(tree: Path, site: Site, on_disk: list[str]) -> list[str]:
     """Open Graph, read back from the built pages. A wrong card is seen only by crawlers, so
     nobody would notice: every page names one; og:url is its canonical; the card is on the own
-    origin and was built; and its real size, read from the PNG, is the size the page declares."""
+    origin and was built, a page of a competition names that competition's card in its own
+    language and every other page the site's (§44); and the card's real size, read from the PNG,
+    is the size the page declares."""
     problems: list[str] = []
-    card = tree / CARD_PATH.lstrip("/")
-    real = (
-        struct.unpack(">II", card.read_bytes()[16:24])
-        if card.is_file()
-        else None
-    )
+    slugs = set(COMPETITIONS)
     for rel in on_disk:
         if not rel.endswith(".html"):
             continue
@@ -496,10 +538,25 @@ def check_cards(tree: Path, site: Site, on_disk: list[str]) -> list[str]:
         ]
         if tags.get("og:url") is None or [tags["og:url"]] != canonical:
             problems.append(f"{rel}: og:url must be the canonical {canonical}")
-        if tags.get("og:image") != site.origin + CARD_PATH:
+        found = HTML_LANG.search(text)
+        lang = found.group(1) if found else ""
+        first = rel.split("/", 1)[0]
+        wanted = (
+            card_path(first, lang)
+            if first in slugs and "/" in rel
+            else CARD_PATH
+        )
+        if tags.get("og:image") != site.origin + wanted:
             problems.append(
-                f"{rel}: og:image must be {site.origin + CARD_PATH}, found {tags.get('og:image')}"
+                f"{rel}: og:image must be {site.origin + wanted}, found {tags.get('og:image')}"
             )
+            continue
+        card = tree / wanted.lstrip("/")
+        real = (
+            struct.unpack(">II", card.read_bytes()[16:24])
+            if card.is_file()
+            else None
+        )
         declared = (tags.get("og:image:width"), tags.get("og:image:height"))
         if real is None or declared != (str(real[0]), str(real[1])):
             problems.append(

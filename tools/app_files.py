@@ -23,6 +23,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build import COMPETITIONS, load_competition  # noqa: E402
 from sitelib import ROOT, SITE_ENV, read_env  # noqa: E402
 
+import kinds  # noqa: E402
+
 SERVICE = (
     "service/__init__.py",
     "service/app.py",
@@ -42,6 +44,8 @@ SERVICE = (
     # The runs of a competition: which there are, where their labels lie, and which run a
     # submission belongs to (DEVELOPMENT_PLAN.md §40). The seeds it reads are never on this list.
     "service/runs.py",
+    # The competitions made on the moderation page (§43.7): read by everyone, written by the draw.
+    "service/competitions.py",
     # The scorer: the one process that reads the hidden labels, and scoring.py, the rows it
     # writes (DEVELOPMENT_PLAN.md §24). The labels themselves are never on this list: the
     # role puts them where only the scorer reads.
@@ -63,8 +67,15 @@ TOOLS = (
     "tools/sitelib.py",
     "tools/rules.py",
     "tools/contract.py",
+    # Scoring, ranking and the pages of any competition (DEVELOPMENT_PLAN.md §43.7), the kinds a
+    # competition can be made of on the moderation page, and their generator.
+    "tools/contest.py",
+    "tools/kinds.py",
+    "tools/shapes.py",
     "tools/build.py",
     "tools/brand.py",
+    # The lettering of the sharing cards, which the scorer draws for every competition (§44).
+    "tools/lettering.py",
     "tools/palette.py",
     "tools/pyodide_files.py",
     "tools/make_data.py",
@@ -110,6 +121,18 @@ def files() -> list[str]:
         for slug in COMPETITIONS
         for example in sorted(
             set((load_competition(slug).COMPETITION.example or {}).values())
+        )
+    ]
+    # The example models of the kinds: the develop page of a competition made on the moderation
+    # page starts from them.
+    per_competition += [
+        f"kinds/{name}"
+        for name in sorted(
+            {
+                name
+                for kind in kinds.KINDS.values()
+                for name in kind.examples.values()
+            }
         )
     ]
     tables = [

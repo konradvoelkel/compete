@@ -45,13 +45,13 @@ import sys
 import time
 from collections.abc import Iterator
 from pathlib import Path
-from types import ModuleType
 
 import build as site_build
 import polars as pl
 import sitelib
+from contest import Contest
 
-from service import mod, runs, scoring
+from service import competitions, mod, runs, scoring
 
 # For the moderation page, which is another user of the same group: owner writes, group reads.
 TABLE_MODE = 0o640
@@ -87,15 +87,29 @@ def locked(tables: Path) -> Iterator[None]:
         os.close(handle)
 
 
+def pictures_name(slug: str) -> str:
+    """Where the draw keeps the pictures of the current run of *slug*: next to the score
+    tables, <slug>.npz, out of the web server's reach. The scorer publishes a copy where the
+    competition is public (§43.7)."""
+    return f"{slug}.npz"
+
+
 def pictures_of(
-    module: ModuleType, slug: str, number: int, www: Path, board: Path
+    contest: Contest,
+    number: int,
+    www: Path,
+    tables: Path,
+    brought: bool = True,
 ) -> Path | None:
-    """The file of the published pictures of run *number*, or None for a competition without
-    pictures: run 1's lies in the site, every later one in the board's tree."""
-    name = module.COMPETITION.training
+    """The file of the pictures of run *number*, or None for a competition without pictures:
+    a run 1 the competition brought along lies in the site, every drawn run next to the
+    tables."""
+    name = contest.COMPETITION.training
     if not name:
         return None
-    return (www if number == 1 else board) / slug / name
+    if number == 1 and brought:
+        return www / contest.slug / name
+    return tables / pictures_name(contest.slug)
 
 
 def submissions(clone: Path, slug: str) -> list[mod.Entry]:
@@ -138,8 +152,35 @@ def publish(root: Path, rel: str, content: bytes) -> bool:
     return True
 
 
+def preview_name(slug: str, name: str) -> str:
+    """Where the moderation page finds a preview sheet of *slug*: next to its score table, as
+    <slug>.<sheet>, so that it can show a competition before the site does (§43.7)."""
+    return f"{slug}.{name.rsplit('/', 1)[-1]}"
+
+
+def prune(board: Path, slug: str, keep: set[str]) -> int:
+    """Take every file below <board>/<slug>/ that is not in *keep* out of the board's tree:
+    pages a competition has no more (no run after a reset, §43.6), or all of them where it is
+    not public (§43.7). Never through a link. Returns how many went."""
+    home = board / slug
+    if home.is_symlink() or not home.is_dir():
+        return 0
+    gone = 0
+    for path in sorted(home.rglob("*"), reverse=True):
+        rel = path.relative_to(home).as_posix()
+        if path.is_symlink() or path.is_file():
+            if rel not in keep:
+                path.unlink()
+                gone += 1
+        elif path.is_dir() and not any(path.iterdir()):
+            path.rmdir()
+    if not keep and home.is_dir() and not any(home.iterdir()):
+        home.rmdir()
+    return gone
+
+
 def score(
-    slug: str,
+    slug: str | Contest,
     clone: Path,
     labels: Path,
     tables: Path,
@@ -147,95 +188,156 @@ def score(
     board: Path,
     site: sitelib.Site,
     seeds: Path | None = None,
+    folder: Path | None = None,
 ) -> tuple[int, int]:
-    """Score one competition and write its table and its board. Requires the labels of every
-    run a submission belongs to and of the current one, the published pictures of the current
-    run, and *tables* and *board* as existing directories; raises NotScored where one of these
-    is missing, the seed history does not fit together, or the clone holds something that is
-    no submission, and then nothing is written. Returns (submissions in the table, files that
-    changed)."""
-    module = site_build.load_competition(slug)
+    """Score one competition and write its table and, where it is public, its board. Requires
+    the labels of every run a submission belongs to and of the current one, the published
+    pictures of the current run, and *tables* and *board* as existing directories; raises
+    NotScored where one of these is missing, the seed history does not fit together, or the
+    clone holds something that is no submission, and then nothing is written. Returns
+    (submissions in the table, files that changed). A competition without a run (§43.6) scores
+    nothing and has only the pages that need none."""
+    contest = (
+        slug if isinstance(slug, Contest) else competitions.find(folder, slug)
+    )
+    if contest is None:
+        raise NotScored("no such competition")
+    name = contest.slug
     try:
-        history = runs.history(seeds, slug)
+        history = runs.history(seeds, name, contest.brought_first_run)
     except runs.Broken as broken:
         raise NotScored(f"seed history: {broken}") from None
-    current = history[-1].number
+    brought = not runs.drawn(seeds, name, contest.brought_first_run)
+    current = history[-1].number if history else 0
 
     def truth_of(number: int) -> pl.Series:
-        truth_file = runs.labels_file(labels, slug, number)
+        truth_file = runs.labels_file(labels, name, number, brought)
         if not truth_file.is_file():
-            run = "" if number == 1 else f", run {number}"
-            raise NotScored(f"no labels for {slug}{run}")
-        return module.load_ground_truth(truth_file)
+            run = "" if number == 1 and brought else f", run {number}"
+            raise NotScored(f"no labels for {name}{run}")
+        return contest.load_ground_truth(truth_file)
 
-    truths = {current: truth_of(current)}
+    truths = {current: truth_of(current)} if current else {}
     # The two places to write to are the role's, made with the role's modes. A scorer that made
     # them itself would make them under its umask, closed to the page and the web server.
-    for name, place in (("tables", tables), ("board", board)):
+    for place_name, place in (("tables", tables), ("board", board)):
         if not place.is_dir():
-            raise NotScored(f"no directory for the {name}")
+            raise NotScored(f"no directory for the {place_name}")
     # Everything that can refuse comes before the first write: the clone must hold submissions
     # and nothing else, every run they belong to must have its labels, and the labels of the
     # current run must belong to its published pictures.
-    entries = submissions(clone, slug)
+    entries = submissions(clone, name)
     belongs = [
         runs.run_of(history, entry.submission["received"]) for entry in entries
     ]
-    for number in sorted(set(belongs) - set(truths)):
+    for number in sorted(set(belongs) - set(truths) - {0}):
         truths[number] = truth_of(number)
-    truth = truths[current]
-    pictures = pictures_of(module, slug, current, www, board)
-    n_train = module.check_public_data(pictures, truth) if pictures else 0
+    pictures = (
+        pictures_of(contest, current, www, tables, brought) if current else None
+    )
+    n_test = contest.CONTRACT.rows
+    n_train = 0
+    if current:
+        truth = truths[current]
+        n_test = len(truth)
+        n_train = contest.check_public_data(pictures, truth) if pictures else 0
     rows = [
         scoring.row(
-            module,
+            contest,
             entry.submission,
             entry.files["submission.csv"],
             truths[number],
             run=number,
         )
         for entry, number in zip(entries, belongs, strict=True)
+        # A submission received before the first drawn run answers no test pictures (§43.6).
+        if number
     ]
-    table = tables / f"{slug}.json"
+    table = tables / f"{name}.json"
     changed = int(
-        scoring.write_table(table, module, rows, mode=TABLE_MODE, runs=history)
+        scoring.write_table(table, contest, rows, mode=TABLE_MODE, runs=history)
     )
+    # The preview sheets of the current run, for the moderation page (§43.7).
+    sheets = contest.preview_files(pictures) if pictures else {}
+    for sheet, content in sheets.items():
+        changed += publish_table(tables, preview_name(name, sheet), content)
 
+    if not contest.public:
+        changed += prune(board, name, set())
+        return len(rows), changed
     # The board, from the table as the build reads it: one definition of who is shown and how.
-    results = module.rank_runs(
-        module.for_the_board(module.load_scores(table, len(truth)))
+    results = contest.rank_runs(
+        contest.for_the_board(contest.load_scores(table, n_test))
     )
-    for rel, content in module.board_files(
-        results, len(truth), site, n_train, history, pictures
-    ).items():
-        changed += publish(board, f"{slug}/{rel}", content)
+    written = contest.board_files(
+        results, n_test, site, n_train, history, pictures
+    )
+    training = contest.COMPETITION.training
+    if (
+        current
+        and training
+        and pictures is not None
+        and not (current == 1 and brought)
+    ):
+        # The pictures of a drawn run, published from where the draw keeps them.
+        written[training] = pictures.read_bytes()
+    for rel, content in written.items():
+        changed += publish(board, f"{name}/{rel}", content)
+    keep = set(written)
+    if current and training:
+        # Those of a run 1 that was brought along lie in the site, which is this tree where the
+        # scorer writes into the built one (tools/dev.py, the tests).
+        keep.add(training)
+    changed += prune(board, name, keep)
     return len(rows), changed
 
 
-def first_place(slug: str, tables: Path) -> str | None:
-    """The team that leads the current run of *slug*, by its score table as it lies in
+def publish_table(tables: Path, name: str, content: bytes) -> bool:
+    """A file next to the score tables, for the moderation page: in one rename, readable for its
+    group. Returns whether it changed."""
+    target = tables / name
+    if target.is_file() and target.read_bytes() == content:
+        return False
+    fresh = tables / f".{name}.new"
+    with open(fresh, "wb") as out:
+        os.fchmod(out.fileno(), TABLE_MODE)
+        out.write(content)
+    os.replace(fresh, target)
+    return True
+
+
+def first_place(contest: Contest, tables: Path) -> str | None:
+    """The team that leads the current run of *contest*, by its score table as it lies in
     *tables* after a run, or None where no submission of that run is valid. The same reading as
     the board's: one team, its best."""
-    module = site_build.load_competition(slug)
-    table = tables / f"{slug}.json"
-    results = module.rank_runs(
-        module.for_the_board(module.load_scores(table, module.CONTRACT.rows))
+    table = tables / f"{contest.slug}.json"
+    known = contest.runs_of(table)
+    if not known:
+        return None
+    results = contest.rank_runs(
+        contest.for_the_board(contest.load_scores(table, contest.CONTRACT.rows))
     )
-    return module.leader(results, module.runs_of(table)[-1].number)
+    return contest.leader(results, known[-1].number)
 
 
 def publish_home(
-    slugs: list[str], tables: Path, board: Path, site: sitelib.Site
+    contests: list[Contest], tables: Path, board: Path, site: sitelib.Site
 ) -> int:
-    """Write the landing pages into the board's tree, with who leads each of *slugs*. Returns
-    how many files changed. What it publishes of a submission is the team's name in first
-    place, which the competition's own page shows already."""
-    leaders = {
-        slug: name for slug in slugs if (name := first_place(slug, tables))
-    }
+    """Write the landing pages into the board's tree, with every public competition of
+    *contests* and who leads each. Returns how many files changed. What it publishes of a
+    submission is the team's name in first place, which the competition's own page shows
+    already."""
+    public = [c for c in contests if c.public]
+    leaders = {c.slug: name for c in public if (name := first_place(c, tables))}
+    running = {c.slug for c in public if c.runs_of(tables / f"{c.slug}.json")}
     return sum(
         publish(board, rel, content)
-        for rel, content in site_build.home_files(site, leaders).items()
+        for rel, content in site_build.home_files(
+            site,
+            leaders,
+            competitions=[c.COMPETITION for c in public],
+            running=running,
+        ).items()
     )
 
 
@@ -247,32 +349,35 @@ def run(
     board: Path,
     site: sitelib.Site | None = None,
     seeds: Path | None = None,
+    folder: Path | None = None,
 ) -> dict[str, Outcome]:
-    """Score every competition. Requires the worker's clone, the directory of the labels, the
-    served site (read) and the two places to write to: *tables* and *board*; *seeds* is the
-    seed history, where there is one. Returns per competition (submissions, files changed), or
-    the reason it was not scored; it raises nothing, so that one competition does not hold up
-    the next. The caller holds the lock (locked())."""
+    """Score every competition, this repository's and those made on the moderation page
+    (*folder*). Requires the worker's clone, the directory of the labels, the served site
+    (read) and the two places to write to: *tables* and *board*; *seeds* is the seed history,
+    where there is one. Returns per competition (submissions, files changed), or the reason it
+    was not scored; it raises nothing, so that one competition does not hold up the next. The
+    caller holds the lock (locked())."""
     site = site or sitelib.load_site()
     done: dict[str, Outcome] = {}
-    for slug in site_build.COMPETITIONS:
+    contests = competitions.every(folder)
+    for contest in contests:
         try:
-            done[slug] = score(
-                slug, clone, labels, tables, www, board, site, seeds
+            done[contest.slug] = score(
+                contest, clone, labels, tables, www, board, site, seeds, folder
             )
         except NotScored as refusal:
-            done[slug] = str(refusal)
+            done[contest.slug] = str(refusal)
         except SystemExit as stop:
             # The evaluator's own refusals (a table of another size, labels it cannot read): they
             # name files and numbers, never a team.
-            done[slug] = (
+            done[contest.slug] = (
                 str(stop.code).splitlines()[0] if stop.code else "stopped"
             )
         except Exception as error:  # noqa: BLE001  (a traceback would quote what was submitted)
-            done[slug] = type(error).__name__
+            done[contest.slug] = type(error).__name__
     if all(isinstance(outcome, tuple) for outcome in done.values()):
         try:
-            publish_home(list(done), tables, board, site)
+            publish_home(contests, tables, board, site)
         except (Exception, SystemExit) as error:  # noqa: BLE001  (a traceback would quote a team's name)
             done[HOME] = type(error).__name__
     return done
@@ -316,6 +421,11 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         help="the seed history, <slug>/<n>.json; without it there is run 1 alone",
     )
+    p.add_argument(
+        "--competitions",
+        type=Path,
+        help="the competitions made on the moderation page, <slug>.json (read)",
+    )
     args = p.parse_args(argv)
     if not args.tables.is_dir():
         print("service.score: no directory for the tables", file=sys.stderr)
@@ -328,6 +438,7 @@ def main(argv: list[str] | None = None) -> int:
             args.www,
             args.board,
             seeds=args.seeds,
+            folder=args.competitions,
         )
     failed = False
     for slug, result in done.items():

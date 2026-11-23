@@ -19,6 +19,9 @@
  *
  *   Command line (Node.js >= 16, no dependencies):
  *     node validate.js <submission.csv> [--competition NAME]
+ *     node validate.js <submission.csv> --rows N (--classes K | --regression)
+ *   The second form names the contract itself: what the check page of every competition
+ *   prints, also of one that is not in CONTRACTS (made on the moderation page, §43.7).
  *   Browser (the check page loads this file and calls the core):
  *     CompeteValidator.validateBytes(bytes, contract, { fileName })
  *
@@ -286,13 +289,24 @@ function runCli(argv) {
   const yellow = paint('33;1');
   const dim = paint('2');
   const names = Object.keys(CONTRACTS);
-  const usage = `Usage: node validate.js <submission.csv> [--competition ${names.join('|')}]`;
+  const usage = `Usage: node validate.js <submission.csv> [--competition ${names.join('|')}]\n` +
+    '       node validate.js <submission.csv> --rows N (--classes K | --regression)';
+
+  // A count as one is written: digits only, no sign, no leading zero, not too many.
+  function count(text, least) {
+    if (typeof text !== 'string' || !WHOLE.test(text) || text.length > DIGITS_MAX) return null;
+    const n = Number(text);
+    return n >= least ? n : null;
+  }
 
   function parseArgs(args) {
-    const opts = { file: null, competition: names[0] };
+    const opts = { file: null, competition: null, rows: null, classes: null, regression: false };
     for (let i = 0; i < args.length; i++) {
       const a = args[i];
       if (a === '--competition') opts.competition = args[++i];
+      else if (a === '--rows') opts.rows = args[++i] === undefined ? '' : args[i];
+      else if (a === '--classes') opts.classes = args[++i] === undefined ? '' : args[i];
+      else if (a === '--regression') opts.regression = true;
       else if (a === '-h' || a === '--help') opts.help = true;
       else if (!opts.file && !a.startsWith('--')) opts.file = a;
       else { console.error(`${red('[ERROR]')} unexpected argument: ${a}\n${usage}`); process.exit(2); }
@@ -305,12 +319,29 @@ function runCli(argv) {
     console.log(usage);
     process.exit(opts.help ? 0 : 2);
   }
-  // Own keys only: `name in CONTRACTS` is also true for "constructor" and "__proto__".
-  if (!Object.prototype.hasOwnProperty.call(CONTRACTS, opts.competition)) {
-    console.error(`${red('[ERROR]')} no such competition: ${opts.competition}\n${usage}`);
-    process.exit(2);
+  let contract;
+  let against;
+  const named = opts.rows !== null || opts.classes !== null || opts.regression;
+  if (named) {
+    const rows = count(opts.rows, 1);
+    const classes = opts.classes === null ? null : count(opts.classes, 2);
+    if (opts.competition !== null || rows === null || opts.regression === (opts.classes !== null) ||
+        (opts.classes !== null && classes === null)) {
+      console.error(`${red('[ERROR]')} a contract is --rows N with --classes K (K >= 2) or --regression, and no --competition\n${usage}`);
+      process.exit(2);
+    }
+    contract = opts.regression ? { rows, column: 'target', classes: 0 } : { rows, column: 'class', classes };
+    against = 'this contract';
+  } else {
+    const name = opts.competition === null ? names[0] : opts.competition;
+    // Own keys only: `name in CONTRACTS` is also true for "constructor" and "__proto__".
+    if (!Object.prototype.hasOwnProperty.call(CONTRACTS, name)) {
+      console.error(`${red('[ERROR]')} no such competition: ${name}\n${usage}`);
+      process.exit(2);
+    }
+    contract = CONTRACTS[name];
+    against = name;
   }
-  const contract = CONTRACTS[opts.competition];
 
   const file = opts.file;
   let result = null;
@@ -337,11 +368,11 @@ function runCli(argv) {
     if (e.hint) console.log(dim(`        hint: ${e.hint}`));
   }
   if (result.errors.length) {
-    console.log(red(`\n✗ ${baseName(file)} is NOT a valid submission for ${opts.competition} (${result.errors.length} error(s)).`));
+    console.log(red(`\n✗ ${baseName(file)} is NOT a valid submission for ${against} (${result.errors.length} error(s)).`));
     console.log(dim(`  The contract: ${describe(contract)}.`));
     process.exit(1);
   }
-  console.log(`${green('[SUCCESS]')} ${baseName(file)} is a valid submission for ${opts.competition}.`);
+  console.log(`${green('[SUCCESS]')} ${baseName(file)} is a valid submission for ${against}.`);
   process.exit(0);
 }
 

@@ -15,6 +15,16 @@ it, only the draw can say, because only it reads the history; it removes such a 
 (Repeated). A typed seed is as secret as the labels, and it lies in the request until the draw
 has taken it, normally seconds.
 
+Since §43.6 and §43.7 a request may ask for three more things, each named by `action`:
+
+* `reset`: set the competition back to no run (the draw puts history and labels aside). It
+  names the run the owner saw as current (`after`), like a new run, so an overtaken one does
+  nothing. Run 1 is then a new run with `after` 0.
+* `public`: turn a competition made on the moderation page on or off for the site (`public`,
+  true or false).
+* `create`: make a competition of a kind (`definition`: slug, kind, parameters, titles; never a
+  seed). It is not public until a `public` request says so.
+
 The draw does not take the page's word for more than that (§19.10 applies here as it does to the
 queue): the page shows strangers' files, and whoever took it over could write here. A request is
 these fields of a known shape and nothing else. Whatever else lies in the directory is removed
@@ -30,11 +40,12 @@ import secrets
 import stat
 from pathlib import Path
 
+import kinds
 from service import shape
 
 NAME = re.compile(r"[0-9a-f]{32}\.json")
-# Four short fields at most. More than this is not a request.
-MAX = 400
+# A few short fields, or a definition with its titles. More than this is not a request.
+MAX = 3_000
 # The highest run a request may name: as many as the history's file names allow (runs.NAME).
 LAST = 999_999
 # A seed: as many bits as make_data.py draws for run 1's test set.
@@ -47,6 +58,7 @@ LONGEST = len(str((1 << BITS) - 1))
 TYPED = re.compile(rf"[1-9][0-9]{{{DIGITS - 1},{LONGEST - 1}}}")
 SEEDS = ("train_seed", "test_seed")
 NEEDED = {"competition", "after"}
+ACTIONS = ("reset", "public", "create")
 
 
 class Repeated(Exception):
@@ -63,23 +75,80 @@ def typed(text: object) -> bool:
     )
 
 
-def valid(record: object) -> bool:
-    if not isinstance(record, dict) or not NEEDED <= set(record) <= {
-        *NEEDED,
-        *SEEDS,
-    }:
-        return False
+def slug_and_run(record: dict) -> bool:
     slug, after = record["competition"], record["after"]
-    chosen = [record[name] for name in SEEDS if name in record]
     return (
         isinstance(slug, str)
         and bool(shape.SLUG.fullmatch(slug))
-        # bool is an int to Python; true is no run.
+        # bool is an int to Python; true is no run. 0: there is none yet (§43.6).
         and type(after) is int
-        and 1 <= after < LAST
-        and all(typed(seed) for seed in chosen)
-        and len(set(chosen)) == len(chosen)
+        and 0 <= after < LAST
     )
+
+
+def valid(record: object) -> bool:
+    if not isinstance(record, dict):
+        return False
+    action = record.get("action")
+    if action is None:
+        if not NEEDED <= set(record) <= {*NEEDED, *SEEDS}:
+            return False
+        chosen = [record[name] for name in SEEDS if name in record]
+        return (
+            slug_and_run(record)
+            and all(typed(seed) for seed in chosen)
+            and len(set(chosen)) == len(chosen)
+        )
+    if action == "reset":
+        return set(record) == {"action", *NEEDED} and slug_and_run(record)
+    if action == "public":
+        return (
+            set(record) == {"action", "competition", "public"}
+            and isinstance(record["competition"], str)
+            and bool(shape.SLUG.fullmatch(record["competition"]))
+            and type(record["public"]) is bool
+        )
+    if action == "create":
+        if set(record) != {"action", "definition"}:
+            return False
+        definition = record["definition"]
+        if not isinstance(definition, dict) or set(definition) & {
+            "public",
+            "created",
+        }:
+            return False
+        try:
+            kinds.checked(definition)
+        except kinds.Unfit:
+            return False
+        return True
+    return False
+
+
+def leave(directory: Path, record: dict) -> bool:
+    """Leave the request *record*. Returns False where the same request is waiting already.
+
+    Written under a hidden name and renamed, so the draw never reads half a file."""
+    if not valid(record):
+        raise ValueError("not a request")
+    if any(other == record for other in asked(directory)):
+        return False
+    name = secrets.token_hex(16) + ".json"
+    hidden = directory / f".{name}"
+    handle = os.open(
+        hidden, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o660
+    )
+    with os.fdopen(handle, "wb") as out:
+        # The draw runs as another user of the same group and has to read and remove this. The
+        # mode asked for above is cut by the umask; this one is not.
+        os.fchmod(out.fileno(), 0o660)
+        out.write(
+            json.dumps(record, sort_keys=True, ensure_ascii=False).encode(
+                "utf-8"
+            )
+        )
+    os.rename(hidden, directory / name)
+    return True
 
 
 def parse(data: bytes) -> dict | None:

@@ -13,14 +13,14 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
-from types import ModuleType
+from typing import Any
 
 import polars as pl
 from sitelib import Run
 
 
 def row(
-    module: ModuleType,
+    module: Any,
     record: dict,
     data: bytes,
     truth: pl.Series,
@@ -35,17 +35,20 @@ def row(
     result = module.score_bytes(
         data, truth, participant=record["team"], submitted=record["received"]
     )
+    # The two metrics under their own names: accuracy and macro_f1 for a classification, rmse
+    # and mae for a regression (METRICS in tools/contest.py).
+    first, second = module.metrics
     return {
         "team": record["team"],
         "key": record["key"],
         "id": record["id"],
         "commit": commit,
         "submitted": record["received"],
-        "accuracy": result.accuracy,
-        "macro_f1": result.macro_f1,
+        first.key: result.score,
+        second.key: result.score2,
         # The same two on the half of the test set the leaderboard shows (shown_half()).
-        "shown_accuracy": result.shown_accuracy,
-        "shown_macro_f1": result.shown_macro_f1,
+        f"shown_{first.key}": result.shown_score,
+        f"shown_{second.key}": result.shown_score2,
         "valid": result.valid,
         "problems": [
             {"key": p.key, "params": p.params} for p in result.problems
@@ -57,7 +60,7 @@ def row(
 
 def write_table(
     path: Path,
-    module: ModuleType,
+    module: Any,
     rows: list[dict],
     mode: int | None = None,
     runs: list[Run] | None = None,
@@ -75,7 +78,11 @@ def write_table(
         "contract": contract.as_json(),
         # How many test cases the shown numbers are counted on: a table without them is not read.
         "shown": contract.rows // 2,
-        "runs": [run.as_json() for run in runs or [Run()]],
+        "runs": [
+            run.as_json() for run in (runs if runs is not None else [Run()])
+        ],
+        # A competition without a run (§43.6) says so: an empty list alone reads as run 1.
+        **({"no_run": True} if runs == [] else {}),
         "scored": sorted(rows, key=lambda r: (r["key"], r["id"])),
     }
     content = (json.dumps(payload, indent=2, ensure_ascii=False) + "\n").encode(

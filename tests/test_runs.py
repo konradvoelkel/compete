@@ -27,7 +27,7 @@ from test_workflow import Clock, predictions
 from service import draw, draws, mod, runs, score
 
 MODULE = build_module.load_competition(SLUG)
-PICTURES = MODULE.COMPETITION.training
+PICTURES = MODULE.COMPETITION.training or ""
 
 
 def fake_generate(
@@ -385,8 +385,8 @@ def test_a_request_with_a_used_seed_is_removed_and_draws_nothing(
     stack: dev.Stack,
 ) -> None:
     stack.score()
-    requests = stack.base / "draw-requests"
-    requests.mkdir()
+    requests = stack.draws
+    requests.mkdir(exist_ok=True)
     assert draws.ask(requests, SLUG, 1, {"test_seed": run_one_training_seed()})
     said, well = draw.carry_out(
         requests,
@@ -421,7 +421,9 @@ def test_the_real_generator_gives_the_same_set_twice(
     """The one draw here with the generator itself: a small training set, the test set the
     contract asks for. What it gives passes the gates of the published file."""
     monkeypatch.setattr(draw, "TRAIN", 64)
-    archive, truth = draw.data_of(SLUG, 11, 12, make_data.generate)
+    archive, truth = draw.data_of(
+        SLUG, 11, 12, MODULE.generate or draw.drawer(MODULE, None)
+    )
     pictures = tmp_path / Path(PICTURES).name
     pictures.write_bytes(archive)
     (tmp_path / "truth.csv").write_bytes(truth)
@@ -437,8 +439,8 @@ def test_requests_are_carried_out_and_what_is_none_is_removed(
 ) -> None:
     submit(stack, "Ada", predictions(labels, 10))
     stack.score()
-    requests = stack.base / "draw-requests"
-    requests.mkdir()
+    requests = stack.draws
+    requests.mkdir(exist_ok=True)
     assert draws.ask(requests, SLUG, 1) is True
     assert draws.ask(requests, SLUG, 1) is False  # the same one waits already
     assert draws.asked(requests) == [{"competition": SLUG, "after": 1}]
@@ -509,10 +511,90 @@ HOSTILE = {
     "a field less": {"competition": SLUG},
     "true for a run": {"competition": SLUG, "after": True},
     "a run as text": {"competition": SLUG, "after": "1"},
-    "run 0": {"competition": SLUG, "after": 0},
+    "a run below 0": {"competition": SLUG, "after": -1},
     "a run too far": {"competition": SLUG, "after": draws.LAST},
     "a path for a slug": {"competition": "../geomforms1", "after": 1},
     "a list": [SLUG, 1],
+    # The requests of §43.6 and §43.7.
+    "an action nobody knows": {"action": "delete", "competition": SLUG},
+    "a reset with seeds": {
+        "action": "reset",
+        "competition": SLUG,
+        "after": 1,
+        "train_seed": TRAIN_SEED,
+    },
+    "a reset without a run": {"action": "reset", "competition": SLUG},
+    "a switch as text": {
+        "action": "public",
+        "competition": SLUG,
+        "public": "1",
+    },
+    "a switch with a run": {
+        "action": "public",
+        "competition": SLUG,
+        "public": True,
+        "after": 1,
+    },
+    "a switch for a path": {
+        "action": "public",
+        "competition": "../x",
+        "public": True,
+    },
+    "a definition already public": {
+        "action": "create",
+        "definition": {
+            "slug": "formen9",
+            "kind": "formen",
+            "params": {"formen": ["dreieck", "kreis"]},
+            "title": {"de": "A", "en": "A"},
+            "public": True,
+        },
+    },
+    "a definition of no kind": {
+        "action": "create",
+        "definition": {
+            "slug": "formen9",
+            "kind": "malen",
+            "params": {},
+            "title": {"de": "A", "en": "A"},
+        },
+    },
+    "a definition with one shape": {
+        "action": "create",
+        "definition": {
+            "slug": "formen9",
+            "kind": "formen",
+            "params": {"formen": ["kreis"]},
+            "title": {"de": "A", "en": "A"},
+        },
+    },
+    "a definition with a seed": {
+        "action": "create",
+        "definition": {
+            "slug": "formen9",
+            "kind": "formen",
+            "params": {"formen": ["dreieck", "kreis"], "seed": TRAIN_SEED},
+            "title": {"de": "A", "en": "A"},
+        },
+    },
+    "a definition with a reserved slug": {
+        "action": "create",
+        "definition": {
+            "slug": "assets",
+            "kind": "formen",
+            "params": {"formen": ["dreieck", "kreis"]},
+            "title": {"de": "A", "en": "A"},
+        },
+    },
+    "a title of two lines": {
+        "action": "create",
+        "definition": {
+            "slug": "formen9",
+            "kind": "formen",
+            "params": {"formen": ["dreieck", "kreis"]},
+            "title": {"de": "A\nB", "en": "A"},
+        },
+    },
 }
 
 
@@ -565,7 +647,7 @@ def test_an_interrupted_draw_is_completed_from_its_seeds(
         SLUG,
         stack.seeds,
         stack.base / "labels",
-        stack.board,
+        stack.base / "tables",
         generate=fake_generate,
         now=lambda: dt.datetime(2027, 3, 1, 8, tzinfo=dt.UTC),
     )
@@ -578,7 +660,8 @@ def test_an_interrupted_draw_is_completed_from_its_seeds(
 
     # A run that has begun and lost its files gets the same files back from its seeds.
     labels_file = stack.base / "labels" / f"{SLUG}.2.csv"
-    pictures = stack.board / SLUG / PICTURES
+    # Kept next to the tables (§43.7), where the scorer takes them from.
+    pictures = stack.base / "tables" / f"{SLUG}.npz"
     before = (labels_file.read_bytes(), pictures.read_bytes())
     labels_file.unlink()
     pictures.unlink()
@@ -586,7 +669,7 @@ def test_an_interrupted_draw_is_completed_from_its_seeds(
         SLUG,
         stack.seeds,
         stack.base / "labels",
-        stack.board,
+        stack.base / "tables",
         generate=fake_generate,
     )
     assert again == finished
@@ -597,7 +680,7 @@ def test_an_interrupted_draw_is_completed_from_its_seeds(
             SLUG,
             stack.seeds,
             stack.base / "labels",
-            stack.board,
+            stack.base / "tables",
             generate=fake_generate,
         )
         is None
@@ -609,7 +692,7 @@ def test_an_interrupted_draw_is_completed_from_its_seeds(
             SLUG,
             stack.seeds,
             stack.base / "labels",
-            stack.board,
+            stack.base / "tables",
             generate=fake_generate,
         )
     assert labels_file.read_bytes() != before[0]
@@ -622,8 +705,8 @@ def test_the_command_says_kinds_and_places_and_never_a_seed(
 ) -> None:
     monkeypatch.setattr(draw.make_data, "generate", fake_generate)
     monkeypatch.setattr(score.sitelib, "load_site", lambda: stack.site)
-    requests = stack.base / "draw-requests"
-    requests.mkdir()
+    requests = stack.draws
+    requests.mkdir(exist_ok=True)
     stack.score()
     draws.ask(requests, SLUG, 1)
     arguments = [
@@ -670,8 +753,8 @@ def test_the_page_asks_for_a_new_run_only_with_the_box_ticked_and_the_run_unchan
 ) -> None:
     submit(stack, "Ada", predictions(labels, 10))
     stack.score()
-    requests = stack.base / "draw-requests"
-    requests.mkdir()
+    requests = stack.draws
+    requests.mkdir(exist_ok=True)
     page = page_with_requests(stack, requests)
     listing = page.get(SLUG, {})
     assert listing is not None
@@ -710,8 +793,8 @@ def test_the_page_takes_typed_seeds_and_never_says_them_back(
     stack: dev.Stack,
 ) -> None:
     stack.score()
-    requests = stack.base / "draw-requests"
-    requests.mkdir()
+    requests = stack.draws
+    requests.mkdir(exist_ok=True)
     page = page_with_requests(stack, requests)
     listing = page.get(SLUG, {})
     assert listing is not None

@@ -38,7 +38,7 @@ BYTES_RESERVE = 550_000_000
 # The form's checkbox carries it, the service refuses anything else, and it is stored with the
 # submission: which wording somebody agreed to must be answerable later. Change the text, change
 # this date.
-TERMS_VERSION = "2026-11-18"
+TERMS_VERSION = "2026-11-23"
 
 # Team names (§4.1).
 TEAM_MAX_LEN = 40

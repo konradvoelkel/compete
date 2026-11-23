@@ -38,7 +38,9 @@ EXPECTED_FILES = [
     "datenschutz/index.html",
     "en/404.html",
     "en/about/index.html",
+    "en/imprint/index.html",
     "en/index.html",
+    "en/privacy/index.html",
     "favicon.ico",
     "geomforms1/check/index.html",
     "geomforms1/data/geomforms1.npz",
@@ -52,6 +54,8 @@ EXPECTED_FILES = [
     "geomforms1/en/submit/index.html",
     "geomforms1/index.html",
     "geomforms1/leaderboard.json",
+    "geomforms1/og-card-de.png",
+    "geomforms1/og-card-en.png",
     "geomforms1/submit/index.html",
     "impressum/index.html",
     "index.html",
@@ -244,7 +248,7 @@ def test_preview_marks_every_page(
     out = tmp_path / "dist"
     build_module.build(out, staging_site, **sources)
     pages = [rel for rel in files(out) if rel.endswith(".html")]
-    assert len(pages) == 17
+    assert len(pages) == 19
     for rel in pages:
         text = (out / rel).read_text(encoding="utf-8")
         assert text.count(sitelib.ROBOTS_META) == 1, rel
@@ -1349,6 +1353,7 @@ def test_the_develop_page_carries_everything_its_script_needs(
             and '<button type="button" id="run-go" aria-describedby="run-go-hint">'
             in text
         )
+        assert examples is not None
         example = (sitelib.ROOT / "geomforms1" / examples[lang]).read_text(
             encoding="utf-8"
         )
@@ -1788,6 +1793,8 @@ def test_the_data_page_has_the_preview_the_format_and_a_browser_that_waits(
     build_module.build(out, staging_site, **sources)
     ev = build_module.load_competition("geomforms1")
     competition = ev.COMPETITION
+    assert competition.picture is not None
+    assert competition.class_names is not None
     width, height = sitelib.preview_size(competition.picture)
     megabytes = small_data.stat().st_size / 1e6
     for rel, lang, comp in zip(
@@ -1916,6 +1923,7 @@ def test_the_published_file_is_what_the_data_page_says_it_is() -> None:
     """The sentences of the data page about the file that is shipped: three arrays of uint8,
     pictures of 32 x 32, labels 0 and 1, and both classes equally often."""
     ev = build_module.load_competition("geomforms1")
+    assert ev.COMPETITION.training is not None
     with np.load(ev.HERE / ev.COMPETITION.training) as archive:
         x_train, y_train, x_test = (archive[name] for name in ev.DATA_ARRAYS)
     assert {x_train.dtype, y_train.dtype, x_test.dtype} == {np.dtype("uint8")}
@@ -1934,7 +1942,8 @@ def test_every_page_has_a_card_that_says_what_it_shows(
     tmp_path: Path, staging_site: Site, sources: dict[str, dict[str, Path]]
 ) -> None:
     """Open Graph on every page: the page's own address, title and description, the card at
-    its real size, and what the card shows in the page's language."""
+    its real size, and what the card shows in the page's language. A page of a competition
+    names the competition's own card in its language, every other page the site's (§44)."""
     out = tmp_path / "dist"
     build_module.build(out, staging_site, **sources)
     png = (out / "assets" / "og-card.png").read_bytes()
@@ -1954,7 +1963,22 @@ def test_every_page_has_a_card_that_says_what_it_shows(
         title = html.unescape(found.group(1))
         assert tags["og:title"] == title, rel
         assert tags["og:locale"] == sitelib.OG_LOCALES[lang], rel
-        assert tags["og:image:alt"] == sitelib.STRINGS[lang]["og.alt"], rel
+        if rel.startswith("geomforms1/"):
+            assert tags["og:image"] == staging_site.origin + sitelib.card_path(
+                "geomforms1", lang
+            ), rel
+            assert tags["og:image:alt"] == sitelib.t(
+                lang,
+                "og.alt.competition",
+                title=build_module.load_competition(
+                    "geomforms1"
+                ).COMPETITION.title[lang],
+            ), rel
+        else:
+            assert (
+                tags["og:image"] == staging_site.origin + sitelib.CARD_PATH
+            ), rel
+            assert tags["og:image:alt"] == sitelib.STRINGS[lang]["og.alt"], rel
         assert tags["twitter:card"] == "summary_large_image", rel
         assert tags["og:url"].startswith(staging_site.origin + "/"), rel
 
@@ -1971,10 +1995,8 @@ def test_gate_a_card_of_another_size_than_the_pages_say(
     monkeypatch.setattr(
         brand,
         "card",
-        lambda pictures, picture: (
-            real(pictures, picture)[:16]
-            + struct.pack(">II", 600, 315)
-            + real(pictures, picture)[24:]
+        lambda *drawn: (
+            real(*drawn)[:16] + struct.pack(">II", 600, 315) + real(*drawn)[24:]
         ),
     )
     with pytest.raises(SystemExit, match="the built card is \\(600, 315\\)"):

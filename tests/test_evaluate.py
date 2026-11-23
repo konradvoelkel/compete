@@ -9,8 +9,9 @@ from types import ModuleType
 from typing import Any
 
 import pytest
-from conftest import turned, write_csv
-from sitelib import Site
+from conftest import ROOT, turned, write_csv
+from contest import Result
+from sitelib import Problem, Site
 
 
 def oracle(truth: dict[int, int], pred: dict[int, int]) -> tuple[float, float]:
@@ -49,20 +50,20 @@ def test_scores_match_the_oracle(
     )
     assert res.valid, res.errors
     accuracy, macro_f1 = oracle(labels, pred)
-    assert res.accuracy == pytest.approx(accuracy, abs=1e-12)
-    assert res.macro_f1 == pytest.approx(macro_f1, abs=1e-12)
+    assert res.score == pytest.approx(accuracy, abs=1e-12)
+    assert res.score2 == pytest.approx(macro_f1, abs=1e-12)
     # A second oracle that nobody here wrote. The evaluator itself counts without scikit-learn,
     # because the scorer on the server has only polars and numpy.
     metrics = pytest.importorskip("sklearn.metrics")
     order = list(labels)
     truth, said = [labels[i] for i in order], [pred[i] for i in order]
-    assert res.accuracy == pytest.approx(
+    assert res.score == pytest.approx(
         metrics.accuracy_score(truth, said), abs=1e-12
     )
     wanted = metrics.f1_score(
         truth, said, average="macro", labels=[0, 1], zero_division=0
     )
-    assert res.macro_f1 == pytest.approx(wanted, abs=1e-12)
+    assert res.score2 == pytest.approx(wanted, abs=1e-12)
     # Scored from the bytes it gives the same result as from the file.
     from_bytes = ev.score_bytes(
         (tmp_path / "s.csv").read_bytes(),
@@ -70,20 +71,23 @@ def test_scores_match_the_oracle(
         "x",
         "2026-01-01",
     )
-    assert (from_bytes.accuracy, from_bytes.macro_f1, from_bytes.valid) == (
-        res.accuracy,
-        res.macro_f1,
+    assert (from_bytes.score, from_bytes.score2, from_bytes.valid) == (
+        res.score,
+        res.score2,
         True,
     )
 
 
-def test_the_evaluator_does_not_load_scikit_learn(ev: ModuleType) -> None:
-    """The scorer on the server runs with polars and numpy alone; a later import at the top of evaluate.py
-    or inside scoring would break it there and nowhere else (tests/test_deploy.py runs it so)."""
+@pytest.mark.parametrize(
+    "source", ["geomforms1/evaluate.py", "tools/contest.py", "tools/kinds.py"]
+)
+def test_the_evaluator_does_not_load_scikit_learn(source: str) -> None:
+    """The scorer on the server runs with polars and numpy alone; a later import at the top of evaluate.py,
+    of the scoring every competition shares (tools/contest.py) or of a kind would break it there and
+    nowhere else (tests/test_deploy.py runs it so)."""
     import ast
-    import inspect
 
-    tree = ast.parse(inspect.getsource(ev))
+    tree = ast.parse((ROOT / source).read_text(encoding="utf-8"))
     names = {
         alias.name
         for node in ast.walk(tree)
@@ -109,8 +113,8 @@ def test_perfect_and_inverted(
         write_csv(tmp_path / "i.csv", ((i, 1 - x) for i, x in labels.items())),
         truth,
     )
-    assert (perfect.accuracy, perfect.macro_f1) == (1.0, 1.0)
-    assert (inverted.accuracy, inverted.macro_f1) == (0.0, 0.0)
+    assert (perfect.score, perfect.score2) == (1.0, 1.0)
+    assert (inverted.score, inverted.score2) == (0.0, 0.0)
 
 
 def test_line_ends_and_order_are_free(
@@ -128,7 +132,7 @@ def test_line_ends_and_order_are_free(
     )
     res = ev.score_submission(path, truth)
     assert res.valid, res.errors
-    assert res.accuracy == 1.0
+    assert res.score == 1.0
 
 
 def body(labels: dict[int, int]) -> str:
@@ -190,7 +194,7 @@ def test_nothing_is_corrected_silently(
     assert not res.valid and expected in [p.key for p in res.problems], (
         res.errors
     )
-    assert res.accuracy is None and res.macro_f1 is None
+    assert res.score is None and res.score2 is None
 
 
 @pytest.mark.parametrize(
@@ -230,7 +234,7 @@ def test_unreadable_files_are_rejected(
     res = ev.score_submission(path, ev.load_ground_truth(truth_file))
     assert not res.valid
     assert expected in "; ".join(res.errors)
-    assert res.accuracy is None and res.rank is None
+    assert res.score is None and res.rank is None
 
 
 def test_row_problems_are_counted(
@@ -357,15 +361,15 @@ def test_the_shown_numbers_are_those_of_the_half_and_the_rank_follows_the_whole(
     shows_all = ev.score_bytes(
         turned(labels, seen=100), truth, "Seen", "2026-11-18T11:00:00+00:00"
     )
-    assert (shows_none.shown_accuracy, shows_none.accuracy) == (1.0, 0.9)
-    assert (shows_all.shown_accuracy, shows_all.accuracy) == (0.95, 0.975)
+    assert (shows_none.shown_score, shows_none.score) == (1.0, 0.9)
+    assert (shows_all.shown_score, shows_all.score) == (0.95, 0.975)
     ranked = ev.rank([shows_none, shows_all])
     assert [(r.participant, r.rank) for r in ranked] == [
         ("Seen", 1),
         ("Hidden", 2),
     ]
     # The public row carries the numbers of the half, and the oracle agrees with both counts.
-    assert [r.as_json()["accuracy"] for r in ranked] == [0.95, 1.0]
+    assert [ev.as_json(r)["accuracy"] for r in ranked] == [0.95, 1.0]
     predicted = ev.CONTRACT.values(
         turned(labels, seen=100, hidden=30)
     ).to_list()
@@ -379,13 +383,13 @@ def test_the_shown_numbers_are_those_of_the_half_and_the_rank_follows_the_whole(
         t for t, mask in zip(truth.to_list(), half, strict=True) if mask
     ]
     seen_pred = [p for p, mask in zip(predicted, half, strict=True) if mask]
-    assert mixed.shown_accuracy == pytest.approx(
+    assert mixed.shown_score == pytest.approx(
         accuracy_score(seen_truth, seen_pred)
     )
-    assert mixed.shown_macro_f1 == pytest.approx(
+    assert mixed.shown_score2 == pytest.approx(
         f1_score(seen_truth, seen_pred, average="macro")
     )
-    assert mixed.accuracy == pytest.approx(
+    assert mixed.score == pytest.approx(
         accuracy_score(truth.to_list(), predicted)
     )
 
@@ -407,7 +411,7 @@ def test_a_label_of_the_other_half_moves_no_number_on_the_page(
         )
         files = ev.board_files(ev.rank([result]), len(truth), staging_site)
         pages.append(files)
-        assert result.accuracy == 1 - (20 + hidden) / len(truth)
+        assert result.score == 1 - (20 + hidden) / len(truth)
     assert pages[0] == pages[1] == pages[2]
     page = pages[0]["index.html"].decode("utf-8")
     assert (
@@ -419,7 +423,7 @@ def test_ranking_shares_ranks_and_orders_ties_by_time(ev: ModuleType) -> None:
     def result(
         name: Any, accuracy: Any, f1: Any, time: Any, problems: Any = ()
     ) -> Any:
-        return ev.Result(
+        return Result(
             name, f"{name}.csv", time, accuracy, f1, problems=list(problems)
         )
 
@@ -431,7 +435,7 @@ def test_ranking_shares_ranks_and_orders_ties_by_time(ev: ModuleType) -> None:
                 None,
                 None,
                 "2026-11-01T00:00:00+00:00",
-                [ev.Problem("err.empty")],
+                [Problem("err.empty")],
             ),
             result("early", 0.9, 0.9, "2026-11-02T00:00:00+00:00"),
             result("best", 0.95, 0.5, "2026-11-09T00:00:00+00:00"),

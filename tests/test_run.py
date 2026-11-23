@@ -26,6 +26,7 @@ import pyodide_files
 import pytest
 import sitelib
 from conftest import (
+    AREA,
     HARNESS,
     IN_PYODIDE,
     NULLEN,
@@ -35,9 +36,13 @@ from conftest import (
     fake_distribution,
     guess_source,
     guessed,
+    made,
     run_model,
     turned,
 )
+
+# The regression of §43.7, for what the page shows about it.
+REGRESSION = made(AREA).COMPETITION
 
 # Not 7: tests/conftest.py draws its labels with random.Random(7), and the guess model with that
 # seed draws the very same numbers. It would guess every label.
@@ -222,9 +227,15 @@ def test_the_page_names_the_types_the_harness_hands_over() -> None:
     assert spec is not None and spec.loader is not None
     harness = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(harness)
-    assert (harness.X_DTYPE, harness.Y_DTYPE, harness.X_SCALE) == (
+    assert (
+        harness.X_DTYPE,
+        harness.Y_DTYPE,
+        harness.TARGET_DTYPE,
+        harness.X_SCALE,
+    ) == (
         sitelib.X_DTYPE,
         sitelib.Y_DTYPE,
+        sitelib.TARGET_DTYPE,
         sitelib.X_SCALE,
     )
     assert harness.FUNCTIONS == ("train", "predict")
@@ -287,21 +298,22 @@ REFUSALS = [
 
 
 @IN_PYODIDE
+@pytest.mark.parametrize(("body", "said"), REFUSALS)
 def test_a_model_that_does_not_keep_the_interface_is_refused_and_nothing_is_bent(
-    tmp_path: Path,
+    tmp_path: Path, body: str, said: dict
 ) -> None:
     """No function, no tensor, another shape, decimals, truth values: each is said with what was
-    found, and no file is written. A list is not turned into a tensor and 0.0 not into 0."""
+    found, and no file is written. A list is not turned into a tensor and 0.0 not into 0. One
+    case per test, so that they run side by side (each starts Pyodide)."""
     test = np.zeros((5, 2, 2), np.uint8)
     data = pictures(
         tmp_path / "tiny.npz", np.zeros((2, 2, 2), np.uint8), [0, 1], test
     )
-    for number, (body, said) in enumerate(REFUSALS):
-        work = tmp_path / str(number)
-        done = run_model(model(body), work, data)
-        assert done.returncode == 1, (body, done.stderr)
-        assert ended(done) == {"ok": False, **said}, body
-        assert not (work / "submission.csv").exists(), body
+    work = tmp_path / "work"
+    done = run_model(model(body), work, data)
+    assert done.returncode == 1, (body, done.stderr)
+    assert ended(done) == {"ok": False, **said}, body
+    assert not (work / "submission.csv").exists(), body
 
 
 @IN_PYODIDE
@@ -527,34 +539,46 @@ def predict(x):
 """
 
 
-def test_the_shown_lines_are_the_harnesss_own(ev: ModuleType) -> None:
+@pytest.mark.parametrize("kind", ["classification", "regression"])
+def test_the_shown_lines_are_the_harnesss_own(
+    ev: ModuleType, kind: str
+) -> None:
     """The page says "with these lines". Every line of the script that hands something to the
     model stands in web/harness.py, with the harness's constants where the page has their
-    values."""
-    harness = HARNESS.read_text(encoding="utf-8")
-    script = sitelib.run_script(ev.COMPETITION)
+    values; for a classification and for a regression (§43.7). Compared with the whitespace
+    run together: the formatter breaks a long line of the harness, the page does not."""
+
+    def flat(text: str) -> str:
+        return " ".join(text.replace("(\n", "( ").split())
+
+    harness = flat(HARNESS.read_text(encoding="utf-8"))
+    competition = ev.COMPETITION if kind == "classification" else REGRESSION
+    script = sitelib.run_script(competition)
     handed = [
         line.strip()
         for line in script.splitlines()
         if "torch.tensor(" in line or line.startswith("model.train(")
     ]
     assert len(handed) == 4
+    y_dtype = sitelib.TARGET_DTYPE if kind == "regression" else sitelib.Y_DTYPE
     for line in handed:
         written = (
-            line.replace(f'"{sitelib.X_DTYPE}"', "X_DTYPE")
-            .replace(f'"{sitelib.Y_DTYPE}"', "Y_DTYPE")
-            .replace(f"/ {sitelib.X_SCALE})", "/ X_SCALE)")
-        )
-        assert written in harness, line
+            line.replace(f'astype("{y_dtype}"))', "astype(y_dtype))")
+            if "y_train" in line
+            else line.replace(f'"{sitelib.X_DTYPE}"', "X_DTYPE")
+        ).replace(f"/ {sitelib.X_SCALE})", "/ X_SCALE)")
+        assert flat(written) in harness, line
+    assert "y_dtype = TARGET_DTYPE if target else Y_DTYPE" in harness
     assert (
         "model.predict(x_test)" in script and "model.predict(x_test)" in harness
     )
     # And the file is written the way the harness writes it.
+    value = "np.float32(value)" if kind == "regression" else "int(value)"
     for piece in (
         'encoding="utf-8", newline="\\n") as stream:',
-        'f"{index},{int(value)}\\n" for index, value in enumerate(values)',
+        f'f"{{index}},{{{value}}}\\n" for index, value in enumerate(values)',
     ):
-        assert piece in script and piece in harness, piece
+        assert flat(piece) in flat(script) and flat(piece) in harness, piece
 
 
 def test_the_commands_name_what_the_scripts_import(ev: ModuleType) -> None:
@@ -723,5 +747,5 @@ def test_the_score_lines_count_the_evaluators_accuracy(
     scored = ev.score_bytes(
         shuffled.encode("utf-8"), truth, "Ada", "2026-11-19T00:00:00+00:00"
     )
-    assert scored.valid and scored.accuracy == (len(labels) - 48) / len(labels)
-    assert float(done.stdout) == scored.accuracy
+    assert scored.valid and scored.score == (len(labels) - 48) / len(labels)
+    assert float(done.stdout) == scored.score

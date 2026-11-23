@@ -42,6 +42,7 @@ def test_the_workflow_is_read_at_all() -> None:
         "uv run ruff format --check .",
         "uv run mypy .",
         "node --version",
+        "uv run playwright install chromium-headless-shell",
         "uv run pytest",
     ]
 

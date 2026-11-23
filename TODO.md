@@ -7,14 +7,12 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 
 ### Tun
 
-- **Den Seed von Durchlauf 1 in die Seed-Historie legen** (§40.3 Nr. 8):
-  `geomforms1/data/ground_truth.seed.json` als `1.json`; den Befehl hat dir die Server-Sitzung
-  hingelegt. Bis dahin gibt es ihn nur auf diesem Rechner, und das Ziehen kennt ihn nicht: Ein
-  getippter Seed könnte ihn wiederholen (§40.4 Nr. 4). Die Historie geht ab dem restic-Lauf in
-  der Nacht nach dem 2026-11-19 mit in die Sicherung.
-  **Bis die Rolle die Historie sichert, gilt weiter:** Den Seed von Durchlauf 1 gibt es genau
-  einmal, auf diesem Rechner; die Labels liegen hier und auf dem Server, dort außerhalb der
-  Sicherung.
+- **Nach der Auslieferung von §43 auf der Moderationsseite** (§43.8): geomforms1 zurücksetzen und
+  Durchlauf 1 ziehen; sobald die Rolle Verzeichnis und Route hat, die zwei neuen Wettbewerbe
+  anlegen (Kürzel wählst du dort; im Probierstand hießen sie `geomforms0` und `geomarea1`),
+  Durchlauf 1 ziehen, die Vorschaublätter ansehen, umlegen.
+- **Die Festlegungen in §43.8** ansehen, vor allem RMSE als Metrik der Regression und die
+  Fläche des ganzen Dreiecks auch hinter einem Kreis.
 - **Die Festlegungen in §40.2** ansehen, vor allem, ab wann ein Durchlauf gilt, und dass
   „Durchlauf 1“ schon jetzt auf den Seiten steht.
 - **Eine echte Abgabe aus dem Browser** (§42.8 Nr. 30): Seit dem 2026-11-22, 15:23 weist der
@@ -29,9 +27,6 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
    sieht am Platz, ob es besser wurde, auch für die verborgene Hälfte. Dicht wäre es erst, wenn
    bis zum Ende nach der gezeigten Hälfte gereiht und die Reihenfolge nach allen erst am Schluss
    gezeigt wird.
-4. **Nutzungsbedingungen und Startseite** (§32.4). Die Bedingungen sagen „öffentlich … auf der
-   Bestenliste“; der Teamname auf Platz 1 steht seit dem 2026-11-19 auch auf der Startseite.
-   Der Datenschutztext nennt sie. Reicht das, oder soll eine neue Fassung der Bedingungen her?
 5. **GitHub als Ort der Abgaben**, drei Fragen:
    - Ohne Vertrag zur Auftragsverarbeitung? Ob ein kostenloses persönliches Konto unter GitHubs
      Data Protection Agreement fällt, ist nicht geklärt; der Datenschutztext nennt GitHub
@@ -40,22 +35,6 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
      GitHub Pro. Hinnehmen oder Pro.
    - Ein gelöschter Commit bleibt über seine Kennung abrufbar (gemessen am 2026-11-18, §23);
      endgültig entfernt ihn nur der Support. Ob du das bei einer echten Löschbitte verlangst.
-6. **Die offenen Punkte aus §14.** Wo schon etwas gebaut ist, folgt es dem Vorschlag der
-   Sitzung, und du hast es nicht bestätigt: Nr. 3 (Toleranzen und Zeitschranke der Gewinnerprüfung), Nr. 4 (Tag der
-   Kontingente: Berlin), Nr. 9 (Teamnamen ohne Passwort, Normalisierung, erlaubte Zeichen),
-   Nr. 11 (Einzelheiten des Grandfatherings), Nr. 15 (Reserve für den Error-State), Nr. 17
-   (reicht das Tageskontingent für Unbewertetes), Nr. 19 (Sprache der Prüfmeldungen: englisch
-   lassen oder übersetzen).
-7. **Farbton 295** bestätigen oder einen eigenen aus dem Ledger vergeben (§1.9), und das
-   **Logo** ansehen (`web/brand/`): Treppchen vor einem Dreieck nach deiner Vorgabe,
-   Proportionen und Töne von einer Sitzung gewählt.
-8. **Die Prüfung gegen Modern Web Guidance** (§42, am 2026-11-21, auf deinen Auftrag über die
-   Server-Sitzung):
-   - Die Politik zur Browser-Unterstützung (Vorschlag §42.6: Untergrenze Widely available).
-   - Die schmale Scrollleiste bleibt unter dem Kontrast, den die Leitfäden verlangen (§42.5
-     Nr. 18): so lassen oder kräftiger.
-   - Ob der Teamname im `localStorage` nach § 25 TDDDG eine Einwilligung braucht (§42.8
-     Nr. 33); der Eintrag entsteht erst mit dem Absenden. Eine Rechtsfrage.
 
 ### Lesen und freigeben
 
@@ -75,12 +54,8 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
     Zustand des Dienstes mit dem Ende des Wettbewerbs gelöscht wird.
   - Danach `RECHTSTEXTE_FREIGEGEBEN` setzen und die Seite in `~/files/work/RECHTSTEXTE.md` § 2
     eintragen.
-- **Die deutschen Texte der Oberfläche** (`STRINGS` in `tools/sitelib.py`, `TEXT`, `PICTURES`
-  und `DATA_TEXT` in `geomforms1/evaluate.py`, die Löschseiten in `SAYS` in `service/mod.py`).
-  Drei Vorgaben kannst du kippen (§1.8): Dezimalkomma auf der deutschen Seite, `x-default`
-  englisch, die Adressen `/geomforms1/` und `/geomforms1/en/`. Neu und ungelesen: die Sätze
-  unter „Wie dein Code evaluiert wird“ (§34.1), vor allem „Auf dem Server läuft dein Code
-  nicht“.
+- **Später:** die deutschen Texte der Oberfläche systematisch durchsehen und die ganzen
+  Spielregeln (§14) in einem Review; beides ist bis dahin so in Ordnung (§43 Nr. 2, Nr. 7).
 - **Die Festlegungen der Sitzungen.** Wo dein Auftrag etwas offen ließ, hat eine Sitzung
   gewählt und es aufgeschrieben; widersprechen ist jetzt billig, später nicht:
   - §19.3: eine Abgabe ist ein eigenes Verzeichnis im Depot (teuer zu ändern, sobald es
@@ -102,7 +77,6 @@ Solange `STAGING=1` gilt, ist das alles nicht eilig; `STAGING=0` verlangt es.
 - **Lizenztexte** für Pyodide, CPython, numpy, sympy, mpmath und PyTorch (dessen Rad nennt rund
   hundert Lizenzdateien seiner Bestandteile) auf der Seite. Ein Test
   hält `PYODIDE` an `STAGING`, bis sie da sind.
-- Englische Fassung von Impressum und Datenschutz.
 - `sitemap.xml` mit `hreflang`, und die Sitemap in der Search Console einreichen (die Property
   `sc-domain:compete.konradvoelkel.com` gibt es seit dem 2026-11-17).
 - **`X-Robots-Tag: noindex` kommt aus der Rolle**, nicht aus dem Bau: `STAGING=0` nimmt nur
@@ -125,21 +99,17 @@ Solange `STAGING=1` gilt, ist das alles nicht eilig; `STAGING=0` verlangt es.
   das Formular angekommen, bewertet und auf der Bestenliste (Platz 2, gleichauf mit
   „Codebeispiel“). Im Netz ungesehen bleiben: ob der Browser den Teamnamen behält (wenn die
   Abgabe deine war, hast du es gesehen), und ein Wechsel auf Platz 1 der Startseite.
-- **Löschen im Netz.** Der Mülleimer der Moderationsseite ist seit dem 2026-11-18, 04:13
-  eingeschaltet (Server-Repo, B43). Ob über ihn je gelöscht wurde, weiß die Sitzung nicht: Du
-  hast die Abgabe von 01:15 gelöscht, auf welchem Weg, hast du nicht gesagt.
 - **Die Moderationsseite im Netz hat nur du gesehen.** Ob sie die Kennzahlen des Auswerters
   zeigt (beide Zahlenpaare, §30), und ob eine abgewiesene Anmeldung eine Zeile mit Adresse in
   Caddys Journal hinterlässt (§22.7), ist nicht gemessen.
 - **Dass die Bestenliste im Netz die Zahlen der gezeigten Hälfte trägt**, ist von außen nicht
   zu sehen und nur durch die Tests gehalten.
-- **Kein Browser in den Tests.** Getestet sind Validator, Dienst, Läufer und der Leser der
-  Bilddatei, nicht die Skripte der Seiten. Von Hand gesehen und von keinem Test gehalten:
-  Zeitgrenze und Netzsperre des Läufers, was `web/browse.js` zeichnet, die Übergabe an das
-  Formular. Nie geklickt: „Kopieren“ bei gefülltem Editor (Zwischenablage), „Code als Datei
-  speichern“, der Dateidialog auf „Entwickeln“; und kein Modell lief im Browser bis an die
-  Zeitgrenze.
-- **23 Tests laufen nur, wo `vendor/pyodide/` liegt**, also nicht in der CI, und ein Skip liest
+- **Im Browser getestet ist nur Chromium** (`tests/test_browser.py`, §43.3), und nur sieben
+  einfache Abläufe. Von Hand gesehen und von keinem Test gehalten: Zeitgrenze und Netzsperre
+  des Läufers im Browser (unter Node getestet), die Moderationsseite. Nie geklickt:
+  „Kopieren“ bei gefülltem Editor (Zwischenablage), „Code als Datei speichern“, der Dateidialog
+  auf „Entwickeln“; und kein Modell lief im Browser bis an die Zeitgrenze.
+- **24 Tests laufen nur, wo `vendor/pyodide/` liegt**, also nicht in der CI, und ein Skip liest
   sich wie ein Erfolg: alles, was ein Modell wirklich in Pyodide laufen lässt, und die ganze
   Probe, dass ein Modell lernt. Der Workflow bräuchte einen Schritt, der Pyodides Dateien und
   das PyTorch-Rad nach Hash holt (48 MB je Lauf, oder ein Cache).
@@ -153,8 +123,9 @@ Solange `STAGING=1` gilt, ist das alles nicht eilig; `STAGING=0` verlangt es.
   Zeile lädt PyTorch herunter. Das Skript selbst lief mit einem vorhandenen PyTorch 2.13.
 - **Die Prüfung gegen Modern Web Guidance ist gelesen, nicht gemessen** (§42); was davon
   gebaut ist (§42.7), ist nur in Chromium gesehen. Kein Screenreader, kein Kontrastmodus, kein
-  Firefox oder Safari. Ihr Werkzeug (`npx modern-web-guidance`) lief nicht; ob es darf,
-  entscheidest du in der Server-Sitzung.
+  Firefox oder Safari. Ihr Werkzeug lief am 2026-11-23 mit 0 Funden, prüft aber nur die
+  Muster mit festen Regeln (§43.4). **Das Paket bringt 210 Leitfäden mit, gelesen sind 52**;
+  die übrigen 158 sind nicht gegen die Seite gehalten.
 
 ## Noch zu bauen
 
@@ -172,16 +143,11 @@ Solange `STAGING=1` gilt, ist das alles nicht eilig; `STAGING=0` verlangt es.
   `Permissions-Policy` und `Content-Type` für `.npz` und `.whl` sind seit dem 2026-11-22 da
   (B51 im Server-Repo). Für Trusted Types auf den Seiten hat `web/develop.js` seine Policy
   `compete-worker` (§42.8 Nr. 32); die Kopfzeile ist Sache der Server-Sitzung.
-- **Der Hook vor jedem Push dauert knapp sieben Minuten** (§38.4), weil jeder Test, der ein
-  Modell in Pyodide laufen lässt, PyTorch neu lädt. Länger als GitHub eine stille Verbindung
-  offen hält: Ohne `GIT_SSH_COMMAND="ssh -o ServerAliveInterval=30"` scheitert der Push nach
-  grünem Hook. Entweder die Tests teilen sich einen Pyodide-Prozess, oder `.githooks/` und
-  `CLAUDE.md` sagen den Keepalive.
-- **Eine Regression oder mehr als zwei Klassen werten** (§25.2). Vertrag und Prüfer kennen
-  sie; Metrik, Richtung der Rangfolge und Spalten kommen mit dem ersten Wettbewerb dieser Art.
 - **Ein Smoke-Test im Browser**, der die laufende Seite misst (fremde Anfragen, Konsole, Prüf-,
   Entwickeln- und Datenseite); die Audit-Matrix des Playbooks (§4) führt ihn als fehlend.
+- **Die Rolle `compete` für §43.7** (Bitte in §43.8, an die Server-Sitzung, auf dein Wort dort):
+  ein Verzeichnis für die Einträge mit `--competitions` für die vier Dienste, und Caddy nimmt den
+  Baum des Auswerters für jeden Pfad zuerst statt der Liste `compete_score_wettbewerbe`. Bis dahin
+  gibt es im Netz den Reset, aber keine neuen Wettbewerbe.
 - **Tags zum Versionsschema**: Wir stehen bei 0.1.0 ohne Tag; der Schnitt zur veröffentlichten
   1.0.0 kommt nach deinem Wort voraussichtlich bei 0.9.0.
-- **Die Vorschaukarte hat keine Schrift** (§39) und zeigt die Bilder des ersten Wettbewerbs. Mit
-  einem zweiten Wettbewerb sollte jeder seine eigene Karte bekommen.

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Vor jedem Push dasselbe wie .github/workflows/tests.yml: Abhängigkeiten wie im Lockfile, Lint,
-# Typen, Node vorhanden, Tests. Etwa zehn Sekunden. tests/test_hook.py hält die Befehle gegen den Workflow.
+# Typen, Node vorhanden, Tests. Rund anderthalb Minuten, die Tests laufen auf allen Kernen (pyproject.toml).
+# tests/test_hook.py hält die Befehle gegen den Workflow.
 #
 #   Einrichten, einmal je Checkout:   git config core.hooksPath .githooks
 #   Überspringen:                     git push --no-verify
@@ -24,6 +25,10 @@ uv run mypy .
 # tests/test_parity.py überspringt ohne Node, und ein Skip liest sich wie ein Erfolg.
 echo "pre-push: Node"
 node --version
+
+# Playwright's own Chromium for tests/test_browser.py; where it lies already, this does nothing.
+echo "pre-push: Browser"
+uv run playwright install chromium-headless-shell
 
 echo "pre-push: Tests"
 uv run pytest

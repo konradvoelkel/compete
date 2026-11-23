@@ -5422,3 +5422,347 @@ und die Grenze der Prüfung auf ihren Seiten. Eine Anfrage mit `Sec-Fetch-Site: 
 bevor er liest. Auf „Entwickeln“ im Netz: `#example` gibt den Fokus in den Editor, ein Lauf über
 die Policy war nach 12,3 s fertig, die Datei gültig, die Konsole leer. **Noch nicht gesehen:**
 eine echte Abgabe aus dem Browser seit der Sperre (`TODO.md`).
+
+## §43 Konrads Antworten vom 2026-11-23
+
+Zu den Punkten, die in `TODO.md` auf ihn warteten:
+
+1. **Nutzungsbedingungen und Startseite (§32.4):** „Das ist schon OK so“: Ein Teil der
+   Bestenliste steht eben an mehreren Stellen. Keine neue Fassung dafür.
+2. **Die offenen Punkte aus §14** (3, 4, 9, 11, 15, 17, 19): „erstmal OK so“. Was gebaut ist,
+   bleibt; später kommt ein Review der ganzen Spielregeln.
+3. **Farbton 295 und das Logo sind freigegeben.**
+4. **Browser-Unterstützung (§42.6): Widely available.** Der Vorschlag gilt damit, wie er dort
+   steht: Was die Seite tragen muss, nutzt nur Baseline Widely available; Newly available und
+   Limited nur als Zugabe, ohne die die Seite dasselbe kann.
+5. **Die schmale Scrollleiste (§42.5 Nr. 18): so lassen.**
+6. **Der Teamname im `localStorage` (§42.8 Nr. 33):** Wer abschickt, bestätigt die
+   Nutzungsbedingungen, und dort soll stehen, dass der Teamname im `localStorage` gespeichert
+   wird. Gebaut in §43.1.
+7. **Die deutschen Texte der Oberfläche:** vorerst in Ordnung; Konrad sieht sie später
+   systematisch durch.
+8. **Englische Fassungen von Impressum und Datenschutz**, mit `hreflang` ausgeliefert: §43.2.
+9. **Löschen im Netz:** Der Mülleimer der Moderationsseite hat für Konrad wie geplant
+   funktioniert.
+10. **Integrationstests im Browser**, zunächst einfache Abläufe: §43.3.
+11. **`npx modern-web-guidance`:** „mach doch gerne.“ §43.4.
+12. **Der Hook vor dem Push ist zu langsam:** „FIX IT“. §43.5.
+13. **Kein Seed von Durchlauf 1 in die Seed-Historie** (§40.3 Nr. 8 fällt weg). Stattdessen ein
+    **Reset**: Der erste echte Durchlauf 1 beginnt mit Seeds aus der Moderationsseite. §43.6.
+14. **Zwei weitere Wettbewerbe:** Dreiecke, Quadrate und Kreise ohne Störungen (die
+    Einsteiger-Challenge) und eine Regression: den Flächeninhalt des Dreiecks schätzen, trotz
+    störender Kreise. **Neue Wettbewerbe entstehen auf der Moderationsseite** und sind nicht
+    öffentlich, bis man einen Schalter umlegt; die beiden neuen nur auf diesem Weg. §43.7.
+
+### §43.1 Die Einwilligung für den Teamnamen in den Nutzungsbedingungen
+
+Neue Fassung der Nutzungsbedingungen, **`TERMS_VERSION = "2026-11-23"`** (`CLAUDE.md` Nr. 20):
+
+- Ein Abschnitt „Was Ihr Browser sich merkt“: Mit dem Absenden legt die Abgabeseite den
+  Teamnamen im `localStorage` ab (`compete.team`); **mit dem Häkchen willigen Sie darin ein**;
+  der Eintrag bleibt auf dem Gerät; Löschen mit den Website-Daten widerruft die Einwilligung,
+  bis zur nächsten Abgabe.
+- Der Satz am Häkchen sagt es selbst, in beiden Sprachen: „… und mein Browser merkt sich den
+  Teamnamen.“ So steht die Einwilligung dort, wo sie gegeben wird, nicht nur im verlinkten Text.
+- Der Absatz zum Teamnamen im Datenschutztext (`texte/datenschutz-browser-team.html`) nennt die
+  Grundlage: Einwilligung nach § 25 Abs. 1 TDDDG, mit dem Häkchen beim Absenden.
+
+`web/remember.js` ändert sich nicht: Es schreibt erst im `submit`-Ereignis, und das gibt es nur,
+wenn der Browser das Formular abschickt, also mit gesetztem Pflicht-Häkchen. Ob eine Einwilligung,
+die mit den Bedingungen gekoppelt ist, als freiwillig gilt, bleibt eine Rechtsfrage; gebaut ist,
+was Konrad vorgegeben hat.
+
+**Ausliefern:** Das Formular schickt die neue Fassung, der Dienst verlangt genau sie, also
+`site/deploy-app.sh` und `site/deploy.sh` unmittelbar nacheinander.
+
+### §43.2 Impressum und Datenschutz auf Englisch
+
+`/en/imprint/` und `/en/privacy/`, gebaut aus `texte/en/` mit denselben Dateinamen und
+Platzhaltern wie die deutschen Teile, auf denselben Schaltern (Abgabe, Auswertung, Browser).
+Beide Fassungen nennen sich gegenseitig als `hreflang`-Alternative, `x-default` ist die englische
+wie überall (§1.8). Die englische sagt oben, dass sie eine Übersetzung ist und bei Abweichung
+der deutsche Text gilt, mit Link. Die Fußzeile verlinkt die Rechtstexte in der Sprache der Seite;
+die Nutzungsbedingungen bleiben deutsch („Terms (in German)“). Titel und Beschreibung stehen
+in `STRINGS` (`legal.*.description`, `nav.imprint`, `nav.privacy`).
+`test_the_english_legal_texts_are_the_german_ones_part_for_part` hält jeden Teil gegen seinen
+deutschen. **Entwurf** wie die deutschen; freigegeben wird mit ihnen.
+
+### §43.3 Integrationstests im Browser
+
+`tests/test_browser.py`: die Seiten in Chromium, mit ihren eigenen Skripten und unter der CSP, die
+`tools/dev.py` je Pfad schickt wie Caddy, gegen den ganzen Probierstand (Dienst, Worker,
+Auswerter, Moderation). **Playwright für Python, `1.65.2`** in der Dev-Gruppe, mit seinem eigenen
+Chromium (Chrome for Testing, Revision 1255), festgenagelt über die Fassung von Playwright im
+Lockfile. `uv run playwright install chromium-headless-shell` legt ihn hin; Hook und CI tun das
+vor den Tests (`tests/test_hook.py` hält beide gleich). Fehlt der Browser, scheitern die Tests,
+statt zu überspringen. `1.65.1` wäre die Fassung gewesen, die hAInrich2 für Node nimmt, aber das
+Python-Paket gleicher Nummer will Revision 1254, die hier nicht liegt (Playbook §3.7).
+
+Die ersten Abläufe, sieben Tests in 13 s:
+
+1. **Jede Seite** (Startseiten, Wettbewerb, Daten, Prüfen, Abgabe in beiden Sprachen, Über,
+   Rechtstexte): Antwort 200, keine Anfrage an eine fremde Herkunft, kein Fehler eines Skripts,
+   nichts auf der Konsole (eine CSP, die etwas sperrt, schriebe dorthin).
+2. **Prüfseite:** eine gültige Datei heißt gültig, eine kaputte bekommt ihre Probleme
+   (`lang="en"`), das Feld `aria-invalid`, und keine Anfrage geht an den Dienst.
+3. **Abgabe durch das Formular der Seite:** ausfüllen, absenden, Antwort lesen; danach steht das
+   Team auf der Bestenliste, und der nächste Besuch des Formulars hat den Teamnamen wieder.
+4. **Leeres Formular:** geht nicht ab, jedes Pflichtfeld ist markiert und nennt seinen Fehler,
+   nichts erreicht den Dienst, und der Browser merkt sich nichts.
+5. **Datenseite:** Bilder laden, eine Seite blättern, auf den Testsatz wechseln.
+6. **Sprache:** ein Klick auf „English“, dann auf „Privacy“ in der Fußzeile.
+7. **„Entwickeln“** (nur mit `vendor/pyodide/`, wie die anderen Pyodide-Tests): das
+   Rate-Modell läuft im Worker der Seite unter dessen CSP, und der Weg zur Abgabe legt
+   `submission.csv`, `model.py` und `UMGEBUNG.md` ins Formular; die Datei ist gültig.
+
+**Nicht darin:** Firefox und Safari (Playwright hätte beide, hier liegen Firefox 1572 und
+WebKit 2388; ein zweiter Lauf wäre ein Parameter), die Zwischenablage, der Dateidialog auf
+„Entwickeln“, die Moderationsseite im Browser, und die Seite im Netz (der Smoke-Test, `TODO.md`).
+
+### §43.4 `npx modern-web-guidance`, gelaufen
+
+Das Paket `modern-web-guidance@1.0.1` (npm, veröffentlicht vom Chrome-Team unter
+`GoogleChrome/modern-web-guidance-src`, Apache-2.0) wurde vorher angesehen: Prüfsumme wie im
+Register (`sha512-5ztUh5F1…`), keine Abhängigkeiten, und **es schickt ohne Gegenwehr Telemetrie an
+Google** (`play.googleapis.com/log`, abschaltbar mit `DISABLE_TELEMETRY=1`). Gelaufen ist es
+deshalb aus dem entpackten Paket mit abgeschalteter Telemetrie, nicht über `npx`, und nur sein
+Scan:
+
+    DISABLE_TELEMETRY=1 node …/modern-web.mjs legacy-scan <Kopie von web/, tools/validate.js und dist/ ohne Pyodide> --json
+
+**Ergebnis: 0 Funde**, „No legacy patterns found across 38 guides (52 rules; ~20% of the
+guidance corpus)“. Warum es im November nicht lief: Die Server-Sitzung hatte es nicht
+ausgeführt, weil es ungeprüften Code aus dem Netz holt; ob es darf, war Konrads Entscheidung (§42).
+
+**Was der Scan nicht ist:** Er prüft nur die Muster, für die es feste Regeln gibt. Das Paket
+bringt **210 Leitfäden** mit (Stand `2026_11_10-47b4c80e`); die Prüfung in §42 hat die 52
+gelesen, die am 2026-11-21 im öffentlichen Depot lagen. Die übrigen sind nicht gelesen
+(`TODO.md`).
+
+### §43.5 Der Hook in anderthalb Minuten
+
+Gemessen am 2026-11-23: `uv run pytest` brauchte 7:51 min, davon rund fünf in den Tests, die ein
+Modell in Pyodide laufen lassen (je 8 bis 25 s, einer 85 s, weil er neun Fälle nacheinander
+startete). Jetzt:
+
+- **`pytest-xdist`** (Dev-Gruppe, im Lockfile), und `pyproject.toml` setzt
+  `addopts = "-n auto --dist worksteal"`: alle Kerne, und ein freier Worker übernimmt, was ein
+  beschäftigter noch nicht begonnen hat. Das gilt für Hook, CI (vier Kerne) und jeden Aufruf;
+  einen einzelnen Test zum Debuggen mit `-n0`.
+- Der Test mit den neun Absagen der Schnittstelle ist parametrisiert, ein Fall je Test.
+
+**Gemessen:** 634 Tests in 87 s auf 16 Kernen (vorher 471 s), alle grün; mit Lint und Typen
+gut anderthalb Minuten. Nebenher nötig war nichts: Kein Test teilte sich einen Port, eine Datei
+im Depot oder einen Klon. Der Keepalive für `git push` (`GIT_SSH_COMMAND`) schadet nicht, ist
+aber nicht mehr nötig.
+
+### §43.6 Der Reset: Durchlauf 1 aus der Moderationsseite
+
+Konrad: „Den Seed von Durchlauf 1 in die Seed-Historie legen brauch ich nicht. Ich will
+stattdessen einen Reset, sodass wir mit einem aus der Oberfläche generierten Seed den ersten
+echten Durchlauf 1 starten.“
+
+**Wie es gebaut wird:**
+
+1. **Ein Knopf „Zurücksetzen“ auf der Moderationsseite**, mit Häkchen der Zustimmung und den
+   drei Sperren wie der Mülleimer. Er legt einen Auftrag ab (`service/draws.py`), wie ein neuer
+   Durchlauf; ausgeführt wird er vom Ziehen unter dem Benutzer des Auswerters.
+2. **Das Ziehen legt beiseite, statt zu löschen:** die Seed-Historie des Wettbewerbs nach
+   `<seeds>/.retired/<slug>-<Zeitpunkt>/` (bleibt geheim und in der Sicherung), die Labels
+   nach `<labels>/retired/<slug>-<Zeitpunkt>/`, und legt im neuen Verzeichnis der Historie eine
+   Datei `reset.json` an (Wettbewerb und Zeitpunkt, kein Seed).
+3. **Nach dem Reset hat der Wettbewerb keinen Durchlauf.** Die Seiten sagen das: keine Bilder,
+   kein Formular, keine Seite „Entwickeln“, die Bestenliste leer; die Prüfseite und die
+   Beispielabgabe bleiben (sie hängen nur am Vertrag). Der Auswerter nimmt die Seiten, die es
+   ohne Durchlauf nicht gibt, aus seinem Baum.
+4. **Durchlauf 1 entsteht wie jeder andere** auf der Moderationsseite, mit getippten oder
+   gewürfelten Seeds (§40.4), und beginnt mit seinem Zeitpunkt. Seine Labels heißen
+   `<slug>.1.csv`, seine Bilder liegen im Baum des Auswerters.
+5. **Abgaben vor dem Beginn von Durchlauf 1** gehören zu keinem Durchlauf: Sie bleiben im
+   Depot (der Mülleimer kann sie entfernen), stehen aber auf keiner Bestenliste.
+6. **Der eingebaute Satz vom 2026-11-18 ist danach kein Durchlauf mehr.** Er bleibt im Depot
+   für die Vorschaukarte, die Tests und den Probierstand. Der Bau liefert für die Seite keine
+   Bilddatei mehr aus und schreibt die Wettbewerbsseiten als Rückfall ohne Durchlauf; was im Netz
+   gilt, schreibt der Auswerter.
+7. **Bis zum Reset gilt das Alte:** Ohne `reset.json` ist Durchlauf 1 der mitgebrachte Satz
+   (Labels `<slug>.csv`), wie bisher. So ändert die Auslieferung allein nichts an den Daten im
+   Netz; der Reset ist Konrads Klick. Wettbewerbe aus der Moderation (§43.7) haben nie einen
+   mitgebrachten Durchlauf.
+
+### §43.7 Wettbewerbe aus der Moderationsseite
+
+Konrad: „Ich möchte das so machen, dass man neue Challenges im Moderationsinterface anlegen
+kann, und die sind dann noch nicht öffentlich sichtbar, bis man einen Schalter umlegt. […] Du
+sollst die neuen 2 Challenges dann auch nur über diesen Moderationsweg einstellen.“ Die zwei:
+Dreiecke, Quadrate und Kreise ohne Störungen (Einsteiger), und eine Regression, den
+Flächeninhalt des Dreiecks schätzen, trotz störender Kreise.
+
+**Was ein Wettbewerb ist:**
+
+- **Eine Art** ist Code im Depot (`tools/kinds.py`): Generator, Vertrag, Klassen, Texte beider
+  Sprachen, Beispielmodell. Eine neue Art ist eine Änderung am Code wie bisher ein neuer
+  Wettbewerb; ein neuer Wettbewerb einer bekannten Art nicht. Zwei Arten kommen dazu, beide mit
+  dem neuen Generator `tools/shapes.py` (eigene Fassung, nur NumPy, eingefroren, sobald ein
+  Durchlauf aus ihm gezogen ist, wie der von geomforms1):
+  - **`formen`**: Klassifikation; welche Formen (mindestens zwei aus Dreieck, Quadrat, Kreis),
+    Störkreise ja oder nein, verringerter Kontrast ja oder nein.
+  - **`flaeche`**: Regression; je Bild ein Dreieck, vorherzusagen ist sein Flächeninhalt in
+    Pixeln² (die Fläche des gezeichneten Dreiecks, nicht der sichtbare Teil); Störkreise und
+    Kontrast wie oben.
+- **Ein Wettbewerb aus der Moderation** ist ein Eintrag `<wettbewerbe>/<slug>.json` auf dem
+  Server: Kürzel, Art, Parameter, Titel und Kurztext je Sprache, öffentlich ja oder nein,
+  angelegt wann. Kein Seed, kein Label. Geschrieben nur vom Ziehen (Benutzer des Auswerters) auf
+  einen Auftrag der Moderationsseite; gelesen von Dienst, Moderationsseite, Auswerter und
+  Ziehen. geomforms1 bleibt im Code (`geomforms1/evaluate.py`) und ist immer öffentlich.
+- **Nicht öffentlich** heißt: Der Auswerter schreibt für ihn keine Seite und nennt ihn nicht auf
+  der Startseite, der Dienst nimmt keine Abgabe an, und die Moderationsseite zeigt ihn mit dem
+  Schalter. Durchläufe kann er schon haben, damit man vor dem Umlegen sieht, was er zeigt (die
+  Moderationsseite zeigt dafür die Vorschaublätter des laufenden Durchlaufs). Umlegen ist ein
+  Auftrag wie ein Durchlauf; zurück auf nicht öffentlich nimmt seine Seiten wieder aus dem Baum.
+
+**Metriken der Regression:** gereiht nach **RMSE** (kleiner ist besser), bei Gleichstand nach
+**MAE**, dann die frühere Abgabe; gezeigt wie bei der Klassifikation auf der Hälfte der
+Testfälle (§30). Festlegung der Sitzung, zu kippen.
+
+**Was die Rolle braucht** (Anfrage an die Server-Sitzung, erst nach Konrads Wort dort):
+
+1. Ein Verzeichnis für die Einträge (etwa `/var/lib/compete/competitions`), Eigentümer
+   `compete-score`, lesbar für `compete-web` und `compete-mod`; `--competitions` für Dienst,
+   Moderationsseite, Auswerter und Ziehen, und das Ziehen darf dort schreiben.
+2. **Caddy nimmt den Baum des Auswerters zuerst, für jeden Pfad**, statt der Liste je Wettbewerb
+   (`compete_score_wettbewerbe`): Ein Wettbewerb aus der Moderation hat sonst keine Route. Der
+   Baum enthält nur, was der Auswerter beim Namen schreibt (`board_files()`, die Startseiten,
+   die Bilddatei); ausgenommen bleiben `/api/`, die Moderation und jeder Pfad mit einem Glied,
+   das mit einem Punkt beginnt (dort legt `publish()` seine halben Dateien ab).
+3. Die CSP-Muster gelten schon für jedes Kürzel; dafür ändert sich nichts.
+
+### §43.8 Gebaut: Reset und Wettbewerbe aus der Moderation (2026-11-23)
+
+Nicht committet, nicht im Netz.
+
+| Datei | Was sie tut |
+|---|---|
+| `tools/contest.py` | **Neu.** `Contest`: alles, was `geomforms1/evaluate.py` an Bewerten, Reihen und Seiten hatte, für jeden Wettbewerb. `METRICS`: Accuracy und Macro-F1 für eine Klassifikation, RMSE und MAE für eine Regression (kleiner ist besser). `board_files()` umfasst jetzt auch Prüfseiten und Beispielabgabe, und ohne Durchlauf (`runs=[]`) nur Wettbewerbsseite, Prüfseiten, Beispielabgabe und `leaderboard.json`. |
+| `geomforms1/evaluate.py` | Nur noch Definition, Texte, Generator und `CONTEST`; jeder Name des Objekts ist als Modulname erreichbar. |
+| `tools/kinds.py`, `tools/shapes.py`, `kinds/examples/` | **Neu.** Die zwei Arten mit ihren Texten in beiden Sprachen, der Generator (Dreieck, Quadrat, Kreis; Störkreise und Kontrast wie bei geomforms1, aber schaltbar), vier Beispielmodelle (Klasse 0; Mittelwert der Trainingswerte). `Definition` und `checked()`: was ein Eintrag sein darf. |
+| `service/competitions.py` | **Neu.** Die Einträge lesen (über den Deskriptor, nie über einen Link, jedes Feld geprüft; was keiner ist, wird genannt und übergangen), schreiben, umschalten; `every()` und `find()` für alle Dienste. |
+| `service/runs.py` | Ein Durchlauf 1 ist mitgebracht oder gezogen; `reset.json`; Labels `<slug>.<n>.csv` für jeden gezogenen; `run_of()` sagt 0 vor dem ersten; `retired_files()` für die Seeds beiseitegelegter Historien. |
+| `service/draws.py` | Aufträge `reset`, `public`, `create`; `after` darf 0 sein; `leave()` für jeden Auftrag. |
+| `service/draw.py` | Zieht mit dem Generator des Wettbewerbs, auch Durchlauf 1; führt Anlegen, Umschalten und Reset aus; legt die Bilder neben die Tabellen; der Durchlauf nennt Art und Parameter. |
+| `service/score.py` | Jeder Wettbewerb; ohne Durchlauf ohne Labels; Bilder eines gezogenen Durchlaufs aus den Tabellen, in den Baum nur für einen öffentlichen; `prune()`; Vorschaublätter neben die Tabellen; die Startseite nennt nur öffentliche und weiß, welche einen Durchlauf haben. |
+| `service/mod.py` | Abschnitt „Wettbewerbe“: Liste, Vorschaublätter (`?bild=`), Schalter, Reset, je Art ein Formular zum Anlegen; Durchläufe auch ohne einen; Spalten nach den Metriken des Wettbewerbs. `--competitions`. |
+| `service/app.py`, `service/web.py` | Der Dienst liest bei jeder Abgabe, welche Wettbewerbe öffentlich sind (`--competitions`). |
+| `tools/build.py`, `tools/sitelib.py` | Der Bau schreibt die Wettbewerbe ohne Durchlauf, ohne Bilddatei (nur mit `training=` einen Durchlauf 1); die Startseite sagt „Noch kein Durchlauf“. „Entwickeln“ und die zwei Skripte kennen die Regression (`phrase()`, `TARGET_DTYPE`, RMSE im Skript zur Bewertung); `cli_line()`. |
+| `web/harness.py` | Bei einer Regression `y` als `float32`, und `predict` gibt Kommazahlen zurück; ganze Zahlen werden abgelehnt, wie umgekehrt bei Klassen. |
+| `tools/validate.js` | `--rows N --classes K` oder `--regression`. |
+| `tools/dev.py` | Verzeichnisse für Einträge und Aufträge; der Schreibtisch führt die Aufträge sofort aus; `serve` nimmt den Satz aus dem Depot als Durchlauf 1, wo die Labels bei Konrad liegen. |
+| Tests | `tests/test_kinds.py` (40, darunter die Beispielmodelle in Pyodide), `tests/test_competitions.py` (8 Abläufe über den Probierstand), Feindfälle der neuen Aufträge, der Validator mit ganzem Vertrag, die Skripte der Seite für die Regression. 706 Tests in knapp zwei Minuten. |
+
+**Festlegungen der Sitzung**, zum Kippen:
+
+1. **Metrik der Regression:** RMSE, bei Gleichstand MAE, dann die frühere Abgabe.
+2. **Fläche:** die des ganzen gezeichneten Dreiecks in Pixeln², gleichverteilt zwischen 60 und 220
+   wie bei geomforms1; ein Dreieck, das nicht ins Bild passt, wird mit derselben Fläche neu
+   geformt, damit die Fläche gleichverteilt bleibt.
+3. **Größe:** wie geomforms1, 16 384 Trainings- und 4 000 Testbilder, 32 × 32.
+4. **Einsteiger:** alle drei Formen, ohne Störkreise, voller Kontrast; die Klassen kommen gleich
+   oft vor (bis auf eins). Ohne Störungen sind Umriss oder Füllung, Graustufen und hell auf
+   dunkel oder umgekehrt weiter zufällig.
+5. **Ein Wettbewerb aus dem Depot ist immer öffentlich** und hat keinen Schalter.
+6. **Die Bilder eines gezogenen Durchlaufs liegen neben den Tabellen des Auswerters**, nicht im
+   ausgelieferten Baum: Sonst wären die eines verdeckten Wettbewerbs unter ihrer Adresse
+   abrufbar. Der Auswerter kopiert sie in seinen Baum, solange der Wettbewerb öffentlich ist.
+7. **Solange ein Durchlauf angefordert ist, gibt es keinen Reset**: Beide nennen den Durchlauf,
+   nach dem sie kommen.
+8. **Reihenfolge auf der Startseite:** die aus dem Depot, dann die aus der Moderation nach ihrem
+   Anlegen.
+9. **Kürzel im Probierstand:** `geomforms0` (Einsteiger) und `geomarea1` (Fläche). Im Netz wählst
+   du sie im Formular; sie stehen danach in der Adresse und lassen sich nicht ändern.
+
+**Gesehen im Probierstand, in Chromium:** beide Wettbewerbe über die Formulare der
+Moderationsseite angelegt, Durchlauf 1 mit dem echten Generator gezogen (gewürfelte Seeds), die
+Vorschaublätter auf der Moderationsseite, umgelegt; auf der Startseite stehen dann drei
+Wettbewerbe. Auf „Entwickeln“ von `geomarea1` lief das Mittelwert-Modell im Browser in 7,2 s,
+die Datei war gültig, ging über das Formular ein und steht auf der Bestenliste mit RMSE 46,84
+und MAE 40,91 (die Standardabweichung der Gleichverteilung ist 46,2). Ein Fund dabei, behoben:
+Der Auswerter räumte den Ordner eines verdeckten Wettbewerbs leer, auch die Bilddatei, und das
+nächste Ziehen holte sie aus den Seeds nach (daher Nr. 6). **Nicht gesehen:** der Reset im
+Browser (nur im Test), ein Wettbewerb aus der Moderation in der englischen Fassung (nur im Test),
+das Ziehen auf dem Server.
+
+**Was die Rolle `compete` braucht** (Bitte an die Server-Sitzung, auf Konrads Wort dort):
+
+1. **Ein Verzeichnis für die Einträge**, etwa `/var/lib/compete/competitions`: Eigentümer
+   `compete-score`, `0755` (die Dateien schreibt das Ziehen mit `0644`; sie nennen Kürzel, Art,
+   Parameter, Titel, nie einen Seed). `--competitions <dir>` für `compete-web`, `compete-mod`,
+   `compete-score` und `compete-draw`; `compete-draw` braucht es in `ReadWritePaths`.
+2. **Caddy nimmt den Baum des Auswerters zuerst, für jeden Pfad**, statt der Liste
+   `compete_score_wettbewerbe`: Ein Wettbewerb aus der Moderation hat sonst keine Route. Im Baum
+   liegt nur, was der Auswerter beim Namen schreibt (`board_files()`, die Startseiten, die
+   Bilddatei eines öffentlichen Wettbewerbs). Ausgenommen bleiben `/api/*`, `/*/mod*` und jeder
+   Pfad mit einem Glied, das mit einem Punkt beginnt (`publish()` schreibt halbe Dateien unter
+   `.<name>.new`). Der `file`-Matcher wie heute, `try_files {path}index.html` für Verzeichnisse
+   und `{path}` für Dateien.
+3. **Sonst nichts Neues:** Das Ziehen schreibt Bilder und Vorschaublätter in `tables/`, wo es
+   schon schreiben darf; `compete-mod` liest sie über die Gruppe wie die Tabellen; `.retired/`
+   legt es in der Seed-Historie an, `retired/` im Verzeichnis der Labels, beides seins. Die
+   CSP-Muster gelten schon für jedes Kürzel.
+
+**Reihenfolge im Netz:** zuerst `site/deploy-app.sh` (der neue Code liest ohne `--competitions`
+nur geomforms1 und tut für ihn, was er bisher tat: Durchlauf 1 bleibt der mitgebrachte, bis zum
+Reset; die Bilder von Durchlauf 2 legt das Ziehen beim ersten Lauf aus den Seeds neben die
+Tabellen), unmittelbar danach `site/deploy.sh` (neue Fassung der Nutzungsbedingungen, §43.1;
+englische Rechtstexte; der Bau liefert keine Bilddatei mehr aus). Dann die Rolle (Nr. 1 und 2).
+**Danach Konrad auf der Moderationsseite:** geomforms1 zurücksetzen, Durchlauf 1 ziehen, die zwei
+neuen Wettbewerbe anlegen, ihren Durchlauf 1 ziehen, ansehen, umlegen.
+
+## §44 Die Vorschaukarten mit eigener Schrift (2026-11-23)
+
+Konrad: „Erledige dies hier: Open-Graph-Karte, eigene Schrift“, der offene Punkt aus `TODO.md`:
+Die Karte hatte keine Schrift (§39: „Schrift setzen hieße inkscape oder Pillow“) und zeigte auf
+jeder Seite die Bilder des ersten Wettbewerbs; mit mehreren Wettbewerben sollte jeder seine eigene
+bekommen. Nicht committet, nicht im Netz.
+
+**Die Schrift** (`tools/lettering.py`): eine eigene, runde Grotesk aus gleich breiten Strichen,
+jede Glyphe ein paar Linien und Ellipsenbögen auf einem Raster (Grundlinie 0, Mittellinien der
+Kleinbuchstaben bis 45, der Versalien und Ziffern bis 65, Strich 10 breit), gezeichnet als Kapseln
+mit runden Enden und gefüllt wie das Zeichen: 8 × 8 Abtastpunkte je Pixel, nur die
+Standardbibliothek. A–Z, a–z, ä ö ü ß Ä Ö Ü, Ziffern, die üblichen Satzzeichen samt
+deutscher Anführungszeichen, ², ³, …; was keine Glyphe hat, wird ein leeres Kästchen, damit ein
+Titel nie stillschweigend Zeichen verliert. Umbrochen wird ausgewogen („Einführung in / Deep
+Learning“), und die Karte nimmt lieber eine Zeile mehr als eine Schrift unter 56 Pixeln. Eine
+Karte braucht rund 0,2 s.
+
+**Warum nicht Pillow oder eine fremde Schrift:** Die Karten eines Wettbewerbs aus der Moderation
+zeichnet der Auswerter auf dem Server, der nur polars und numpy hat (`CLAUDE.md` Nr. 17), und
+eine Schriftdatei wäre eine Abhängigkeit mehr mit Lizenz und Pin.
+
+**Die Karten:**
+
+- **Die Website** (`/assets/og-card.png`, Startseiten, „Über“, Rechtstexte, 404): Zeichen und
+  „compete“, groß „Einführung in Deep Learning“, klein „HHU Düsseldorf“, rechts neun Bilder des
+  ersten Wettbewerbs. Eine Karte für beide Sprachen, weil der Name der Vorlesung deutsch bleibt.
+- **Jeder Wettbewerb, je Sprache** (`/<slug>/og-card-<sprache>.png`): sein Titel und sein
+  Kurztext in der Sprache, rechts neun Bilder, die Klassen im Wechsel. Jede Seite des Wettbewerbs
+  nennt die Karte ihrer Sprache, mit einem Alt-Text, der den Titel nennt (`og.alt.competition`).
+- **Die Bilder einer Karte** zieht der Generator des Wettbewerbs aus den Seeds 0 und 1
+  (`contest.ILLUSTRATION`), die kein Durchlauf haben kann (getippt mindestens 20 Ziffern,
+  gewürfelt 128 Bit). So zeigt die Karte Bilder derselben Verteilung, ist in jedem Durchlauf
+  dieselbe, braucht keine Datei eines Durchlaufs (die Bilddatei aus dem Depot liegt nicht auf
+  dem Server) und gibt nichts von einem Durchlauf preis. Das löst §40.2 Nr. 5 ab.
+- **Wer sie schreibt:** `board_files()` umfasst die Karten, der Bau schreibt sie für die
+  Wettbewerbe aus dem Depot, der Auswerter für jeden öffentlichen, mit demselben Code; für
+  geomforms1 sind beide Byte für Byte gleich. Für einen Wettbewerb aus der Moderation liefert
+  Caddy sie erst mit der Bitte aus §43.8 Nr. 2 aus.
+- **Der Bau prüft** (`check_cards()`): Jede Seite nennt eine gebaute Karte in der erklärten Größe,
+  eine Seite eines Wettbewerbs dessen Karte in ihrer Sprache, jede andere die der Website.
+
+**Gehalten von Tests** (`tests/test_lettering.py`, 107): jede Glyphe hat Tinte innerhalb ihres
+Kastens und ihrer Linien, Versalien und Kleinbuchstaben stehen auf ihren Höhen, ein unbekanntes
+Zeichen wird ein Kästchen, derselbe Text gibt dieselben Bytes, der Umbruch ist ausgewogen und nie
+breiter als verlangt, ein zu langer Titel endet mit „…“, jeder Wettbewerb hat je Sprache eine Karte,
+die mit und ohne Durchlauf dieselbe ist. `brand.py` und `lettering.py` importieren nur die
+Standardbibliothek und einander.
+
+**Gesehen:** die Karten der Website, von geomforms1 in beiden Sprachen, und der zwei Wettbewerbe
+aus dem Probierstand. **Nicht gesehen:** eine Karte in einem Messenger.

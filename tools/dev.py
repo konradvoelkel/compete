@@ -166,6 +166,11 @@ class StackDesk(moderation.Desk):
         the seeds the owner typed, if any."""
         return self.stack.draw(slug, after, chosen=chosen)
 
+    def carry(self) -> tuple[list[str], bool]:
+        """The requests the page left (reset, switch, a new competition), carried out at once,
+        as the draw on the server carries them out (§43.6, §43.7)."""
+        return self.stack.carry()
+
 
 @dataclass
 class Stack:
@@ -198,6 +203,12 @@ class Stack:
         # The seed history (service/runs.py), for this user alone as on the server.
         self.seeds = self.base / "seeds"
         self.seeds.mkdir(mode=0o700, exist_ok=True)
+        # The competitions made on the moderation page (service/competitions.py, §43.7), and
+        # where the page leaves its requests to make, switch and reset them.
+        self.competitions = self.base / "competitions"
+        self.competitions.mkdir(exist_ok=True)
+        self.draws = self.base / "draw-requests"
+        self.draws.mkdir(exist_ok=True)
         self.board = self.base / "board" if self.own_board else self.dist
         self.board.mkdir(parents=True, exist_ok=True)
         if not self.remote.is_dir():
@@ -252,7 +263,28 @@ class Stack:
                 board=self.board,
                 site=self.site,
                 seeds=self.seeds,
+                folder=self.competitions,
             )
+
+    def carry(self) -> tuple[list[str], bool]:
+        """The draw's turn over the requests the moderation page left, as on the server: make,
+        switch, reset, draw; then the scorer. Returns what service/draw.py's carry_out()
+        returns."""
+        labels, tables = self.base / "labels", self.base / "tables"
+        for place in (labels, tables):
+            place.mkdir(exist_ok=True)
+        return draw.carry_out(
+            self.draws,
+            self.seeds,
+            self.base / "worker-clone",
+            labels,
+            tables,
+            www=self.dist,
+            board=self.board,
+            site=self.site,
+            now=cast(Callable[[], dt.datetime], self.now),
+            folder=self.competitions,
+        )
 
     def draw(
         self,
@@ -264,17 +296,19 @@ class Stack:
         """Run *after* + 1 of *slug*, drawn here as the draw on the server draws it, and the
         scorer's turn behind it. None where *after* is no longer the current run; raises
         draws.Repeated for a typed seed that a run had before."""
-        labels = self.base / "labels"
-        labels.mkdir(exist_ok=True)
+        labels, tables = self.base / "labels", self.base / "tables"
+        for place in (labels, tables):
+            place.mkdir(exist_ok=True)
         made = draw.draw(
             slug,
             after,
             self.seeds,
             labels,
-            self.board,
+            tables,
             chosen=chosen,
             generate=generate,
             now=cast(Callable[[], dt.datetime], self.now),
+            folder=self.competitions,
         )
         if made is not None:
             self.score()
@@ -290,7 +324,14 @@ class Stack:
             for slug in site_build.COMPETITIONS
         }
         return mod.Mod(
-            desk.repo, self.site, scores=tables, desk=desk, run_tables=scored
+            desk.repo,
+            self.site,
+            scores=tables,
+            desk=desk,
+            run_tables=scored,
+            draws=self.draws,
+            folder=self.competitions,
+            tables=self.base / "tables",
         )
 
     def server(
@@ -355,7 +396,9 @@ class Stack:
                     self.send_header("Cache-Control", "no-cache")
                 super().end_headers()
 
-        app = DevApp(self.store, self.site, now=self.now)
+        app = DevApp(
+            self.store, self.site, now=self.now, folder=self.competitions
+        )
         handler = mod.make_handler(
             self.moderation_page(), base=make_handler(app, base=Files)
         )
@@ -395,9 +438,30 @@ class Stack:
         return outcome
 
 
+def brought() -> dict:
+    """Run 1 of this repository's competitions as it came with the repository, where its hidden
+    labels lie on this machine: the stand starts where the server stood before its reset
+    (§43.6). Without them it starts with no run, as the server after its reset."""
+    sources: dict = {"training": {}, "ground_truth": {}}
+    for slug in site_build.COMPETITIONS:
+        contest = site_build.load_competition(slug)
+        truth = contest.default_ground_truth()
+        pictures = contest.COMPETITION.training
+        if pictures and truth.is_file() and (contest.HERE / pictures).is_file():
+            sources["training"][slug] = contest.HERE / pictures
+            sources["ground_truth"][slug] = truth
+    return sources
+
+
 def serve(port: int) -> int:
     runs = pyodide_files.installed()
-    stack = Stack(DEV, sitelib.load_site(), pyodide=runs, own_board=True)
+    stack = Stack(
+        DEV,
+        sitelib.load_site(),
+        sources=brought(),
+        pyodide=runs,
+        own_board=True,
+    )
     stack.rebuild()
     # As on the server after a delivery: the board shows what lies in the worker's clone.
     stack.score()
@@ -440,6 +504,7 @@ def moderate(prune: bool) -> int:
     stack = Stack(
         DEV,
         sitelib.load_site(),
+        sources=brought(),
         pyodide=pyodide_files.installed(),
         own_board=True,
     )

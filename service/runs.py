@@ -2,19 +2,25 @@
 run a submission belongs to (DEVELOPMENT_PLAN.md §40).
 
 A run is one draw of the data: training pictures, test pictures and their hidden classes, from
-two seeds. Run 1 is the set that came with the repository; every later one is drawn on the server
-(service/draw.py) and has a file in the seed history:
+two seeds. Every run drawn on the server (service/draw.py) has a file in the seed history:
 
-    <seeds>/<slug>/<n>.json    the seeds of run n and the moment it began; secret, backed up
-    <labels>/<slug>.csv        the hidden labels of run 1, where they always lay
-    <labels>/<slug>.<n>.csv    the hidden labels of run n >= 2
+    <seeds>/<slug>/<n>.json      the seeds of run n and the moment it began; secret, backed up
+    <seeds>/<slug>/reset.json    where the competition was reset (§43.6): no seed, a moment
+    <labels>/<slug>.<n>.csv      the hidden labels of run n
+    <labels>/<slug>.csv          the hidden labels of a run 1 that came with the repository
+
+**A competition of this repository may have brought its run 1 along** (geomforms1, until its
+reset): then run 1 has no beginning and no file of its own, and its labels lie where they always
+lay. With reset.json in its history, and for every competition made on the moderation page,
+every run is drawn, run 1 too, each with its beginning, and before the first there is none
+(DEVELOPMENT_PLAN.md §43.6).
 
 The seed history is as secret as the labels: whoever has it draws them again. Only the scorer's
 user reads it, and nothing it reads leaves this module but run numbers and the moments they
-began. A file of run 1 may lie there too (the owner's `ground_truth.seed.json`, copied by hand);
-it has no beginning, because run 1 began before anything was submitted.
+began.
 
-Which run a submission belongs to says the time it was received: the last run that began before.
+Which run a submission belongs to says the time it was received: the last run that began before;
+none (0), where it came before the first.
 """
 
 from __future__ import annotations
@@ -30,8 +36,12 @@ from sitelib import Run
 
 from service import shape
 
-# The name of a run's file in the history. Nothing else is read there.
+# The name of a run's file in the history. Nothing else is read there but RESET.
 NAME = re.compile(r"([1-9][0-9]{0,5})\.json")
+RESET = "reset.json"
+# Where a reset puts a competition's history aside, under <slug>-<moment> (§43.6).
+RETIRED = ".retired"
+STAMP = re.compile(r"[0-9]{8}T[0-9]{6}Z")
 # A seed file is small; a bigger one is no seed file.
 MAX = 4_000
 # Only the scorer's user reads and writes the history.
@@ -43,13 +53,80 @@ class Broken(Exception):
     The text names the place, never a seed."""
 
 
-def labels_file(labels: Path, slug: str, number: int) -> Path:
-    """Where the hidden labels of run *number* lie: run 1 where they always did."""
+def labels_file(
+    labels: Path, slug: str, number: int, brought: bool = True
+) -> Path:
+    """Where the hidden labels of run *number* lie: a run 1 the competition brought along
+    (*brought*, see drawn()) where they always did, every drawn run under its number."""
     return (
         labels / f"{slug}.csv"
-        if number == 1
+        if number == 1 and brought
         else labels / f"{slug}.{number}.csv"
     )
+
+
+def labels_name(name: str, slug: str) -> bool:
+    """Whether *name* is the file of a drawn run's labels of *slug*: <slug>.<n>.csv."""
+    stem = f"{slug}."
+    number = name.removeprefix(stem).removesuffix(".csv")
+    return (
+        name.startswith(stem)
+        and name.endswith(".csv")
+        and NAME.fullmatch(f"{number}.json") is not None
+    )
+
+
+def retired_files(seeds: Path | None, slug: str) -> list[dict]:
+    """Every run's file of every history of *slug* that a reset put aside, read like the
+    history: through the directories' descriptors, never through a link. For the draw, which
+    must not give a new run a seed an old one had (§43.6)."""
+    if seeds is None or not shape.SLUG.fullmatch(slug):
+        return []
+    try:
+        shelf = os.open(
+            seeds / RETIRED, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+        )
+    except FileNotFoundError:
+        return []
+    except OSError as error:
+        raise Broken(f"{RETIRED}/: {type(error).__name__}") from None
+    found: list[dict] = []
+    try:
+        for aside in sorted(os.listdir(shelf)):
+            if not (
+                aside.startswith(f"{slug}-")
+                and STAMP.fullmatch(aside.removeprefix(f"{slug}-"))
+            ):
+                continue
+            try:
+                folder = os.open(
+                    aside,
+                    os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+                    dir_fd=shelf,
+                )
+            except OSError as error:
+                raise Broken(
+                    f"{RETIRED}/{aside}: {type(error).__name__}"
+                ) from None
+            try:
+                for name in sorted(os.listdir(folder)):
+                    if NAME.fullmatch(name):
+                        found.append(read_seed(folder, name))
+            finally:
+                os.close(folder)
+    finally:
+        os.close(shelf)
+    return found
+
+
+def drawn(seeds: Path | None, slug: str, brought: bool) -> bool:
+    """Whether every run of *slug* is drawn, run 1 included: always for a competition that did
+    not bring its first run along (*brought*), and for one that did once it is reset."""
+    if not brought:
+        return True
+    if seeds is None or not shape.SLUG.fullmatch(slug):
+        return False
+    return (seeds / slug / RESET).is_file()
 
 
 def read_seed(folder: int, name: str) -> dict:
@@ -78,10 +155,13 @@ def read_seed(folder: int, name: str) -> dict:
     return record
 
 
-def since_of(record: dict, number: int, name: str) -> str | None:
-    """The beginning a run's file names: none for run 1, a moment in UTC for every later one."""
+def since_of(
+    record: dict, number: int, name: str, brought: bool = True
+) -> str | None:
+    """The beginning a run's file names: none for a run 1 that was brought along, a moment in
+    UTC for every drawn one."""
     since = record.get("since")
-    if number == 1:
+    if number == 1 and brought:
         if since is not None:
             raise Broken(f"{name}: run 1 has no beginning")
         return None
@@ -112,7 +192,7 @@ def seed_files(seeds: Path | None, slug: str) -> dict[int, dict]:
     try:
         found = {}
         for name in sorted(os.listdir(folder)):
-            if name.startswith("."):
+            if name.startswith(".") or name == RESET:
                 continue  # what the draw writes under a hidden name, before it is a run
             match = NAME.fullmatch(name)
             if not match:
@@ -121,7 +201,9 @@ def seed_files(seeds: Path | None, slug: str) -> dict[int, dict]:
             record = read_seed(folder, name)
             if record.get("competition") != slug:
                 raise Broken(f"{slug}/{name}: a file of another competition")
-            if number > 1 and record.get("run") != number:
+            if (number > 1 or "since" in record) and record.get(
+                "run"
+            ) != number:
                 raise Broken(f"{slug}/{name}: names another run")
             found[number] = record
         return found
@@ -129,17 +211,23 @@ def seed_files(seeds: Path | None, slug: str) -> dict[int, dict]:
         os.close(folder)
 
 
-def history(seeds: Path | None, slug: str) -> list[Run]:
-    """The runs of *slug*, oldest first: run 1 always, and one for every later file of the
-    history. The numbers have no gap, and each run began after the one before. Raises Broken
-    otherwise: a history that does not fit together scores nothing."""
+def history(seeds: Path | None, slug: str, brought: bool = True) -> list[Run]:
+    """The runs of *slug*, oldest first. Where the competition brought its run 1 along and is
+    not reset (drawn()), run 1 always, and one for every later file of the history; otherwise
+    one for every file, run 1 included, and none before the first is drawn. The numbers have no
+    gap, and each run began after the one before. Raises Broken otherwise: a history that does
+    not fit together scores nothing."""
     files = seed_files(seeds, slug)
-    runs = [Run(1)]
-    for number in sorted(n for n in files if n > 1):
-        if number != runs[-1].number + 1:
-            raise Broken(f"{slug}/: run {runs[-1].number + 1} is missing")
-        since = since_of(files[number], number, f"{slug}/{number}.json")
-        before = runs[-1].since
+    every_drawn = drawn(seeds, slug, brought)
+    runs = [] if every_drawn else [Run(1)]
+    for number in sorted(n for n in files if every_drawn or n > 1):
+        expected = runs[-1].number + 1 if runs else 1
+        if number != expected:
+            raise Broken(f"{slug}/: run {expected} is missing")
+        since = since_of(
+            files[number], number, f"{slug}/{number}.json", not every_drawn
+        )
+        before = runs[-1].since if runs else None
         if (
             before is not None
             and since is not None
@@ -150,16 +238,24 @@ def history(seeds: Path | None, slug: str) -> list[Run]:
                 f"{slug}/{number}.json: begins before run {number - 1}"
             )
         runs.append(Run(number, since))
-    if 1 in files:
+    if 1 in files and not every_drawn:
         since_of(files[1], 1, f"{slug}/1.json")
     return runs
 
 
 def run_of(runs: list[Run], received: str) -> int:
     """The run a submission received at *received* (ISO 8601) belongs to: the last that began
-    at or before that moment."""
+    at or before that moment, and 0 where none had (before the first drawn run)."""
+    if not runs:
+        return 0
     moment = dt.datetime.fromisoformat(received)
-    number = runs[0].number
+    first = runs[0]
+    if (
+        first.since is not None
+        and dt.datetime.fromisoformat(first.since) > moment
+    ):
+        return 0
+    number = first.number
     for run in runs[1:]:
         if (
             run.since is not None
