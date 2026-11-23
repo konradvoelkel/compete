@@ -338,6 +338,27 @@ form.submit input[type="text"] {
   color: var(--fg);
 }
 form.submit .hint { display: block; margin-top: .2rem; }
+/* The form of a challenge on the moderation page (§47.5): its texts and its code at the width of
+   the page; code in the editor's type, with tabs of four. */
+form.submit textarea, form.submit select, form.submit input[type="number"] {
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: .35rem .5rem;
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+form.submit textarea { display: block; width: 100%; resize: vertical; }
+form.submit textarea[wrap="off"] {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .95rem;
+  line-height: 1.4;
+  tab-size: 4;
+  white-space: pre;
+  overflow: auto;
+}
 /* What is required, and what is missing once the visitor was there (§42.3 Nr. 2, 3). */
 .req { margin-inline-start: .2em; color: var(--err); }
 .error { display: none; margin-top: .2rem; color: var(--err); font-weight: 600; }

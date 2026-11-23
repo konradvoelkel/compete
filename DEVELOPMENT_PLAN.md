@@ -5980,9 +5980,10 @@ Hälfte (§30), gereiht wird nach allen Testfällen.
   mit Hash. `complete()` zieht einen Durchlauf aus seinem eigenen Code nach, nicht aus dem
   aktuellen. Gezogen wird zweimal und verglichen, wie bisher.
 - **Ein geänderter Generator beendet den laufenden Durchlauf:** Seine Datei in der Historie
-  bekommt ein Ende. Danach läuft keiner: Der Dienst nimmt keine Abgabe an, die Seiten sagen es,
-  die Bestenliste des beendeten bleibt unter den früheren. Der nächste wird auf der
-  Moderationsseite gezogen.
+  bekommt ein Ende. Danach läuft keiner: keine Abgabeseite, keine Bilder, die Seiten sagen es,
+  die Bestenliste des beendeten bleibt unter den früheren. Was trotzdem ankommt (ein Formular,
+  das noch offen war), gehört zu keinem Durchlauf und wird nicht gewertet, wie vor dem ersten
+  nach einem Reset (§43.6). Der nächste wird auf der Moderationsseite gezogen.
 - Was sonst geändert wird (Texte, Klassennamen, Beispiel, öffentlich), steht nach dem nächsten
   Lauf des Auswerters auf den Seiten; kein Durchlauf endet.
 
@@ -6099,3 +6100,63 @@ Auf Konrads „Ja, anfangen“. Nicht committet, nicht im Netz.
   erweiterten Vertrags- und Paritätstests.
 - **Noch nicht:** die Seiten einer inklusiven Challenge (Vorschaublätter je Klasse, Datenseite,
   Sätze auf „Entwickeln“). Sie entstehen in Stufe 2, wo die Texte aus dem Typ abgeleitet werden.
+
+### §47.10 Stufen 2 und 3 gebaut: Challenges, Generator im eigenen Prozess, Editierseite (2026-11-23)
+
+Auf Konrads „Push und continue“. Nicht committet, nicht im Netz. Die Stufen 2 und 3 hingen enger
+zusammen als gedacht (Aufträge und Formulare sind dieselben Felder), also stehen sie zusammen.
+
+- **`tools/challenge.py`** ersetzt `tools/kinds.py` und `tools/shapes.py`: `Entry` (fest:
+  Kürzel, Typ, Zahl; änderbar: Generator, Beispiel, Titel, Kurztext, Beschreibung, Klassennamen;
+  vom Ziehen: Fakten, Kartenbilder), `checked()` für jedes Feld, `facts_of()` für eine Ziehung
+  (mit der Prüfung jedes Arrays gegen den Typ), `files_of()` (Bilddatei und Labels),
+  `illustration_of()` und `make()`, das daraus den `Contest` mit allen Texten macht: Aufgabe,
+  Datenformat, Abgabe schreiben, Kurztext, je Sprache. Was der Autor schreibt, geht durch
+  `esc()`, Klammern werden verdoppelt.
+- **`service/generate.py`**: ein Aufruf von `generate(seed)` je Prozess, Anfrage und Antwort
+  über stdin und stdout (JSON-Zeile, dann die `.npz`), was `generate()` druckt, nach stderr; der
+  Code läuft als eigenes Modul (Dataclasses brauchen es). Lokal ein Unterprozess mit
+  `python -I`, auf dem Server über `--generator SOCKET` (die Einheit fehlt noch, Stufe 5).
+- **Das Ziehen** (`service/draw.py`): Anlegen und Bearbeiten lassen den Generator mit Seed 0
+  zweimal laufen und vergleichen, prüfen das Ergebnis am Typ und schreiben Fakten und
+  Kartenbilder in den Eintrag; ein Durchlauf einer Challenge hat einen Seed und hält seinen
+  Generator; `complete_challenge()` zieht nach dem Code des Durchlaufs; `end_run()` setzt
+  `until`. Ein neuer Generator bei laufendem Durchlauf ohne Häkchen wird abgelehnt, ebenso
+  während ein Durchlauf halb gezogen ist. Die alte Fassung eines Eintrags kommt nach
+  `<competitions>/.versions/`. Was aus jedem Auftrag wurde, steht in `<tables>/requests.json`.
+- **Die Historie** (`service/runs.py`): Dateien bis 400 kB (der Generator steht darin), `until`
+  geprüft (nach dem Beginn, vor dem nächsten), `current()` und `run_of()` kennen den beendeten
+  Durchlauf; Auswerter, Seiten und Startseite auch (`draw.ended`).
+- **Die Moderationsseite**: In der Übersicht steht der Typ statt der Art; „Neu anlegen“ sind
+  Links auf `/mod/?neu=<vorlage>`, die das eine Formular aus der Vorlage füllen;
+  `/<slug>/mod/?bearbeiten=1` ist dasselbe Formular für eine bestehende Challenge, mit Kürzel,
+  Typ und Zahl nur zum Lesen und dem Häkchen „Durchlauf beenden“. Was falsch ist, steht über dem
+  Formular, und das Formular behält, was getippt war. Ein Seed-Feld statt zwei bei einer
+  Challenge. Formulare bis 700 kB (`FORM_MAX`); CRLF aus Textfeldern wird LF.
+- **Vorlagen** in `vorlagen/`: `formen` (drei Formen ohne Störungen, die Einsteiger-Challenge),
+  `flaeche` (Fläche des Dreiecks mit Störkreisen, Regression), `leer` (Rauschen, hell oder
+  dunkel). Ihr Generator ist der von `tools/shapes.py` mit `generate(seed)`, das Training und
+  Test aus zwei Strömen eines `SeedSequence` zieht.
+- **Seiten**: „Entwickeln“ hat Sätze für inklusiv (`.labels`) und mehrere Werte (`.targets`),
+  den Eingabesatz geteilt in `x` und `y` (für geomforms1 derselbe Wortlaut) und für eine
+  Challenge „Das Beispielmodell dieser Challenge“; der Bilder-Browser liest Zeilen von Labels,
+  `bool`, `int64` und `float16`; die Vorschaublätter einer inklusiven Challenge zeigen je Klasse
+  die Bilder, die sie haben.
+- **Gesehen im Probierstand**: Vorlage „Formen“ geöffnet, als `formen3` angelegt (die volle
+  Vorlage, 16 384 und 4 000 Bilder), Durchlauf 1 gezogen, die drei Vorschaublätter, umgelegt;
+  Wettbewerbs- und Datenseite ganz aus dem Eintrag, der Browser blättert mit Klassennamen.
+- **Gehalten von** `tests/test_challenge.py` (Vorlagen, feindliche Einträge und Ziehungen,
+  Dateien, Prozess über Pipe und Socket, beendeter Durchlauf, Seiten jedes Typs, Beispiele der
+  Vorlagen in Pyodide) und dem neuen `tests/test_competitions.py` (anlegen, umlegen, bearbeiten,
+  beenden, weiterziehen, nachziehen aus dem Code des Durchlaufs, löschen, Fehler des Generators
+  auf der Seite); `tests/test_kinds.py` ist gestrichen.
+
+**Für Stufe 5 braucht die Rolle** (an die Server-Sitzung, sobald Stufe 4 steht): die Einheit des
+Generators (Socket, je Verbindung ein Prozess, `DynamicUser`, kein Netz, kein Weg zu
+`/var/lib/compete*`, Grenzen für Speicher, Zeit, Tasks) und `--generator` für `compete-draw`;
+Formulare der Moderationsseite bis 700 kB statt 4 kB; GET mit `?neu=` und `?bearbeiten=1` auf
+`/mod/` und `/<slug>/mod/`.
+
+**Bekannt und offen:** Die Sätze auf „Entwickeln“ und der Datenseite sprechen von Bildern, auch
+wo `x` keine sind (nur der Eingabesatz und das Datenformat wissen es). geomforms1 ist noch ein
+Wettbewerb aus dem Repo (Stufe 4).

@@ -2,8 +2,8 @@
 
 Until 2026-11-23 all of this stood in geomforms1/evaluate.py, as functions of that one module.
 A competition is now an object of this class: geomforms1/evaluate.py makes one from its own
-definition, and a competition made on the moderation page gets one from its kind
-(tools/kinds.py). What it says about itself (COMPETITION, TEXT, PICTURES, DATA_TEXT) is the same
+definition, and a challenge made on the moderation page gets one from its entry
+(tools/challenge.py, §47). What it says about itself (COMPETITION, TEXT, PICTURES, DATA_TEXT) is the same
 for both; what it does with a submission is the same code for every competition.
 
 The names are the ones geomforms1/evaluate.py had (COMPETITION, CONTRACT, load_ground_truth(),
@@ -24,6 +24,7 @@ import json
 import os
 import subprocess
 import sys
+import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -283,6 +284,23 @@ def shown_half(truth: np.ndarray) -> np.ndarray:
     )
 
 
+def npz_bytes(arrays: dict[str, np.ndarray]) -> bytes:
+    """An .npz that np.load reads, with the same bytes for the same arrays: the entries carry a
+    fixed date instead of the moment of writing."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, array in arrays.items():
+            member = io.BytesIO()
+            np.lib.format.write_array(member, array, allow_pickle=False)
+            info = zipfile.ZipInfo(
+                f"{name}.npy", date_time=(1980, 1, 1, 0, 0, 0)
+            )
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            archive.writestr(info, member.getvalue())
+    return buffer.getvalue()
+
+
 # What a draw gives: (pictures as .npz, the hidden labels as a file under the contract), from
 # the sizes of the two sets and two seeds.
 Generate = Callable[[int, int, int, int], tuple[bytes, bytes]]
@@ -332,6 +350,9 @@ class Contest:
     # What it was made from on the moderation page: kind and parameters, for that page to say.
     kind: str = ""
     params: dict = field(default_factory=dict)
+    # The pictures of the sharing card, where they were drawn elsewhere: a challenge's draw keeps
+    # them in its entry (tools/challenge.py), since nothing that shows pages runs its generator.
+    illustrated: tuple[bytes, ...] | None = None
 
     # ------------------------------------------------------------------ attributes
 
@@ -378,8 +399,10 @@ class Contest:
         """The public example of the format: one constant prediction for every test case."""
         if self.sample_file is not None or self.SAMPLE.is_file():
             return self.SAMPLE.read_bytes()
-        value: int | float = 0 if self.CONTRACT.classes else 0.0
-        return self.CONTRACT.write([value] * self.CONTRACT.rows)
+        contract = self.CONTRACT
+        value: int | float = 0 if contract.classes else 0.0
+        row: Any = value if contract.width == 1 else [value] * contract.width
+        return contract.write([row] * contract.rows)
 
     def load_ground_truth(
         self, path: Path, contract: Contract | None = None
@@ -736,12 +759,14 @@ class Contest:
             if named == [] and loaded.get("no_run"):
                 return []
             found = [
-                Run(int(item["run"]), item["since"]) for item in named or []
+                Run(int(item["run"]), item["since"], item.get("until"))
+                for item in named or []
             ]
         except (ValueError, AttributeError, KeyError, TypeError):
             return [Run()]
         if any(
             not (run.since is None or isinstance(run.since, str))
+            or not (run.until is None or isinstance(run.until, str))
             for run in found
         ):
             return [Run()]
@@ -762,7 +787,9 @@ class Contest:
         first (run 1 alone by default, none after a reset): the board of the current one comes
         first, every earlier one follows on its own, newest first (DEVELOPMENT_PLAN.md §40)."""
         runs = [Run()] if runs is None else runs
-        current = runs[-1] if runs else None
+        # The run that is going: none before the first, and none after one ended (§47.3).
+        current = runs[-1] if runs and runs[-1].until is None else None
+        earlier = runs[:-1] if current is not None else runs
         number = current.number if current else 0
         valid = [r for r in results if r.valid and r.run == number]
         invalid = [r for r in results if not r.valid and r.run == number]
@@ -804,7 +831,14 @@ class Contest:
             return card(named, head, rows)
 
         board = table(valid, "board")
-        if current is None:
+        if current is None and runs:
+            which = t(
+                lang,
+                "draw.ended",
+                n=runs[-1].number,
+                until=fmt_time(runs[-1].until or "", lang),
+            )
+        elif current is None:
             which = t(lang, "draw.none")
         elif current.since:
             which = t(
@@ -817,14 +851,20 @@ class Contest:
             which = t(lang, "draw.current", n=current.number)
 
         earlier_html = ""
-        if len(runs) > 1:
+        if earlier:
             parts = [
                 f"<h2>{esc(t(lang, 'draw.earlier'))}</h2>",
                 f'<p class="hint">{esc(t(lang, "draw.earlier.note"))}</p>',
             ]
-            for place in range(len(runs) - 2, -1, -1):
-                run, after = runs[place], runs[place + 1]
-                until = fmt_time(after.since or "", lang)
+            for place in range(len(earlier) - 1, -1, -1):
+                run = runs[place]
+                # A run ends where the next one begins, or where it ended without one.
+                end = (
+                    runs[place + 1].since
+                    if place + 1 < len(runs)
+                    else run.until
+                )
+                until = fmt_time(end or "", lang)
                 span = (
                     t(
                         lang,
@@ -963,7 +1003,7 @@ class Contest:
         tree of its own, and the web server prefers that tree (DEVELOPMENT_PLAN.md §24, §40).
         """
         runs = [Run()] if runs is None else runs
-        current = runs[-1] if runs else None
+        current = runs[-1] if runs and runs[-1].until is None else None
         slug = self.slug
         langs = self.COMPETITION.languages
         competition = self.COMPETITION
@@ -1106,6 +1146,8 @@ class Contest:
     def illustration(self) -> list[bytes]:
         """The pictures of the competition's sharing cards: a small draw of its own generator
         from ILLUSTRATION, the classes taking turns. None without a generator."""
+        if self.illustrated is not None:
+            return list(self.illustrated)
         key = (self.slug, self.kind, json.dumps(self.params, sort_keys=True))
         if key not in ILLUSTRATIONS:
             if self.generate is None or not self.COMPETITION.picture:
@@ -1144,10 +1186,7 @@ class Contest:
             x_train, y_train = archive[arrays[0]], archive[arrays[1]]
         classes = self.CONTRACT.classes or 1
         per_class = [
-            list(x_train[y_train == cls])
-            if self.CONTRACT.classes
-            else list(x_train)
-            for cls in range(classes)
+            list(self.of_class(x_train, y_train, cls)) for cls in range(classes)
         ]
         chosen: list[bytes] = []
         for place in range(count):
@@ -1156,6 +1195,17 @@ class Contest:
             if index < len(mine):
                 chosen.append(mine[index].astype(np.uint8).tobytes())
         return chosen[:count]
+
+    def of_class(
+        self, x_train: np.ndarray, y_train: np.ndarray, cls: int
+    ) -> np.ndarray:
+        """The training pictures of class *cls*: those it is the class of, or, where each class
+        is there or not (§47.2), those that have it; every one in a regression."""
+        if not self.CONTRACT.classes:
+            return x_train
+        if y_train.ndim == 2:
+            return x_train[y_train[:, cls] == 1]
+        return x_train[y_train == cls]
 
     def preview_files(self, training: Path) -> dict[str, bytes]:
         """The preview sheets, by their paths below the competition's directory: for each class
@@ -1172,7 +1222,7 @@ class Contest:
             x_train, y_train = archive[arrays[0]], archive[arrays[1]]
         sheets = {}
         for cls, name in enumerate(names):
-            mine = x_train[y_train == cls] if self.CONTRACT.classes else x_train
+            mine = self.of_class(x_train, y_train, cls)
             sheets[name] = preview_sheet(
                 [p.astype(np.uint8).tobytes() for p in mine[:shown]], picture
             )

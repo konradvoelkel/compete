@@ -2,6 +2,23 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-23: Challenges aus Generator, Beispiel und Texten (Stufen 2 und 3 von §47)
+
+Dein „Push und continue“ (`DEVELOPMENT_PLAN.md` §47.10). Nicht committet, nicht im Netz.
+
+- **Eine Challenge ist ein Eintrag** aus Generator (Python mit numpy, `generate(seed)`),
+  Beispielmodell, Texten und Klassennamen; Kürzel, Typ und Zahl stehen ab dem Anlegen fest.
+  Vertrag, Bewertung, Aufgabe, Datenformat und alle Seiten entstehen daraus.
+- **Anlegen und Bearbeiten im selben Formular** auf der Moderationsseite: „Neu anlegen“ füllt
+  es aus einer Vorlage (Formen, Fläche, die kleinste gültige), „Bearbeiten“ auf der Seite einer
+  Challenge. Was nicht passt, steht über dem Formular, und was du getippt hast, bleibt.
+- **Der Generator läuft in einem Prozess für sich**, nie dort, wo Labels oder Seeds liegen. Beim
+  Speichern läuft er mit Seed 0; scheitert er, sagt die Seite, was er gesagt hat.
+- **Ein neuer Generator beendet den laufenden Durchlauf**, nur mit dem Häkchen dafür. Jeder
+  Durchlauf hat einen Seed und behält den Code, aus dem er gezogen ist.
+- Die Arten von §43.7 (`tools/kinds.py`, `tools/shapes.py`) sind gestrichen; ihre Generatoren
+  sind die Vorlagen.
+
 ## 2026-11-23: Drei Arten von Aufgaben im Vertrag (Stufe 1 von §47)
 
 Dein „Ja, anfangen“ (`DEVELOPMENT_PLAN.md` §47.9). Nicht committet, nicht im Netz.

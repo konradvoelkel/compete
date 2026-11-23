@@ -132,10 +132,12 @@ Solange `STAGING=1` gilt, ist das alles nicht eilig; `STAGING=0` verlangt es.
 
 ## Noch zu bauen
 
-- **Challenges aus Generator, Typ und Beispiel** (§47, deine Präzisierung vom 2026-11-23), die
-  Stufen 2 bis 5 (§47.7; Stufe 1 steht, §47.9): das Modell einer Challenge mit Generator im
-  Unterprozess und einem Seed, dabei die Seiten einer inklusiven Challenge; die Editierseite;
-  geomforms1 in die Einträge; die abgeschottete Einheit auf dem Server.
+- **Challenges aus Generator, Typ und Beispiel** (§47), die Stufen 4 und 5 (§47.7; 1 bis 3
+  stehen, §47.9, §47.10): geomforms1 in die Einträge und der Bau ohne Wettbewerbe aus dem Repo;
+  dann die Rolle (§47.10: Einheit des Generators hinter einem Socket, `--generator`, Formulare
+  der Moderationsseite bis 700 kB) und ausliefern.
+- **Sätze für Daten, die keine Bilder sind**: „Entwickeln“ und die Datenseite sprechen von
+  Bildern, auch wo `x` andere Zahlen sind (§47.10).
 - **`tools/moderate.py` abbauen** (deine Antwort vom 2026-11-18: bei dir wird nicht mehr
   ausgewertet, §30.4). Daran hängt:
   - **Wo das Verwerfen lebt.** „Höchstens fünf Abgaben je Team“ setzt heute nur

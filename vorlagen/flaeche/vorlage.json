@@ -1,0 +1,14 @@
+{
+  "label": "Flächeninhalt schätzen (Regression)",
+  "task": "regression",
+  "size": 1,
+  "title": {
+    "de": "Die Fläche des Dreiecks",
+    "en": "The area of the triangle"
+  },
+  "summary": {},
+  "description": {
+    "de": "Jedes Bild zeigt ein Dreieck, 32 × 32 Pixel in Graustufen. Im Bild liegen außerdem mehrere Kreise, manche hinter dem Dreieck und manche davor, in denselben Grautönen.\n\nDer Wert ist der Flächeninhalt des Dreiecks in Pixeln² (ein Pixel ist ein Quadrat der Seitenlänge 1), gleichverteilt zwischen 60 und 220. Gemeint ist das ganze Dreieck, wie es gezeichnet wurde, auch wo ein Kreis davor liegt.",
+    "en": "Each image shows a triangle, 32 × 32 pixels in grey. There are several circles in it as well, some behind the triangle and some in front of it, in the same greys.\n\nThe value is the area of the triangle in pixels² (a pixel is a square of side 1), uniform between 60 and 220. What counts is the whole triangle as it was drawn, also where a circle lies in front of it."
+  }
+}

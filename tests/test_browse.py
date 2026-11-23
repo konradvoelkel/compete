@@ -111,6 +111,35 @@ def test_the_reader_takes_an_archive_that_is_not_deflated_and_wider_numbers(
     assert read(packed, tmp_path) == expected(arrays, types)
 
 
+def test_the_reader_takes_the_labels_a_challenge_may_have(
+    tmp_path: Path,
+) -> None:
+    """§47.2: rows of 0 and 1 as booleans, classes as whole numbers of 64 bits, values as
+    float16. The reader gives them as numbers: bytes, and doubles and floats of 32 bits, which
+    hold every int64 class and every float16 value exactly."""
+    rng = np.random.default_rng(6)
+    arrays = {
+        "rows": rng.integers(0, 2, (5, 3)).astype(bool),
+        "classes": np.array([3, 0, 2**40], np.int64),
+        "halves": np.array([0.1, -2.5, 65504, 6e-8], np.float16),
+    }
+    stored = tmp_path / "labels.npz"
+    np.savez(stored, **arrays)  # type: ignore[arg-type]  # numpy's stub wants every keyword to be allow_pickle
+    seen = {
+        "rows": arrays["rows"].astype(np.uint8),
+        "classes": arrays["classes"].astype(np.float64),
+        "halves": arrays["halves"].astype(np.float32),
+    }
+    assert read(stored, tmp_path) == expected(
+        seen,
+        {
+            "rows": "Uint8Array",
+            "classes": "Float64Array",
+            "halves": "Float32Array",
+        },
+    )
+
+
 def test_the_reader_says_broken_for_what_is_no_such_file(
     ev: ModuleType, tmp_path: Path
 ) -> None:
@@ -123,8 +152,9 @@ def test_the_reader_says_broken_for_what_is_no_such_file(
         "noise.npz": bytes(range(256)) * 8,
         "empty.npz": b"",
     }
+    # Numbers it has no array for: unsigned of 64 bits, complex ones.
     wide = tmp_path / "wide.npz"
-    np.savez_compressed(wide, y_train=np.array([1, 0], np.int64))
+    np.savez_compressed(wide, y_train=np.array([1, 0], np.uint64))
     for name, content in cases.items():
         (tmp_path / name).write_bytes(content)
         assert read(tmp_path / name, tmp_path) == {"kind": "broken"}, name

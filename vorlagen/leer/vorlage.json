@@ -1,0 +1,24 @@
+{
+  "label": "Die kleinste gültige Challenge",
+  "task": "exclusive",
+  "size": 2,
+  "title": {
+    "de": "Hell oder dunkel",
+    "en": "Light or dark"
+  },
+  "summary": {},
+  "description": {
+    "de": "Jedes Bild ist Rauschen, 8 × 8 Pixel in Graustufen. Ist es im Mittel hell, gehört es zur Klasse hell, sonst zur Klasse dunkel.",
+    "en": "Each image is noise, 8 × 8 pixels in grey. Where it is light on average, it belongs to the class light, else to the class dark."
+  },
+  "class_names": {
+    "de": [
+      "dunkel",
+      "hell"
+    ],
+    "en": [
+      "dark",
+      "light"
+    ]
+  }
+}

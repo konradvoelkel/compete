@@ -9,8 +9,9 @@ service that takes submissions through a form.
 |---|---|
 | `geomforms1/evaluate.py` | The competition *geomforms1*: its contract, texts in both languages, example model and generator |
 | `tools/contest.py` | What every competition does: scores (accuracy and macro F1 for a classification, RMSE and MAE for a regression), ranks and renders its pages (`DEVELOPMENT_PLAN.md` §43.7) |
-| `tools/kinds.py`, `tools/shapes.py`, `kinds/examples/` | Kinds of competition the moderation page can make one of: shapes to classify (two or three of triangle, square, circle) and the area of a triangle (a regression); their generator and example models |
-| `service/competitions.py` | The competitions made on the moderation page, one small JSON file each on the server: kind, parameters, titles, public or not. Never a seed or a label |
+| `tools/challenge.py`, `vorlagen/` | Challenges (`DEVELOPMENT_PLAN.md` §47): a generator (`generate(seed)`, numpy), an example model, texts and a task that is fixed (k classes one per case, k classes each there or not, or d values); everything else is derived. The templates the moderation page starts a new one from |
+| `service/generate.py` | One call of a challenge's generator in a process of its own: never where labels or seeds can be read (§47.4) |
+| `service/competitions.py` | The challenges made on the moderation page, one JSON file each on the server: their entry, public or not. Never a seed or a label |
 | `tools/contract.py` | The contract of a submission file, said once: how many lines, which header, what a prediction is. Pages, service, scorer and data tool read it from the competition's declaration |
 | `geomforms1/data/sample_submission.csv` | Public example of the format: a valid submission that predicts class 0 everywhere |
 | `geomforms1/data/ground_truth.csv` | Hidden labels, a file under the same contract: **git-ignored**, never part of the site |
@@ -109,10 +110,11 @@ earlier one below it, each ranked on its own. Public is the number of a run and 
 never a seed. The picture file keeps its address in every run; it is saved as
 `geomforms1-run<n>.npz`, and every page names it so (`DEVELOPMENT_PLAN.md` §40.5).
 
-New competitions are made on the moderation page (§43.7): a kind, its parameters, a slug and a
-title in each language. The draw keeps the definition; the competition is not public until a
-switch on the same page says so, and until then no page names it and the service takes no
-submission for it. Its runs can be drawn and their pictures looked at on the moderation page
+New competitions, challenges, are made on the moderation page (§47): a generator, an example
+model, texts and a task, from a template or from scratch. The draw runs the generator with seed 0
+in a process of its own and keeps the entry with what it found; the challenge is not public until
+a switch on the same page says so, and until then no page names it and the service takes no
+submission for it. A new generator ends the current run. Its runs can be drawn and their pictures looked at on the moderation page
 before. The command-line validator checks against a contract named in full
 (`node validate.js submission.csv --rows 4000 --classes 3`, with `--inclusive` for columns of 0
 and 1, or `--regression` with `--targets D` and `--dtype float16|float32|float64`), which is what
@@ -167,8 +169,8 @@ The same page runs on the server at `/geomforms1/mod/`, behind a password (since
 There it reads the worker's clone and has one button, the bin: it leaves a request, and the
 worker erases the submission from the repository and its history (`DEVELOPMENT_PLAN.md` §22,
 §23). The labels and the two buttons above stay on the owner's machine. The overview of all
-competitions is at `/mod/` (since 2026-11-23, §45): create one from a kind, put it on the site or
-take it down, reset, delete.
+competitions is at `/mod/` (since 2026-11-23, §45): create one from a template, put it on the
+site or take it down, reset, delete; a challenge's own page edits it (`?bearbeiten=1`, §47.5).
 
 The worker holds the key to the submissions repository and does not trust the queue: what a
 healthy web process would never write is set aside as `queue/.refused-<id>`, and the worker then
@@ -239,10 +241,11 @@ index,class
 - A whole number is digits only: no sign, no leading zero, no decimal point.
 
 Nothing is corrected silently: a file that deviates is rejected, with the kind of each mistake,
-how many lines make it and the first of them. The contract has two more kinds for later
-competitions: `class` as a whole number from 0 to k − 1 for k classes, and, for a regression,
-the column `target` with a decimal number that is finite as a float32 (`-1.5`, `3`, `2.5e-3`).
-Scoring a regression is not written yet.
+how many lines make it and the first of them. The contract has more kinds for the challenges
+(§47.2): `class` as a whole number from 0 to k − 1 for k classes; the columns `class_0` to
+`class_{k-1}` of 0 and 1 where each class is there or not (scored by Hamming accuracy); and, for
+a regression, `target` (or `target_0` …) with decimal numbers that are finite in the labels' type
+(`-1.5`, `3`, `2.5e-3`; scored by MSE).
 
 The same rules are written a second time in `tools/validate.js`, for the browser and the
 command line. `tests/test_parity.py` holds the two to the same answer, problem by problem.

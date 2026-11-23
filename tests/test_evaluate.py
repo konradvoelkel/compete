@@ -80,7 +80,8 @@ def test_scores_match_the_oracle(
 
 
 @pytest.mark.parametrize(
-    "source", ["geomforms1/evaluate.py", "tools/contest.py", "tools/kinds.py"]
+    "source",
+    ["geomforms1/evaluate.py", "tools/contest.py", "tools/challenge.py"],
 )
 def test_the_evaluator_does_not_load_scikit_learn(source: str) -> None:
     """The scorer on the server runs with polars and numpy alone; a later import at the top of evaluate.py,

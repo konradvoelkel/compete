@@ -67,11 +67,11 @@ from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from typing import Any, cast
 
+import challenge
 import rules
 import sitelib
 from sitelib import Problem, Site, esc, fmt_number
 
-import kinds
 from service import competitions, draws, erasure, shape, web, worker
 
 LANG = "de"
@@ -82,7 +82,8 @@ WITHOUT_SLASH = re.compile(r"/(?:([a-z0-9]+)/)?mod")
 # Where every competition is listed and made, switched, reset and deleted.
 OVERVIEW = "/mod/"
 # A form of this page is a few short fields. More than this is not one.
-FORM_MAX = 4_000
+# A form with two files of code (§47.5), percent-encoded: up to three times their bytes.
+FORM_MAX = 700_000
 
 # The answer loads the stylesheet and nothing else, like the answers of service/web.py; and it is
 # nobody's search result. With a desk the page carries forms that post to itself.
@@ -264,9 +265,18 @@ SAYS = {
     "haben, sonst verfällt der Auftrag, und nichts wird gezogen. Halte den Test-Seed so geheim wie die "
     "Labels: Wer ihn und den Generator hat, zieht sie neu. Abgeschickt, zeigt ihn keine Seite mehr; er "
     "liegt nur in der Historie auf dem Server.",
+    "draw.what.one": "Ein neuer Durchlauf zieht Trainings- und Testdaten neu, aus einem Seed, mit dem "
+    "Generator, wie er jetzt ist. Sobald die neuen Daten stehen, zählen Abgaben nur noch für ihn. Alle "
+    "früheren bleiben auf der Bestenliste, unter „Frühere Durchläufe“ und für sich gereiht.",
+    "draw.seeds.one": "Den Seed kannst du eingeben; ein leeres Feld würfelt der Server. Ein eingegebener Seed "
+    "ist eine ganze Zahl mit mindestens {digits} Ziffern, ohne Leerzeichen und ohne führende Null, kleiner "
+    "als 2^{bits}. Kein Durchlauf darf ihn schon gehabt haben, sonst verfällt der Auftrag, und nichts wird "
+    "gezogen. Halte ihn so geheim wie die Labels: Wer ihn und den Generator hat, zieht sie neu. "
+    "Abgeschickt, zeigt ihn keine Seite mehr; er liegt nur in der Historie auf dem Server.",
     "draw.train": "Seed der Trainingsdaten",
     "draw.test": "Seed der Testdaten",
     "draw.empty": "Leer lassen: Der Server würfelt ihn.",
+    "draw.seed": "Seed",
     "draw.confirm": "Ja: Trainings- und Testdaten neu berechnen und Durchlauf {n} beginnen. Alle bisherigen "
     "Abgaben gelten dann als Abgaben auf alten Daten. Zurücknehmen lässt es sich nicht.",
     "button.draw": "Neuen Durchlauf ziehen",
@@ -289,7 +299,7 @@ SAYS = {
     "comps.heading": "Wettbewerbe",
     "comps.slug": "Kürzel",
     "comps.title": "Titel",
-    "comps.kind": "Art",
+    "comps.task": "Typ",
     "comps.run": "Durchlauf",
     "comps.public": "Öffentlich",
     "comps.code": "aus dem Depot",
@@ -314,21 +324,59 @@ SAYS = {
     "bleiben im Depot, stehen aber auf keiner Bestenliste mehr.",
     "reset.confirm": "Ja, {slug} zurücksetzen.",
     "button.reset": "Zurücksetzen",
-    "create.heading": "Neuer Wettbewerb: {kind}",
-    "create.what": "Ein neuer Wettbewerb ist nicht öffentlich, bis du ihn umlegst. Durchlauf 1 ziehst du danach "
-    "auf seiner Seite. Kürzel und Art lassen sich später nicht ändern.",
-    "create.slug": "Kürzel",
-    "create.slug.hint": "3 bis 24 Kleinbuchstaben und Ziffern, vorn ein Buchstabe. Es steht in der Adresse.",
-    "create.title.de": "Titel, deutsch",
-    "create.title.en": "Titel, englisch",
-    "create.summary.de": "Kurztext, deutsch",
-    "create.summary.en": "Kurztext, englisch",
-    "create.summary.hint": "Leer: der Satz der Art, mit Aufgabe und Metrik.",
-    "create.shapes": "Formen, mindestens zwei (sie werden in dieser Reihenfolge zu den Klassen 0, 1, 2)",
-    "create.distractors": "Störkreise vor und hinter der Form",
-    "create.faded": "Kontrast von Bild zu Bild verringert",
-    "create.confirm": "Ja, diesen Wettbewerb anlegen.",
+    "new.heading": "Neue Challenge",
+    "new.what": "Eine Challenge entsteht aus einem Generator, einem Beispiel und ihren Texten. Sie ist nicht "
+    "öffentlich, bis du sie umlegst; Durchlauf 1 ziehst du danach auf ihrer Seite. Kürzel, Typ und Zahl "
+    "lassen sich später nicht ändern.",
+    "new.from": "Anlegen aus einer Vorlage:",
+    "new.title": "Moderation · neue Challenge",
+    "new.slug": "Kürzel",
+    "new.slug.hint": "3 bis 24 Kleinbuchstaben und Ziffern, vorn ein Buchstabe. Es steht in der Adresse.",
+    "new.task": "Typ",
+    "new.size": "Klassen (k) oder Werte (d)",
+    "new.size.hint": "Bei exklusiv und inklusiv die Zahl der Klassen, mindestens 2; bei einer Regression die Zahl "
+    "der Werte je Fall, mindestens 1.",
+    "new.confirm": "Ja, diese Challenge anlegen. Der Server lässt den Generator dafür einmal mit Seed 0 laufen.",
+    "task.exclusive": "exklusiv: je Fall genau eine von k Klassen",
+    "task.inclusive": "inklusiv: je Fall jede von k Klassen für sich, ja oder nein",
+    "task.regression": "Regression: je Fall d Werte",
+    "task.short.exclusive": "exklusiv, {n} Klassen",
+    "task.short.inclusive": "inklusiv, {n} Klassen",
+    "task.short.regression": "Regression, {n} Wert(e)",
+    "edit.heading": "Bearbeiten",
+    "edit.title": "Bearbeiten · {slug}",
+    "edit.go": "Generator, Beispiel und Texte bearbeiten",
+    "edit.what": "Kürzel, Typ und Zahl stehen fest. Ein neuer Generator beendet den laufenden Durchlauf; danach "
+    "ziehst du den nächsten. Texte, Klassennamen und Beispiel ändern sich, ohne dass ein Durchlauf endet.",
+    "edit.fixed": "{slug}: {task}.",
+    "edit.generator": "Generator",
+    "edit.generator.hint": "Python mit numpy: eine Funktion generate(seed), die genau x_train, y_train, x_test "
+    "und y_test als numpy-Arrays zurückgibt. Aus Typ und Form von y folgen Abgabeformat und Bewertung.",
+    "edit.example": "Beispielmodell",
+    "edit.example.hint": "Eine Datei mit train(x, y) und predict(x); sie steht auf der Seite „Entwickeln“.",
+    "edit.title.de": "Titel, deutsch",
+    "edit.title.en": "Titel, englisch",
+    "edit.summary.de": "Kurztext, deutsch",
+    "edit.summary.en": "Kurztext, englisch",
+    "edit.summary.hint": "Leer: ein Satz aus Typ und Metrik.",
+    "edit.description.de": "Was die Daten zeigen, deutsch",
+    "edit.description.en": "Was die Daten zeigen, englisch",
+    "edit.description.hint": "Klartext; eine Leerzeile trennt Absätze.",
+    "edit.names.de": "Klassennamen, deutsch",
+    "edit.names.en": "Klassennamen, englisch",
+    "edit.names.hint": "Ein Name je Zeile, in der Reihenfolge der Klassen 0, 1, …; bei einer Regression leer.",
+    "edit.end": "Läuft ein Durchlauf und ändert sich der Generator: ihn beenden.",
+    "edit.confirm": "Ja, so speichern. Ein neuer Generator läuft dafür einmal mit Seed 0.",
+    "button.save": "Speichern",
     "button.create": "Anlegen",
+    "done.edit.unconfirmed": "Nichts gespeichert: Das Häkchen fehlte.",
+    "done.edit.unfit": "Nichts gespeichert: {reason}",
+    "done.edit.asked": "Angefordert: {slug} wird gespeichert. Ob es geklappt hat, steht hier in einigen "
+    "Sekunden unter „Letzter Auftrag“.",
+    "result.heading": "Letzter Auftrag",
+    "result.ok": "Erledigt",
+    "result.failed": "Nicht erledigt",
+    "result.at": "{action}, {at}",
     "done.reset.unconfirmed": "Nichts zurückgesetzt: Das Häkchen fehlte.",
     "done.public.unconfirmed": "Nichts umgestellt: Das Häkchen fehlte.",
     "done.create.unconfirmed": "Nichts angelegt: Das Häkchen fehlte.",
@@ -361,17 +409,20 @@ SAYS = {
     "done.delete.asked": "Angefordert: {slug} wird gelöscht.",
 }
 
-# What the form "new competition" sends, besides token, action and the box.
-CREATE_FIELDS = (
-    "kind",
-    "slug",
+# What the forms of a challenge send besides token, action and the box (§47.5): the fields it is
+# made with, and those its page changes.
+NEW_FIELDS = ("slug", "task", "size")
+EDIT_FIELDS = (
+    "generator",
+    "example",
     "title_de",
     "title_en",
     "summary_de",
     "summary_en",
-    *(f"shape_{shape}" for shape in ("dreieck", "quadrat", "kreis")),
-    "stoerkreise",
-    "kontrast",
+    "description_de",
+    "description_en",
+    "names_de",
+    "names_en",
 )
 
 # The bin. Drawn here, in the colour of the text around it; no file, no script, no style.
@@ -842,6 +893,8 @@ class Mod:
         ]
         if not self.can_draw:
             return "\n".join(parts)
+        # A challenge's run has one seed (§47.3), one of the repository's two.
+        one = ".one" if self.contest(slug).origin == "challenge" else ""
         waiting = self.drawing(slug)
         if waiting:
             parts.append(
@@ -851,9 +904,12 @@ class Mod:
         parts.append(
             f'<form class="submit" method="post" action="/{slug}/mod/" aria-labelledby="runs">\n{self.token_field()}\n'
             f'<input type="hidden" name="after" value="{current}">\n'
-            f'<p class="hint">{say("draw.what")}</p>\n'
-            f'<p class="hint">{say("draw.seeds", digits=draws.DIGITS, bits=draws.BITS)}</p>\n'
-            + "".join(self.seed_field(name) for name in draws.SEEDS)
+            f'<p class="hint">{say("draw.what" + one)}</p>\n'
+            f'<p class="hint">{say("draw.seeds" + one, digits=draws.DIGITS, bits=draws.BITS)}</p>\n'
+            + "".join(
+                self.seed_field(name)
+                for name in ((draws.SEED,) if one else draws.SEEDS)
+            )
             + '<p class="consent"><input id="draw-confirm" name="confirm" type="checkbox" value="1" required>'
             f'<label for="draw-confirm">{say("draw.confirm", n=current + 1)}</label></p>\n'
             f'<p><button type="submit" name="action" value="draw">{say("button.draw")}</button></p>\n'
@@ -865,7 +921,11 @@ class Mod:
     def seed_field(name: str) -> str:
         """One field for a typed seed. Always empty: the page never writes a seed into itself,
         and the browser is asked not to keep one."""
-        label = say("draw.train" if name == "train_seed" else "draw.test")
+        label = say(
+            {"train_seed": "draw.train", "test_seed": "draw.test"}.get(
+                name, "draw.seed"
+            )
+        )
         pattern = draws.TYPED.pattern
         return (
             f'<p><label for="{name}">{label}</label>\n'
@@ -881,15 +941,333 @@ class Mod:
         (§45)."""
         contest = self.contest(slug)
         state = say("comps.yes" if contest.public else "comps.no")
+        editing = (
+            f'<p><a href="/{slug}/mod/?bearbeiten=1">{say("edit.go")}</a></p>'
+            if contest.origin == "challenge" and self.can_draw
+            else ""
+        )
         return "\n".join(
             part
             for part in (
+                self.result_note(slug),
+                editing,
                 self.preview_figures(slug),
                 f'<p class="note">{say("own.public", state=state)} '
                 f'<a href="{OVERVIEW}">{say("overview.go")}</a></p>',
             )
             if part
         )
+
+    # ------------------------------------------------------------- challenges (§47.5)
+
+    def results(self, slug: str | None = None) -> list[dict]:
+        """What the draw said about the last requests (service/draw.py, report()), newest first;
+        those about *slug* where it is given."""
+        if self.tables is None:
+            return []
+        try:
+            found = json.loads(
+                (self.tables / "requests.json").read_text(encoding="utf-8")
+            )["results"]
+        except (OSError, ValueError, KeyError, TypeError):
+            return []
+        if not isinstance(found, list):
+            return []
+        return [
+            item
+            for item in found
+            if isinstance(item, dict)
+            and isinstance(item.get("said"), str)
+            and (slug is None or item.get("competition") == slug)
+        ]
+
+    def result_note(self, slug: str | None, create: bool = False) -> str:
+        """The last request about *slug* and what became of it; the generator's own words, where
+        it failed with seed 0, as they came (escaped, in a block of their own)."""
+        found = [
+            item
+            for item in self.results(slug)
+            if not create or item.get("action") == "create"
+        ]
+        if not found:
+            return ""
+        item = found[0]
+        head = say("result.ok" if item.get("ok") else "result.failed")
+        at = str(item.get("at", ""))
+        return (
+            f'<h2 id="result-{esc(slug or "new")}">{say("result.heading")}</h2>\n'
+            f'<p class="note">{head}: {say("result.at", action=item.get("action", ""), at=at)}</p>\n'
+            + sitelib.code_block(item["said"])
+        )
+
+    @staticmethod
+    def task_of(task: str, size: int) -> str:
+        """The task in words, unescaped: whoever puts it into the page escapes it."""
+        return SAYS[f"task.short.{task}"].format(n=size)
+
+    @staticmethod
+    def values_of(fields: dict) -> dict[str, str]:
+        """The form's values for the fields of a challenge (challenge.EDITABLE)."""
+        values = {
+            "generator": fields.get("generator", ""),
+            "example": fields.get("example", ""),
+        }
+        for lang in challenge.LANGS:
+            values[f"title_{lang}"] = fields.get("title", {}).get(lang, "")
+            values[f"summary_{lang}"] = fields.get("summary", {}).get(lang, "")
+            values[f"description_{lang}"] = fields.get("description", {}).get(
+                lang, ""
+            )
+            values[f"names_{lang}"] = "\n".join(
+                fields.get("class_names", {}).get(lang, ())
+            )
+        return values
+
+    @staticmethod
+    def fields_from(one: dict[str, str]) -> dict:
+        """The fields of a challenge from the form, as a request carries them. A textarea sends
+        CRLF; the form is ours, so its line ends become LF here, and a name per line."""
+
+        def lines(name: str) -> str:
+            return one.get(name, "").replace("\r\n", "\n").replace("\r", "\n")
+
+        fields: dict[str, Any] = {
+            "generator": lines("generator"),
+            "example": lines("example"),
+            "title": {
+                lang: one.get(f"title_{lang}", "").strip()
+                for lang in challenge.LANGS
+            },
+            "summary": {
+                lang: text
+                for lang in challenge.LANGS
+                if (text := one.get(f"summary_{lang}", "").strip())
+            },
+            "description": {
+                lang: text
+                for lang in challenge.LANGS
+                if (text := lines(f"description_{lang}").strip())
+            },
+            "class_names": {
+                lang: [
+                    name.strip()
+                    for name in lines(f"names_{lang}").split("\n")
+                    if name.strip()
+                ]
+                for lang in challenge.LANGS
+            },
+        }
+        if not any(fields["class_names"].values()):
+            fields["class_names"] = {}
+        return fields
+
+    def edit_form(
+        self, values: dict[str, str], slug: str | None, entry: Any = None
+    ) -> str:
+        """The one form of a challenge (§47.5): to make one (*slug* None, with slug, task and
+        number) or to change one (*entry*, the three fixed and named). No script: textareas."""
+        heading = "edit" if slug else "new"
+
+        def text(
+            key: str,
+            label: str,
+            hint: str = "",
+            needed: bool = False,
+            longest: int = 200,
+        ) -> str:
+            note = f'\n<span class="hint">{hint}</span>' if hint else ""
+            return (
+                f'<p><label for="{heading}-{key}">{label}</label>\n'
+                f'<input id="{heading}-{key}" name="{key}" type="text" maxlength="{longest}"'
+                f'{" required" if needed else ""} autocomplete="off" spellcheck="false" '
+                f'value="{esc(values.get(key, ""))}">{note}</p>\n'
+            )
+
+        def area(
+            key: str, label: str, hint: str, rows: int, code: bool = False
+        ) -> str:
+            return (
+                f'<p><label for="{heading}-{key}">{label}</label>\n'
+                f'<textarea id="{heading}-{key}" name="{key}" rows="{rows}" '
+                + (
+                    'wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" '
+                    if code
+                    else ""
+                )
+                + f'aria-describedby="{heading}-{key}-hint">{esc(values.get(key, ""))}</textarea>\n'
+                f'<span class="hint" id="{heading}-{key}-hint">{hint}</span></p>\n'
+            )
+
+        parts = []
+        if slug is None:
+            options = "".join(
+                f'<option value="{task}"{" selected" if values.get("task") == task else ""}>'
+                f"{say(f'task.{task}')}</option>"
+                for task in challenge.TASKS
+            )
+            parts += [
+                text("slug", say("new.slug"), say("new.slug.hint"), True, 24),
+                f'<p><label for="new-task">{say("new.task")}</label>\n'
+                f'<select id="new-task" name="task">{options}</select></p>\n',
+                f'<p><label for="new-size">{say("new.size")}</label>\n'
+                f'<input id="new-size" name="size" type="number" min="1" max="{challenge.WIDTH_MAX}" '
+                f'required value="{esc(values.get("size", ""))}">\n'
+                f'<span class="hint">{say("new.size.hint")}</span></p>\n',
+            ]
+        else:
+            parts.append(
+                f"<p>{say('edit.fixed', slug=slug, task=self.task_of(entry.task, entry.size))}</p>\n"
+                f'<input type="hidden" name="competition" value="{esc(slug)}">\n'
+            )
+        parts += [
+            area(
+                "generator",
+                say("edit.generator"),
+                say("edit.generator.hint"),
+                30,
+                True,
+            ),
+            area(
+                "example",
+                say("edit.example"),
+                say("edit.example.hint"),
+                18,
+                True,
+            ),
+            text(
+                "title_de",
+                say("edit.title.de"),
+                needed=True,
+                longest=challenge.TITLE_MAX,
+            ),
+            text(
+                "title_en",
+                say("edit.title.en"),
+                needed=True,
+                longest=challenge.TITLE_MAX,
+            ),
+            text(
+                "summary_de",
+                say("edit.summary.de"),
+                say("edit.summary.hint"),
+                longest=challenge.SUMMARY_MAX,
+            ),
+            text(
+                "summary_en",
+                say("edit.summary.en"),
+                say("edit.summary.hint"),
+                longest=challenge.SUMMARY_MAX,
+            ),
+            area(
+                "description_de",
+                say("edit.description.de"),
+                say("edit.description.hint"),
+                6,
+            ),
+            area(
+                "description_en",
+                say("edit.description.en"),
+                say("edit.description.hint"),
+                6,
+            ),
+            area("names_de", say("edit.names.de"), say("edit.names.hint"), 4),
+            area("names_en", say("edit.names.en"), say("edit.names.hint"), 4),
+        ]
+        if slug is not None:
+            parts.append(
+                f'<p class="consent"><input id="edit-end" name="end" type="checkbox" value="1">'
+                f'<label for="edit-end">{say("edit.end")}</label></p>\n'
+            )
+        action = "edit" if slug else "create"
+        return (
+            f'<form class="submit" method="post" action="{f"/{slug}/mod/" if slug else OVERVIEW}" '
+            f'aria-labelledby="{heading}">\n{self.token_field()}\n'
+            + "".join(parts)
+            + f'<p class="consent"><input id="{heading}-confirm" name="confirm" type="checkbox" value="1" required>'
+            f'<label for="{heading}-confirm">{say("new.confirm" if slug is None else "edit.confirm")}</label></p>\n'
+            f'<p><button type="submit" name="action" value="{action}">'
+            f"{say('button.create' if slug is None else 'button.save')}</button></p>\n"
+            "</form>"
+        )
+
+    def new_links(self) -> str:
+        """Where a new challenge starts: one link per template (§47.5)."""
+        found = challenge.templates()
+        links = "\n".join(
+            f'<li><a href="{OVERVIEW}?neu={esc(name)}">{esc(template.label)}</a></li>'
+            for name, template in found.items()
+        )
+        return (
+            f'<h2 id="new">{say("new.heading")}</h2>\n<p>{say("new.what")}</p>\n'
+            f"<p>{say('new.from')}</p>\n<ul>\n{links}\n</ul>\n"
+            + self.result_note(None, create=True)
+        )
+
+    def new_page(
+        self,
+        values: dict[str, str],
+        note: tuple[bool, list[str]] | None = None,
+    ) -> Answer:
+        trail = [
+            (sitelib.home_path(LANG), self.site.host),
+            (OVERVIEW, SAYS["crumb"]),
+        ]
+        body = [
+            f"<header>\n{sitelib.crumbs(LANG, trail, (OVERVIEW, say('new.heading')))}\n"
+            f'<h1 id="new">{sitelib.mark()}{say("new.heading")}</h1>\n'
+            f"<p>{say('new.what')}</p>\n</header>"
+        ]
+        if note:
+            body.append(self.note(*note))
+        body.append(self.edit_form(values, None))
+        html = sitelib.page(
+            self.site,
+            lang=LANG,
+            path=OVERVIEW,
+            title=SAYS["new.title"],
+            description=SAYS["description"],
+            body="\n\n".join(body),
+        )
+        return Answer(200, html)
+
+    def edit_page(
+        self,
+        slug: str,
+        values: dict[str, str] | None = None,
+        note: tuple[bool, list[str]] | None = None,
+    ) -> Answer | None:
+        entry = competitions.entry(self.folder, slug)
+        if entry is None or not self.can_draw:
+            return None
+        trail = [
+            (sitelib.home_path(LANG), self.site.host),
+            (OVERVIEW, SAYS["crumb"]),
+            (f"/{slug}/mod/", slug),
+        ]
+        body = [
+            f"<header>\n{sitelib.crumbs(LANG, trail, (f'/{slug}/mod/', say('edit.heading')))}\n"
+            f'<h1 id="edit">{sitelib.mark()}{esc(slug)} · {say("edit.heading")}</h1>\n'
+            f"<p>{say('edit.what')}</p>\n</header>"
+        ]
+        if note:
+            body.append(self.note(*note))
+        result = self.result_note(slug)
+        if result:
+            body.append(result)
+        body.append(
+            self.edit_form(
+                values or self.values_of(entry.editable()), slug, entry
+            )
+        )
+        html = sitelib.page(
+            self.site,
+            lang=LANG,
+            path=f"/{slug}/mod/",
+            title=say("edit.title", slug=slug),
+            description=SAYS["description"],
+            body="\n\n".join(body),
+        )
+        return Answer(200, html)
 
     def overview(self, note: tuple[bool, list[str]] | None = None) -> Answer:
         """/mod/: every competition, and what is done to a competition as a whole (§45): make
@@ -900,10 +1278,15 @@ class Mod:
         for contest in contests:
             slug = contest.slug
             known = contest.runs_of(self.run_table(slug))
+            entry = (
+                competitions.entry(self.folder, slug)
+                if contest.origin == "challenge"
+                else None
+            )
             kind = (
-                kinds.KINDS[contest.kind].label
-                if contest.origin == "moderation"
-                else say("comps.code")
+                self.task_of(entry.task, entry.size)
+                if entry is not None
+                else SAYS["comps.code"]
             )
             arrived = sum(
                 1 for entry in read_clone(self.clone, slug) if entry.record
@@ -923,7 +1306,7 @@ class Mod:
             for key, css in (
                 ("comps.slug", ""),
                 ("comps.title", ""),
-                ("comps.kind", ""),
+                ("comps.task", ""),
                 ("comps.run", "num"),
                 ("comps.count", "num"),
                 ("comps.public", ""),
@@ -959,9 +1342,7 @@ class Mod:
         else:
             body += [self.manage_section(contest) for contest in contests]
             if self.folder is not None:
-                body += [
-                    self.create_form(kind) for kind in kinds.KINDS.values()
-                ]
+                body.append(self.new_links())
         html = sitelib.page(
             self.site,
             lang=LANG,
@@ -976,7 +1357,7 @@ class Mod:
         """One competition on the overview: whether the site shows it, and the forms that switch,
         reset and delete it, each with its box."""
         slug = contest.slug
-        made_here = contest.origin == "moderation" and self.folder is not None
+        made_here = contest.origin == "challenge" and self.folder is not None
 
         def form(
             action: str, heading: str, fields: str, label: str, button: str
@@ -1043,78 +1424,6 @@ class Mod:
                     )
                 )
         return "\n".join(parts)
-
-    def create_form(self, kind: Any) -> str:
-        """The form that makes a competition of *kind*. Without script: one form per kind, each
-        with the fields its kind takes."""
-        name = kind.name
-
-        def field_of(
-            key: str, label: str, hint: str = "", needed: bool = False
-        ) -> str:
-            ident = f"{name}-{key}"
-            limit = (
-                kinds.TITLE_MAX
-                if key.startswith("title")
-                else kinds.SUMMARY_MAX
-            )
-            pattern = (
-                f' pattern="{esc(kinds.SLUG.pattern)}" maxlength="24"'
-                if key == "slug"
-                else f' maxlength="{limit}"'
-            )
-            note = f'\n<span class="hint">{hint}</span>' if hint else ""
-            return (
-                f'<p><label for="{ident}">{label}</label>\n'
-                f'<input id="{ident}" name="{key}" type="text"{pattern}{" required" if needed else ""} '
-                f'autocomplete="off" spellcheck="false">{note}</p>\n'
-            )
-
-        def box(key: str, label: str, checked: bool = False) -> str:
-            ident = f"{name}-{key}"
-            return (
-                f'<p class="consent"><input id="{ident}" name="{key}" type="checkbox" value="1"'
-                f'{" checked" if checked else ""}><label for="{ident}">{label}</label></p>\n'
-            )
-
-        heading = f"create-{name}"
-        fields = [
-            field_of("slug", say("create.slug"), say("create.slug.hint"), True),
-            field_of("title_de", say("create.title.de"), needed=True),
-            field_of("title_en", say("create.title.en"), needed=True),
-            field_of(
-                "summary_de",
-                say("create.summary.de"),
-                say("create.summary.hint"),
-            ),
-            field_of(
-                "summary_en",
-                say("create.summary.en"),
-                say("create.summary.hint"),
-            ),
-        ]
-        if name == "formen":
-            fields.append(f"<p>{say('create.shapes')}</p>\n")
-            fields += [
-                box(f"shape_{shape}", kinds.NAMES[LANG][shape], checked=True)
-                for shape in kinds.shapes.SHAPES
-            ]
-        fields += [
-            box("stoerkreise", say("create.distractors")),
-            box("kontrast", say("create.faded")),
-        ]
-        return (
-            f'<h2 id="{heading}">{say("create.heading", kind=esc(kind.label))}</h2>\n'
-            f"<p>{say('create.what')}</p>\n"
-            f'<form class="submit" method="post" action="{OVERVIEW}" aria-labelledby="{heading}">\n'
-            f"{self.token_field()}\n"
-            f'<input type="hidden" name="kind" value="{name}">\n'
-            + "".join(fields)
-            + f'<p class="consent"><input id="{name}-confirm" name="confirm" type="checkbox" value="1" required>'
-            f'<label for="{name}-confirm">{say("create.confirm")}</label></p>\n'
-            f'<p><button type="submit" name="action" value="create">{say("button.create")}</button></p>\n'
-            "</form>"
-        )
 
     def preview_sheets(self, slug: str) -> list[str]:
         """The preview sheets the scorer left next to its tables for *slug*, by their names."""
@@ -1190,6 +1499,8 @@ class Mod:
         """Make, switch, reset or delete a competition, from the overview (§45): a request for
         the draw where the page has a place for them, carried out at once where its desk can
         (tools/dev.py). *slug* is the competition the form names; for a new one, empty."""
+        if action in ("create", "edit"):
+            return self.save(slug or None, action, one)
         if one.get("confirm") != "1":
             return self.overview((False, [say(f"done.{action}.unconfirmed")]))
         contest: Any = self.contest(slug) if slug else None
@@ -1208,12 +1519,12 @@ class Mod:
             }
             asked = say("done.reset.asked", slug=slug)
         elif action == "delete":
-            if contest.origin != "moderation" or self.folder is None:
+            if contest.origin != "challenge" or self.folder is None:
                 return None
             record = {"action": "delete", "competition": slug}
             asked = say("done.delete.asked", slug=slug)
         elif action == "public":
-            if contest.origin != "moderation" or one.get("public") not in (
+            if contest.origin != "challenge" or one.get("public") not in (
                 "0",
                 "1",
             ):
@@ -1226,45 +1537,7 @@ class Mod:
                 state=SAYS["state.public" if public else "state.hidden"],
             )
         else:
-            kind = kinds.KINDS.get(one.get("kind", ""))
-            if kind is None or self.folder is None:
-                return None
-            params: dict[str, Any] = {
-                "stoerkreise": one.get("stoerkreise") == "1",
-                "kontrast": one.get("kontrast") == "1",
-            }
-            if kind.name == "formen":
-                params["formen"] = [
-                    shape
-                    for shape in kinds.shapes.SHAPES
-                    if one.get(f"shape_{shape}") == "1"
-                ]
-            definition = {
-                "slug": one.get("slug", ""),
-                "kind": kind.name,
-                "params": params,
-                "title": {
-                    lang: one.get(f"title_{lang}", "") for lang in kinds.LANGS
-                },
-                "summary": {
-                    lang: text
-                    for lang in kinds.LANGS
-                    if (text := one.get(f"summary_{lang}", ""))
-                },
-            }
-            taken = frozenset(
-                {c.slug for c in competitions.every(self.folder)}
-                | competitions.retired_slugs(self.folder)
-            )
-            try:
-                kinds.checked(definition, taken=taken)
-            except kinds.Unfit as unfit:
-                return self.overview(
-                    (False, [say("done.create.unfit", reason=str(unfit))])
-                )
-            record = {"action": "create", "definition": definition}
-            target = definition["slug"]
-            asked = say("done.create.asked", slug=target)
+            return None
         if self.draws is None:
             return None
         try:
@@ -1298,6 +1571,103 @@ class Mod:
         if not fresh:
             return self.overview((True, [say("done.change.again")]))
         return self.overview((True, [asked, *there]))
+
+    def save(
+        self, slug: str | None, action: str, one: dict[str, str]
+    ) -> Answer | None:
+        """Make a challenge (*slug* None) or change one, from its form (§47.5): a request for the
+        draw, carried out at once where the desk can (tools/dev.py). Whatever is wrong is said
+        above the form, and the form keeps what was typed into it."""
+        if self.folder is None or not self.can_draw:
+            return None
+        entry = competitions.entry(self.folder, slug) if slug else None
+        if slug is not None and entry is None:
+            return None
+        values = {
+            name: one.get(name, "") for name in (*NEW_FIELDS, *EDIT_FIELDS)
+        }
+
+        def again(line: str) -> Answer | None:
+            if slug is None:
+                return self.new_page(values, (False, [line]))
+            return self.edit_page(slug, values, (False, [line]))
+
+        if one.get("confirm") != "1":
+            return again(say(f"done.{action}.unconfirmed"))
+        fields = self.fields_from(one)
+        try:
+            if slug is None:
+                size = one.get("size", "")
+                if not size.isdigit() or len(size) > 4:
+                    raise challenge.Unfit("size: a whole number")
+                fields = challenge.request_fields(
+                    {
+                        "slug": one.get("slug", "").strip(),
+                        "task": one.get("task", ""),
+                        "size": int(size),
+                        **(
+                            {**fields, "class_names": {}}
+                            if one.get("task") == "regression"
+                            else fields
+                        ),
+                    },
+                    new=True,
+                )
+                taken = frozenset(
+                    {c.slug for c in competitions.every(self.folder)}
+                    | competitions.retired_slugs(self.folder)
+                )
+                challenge.slug_of(fields["slug"], taken)
+                record: dict[str, Any] = {"action": "create", "fields": fields}
+                target = fields["slug"]
+            else:
+                assert entry is not None
+                if entry.task == "regression":
+                    fields["class_names"] = {}
+                challenge.request_fields(fields, new=False)
+                challenge.edited(entry, fields)
+                record = {
+                    "action": "edit",
+                    "competition": slug,
+                    "fields": fields,
+                    "end": one.get("end") == "1",
+                }
+                target = slug
+        except challenge.Unfit as unfit:
+            return again(say(f"done.{action}.unfit", reason=str(unfit)))
+        if self.draws is None:
+            return None
+        try:
+            draws.leave(self.draws, record)
+        except (OSError, ValueError) as error:
+            print(
+                f"service.mod: {type(error).__name__} while asking for a change",
+                file=sys.stderr,
+                flush=True,
+            )
+            return again(
+                say(
+                    "failed",
+                    step=SAYS["step.change"],
+                    kind=type(error).__name__,
+                )
+            )
+        carry = getattr(self.desk, "carry", None)
+        if callable(carry):
+            with self.busy:
+                lines, well = carry()
+            if well and competitions.entry(self.folder, target) is not None:
+                return self.edit_page(
+                    target, None, (True, [esc(line) for line in lines])
+                )
+            return again(say(f"done.{action}.unfit", reason="; ".join(lines)))
+        asked = say(
+            "done.create.asked" if slug is None else "done.edit.asked",
+            slug=target,
+        )
+        if slug is None:
+            return self.overview((True, [asked]))
+        return self.edit_page(slug, values, (True, [asked]))
 
     def what_next(self) -> str:
         """After the table was written: what it takes until the leaderboard shows it."""
@@ -1600,11 +1970,31 @@ class Mod:
     ) -> Answer | None:
         """The page for one address, or None where there is none. *slug* None: the overview."""
         if slug is None:
-            return None if query else self.overview()
+            if not query:
+                return self.overview()
+            if (
+                set(query) == {"neu"}
+                and len(query["neu"]) == 1
+                and self.can_draw
+                and self.folder is not None
+            ):
+                template = challenge.templates().get(query["neu"][0])
+                if template is None:
+                    return None
+                return self.new_page(
+                    {
+                        "task": template.task,
+                        "size": str(template.size),
+                        **self.values_of(template.fields),
+                    }
+                )
+            return None
         if self.contest(slug) is None:
             return None
         if not query:
             return self.list_page(slug)
+        if query == {"bearbeiten": ["1"]}:
+            return self.edit_page(slug)
         if set(query) == {"bild"} and len(query["bild"]) == 1:
             return self.preview(slug, query["bild"][0])
         if (
@@ -1653,7 +2043,26 @@ class Mod:
             "evaluate": {"token", "action"},
             "discard": {"token", "action", "set", "confirm"},
             "erase": {"token", "action", "set", "confirm", "id", "key", "all"},
-            "draw": {"token", "action", "after", "confirm", *draws.SEEDS},
+            # The seed fields its form has: one for a challenge, two for the repository's.
+            "draw": {
+                "token",
+                "action",
+                "after",
+                "confirm",
+                *(
+                    (draws.SEED,)
+                    if self.contest(slug).origin == "challenge"
+                    else draws.SEEDS
+                ),
+            },
+            "edit": {
+                "token",
+                "action",
+                "competition",
+                "confirm",
+                "end",
+                *EDIT_FIELDS,
+            },
         }
         if (
             action not in fields_of
@@ -1663,6 +2072,10 @@ class Mod:
             return None
         if action == "draw":
             return self.draw(slug, one) if self.can_draw else None
+        if action == "edit":
+            if one.get("competition") != slug:
+                return None
+            return self.save(slug, "edit", one)
 
         if action == "erase" and not self.can_erase:
             return None
@@ -1804,7 +2217,7 @@ class Mod:
             return Answer(403, "")
         action = one.get("action", "")
         fields_of = {
-            "create": {"token", "action", "confirm", *CREATE_FIELDS},
+            "create": {"token", "action", "confirm", *NEW_FIELDS, *EDIT_FIELDS},
             "public": {"token", "action", "competition", "public", "confirm"},
             "reset": {"token", "action", "competition", "after", "confirm"},
             "delete": {"token", "action", "competition", "confirm"},
@@ -1829,7 +2242,11 @@ class Mod:
         if one.get("after") != str(current):
             return self.list_page(slug, (False, [say("done.draw.changed")]))
         # What the owner typed; an empty field is rolled by the draw. Never said back.
-        chosen = {name: one[name] for name in draws.SEEDS if one.get(name)}
+        chosen = {
+            name: one[name]
+            for name in (*draws.SEEDS, draws.SEED)
+            if one.get(name)
+        }
         if not all(draws.typed(seed) for seed in chosen.values()):
             return self.list_page(
                 slug,

@@ -74,6 +74,9 @@ class Competition:
     # The number type of x_train and x_test (§47.2): pictures are bytes, "uint8", and a model
     # gets them divided by 255; any other type it gets as it is (web/harness.py).
     pixels: str = "uint8"
+    # Whether the example is the smallest valid model, as the page says of it; a challenge's
+    # example is its author's (§47.5).
+    example_minimal: bool = True
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -105,6 +108,8 @@ STRINGS = {
         "draw.current": "Durchlauf {n}",
         "draw.none": "Noch kein Durchlauf: Bilder und Abgabe gibt es, sobald Durchlauf 1 beginnt.",
         "draw.none.short": "Noch kein Durchlauf",
+        "draw.ended": "Durchlauf {n} ist am {until} zu Ende gegangen; der nächste hat noch nicht begonnen. Bis "
+        "dahin gibt es keine Bilder und keine Abgabe.",
         "draw.current.since": "Durchlauf {n}, seit {since}",
         "draw.earlier": "Frühere Durchläufe",
         "draw.earlier.note": "Diese Abgaben liefen auf den Daten eines früheren Durchlaufs, mit anderen "
@@ -302,6 +307,10 @@ STRINGS = {
         "run.shape": "predict hat die Form {got} zurückgegeben. Erwartet ist {want}: eine Klasse je Testbild.",
         "run.dtype": "predict hat einen Tensor vom Typ {got} zurückgegeben. Erwartet sind ganze Zahlen.",
         "run.shape.target": "predict hat die Form {got} zurückgegeben. Erwartet ist {want}: ein Wert je Testbild.",
+        "run.shape.labels": "predict hat die Form {got} zurückgegeben. Erwartet ist {want}: eine Zeile aus Nullen "
+        "und Einsen je Testbild.",
+        "run.shape.targets": "predict hat die Form {got} zurückgegeben. Erwartet ist {want}: eine Zeile mit den "
+        "Werten je Testbild.",
         "run.dtype.target": "predict hat einen Tensor vom Typ {got} zurückgegeben. Erwartet sind Kommazahlen.",
         "run.env": "Die Vorhersagen sind im Browser entstanden, auf der Seite „Entwickeln“, aus dem "
         "eingereichten Code.",
@@ -321,9 +330,38 @@ STRINGS = {
         "und ihre Labels und wird einmal aufgerufen. Danach wird {predict} einmal mit den Testbildern "
         "aufgerufen und gibt für jedes Bild eine Klasse zurück. Was dein Modell gelernt hat, behält deine Datei "
         "selbst, zum Beispiel in einer Variablen des Moduls.",
-        "develop.how.input": "{x} ist ein torch-Tensor vom Typ {xtype} mit der Form (n, Höhe, Breite): die "
-        "Bilder aus {data}, geteilt durch {scale}, also Werte von {low} bis {high}. {y} ist ein Tensor vom Typ "
-        "{ytype} mit n Einträgen, den Klassen aus {labels}.",
+        "develop.how.x": "{x} ist ein torch-Tensor vom Typ {xtype} mit der Form (n, Höhe, Breite): die Bilder "
+        "aus {data}, geteilt durch {scale}, also Werte von {low} bis {high}.",
+        "develop.how.x.data": "{x} ist ein torch-Tensor vom Typ {xtype} mit der Form {shape}: die Daten aus "
+        "{data}, unverändert.",
+        "develop.how.y": "{y} ist ein Tensor vom Typ {ytype} mit n Einträgen, den Klassen aus {labels}.",
+        "develop.how.y.target": "{y} ist ein Tensor vom Typ {ytype} mit n Einträgen, den Werten aus {labels}.",
+        "develop.how.y.targets": "{y} ist ein Tensor vom Typ {ytype} der Form {shape}, den Werten aus {labels}.",
+        "develop.how.y.labels": "{y} ist ein Tensor vom Typ {ytype} der Form {shape} aus {labels}: in jeder "
+        "Spalte 1, wo das Bild die Klasse hat, sonst 0.",
+        "develop.how.interface.labels": "Deine Datei stellt zwei Funktionen bereit. {train} bekommt die "
+        "Trainingsbilder und ihre Klassen und wird einmal aufgerufen. Danach wird {predict} einmal mit den "
+        "Testbildern aufgerufen und gibt für jedes Bild zurück, welche Klassen es hat. Was dein Modell gelernt "
+        "hat, behält deine Datei selbst, zum Beispiel in einer Variablen des Moduls.",
+        "develop.how.interface.targets": "Deine Datei stellt zwei Funktionen bereit. {train} bekommt die "
+        "Trainingsbilder und ihre Werte und wird einmal aufgerufen. Danach wird {predict} einmal mit den "
+        "Testbildern aufgerufen und gibt für jedes Bild seine Werte zurück. Was dein Modell gelernt hat, behält "
+        "deine Datei selbst, zum Beispiel in einer Variablen des Moduls.",
+        "develop.how.output.labels": "{predict} gibt einen Tensor mit ganzen Zahlen der Form {shape} zurück: je "
+        "Testbild eine Zeile aus 0 und 1, in der Reihenfolge der Bilder und der Klassen. Daraus schreibt die "
+        "Seite {csv} und prüft sie; du schreibst keine Datei selbst. Zurechtgebogen wird nichts: Kommazahlen, "
+        "Wahrheitswerte oder eine andere Form lehnt die Seite ab.",
+        "develop.how.output.targets": "{predict} gibt einen Tensor mit Kommazahlen der Form {shape} zurück: je "
+        "Testbild eine Zeile mit seinen Werten, in der Reihenfolge der Bilder. Daraus schreibt die Seite {csv} "
+        "und prüft sie; du schreibst keine Datei selbst. Zurechtgebogen wird nichts: ganze Zahlen, "
+        "Wahrheitswerte oder eine andere Form lehnt die Seite ab.",
+        "develop.how.example.given": "Das Beispielmodell dieser Challenge, zum Anfangen:",
+        "develop.eval.run.labels": "In deinem Browser führt die Seite deine Datei mit diesen Zeilen aus. Davor "
+        "prüft sie, ob es {train} und {predict} gibt, und danach, ob {predict} einen Tensor ganzer Zahlen mit "
+        "einer Zeile je Testbild zurückgegeben hat. Das ganze Skript ist {harness}.",
+        "develop.eval.run.targets": "In deinem Browser führt die Seite deine Datei mit diesen Zeilen aus. Davor "
+        "prüft sie, ob es {train} und {predict} gibt, und danach, ob {predict} einen Tensor mit Kommazahlen "
+        "und einer Zeile je Testbild zurückgegeben hat. Das ganze Skript ist {harness}.",
         "develop.how.output": "{predict} gibt einen Tensor mit ganzen Zahlen zurück: eine Klasse je Testbild, in "
         "der Reihenfolge der Bilder. Daraus schreibt die Seite {csv} und prüft sie; du schreibst keine Datei "
         "selbst. Zurechtgebogen wird nichts: Kommazahlen, Wahrheitswerte oder eine andere Form lehnt die Seite "
@@ -342,9 +380,6 @@ STRINGS = {
         "Trainingsbilder und ihre Werte und wird einmal aufgerufen. Danach wird {predict} einmal mit den "
         "Testbildern aufgerufen und gibt für jedes Bild einen Wert zurück. Was dein Modell gelernt hat, behält "
         "deine Datei selbst, zum Beispiel in einer Variablen des Moduls.",
-        "develop.how.input.target": "{x} ist ein torch-Tensor vom Typ {xtype} mit der Form (n, Höhe, Breite): "
-        "die Bilder aus {data}, geteilt durch {scale}, also Werte von {low} bis {high}. {y} ist ein Tensor vom "
-        "Typ {ytype} mit n Einträgen, den Werten aus {labels}.",
         "develop.how.output.target": "{predict} gibt einen Tensor mit Kommazahlen zurück: einen Wert je "
         "Testbild, in der Reihenfolge der Bilder. Daraus schreibt die Seite {csv} und prüft sie; du schreibst "
         "keine Datei selbst. Zurechtgebogen wird nichts: ganze Zahlen, Wahrheitswerte oder eine andere Form "
@@ -533,6 +568,8 @@ STRINGS = {
         "draw.current": "Run {n}",
         "draw.none": "No run yet: images and submitting come once run 1 begins.",
         "draw.none.short": "No run yet",
+        "draw.ended": "Run {n} ended on {until}; the next one has not begun yet. Until then there are no "
+        "images and no submitting.",
         "draw.current.since": "Run {n}, since {since}",
         "draw.earlier": "Earlier runs",
         "draw.earlier.note": "These submissions ran on the data of an earlier run, with other test images. "
@@ -724,6 +761,10 @@ STRINGS = {
         "run.type": "predict did not return a tensor but {got}.",
         "run.shape": "predict returned the shape {got}. Expected is {want}: one class per test image.",
         "run.shape.target": "predict returned the shape {got}. Expected is {want}: one value per test image.",
+        "run.shape.labels": "predict returned the shape {got}. Expected is {want}: one row of zeros and "
+        "ones per test image.",
+        "run.shape.targets": "predict returned the shape {got}. Expected is {want}: one row of values per test "
+        "image.",
         "run.dtype.target": "predict returned a tensor of type {got}. Expected are floating-point numbers.",
         "run.dtype": "predict returned a tensor of type {got}. Expected are whole numbers.",
         "run.env": "The predictions were made in the browser, on the page “Develop”, from the code handed in.",
@@ -743,9 +784,38 @@ STRINGS = {
         "labels and is called once. Then {predict} is called once with the test images and returns a class for "
         "each. What your model has learned is kept by your file itself, for example in a variable of the "
         "module.",
-        "develop.how.input": "{x} is a torch tensor of type {xtype} with the shape (n, height, width): the "
-        "images from {data}, divided by {scale}, so values from {low} to {high}. {y} is a tensor of type "
-        "{ytype} with n entries, the classes from {labels}.",
+        "develop.how.x": "{x} is a torch tensor of type {xtype} with the shape (n, height, width): the images "
+        "from {data}, divided by {scale}, so values from {low} to {high}.",
+        "develop.how.x.data": "{x} is a torch tensor of type {xtype} with the shape {shape}: the data from "
+        "{data}, as they are.",
+        "develop.how.y": "{y} is a tensor of type {ytype} with n entries, the classes from {labels}.",
+        "develop.how.y.target": "{y} is a tensor of type {ytype} with n entries, the values from {labels}.",
+        "develop.how.y.targets": "{y} is a tensor of type {ytype} of shape {shape}, the values from {labels}.",
+        "develop.how.y.labels": "{y} is a tensor of type {ytype} of shape {shape} from {labels}: in each column "
+        "1 where the image has the class, else 0.",
+        "develop.how.interface.labels": "Your file provides two functions. {train} gets the training images "
+        "and their classes and is called once. Then {predict} is called once with the test images and returns "
+        "for each which classes it has. What your model has learned is kept by your file itself, for example "
+        "in a variable of the module.",
+        "develop.how.interface.targets": "Your file provides two functions. {train} gets the training images "
+        "and their values and is called once. Then {predict} is called once with the test images and returns "
+        "the values of each. What your model has learned is kept by your file itself, for example in a "
+        "variable of the module.",
+        "develop.how.output.labels": "{predict} returns a tensor of whole numbers of shape {shape}: one row of 0 "
+        "and 1 per test image, in the order of the images and of the classes. From it the page writes {csv} "
+        "and checks it; you write no file yourself. Nothing is bent into shape: decimals, truth values or "
+        "another shape are rejected.",
+        "develop.how.output.targets": "{predict} returns a tensor of floating-point numbers of shape {shape}: "
+        "one row of values per test image, in the order of the images. From it the page writes {csv} and "
+        "checks it; you write no file yourself. Nothing is bent into shape: whole numbers, truth values or "
+        "another shape are refused.",
+        "develop.how.example.given": "The example model of this challenge, to start from:",
+        "develop.eval.run.labels": "In your browser, the page runs your file with these lines. Before them it "
+        "checks that {train} and {predict} exist, and after them that {predict} returned a tensor of whole "
+        "numbers with one row for each test image. The whole script is {harness}.",
+        "develop.eval.run.targets": "In your browser, the page runs your file with these lines. Before them it "
+        "checks that {train} and {predict} exist, and after them that {predict} returned a tensor of "
+        "floating-point numbers with one row for each test image. The whole script is {harness}.",
         "develop.how.output": "{predict} returns a tensor of whole numbers: one class per test image, in the "
         "order of the images. From it the page writes {csv} and checks it; you write no file yourself. "
         "Nothing is bent into shape: decimals, truth values or another shape are rejected.",
@@ -763,9 +833,6 @@ STRINGS = {
         "their values and is called once. Then {predict} is called once with the test images and returns one "
         "value for every image. What your model learnt, your file keeps itself, for instance in a variable of "
         "the module.",
-        "develop.how.input.target": "{x} is a torch tensor of type {xtype} with the shape (n, height, width): "
-        "the images from {data}, divided by {scale}, so values from {low} to {high}. {y} is a tensor of type "
-        "{ytype} with n entries, the values from {labels}.",
         "develop.how.output.target": "{predict} returns a tensor of floating-point numbers: one value per test "
         "image, in the order of the images. From it the page writes {csv} and checks it; you write no file "
         "yourself. Nothing is bent into shape: whole numbers, truth values or another shape are refused.",
@@ -961,9 +1028,14 @@ class Run:
 
     number: int = 1
     since: str | None = None
+    # When it ended without a next one, in UTC: a challenge whose generator changed (§47.3).
+    until: str | None = None
 
     def as_json(self) -> dict:
-        return {"run": self.number, "since": self.since}
+        found: dict = {"run": self.number, "since": self.since}
+        if self.until is not None:
+            found["until"] = self.until
+        return found
 
 
 @dataclass(frozen=True)
@@ -1606,8 +1678,17 @@ def regression(contract: Contract) -> bool:
 def phrase(lang: str, key: str, contract: Contract) -> str:
     """The key of a sentence for *contract*: its variant for a regression (".target"), where
     the catalogue has one, else the sentence itself."""
-    variant = f"{key}.target"
-    return variant if regression(contract) and variant in STRINGS[lang] else key
+    variants: tuple[str, ...] = ()
+    if contract.value_key == "label":
+        variants = (".labels",)
+    elif contract.value_key == "target":
+        variants = (
+            (".targets", ".target") if contract.width > 1 else (".target",)
+        )
+    for variant in variants:
+        if f"{key}{variant}" in STRINGS[lang]:
+            return f"{key}{variant}"
+    return key
 
 
 # Where the real PyTorch for Pyodide comes from (tools/pyodide_files.py, DEVELOPMENT_PLAN.md §38).
@@ -1994,22 +2075,34 @@ def develop_page(
         ),
         coded(
             lang,
-            phrase(lang, "develop.how.input", contract),
+            "develop.how.x"
+            if competition.pixels == "uint8" and competition.picture
+            else "develop.how.x.data",
             x="x",
-            y="y",
             xtype=X_DTYPE,
-            ytype=TARGET_DTYPE if regression(contract) else Y_DTYPE,
             data=data_name(competition, run),
-            labels="y_train",
             scale=X_SCALE,
             low=0,
             high=1,
+            shape="(n, …)",
+        )
+        + " "
+        + coded(
+            lang,
+            phrase(lang, "develop.how.y", contract),
+            y="y",
+            ytype={"label": LABELS_DTYPE, "target": TARGET_DTYPE}.get(
+                contract.value_key, Y_DTYPE
+            ),
+            labels="y_train",
+            shape=f"(n, {contract.width})",
         ),
         coded(
             lang,
             phrase(lang, "develop.how.output", contract),
             predict=predict,
             csv=PREDICTIONS_NAME,
+            shape=f"(n, {contract.width})",
         ),
         coded(
             lang,
@@ -2023,7 +2116,9 @@ def develop_page(
         esc(t(lang, "develop.how.speed")),
         esc(t(lang, "develop.how.limits", stop=t(lang, "develop.stop"))),
         esc(
-            t(lang, "develop.how.example.target")
+            t(lang, "develop.how.example.given")
+            if not competition.example_minimal
+            else t(lang, "develop.how.example.target")
             if regression(contract)
             else t(lang, "develop.how.example", first=0)
         ),

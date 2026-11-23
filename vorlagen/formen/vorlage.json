@@ -1,0 +1,26 @@
+{
+  "label": "Formen erkennen (Klassifikation, Einsteiger)",
+  "task": "exclusive",
+  "size": 3,
+  "title": {
+    "de": "Formen erkennen",
+    "en": "Which shape"
+  },
+  "summary": {},
+  "description": {
+    "de": "Jedes Bild zeigt ein Dreieck, ein Quadrat oder einen Kreis, 32 × 32 Pixel in Graustufen.\n\nSonst liegt nichts im Bild: Die Form ist immer ganz zu sehen, als Umriss oder gefüllt, hell auf dunkel oder dunkel auf hell. Alle drei Formen kommen gleich oft vor, und ihre Flächen sind gleich verteilt.",
+    "en": "Each image shows a triangle, a square or a circle, 32 × 32 pixels in grey.\n\nNothing else is in the image: the shape is always entirely visible, as an outline or filled, light on dark or dark on light. All three shapes occur equally often, and their areas are distributed alike."
+  },
+  "class_names": {
+    "de": [
+      "Dreieck",
+      "Quadrat",
+      "Kreis"
+    ],
+    "en": [
+      "triangle",
+      "square",
+      "circle"
+    ]
+  }
+}

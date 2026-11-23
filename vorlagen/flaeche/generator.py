@@ -1,23 +1,11 @@
-"""The distribution of the competitions of the kinds "formen" and "flaeche" (tools/kinds.py).
+"""The area of the triangle, despite circles in the way (DEVELOPMENT_PLAN.md §47).
 
-Triangles, squares and circles, 32x32 grey, rendered from the signed distance to the shape like
-geomforms1/generator.py, of which this is a sibling and not a copy: geomforms1's file is frozen
-with its data set, and this one serves competitions made on the moderation page
-(DEVELOPMENT_PLAN.md §43.7). What it draws per picture:
+The template "flaeche" of the moderation page: one triangle per picture, 32 x 32 grey, its area
+uniform between area_min and area_max in px^2 (a pixel is a square of side 1). The value is the
+area of the whole triangle as it was drawn, also where a circle lies in front of it.
 
-* one shape of the classes asked for, the classes taking turns and then shuffled, so that they
-  occur equally often (to within one);
-* its area uniform between two bounds, the same for every class: counting ink must not give the
-  class away. The area is the exact area of the shape as drawn, in px^2, which is what a
-  competition of the kind "flaeche" asks for;
-* outline or filled, light on dark or dark on light, in random greys;
-* with *distractors*: circles behind the shape and in front of it, as in geomforms1;
-* with *faded*: the contrast turned down afterwards, as in geomforms1.
-
-Only NumPy. Every field of Config, every line that draws a random number and the size of a block
-change the whole stream: a seed is a recipe, the generated file is the truth (§16.3). **Frozen
-once a run has been drawn with it**, like geomforms1's generator: the run's file in the seed
-history names this file's hash.
+Only numpy. A seed is a recipe: every line that draws a random number, every field of Config and
+BLOCK change every future draw. Changing this file ends the current run.
 """
 
 from __future__ import annotations
@@ -27,10 +15,9 @@ from dataclasses import dataclass
 import numpy as np
 
 TRIANGLE, SQUARE, CIRCLE = "dreieck", "quadrat", "kreis"
-# Every shape, in the order a competition's classes are numbered by: the classes of a
-# competition are the shapes it asks for, in this order.
+# Every shape, in the order the classes are numbered by.
 SHAPES = (TRIANGLE, SQUARE, CIRCLE)
-# Pictures are drawn in blocks of this size, as in tools/make_data.py: part of the recipe.
+# Pictures are drawn in blocks of this size: part of the recipe.
 BLOCK = 2048
 
 
@@ -191,8 +178,7 @@ def sample_batch(
             sdf[mine] = sdf_circle(centre, radius, grid)
             continue
         # A flat triangle of a large area is longer than the picture. What does not fit is
-        # drawn again with the same area, rotation and form new: so the areas stay uniform,
-        # which is what a competition of the kind "flaeche" asks for.
+        # drawn again with the same area, rotation and form new: so the areas stay uniform.
         poly = outline(cfg, rng, shape, area[mine])
 
         def bounds(p: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -294,3 +280,26 @@ def draw(
         np.concatenate(classes),
         np.concatenate(areas),
     )
+
+
+# What this challenge draws.
+DISTRACTORS = True
+FADED = False
+TRAIN, TEST = 16384, 4000
+
+
+def generate(seed: int) -> dict[str, np.ndarray]:
+    """Training and test set from one seed: two independent streams of it, one each."""
+    train_seed, test_seed = np.random.SeedSequence(seed).spawn(2)
+    x_train, _, area_train = draw(
+        train_seed, TRAIN, (TRIANGLE,), DISTRACTORS, FADED
+    )
+    x_test, _, area_test = draw(
+        test_seed, TEST, (TRIANGLE,), DISTRACTORS, FADED
+    )
+    return {
+        "x_train": x_train,
+        "y_train": area_train.astype(np.float32),
+        "x_test": x_test,
+        "y_test": area_test.astype(np.float32),
+    }

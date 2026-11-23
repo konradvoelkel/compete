@@ -41,12 +41,10 @@ from __future__ import annotations
 import argparse
 import hashlib
 import importlib.util
-import io
 import json
 import secrets
 import shutil
 import sys
-import zipfile
 from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -59,6 +57,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import rules  # noqa: E402
 from build import ROOT, load_competition  # noqa: E402
+from contest import npz_bytes  # noqa: E402
 
 TRAIN, TEST = 16384, 4000
 # Pictures are drawn in blocks of this size. It is part of the recipe: another size, another stream.
@@ -97,23 +96,6 @@ def draw(
         pictures.append(generator.to_uint8(x))
         classes.append(y.astype(np.uint8))
     return np.concatenate(pictures), np.concatenate(classes)
-
-
-def npz_bytes(arrays: dict[str, np.ndarray]) -> bytes:
-    """An .npz that np.load reads, with the same bytes for the same arrays: the entries carry a
-    fixed date instead of the moment of writing."""
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
-        for name, array in arrays.items():
-            member = io.BytesIO()
-            np.lib.format.write_array(member, array, allow_pickle=False)
-            info = zipfile.ZipInfo(
-                f"{name}.npy", date_time=(1980, 1, 1, 0, 0, 0)
-            )
-            info.compress_type = zipfile.ZIP_DEFLATED
-            info.external_attr = 0o644 << 16
-            archive.writestr(info, member.getvalue())
-    return buffer.getvalue()
 
 
 def generate(

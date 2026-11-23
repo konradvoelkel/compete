@@ -17,6 +17,7 @@ from typing import Any
 
 import app_files
 import build as build_module
+import challenge
 import dev
 import make_data
 import pytest
@@ -482,8 +483,30 @@ def test_requests_are_carried_out_and_what_is_none_is_removed(
         assert str(number) not in "\n".join(said)
 
 
+# The fields of a challenge as a request carries them: a template's, made smaller.
+TEMPLATE = challenge.templates()["leer"]
+FIELDS: dict[str, Any] = {
+    "slug": "leer9",
+    "task": TEMPLATE.task,
+    "size": TEMPLATE.size,
+    **TEMPLATE.fields,
+    "class_names": {
+        lang: list(names)
+        for lang, names in TEMPLATE.fields["class_names"].items()
+    },
+}
+EDITED = {name: FIELDS[name] for name in challenge.EDITABLE}
 HOSTILE = {
-    "a field more": {"competition": SLUG, "after": 1, "seed": 5},
+    "a field more": {"competition": SLUG, "after": 1, "salt": 5},
+    # §47.3: a challenge's run has one seed, typed like the others.
+    "one seed as a number": {"competition": SLUG, "after": 1, "seed": 10**25},
+    "one seed too short": {"competition": SLUG, "after": 1, "seed": "1" * 19},
+    "one seed and two": {
+        "competition": SLUG,
+        "after": 1,
+        "seed": "2" * 20,
+        "train_seed": TRAIN_SEED,
+    },
     "a seed as a number": {
         "competition": SLUG,
         "after": 1,
@@ -547,60 +570,83 @@ HOSTILE = {
     },
     "a delete of a path": {"action": "delete", "competition": "../x"},
     "a delete without a name": {"action": "delete"},
-    "a definition already public": {
+    # §47: a challenge is made from its fields and changed by those its page may change.
+    "a challenge already public": {
         "action": "create",
-        "definition": {
-            "slug": "formen9",
-            "kind": "formen",
-            "params": {"formen": ["dreieck", "kreis"]},
-            "title": {"de": "A", "en": "A"},
-            "public": True,
+        "fields": {**FIELDS, "public": True},
+    },
+    "a challenge with facts": {
+        "action": "create",
+        "fields": {**FIELDS, "facts": {"n_train": 1}},
+    },
+    "a challenge of no task": {
+        "action": "create",
+        "fields": {**FIELDS, "task": "malen"},
+    },
+    "a classification of one class": {
+        "action": "create",
+        "fields": {
+            **FIELDS,
+            "size": 1,
+            "class_names": {"de": ["a"], "en": ["a"]},
         },
     },
-    "a definition of no kind": {
+    "a challenge with a seed": {
         "action": "create",
-        "definition": {
-            "slug": "formen9",
-            "kind": "malen",
-            "params": {},
-            "title": {"de": "A", "en": "A"},
-        },
+        "fields": {**FIELDS, "seed": TRAIN_SEED},
     },
-    "a definition with one shape": {
+    "a challenge with a reserved slug": {
         "action": "create",
-        "definition": {
-            "slug": "formen9",
-            "kind": "formen",
-            "params": {"formen": ["kreis"]},
-            "title": {"de": "A", "en": "A"},
-        },
-    },
-    "a definition with a seed": {
-        "action": "create",
-        "definition": {
-            "slug": "formen9",
-            "kind": "formen",
-            "params": {"formen": ["dreieck", "kreis"], "seed": TRAIN_SEED},
-            "title": {"de": "A", "en": "A"},
-        },
-    },
-    "a definition with a reserved slug": {
-        "action": "create",
-        "definition": {
-            "slug": "assets",
-            "kind": "formen",
-            "params": {"formen": ["dreieck", "kreis"]},
-            "title": {"de": "A", "en": "A"},
-        },
+        "fields": {**FIELDS, "slug": "assets"},
     },
     "a title of two lines": {
         "action": "create",
-        "definition": {
-            "slug": "formen9",
-            "kind": "formen",
-            "params": {"formen": ["dreieck", "kreis"]},
-            "title": {"de": "A\nB", "en": "A"},
-        },
+        "fields": {**FIELDS, "title": {"de": "A\nB", "en": "A"}},
+    },
+    "a generator that is no Python": {
+        "action": "create",
+        "fields": {**FIELDS, "generator": "def generate(seed):\n  return {"},
+    },
+    "a generator without generate": {
+        "action": "create",
+        "fields": {**FIELDS, "generator": "def draw(seed):\n    return {}\n"},
+    },
+    "an example without predict": {
+        "action": "create",
+        "fields": {**FIELDS, "example": "def train(x, y):\n    pass\n"},
+    },
+    "a generator too long": {
+        "action": "create",
+        "fields": {**FIELDS, "generator": FIELDS["generator"] + "#" * 100_001},
+    },
+    "a change of the task": {
+        "action": "edit",
+        "competition": SLUG,
+        "fields": {**EDITED, "task": "regression"},
+        "end": False,
+    },
+    "a change without its box": {
+        "action": "edit",
+        "competition": SLUG,
+        "fields": EDITED,
+    },
+    "a change with its box as text": {
+        "action": "edit",
+        "competition": SLUG,
+        "fields": EDITED,
+        "end": "1",
+    },
+    "a change of a path": {
+        "action": "edit",
+        "competition": "../x",
+        "fields": EDITED,
+        "end": False,
+    },
+    "a change of class names as text": {
+        "action": "edit",
+        "competition": SLUG,
+        "fields": {**EDITED, "class_names": {"de": "a\nb"}},
+        "end": False,
     },
 }
 
@@ -614,8 +660,13 @@ def test_a_request_is_fields_of_a_known_shape(
     if isinstance(record, dict) and draws.NEEDED <= set(record) <= {
         *draws.NEEDED,
         *draws.SEEDS,
+        draws.SEED,
     }:
-        seeds = {name: record[name] for name in draws.SEEDS if name in record}
+        seeds = {
+            name: record[name]
+            for name in (*draws.SEEDS, draws.SEED)
+            if name in record
+        }
         with pytest.raises(ValueError):
             draws.ask(tmp_path, record["competition"], record["after"], seeds)
         assert list(tmp_path.iterdir()) == []

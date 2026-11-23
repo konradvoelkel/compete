@@ -30,11 +30,31 @@
   }
 
   var TYPES = {
-    '|u1': Uint8Array, '|i1': Int8Array,
+    '|u1': Uint8Array, '|i1': Int8Array, '|b1': Uint8Array,
     '<u2': Uint16Array, '<i2': Int16Array,
     '<u4': Uint32Array, '<i4': Int32Array,
     '<f4': Float32Array, '<f8': Float64Array,
+    // Read as they lie and made numbers below (numbers()): labels of a challenge may be whole
+    // numbers of 64 bits or values of 16 (DEVELOPMENT_PLAN.md §47.2).
+    '<i8': BigInt64Array, '<f2': Uint16Array,
   };
+
+  // A float16 as the number it is.
+  function half(bits) {
+    var sign = bits & 0x8000 ? -1 : 1;
+    var exponent = (bits >> 10) & 0x1f;
+    var fraction = bits & 0x3ff;
+    if (exponent === 0) return sign * fraction * Math.pow(2, -24);
+    if (exponent === 31) return fraction ? NaN : sign * Infinity;
+    return sign * (1 + fraction / 1024) * Math.pow(2, exponent - 15);
+  }
+
+  // The values of an array as numbers: what BigInt64Array and float16 hold is made one.
+  function numbers(descr, values) {
+    if (descr === '<i8') return Float64Array.from(values, Number);
+    if (descr === '<f2') return Float32Array.from(values, half);
+    return values;
+  }
 
   function ascii(bytes, start, length) {
     var text = '';
@@ -139,7 +159,7 @@
     var values = Type.BYTES_PER_ELEMENT === 1
       ? new Type(data.buffer, data.byteOffset, data.length)
       : new Type(data.buffer.slice(data.byteOffset, data.byteOffset + data.length));
-    return { shape: dims, values: values };
+    return { shape: dims, values: numbers(descr[1], values) };
   }
 
   // bytes: the archive as a Uint8Array. Resolves to { name: { shape, values } } for every
@@ -243,12 +263,15 @@
     var pictures = function (a) {
       return a && a.shape.length === 3 && a.values instanceof Uint8Array;
     };
-    if (!pictures(x) || !pictures(t) || !y || y.shape.length !== 1 || y.shape[0] !== x.shape[0]) {
+    if (!pictures(x) || !pictures(t) || !y || y.shape.length < 1 || y.shape.length > 2 ||
+        y.shape[0] !== x.shape[0]) {
       throw Stop('broken', 'not the arrays of this competition');
     }
+    // Labels in rows (an inclusive classification, or several values): their width.
+    var row = y.shape.length === 2 ? y.shape[1] : 1;
     return {
-      train: { grey: x.values, labels: y.values, n: x.shape[0], height: x.shape[1], width: x.shape[2] },
-      test: { grey: t.values, labels: null, n: t.shape[0], height: t.shape[1], width: t.shape[2] },
+      train: { grey: x.values, labels: y.values, row: row, n: x.shape[0], height: x.shape[1], width: x.shape[2] },
+      test: { grey: t.values, labels: null, row: 1, n: t.shape[0], height: t.shape[1], width: t.shape[2] },
     };
   }
 
@@ -279,14 +302,22 @@
     button.appendChild(number);
     var called = fill(said.picture, { index: index });
     if (set.labels) {
-      var cls = set.labels[index];
       var label = document.createElement('span');
       label.className = 'label';
-      label.textContent = String(cls);
-      button.appendChild(label);
-      if (names[cls] !== undefined) {
-        called = fill(said.pictureClass, { index: index, cls: cls, name: names[cls] });
+      if (set.row === 1) {
+        var cls = set.labels[index];
+        label.textContent = String(cls);
+        if (names[cls] !== undefined) {
+          called = fill(said.pictureClass, { index: index, cls: cls, name: names[cls] });
+        }
+      } else {
+        // A row: in a classification of classes each there or not, the classes it has.
+        var values = Array.prototype.slice.call(set.labels, index * set.row, (index + 1) * set.row);
+        var has = values.map(function (value, at) { return value ? at : -1; })
+          .filter(function (at) { return at >= 0; });
+        label.textContent = names.length ? has.join(',') || '–' : values.join(', ');
       }
+      button.appendChild(label);
     }
     // Its name, for a screen reader. No tooltip: one appears only under a mouse (§42.3 Nr. 22).
     button.setAttribute('aria-label', called);
@@ -318,7 +349,9 @@
     var only = byClass && set.labels && byClass.value !== '' ? Number(byClass.value) : null;
     listed = [];
     for (var i = 0; i < set.n; i += 1) {
-      if (only === null || set.labels[i] === only) listed.push(i);
+      // A class of its own, or one the row has.
+      var kept = only === null || (set.row === 1 ? set.labels[i] === only : set.labels[i * set.row + only]);
+      if (kept) listed.push(i);
     }
     legends.train.hidden = which.value !== 'train';
     legends.test.hidden = which.value !== 'test';

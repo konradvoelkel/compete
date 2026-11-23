@@ -34,9 +34,21 @@ The other requests (service/draws.py):
 * **reset** puts the competition's history aside (`<seeds>/.retired/<slug>-<moment>/`) and its
   labels (`<labels>/retired/<slug>-<moment>/`), deletes nothing, and leaves `reset.json` in a new
   history: from then on every run of it is drawn, run 1 too, and until then it has none;
-* **create** keeps a definition in `<competitions>/<slug>.json` (service/competitions.py), not
-  public, where the slug is free;
-* **public** turns that definition's switch.
+* **create** (§47) runs the generator of a new challenge with seed 0 in a process of its own
+  (service/generate.py), twice, and keeps its entry in `<competitions>/<slug>.json`
+  (service/competitions.py), not public, with the facts of that draw, where the slug is free;
+* **edit** (§47) changes an entry; a new generator is run first, and it ends the current run
+  (its file in the history gets `until`), only where the request says so;
+* **public** turns an entry's switch.
+
+**A run of a challenge** (§47.3) has one seed, and its file in the history holds the generator it
+was drawn with, word for word: the run can be drawn again from it, whatever the entry says now.
+**The generator never runs in this process**: it is code from a form, and this user reads every
+label. It runs where service/generate.py says, on the server behind a socket of its own
+(`--generator`). What it says when it fails reaches the moderation page only for seed 0, never
+for a run's seed (it could print the seed), and never the journal.
+
+What became of each request, the moderation page reads in `<tables>/requests.json`.
 
 After any of them the scorer runs, so that the site says what is now true.
 
@@ -58,15 +70,19 @@ import os
 import secrets
 import sys
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
+import challenge
 import make_data
+import numpy as np
 import sitelib
+from challenge import Entry, Unfit
 from contest import Contest
 from sitelib import Run
 
-import kinds
 from service import competitions, draws, runs, score
+from service import generate as generator_process
 
 # The size of a run: what run 1 has, so that a run is a run, whichever it is.
 TRAIN, TEST = make_data.TRAIN, make_data.TEST
@@ -307,11 +323,11 @@ def used(seeds: Path, slug: str) -> set[int]:
     except runs.Broken as broken:
         raise Refused(f"seed history: {broken}") from None
     for record in files:
-        for name in draws.SEEDS:
+        for name in (*draws.SEEDS, draws.SEED):
             try:
                 found.add(int(record[name]))
             except (KeyError, TypeError, ValueError):
-                pass  # run 1's file has no training seed
+                pass  # run 1's file has no training seed, a challenge's run one seed
     manifest = make_data.ROOT / slug / "data" / "manifest.json"
     if manifest.is_file():
         try:
@@ -409,19 +425,395 @@ def draw(
     generate: Generate | None = None,
     now: Callable[[], dt.datetime] = utc_now,
     folder: Path | None = None,
+    runner: Runner | None = None,
 ) -> Run | None:
     """Carry out a request for a new run of *slug*: run *after* + 1, if *after* is the current
-    run (0: there is none yet), from the seeds the owner typed (*chosen*) and the rest rolled.
-    Returns the new run, or None for a request that was overtaken. Raises draws.Repeated for a
-    seed a run had before."""
+    run (0: there is none yet), from the seeds the owner typed (*chosen*) and the rest rolled:
+    one for a challenge (§47.3, its generator called through *runner*), two for one of this
+    repository's competitions. Returns the new run, or None for a request that was overtaken.
+    Raises draws.Repeated for a seed a run had before."""
     contest = slug if isinstance(slug, Contest) else contest_of(slug, folder)
     history = history_of(contest, seeds)
     current = history[-1].number if history else 0
     if current != after:
         return None
+    chosen = chosen or {}
+    if contest.origin == "challenge":
+        if set(chosen) - {draws.SEED}:
+            raise Refused(f"{contest.slug}: a challenge's run has one seed")
+        entry = competitions.entry(folder, contest.slug)
+        if entry is None:
+            raise Refused(f"{contest.slug}: no entry")
+        return begin_challenge(
+            entry,
+            contest,
+            after + 1,
+            seeds,
+            labels,
+            tables,
+            runner or local_runner,
+            now,
+            chosen.get(draws.SEED),
+        )
+    if draws.SEED in chosen:
+        raise Refused(f"{contest.slug}: a run of it has two seeds")
     return begin(
         contest, after + 1, seeds, labels, tables, generate, now, chosen
     )
+
+
+# ------------------------------------------------------------------ challenges (§47)
+
+# How the draw has a challenge's generator called: its code and a seed in, the four arrays out.
+# On the server over the socket of the generator's own unit, elsewhere as a subprocess
+# (service/generate.py).
+Runner = Callable[[str, int], dict[str, np.ndarray]]
+
+
+def local_runner(code: str, seed: int) -> dict[str, np.ndarray]:
+    return generator_process.call(code, seed)
+
+
+def socket_runner(path: Path) -> Runner:
+    def run(code: str, seed: int) -> dict[str, np.ndarray]:
+        return generator_process.call(code, seed, socket_path=path)
+
+    return run
+
+
+class Unsaved(Exception):
+    """A request of the moderation page that was not carried out: what the journal may say (no
+    word of the generator's), and what the page may say (for seed 0, the generator's own)."""
+
+    def __init__(self, line: str, said: str = "") -> None:
+        super().__init__(line)
+        self.line = line
+        self.said = said or line
+
+
+def same(first: dict[str, np.ndarray], second: dict[str, np.ndarray]) -> bool:
+    return all(
+        first[name].dtype == second[name].dtype
+        and first[name].shape == second[name].shape
+        and np.array_equal(first[name], second[name])
+        for name in challenge.ARRAYS
+    )
+
+
+def drawn_twice(
+    code: str, seed: int, runner: Runner, slug: str
+) -> dict[str, np.ndarray]:
+    """The arrays of *code* for *seed*, drawn twice and compared: a seed is a recipe (§16.3).
+    Raises generator_process.Failed, or Refused where the two differ."""
+    first = runner(code, seed)
+    if not same(first, runner(code, seed)):
+        raise Refused(f"{slug}: two draws from the same seed differ")
+    return first
+
+
+def tried(
+    task: str, size: int, code: str, runner: Runner, slug: str
+) -> tuple[challenge.Facts, tuple[bytes, ...]]:
+    """Run a generator with seed 0, twice, and take the facts of its draw and the pictures of
+    the card from it. Raises Unsaved, with what the generator said, where it fails or draws
+    something the task does not take: seed 0 is no run's, so its words may reach the page."""
+    try:
+        arrays = drawn_twice(code, challenge.ILLUSTRATION_SEED, runner, slug)
+        facts = challenge.facts_of(arrays, task, size)
+    except generator_process.Failed as failed:
+        raise Unsaved(
+            f"{slug}: the generator failed ({failed.kind})",
+            f"generate(0): {failed.kind}\n{failed.said}".strip(),
+        ) from None
+    except (Refused, Unfit) as error:
+        raise Unsaved(f"{slug}: {error}") from None
+    return facts, challenge.illustration_of(arrays, task, facts)
+
+
+def seed_of(record: dict, slug: str, number: int, name: str) -> int:
+    """The one seed of a challenge's run, as a number."""
+    if record.get("competition") != slug or record.get("run") != number:
+        raise Refused(f"{slug}/{name}: names another run")
+    try:
+        seed = int(record[draws.SEED])
+    except (KeyError, TypeError, ValueError):
+        raise Refused(f"{slug}/{name}: holds no seed") from None
+    if not 0 < seed < 1 << BITS:
+        raise Refused(f"{slug}/{name}: a seed out of range")
+    return seed
+
+
+def data_of_run(
+    entry: Entry, record: dict, seed: int, runner: Runner
+) -> tuple[bytes, bytes, challenge.Facts]:
+    """The files of a challenge's run from its own generator and seed: the published .npz, the
+    hidden labels, and the facts. Raises Refused; what the generator said stays here, since it
+    knew the seed."""
+    code = record.get("generator")
+    if not isinstance(code, str):
+        raise Refused(f"{entry.slug}: a run without its generator")
+    try:
+        arrays = drawn_twice(code, seed, runner, entry.slug)
+        facts = challenge.facts_of(arrays, entry.task, entry.size)
+    except generator_process.Failed as failed:
+        raise Refused(
+            f"{entry.slug}: the generator failed ({failed.kind})"
+        ) from None
+    except Unfit:
+        raise Refused(
+            f"{entry.slug}: this seed draws what the task does not take"
+        ) from None
+    archive, truth = challenge.files_of(arrays, entry.task, entry.size, facts)
+    return archive, truth, facts
+
+
+def begin_challenge(
+    entry: Entry,
+    contest: Contest,
+    number: int,
+    seeds: Path,
+    labels: Path,
+    tables: Path,
+    runner: Runner,
+    now: Callable[[], dt.datetime],
+    typed: str | None = None,
+) -> Run:
+    """Draw run *number* of the challenge *entry* and let it begin, in the order of begin():
+    seed and generator into a hidden file, the data, the labels, the run's file, the pictures.
+    Raises draws.Repeated for a seed a run had before."""
+    slug = entry.slug
+    folder = history_dir(seeds, slug)
+    hidden = f".{number}.json"
+    if (folder / hidden).exists():
+        record = read_record(folder, hidden)
+    else:
+        if typed is not None and not draws.typed(typed):
+            raise Refused(f"{slug}: a typed seed that is none")
+        record = {
+            "competition": slug,
+            "run": number,
+            draws.SEED: typed or str(secrets.randbits(BITS)),
+            "typed": typed is not None,
+            "generator": entry.generator,
+        }
+        if int(record[draws.SEED]) in used(seeds, slug):
+            raise draws.Repeated(f"{slug}: a seed that a run had before")
+        write_secret(
+            folder / hidden, (json.dumps(record, indent=2) + "\n").encode()
+        )
+    seed = seed_of(record, slug, number, hidden)
+    archive, truth, facts = data_of_run(entry, record, seed, runner)
+    put_labels(labels_of(contest, seeds, labels, number), truth)
+    since = now().astimezone(dt.UTC).replace(microsecond=0)
+    final = {
+        **record,
+        "since": since.isoformat(),
+        "generator_sha256": sha256(record["generator"].encode("utf-8")),
+        "facts": facts.as_json(),
+        "files": {"pictures": sha256(archive), "labels": sha256(truth)},
+    }
+    write_secret(
+        folder / f"{number}.json", (json.dumps(final, indent=2) + "\n").encode()
+    )
+    put_pictures(tables, contest, archive)
+    (folder / hidden).unlink()
+    return Run(number, final["since"])
+
+
+def complete_challenge(
+    entry: Entry,
+    contest: Contest,
+    seeds: Path,
+    labels: Path,
+    tables: Path,
+    runner: Runner,
+    now: Callable[[], dt.datetime],
+) -> Run | None:
+    """complete() for a challenge: a run begun and not finished is finished, and the files of
+    the last run are drawn again from its own generator and seed where they are missing."""
+    slug = entry.slug
+    history = history_of(contest, seeds)
+    number = history[-1].number if history else 0
+    home = seeds / slug
+    if home.is_dir() and (home / f".{number + 1}.json").exists():
+        return begin_challenge(
+            entry, contest, number + 1, seeds, labels, tables, runner, now
+        )
+    if not history:
+        return None
+    record = read_record(home, f"{number}.json")
+    labels_file = labels_of(contest, seeds, labels, number)
+    pictures = tables / score.pictures_name(slug)
+    files = record.get("files") or {}
+    if (
+        labels_file.is_file()
+        and sha256(labels_file.read_bytes()) == files.get("labels")
+        and pictures.is_file()
+        and sha256(pictures.read_bytes()) == files.get("pictures")
+    ):
+        return None
+    seed = seed_of(record, slug, number, f"{number}.json")
+    archive, truth, _ = data_of_run(entry, record, seed, runner)
+    if (sha256(archive), sha256(truth)) != (
+        files.get("pictures"),
+        files.get("labels"),
+    ):
+        raise Refused(
+            f"{slug}/{number}.json: its generator and seed no longer give the files it names"
+        )
+    put_labels(labels_file, truth)
+    if runs.current(history) is not None:
+        put_pictures(tables, contest, archive)
+    return history[-1]
+
+
+def end_run(
+    contest: Contest, seeds: Path, now: Callable[[], dt.datetime]
+) -> int | None:
+    """End the current run of *contest* without a next one (§47.3): its file in the history
+    names the moment as `until`. Returns its number, or None where none is going."""
+    going = runs.current(history_of(contest, seeds))
+    if going is None:
+        return None
+    folder = seeds / contest.slug
+    name = f"{going.number}.json"
+    record = read_record(folder, name)
+    moment = now().astimezone(dt.UTC).replace(microsecond=0)
+    record["until"] = moment.isoformat()
+    write_secret(folder / name, (json.dumps(record, indent=2) + "\n").encode())
+    return going.number
+
+
+def taken_slugs(folder: Path) -> frozenset[str]:
+    return frozenset(
+        competitions.code_slugs()
+        | {found.slug for found in competitions.read_all(folder)[0]}
+        | competitions.retired_slugs(folder)
+    )
+
+
+def create(
+    folder: Path,
+    fields: dict,
+    runner: Runner,
+    now: Callable[[], dt.datetime] = utc_now,
+) -> str:
+    """Make a new challenge from a request's fields, not public (§47.5): its generator is run
+    with seed 0 first, and nothing is made where it fails. Returns what happened, one line.
+    Raises Unsaved."""
+    slug = fields.get("slug")
+    try:
+        checked_fields = challenge.request_fields(fields, new=True)
+        challenge.slug_of(checked_fields["slug"], taken_slugs(folder))
+    except Unfit as unfit:
+        raise Unsaved(f"{slug}: not made ({unfit})") from None
+    facts, illustration = tried(
+        checked_fields["task"],
+        checked_fields["size"],
+        checked_fields["generator"],
+        runner,
+        checked_fields["slug"],
+    )
+    moment = now().astimezone(dt.UTC).replace(microsecond=0)
+    made = replace(
+        challenge.entry_of(checked_fields, moment.isoformat()),
+        facts=facts,
+        illustration=illustration,
+    )
+    competitions.write(folder, made)
+    return f"{made.slug}: made, {made.task} {made.size}, not public"
+
+
+def edit(
+    folder: Path,
+    slug: str,
+    fields: dict,
+    end: bool,
+    seeds: Path,
+    runner: Runner,
+    now: Callable[[], dt.datetime] = utc_now,
+) -> str:
+    """Change a challenge's entry from a request's fields (§47.5). A new generator is run with
+    seed 0 first and ends the current run, which the request has to say (*end*). The entry as it
+    was is kept aside. Returns what happened, one line. Raises Unsaved."""
+    before = competitions.entry(folder, slug)
+    if before is None:
+        raise Unsaved(f"{slug}: no such challenge")
+    try:
+        after = challenge.edited(before, fields)
+    except Unfit as unfit:
+        raise Unsaved(f"{slug}: not saved ({unfit})") from None
+    contest = challenge.make(before)
+    new_generator = after.generator != before.generator
+    going = None
+    if new_generator:
+        if any(
+            path.name.startswith(".") and path.name.endswith(".json")
+            for path in (seeds / slug).glob(".*.json")
+        ):
+            raise Unsaved(f"{slug}: a run is being drawn, not saved; try again")
+        going = runs.current(history_of(contest, seeds))
+        if going is not None and not end:
+            raise Unsaved(
+                f"{slug}: not saved, run {going.number} is going; a new generator ends it, "
+                "and the request did not say so"
+            )
+        facts, illustration = tried(
+            after.task, after.size, after.generator, runner, slug
+        )
+        after = replace(after, facts=facts, illustration=illustration)
+    if after == before:
+        return f"{slug}: nothing changed"
+    _, stamp = stamp_of(now)
+    competitions.keep_version(folder, slug, stamp)
+    competitions.write(folder, after)
+    ended = end_run(contest, seeds, now) if new_generator else None
+    return f"{slug}: saved" + (f", run {ended} ended" if ended else "")
+
+
+def report(
+    tables: Path,
+    name: str,
+    slug: str,
+    action: str,
+    ok: bool,
+    said: str,
+    now: Callable[[], dt.datetime],
+) -> None:
+    """What became of a request, for the moderation page: the last REPORTED of them in
+    `<tables>/requests.json`, newest first. Never a seed: what a run's draw says is its kind."""
+    path = tables / REQUESTS
+    try:
+        earlier = json.loads(path.read_text(encoding="utf-8"))["results"]
+        if not isinstance(earlier, list):
+            earlier = []
+    except (OSError, ValueError, KeyError, TypeError):
+        earlier = []
+    moment = now().astimezone(dt.UTC).replace(microsecond=0)
+    results = [
+        {
+            "request": name.removesuffix(".json"),
+            "competition": slug,
+            "action": action,
+            "at": moment.isoformat(),
+            "ok": ok,
+            "said": said[:6000],
+        },
+        *earlier,
+    ][:REPORTED]
+    score.publish_table(
+        tables,
+        REQUESTS,
+        (
+            json.dumps({"results": results}, indent=2, ensure_ascii=False)
+            + "\n"
+        ).encode("utf-8"),
+    )
+
+
+# What became of the last requests, next to the score tables (§47.5).
+REQUESTS = "requests.json"
+REPORTED = 30
 
 
 def put_aside(contest: Contest, seeds: Path, labels: Path, stamp: str) -> None:
@@ -525,28 +917,6 @@ def delete(
     score.prune(board, slug, set())
 
 
-def create(
-    folder: Path, definition: dict, now: Callable[[], dt.datetime] = utc_now
-) -> tuple[str, bool]:
-    """Keep a new competition from a request's definition, not public (§43.7). Returns what
-    happened, one line (made, or why not: a slug that is taken), and whether it was made."""
-    taken = (
-        competitions.code_slugs()
-        | {d.slug for d in competitions.read_all(folder)[0]}
-        | competitions.retired_slugs(folder)
-    )
-    moment = now().astimezone(dt.UTC).replace(microsecond=0)
-    try:
-        made = kinds.checked(
-            {**definition, "public": False, "created": moment.isoformat()},
-            taken=frozenset(taken),
-        )
-    except kinds.Unfit as unfit:
-        return f"{definition.get('slug')}: not made ({unfit})", False
-    competitions.write(folder, made)
-    return f"{made.slug}: made, kind {made.kind}, not public", True
-
-
 def carry_out(
     requests: Path,
     seeds: Path,
@@ -560,22 +930,44 @@ def carry_out(
     generate: Generate | None = None,
     now: Callable[[], dt.datetime] = utc_now,
     folder: Path | None = None,
+    runner: Runner = local_runner,
 ) -> tuple[list[str], bool]:
     """Complete what was left, carry out every request, then score. Returns what happened, one
     line each, and whether all of it went well. Holds the scorer's lock throughout: nobody
-    writes the board while a run begins. *folder* holds the competitions made on the moderation
-    page; without it, requests that need it are not carried out."""
+    writes the board while a run begins. *folder* holds the challenges made on the moderation
+    page; without it, requests that need it are not carried out. *runner* calls a challenge's
+    generator (§47.4)."""
     said: list[str] = []
     well = True
     changed = False
     # A competition whose last run is not whole gets no next one until it is.
     stuck: set[str] = set()
     with score.locked(tables):
+        entries = {
+            found.slug: found for found in competitions.read_all(folder)[0]
+        }
         for contest in competitions.every(folder):
             slug = contest.slug
             try:
-                finished = complete(
-                    contest, seeds, labels, tables, generate=generate, now=now
+                finished = (
+                    complete_challenge(
+                        entries[slug],
+                        contest,
+                        seeds,
+                        labels,
+                        tables,
+                        runner,
+                        now,
+                    )
+                    if contest.origin == "challenge"
+                    else complete(
+                        contest,
+                        seeds,
+                        labels,
+                        tables,
+                        generate=generate,
+                        now=now,
+                    )
                 )
             except (Refused, OSError) as error:
                 well = False
@@ -598,17 +990,45 @@ def carry_out(
                 said.append(f"{name}: not a request, removed unread")
                 continue
             action = record.get("action")
-            if action == "create":
-                if folder is None:
-                    draws.remove(requests, name)
-                    well = False
-                    said.append(f"{name}: no place for competitions, removed")
-                    continue
-                line, made_it = create(folder, record["definition"], now)
+            if action in ("create", "edit"):
                 draws.remove(requests, name)
-                changed = changed or made_it
-                well = well and made_it
+                slug = (
+                    record["competition"]
+                    if action == "edit"
+                    else str(record["fields"].get("slug"))
+                )
+                if folder is None:
+                    well = False
+                    said.append(f"{name}: no place for challenges, removed")
+                    continue
+                try:
+                    line = (
+                        create(folder, record["fields"], runner, now)
+                        if action == "create"
+                        else edit(
+                            folder,
+                            slug,
+                            record["fields"],
+                            record["end"],
+                            seeds,
+                            runner,
+                            now,
+                        )
+                    )
+                except Unsaved as unsaved:
+                    well = False
+                    said.append(unsaved.line)
+                    report(tables, name, slug, action, False, unsaved.said, now)
+                    continue
+                except (Refused, Unfit, OSError) as error:
+                    well = False
+                    line = f"{slug}: not carried out ({describe(error)})"
+                    said.append(line)
+                    report(tables, name, slug, action, False, line, now)
+                    continue
+                changed = True
                 said.append(line)
+                report(tables, name, slug, action, True, line, now)
                 continue
             slug = record["competition"]
             try:
@@ -620,7 +1040,7 @@ def carry_out(
                 continue
             if action == "public":
                 draws.remove(requests, name)
-                if contest.origin != "moderation" or folder is None:
+                if contest.origin != "challenge" or folder is None:
                     well = False
                     said.append(f"{slug}: always public, nothing switched")
                     continue
@@ -632,7 +1052,7 @@ def carry_out(
                 continue
             if action == "delete":
                 draws.remove(requests, name)
-                if contest.origin != "moderation" or folder is None:
+                if contest.origin != "challenge" or folder is None:
                     well = False
                     said.append(
                         f"{slug}: not made on the moderation page, not deleted"
@@ -646,7 +1066,7 @@ def carry_out(
                     continue
                 try:
                     delete(contest, folder, seeds, labels, tables, board, now)
-                except (Refused, kinds.Unfit, OSError) as error:
+                except (Refused, Unfit, OSError) as error:
                     well = False
                     said.append(f"{slug}: not deleted ({describe(error)})")
                     continue
@@ -694,10 +1114,14 @@ def carry_out(
                     labels,
                     tables,
                     chosen={
-                        key: record[key] for key in draws.SEEDS if key in record
+                        key: record[key]
+                        for key in (*draws.SEEDS, draws.SEED)
+                        if key in record
                     },
                     generate=generate,
                     now=now,
+                    folder=folder,
+                    runner=runner,
                 )
             except draws.Repeated:
                 # Trying again would not help: the request goes, and nothing is drawn.
@@ -711,7 +1135,10 @@ def carry_out(
             except (Refused, OSError) as error:
                 # The request stays: the next run tries again, and the page says it is waiting.
                 well = False
-                said.append(f"{slug}: no new run ({describe(error)})")
+                line = f"{slug}: no new run ({describe(error)})"
+                said.append(line)
+                if contest.origin == "challenge":
+                    report(tables, name, slug, "draw", False, line, now)
                 continue
             draws.remove(requests, name)
             if made is None:
@@ -721,6 +1148,8 @@ def carry_out(
             else:
                 changed = True
                 said.append(f"{slug}: run {made.number} begins {made.since}")
+                if contest.origin == "challenge":
+                    report(tables, name, slug, "draw", True, said[-1], now)
         if changed:
             for slug, outcome in score.run(
                 clone,
@@ -739,14 +1168,21 @@ def carry_out(
 
 
 # The order requests are carried out in, by their action.
-ORDER = {"create": 0, "public": 1, "reset": 2, "draw": 3, "delete": 4}
+ORDER = {
+    "create": 0,
+    "edit": 1,
+    "public": 2,
+    "reset": 3,
+    "draw": 4,
+    "delete": 5,
+}
 
 
 def describe(error: Exception) -> str:
     """What a failure may say: a refusal its own text (places and numbers), anything else its kind."""
     return (
         str(error)
-        if isinstance(error, (Refused, kinds.Unfit))
+        if isinstance(error, (Refused, Unfit))
         else type(error).__name__
     )
 
@@ -773,7 +1209,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument(
         "--competitions",
         type=Path,
-        help="the competitions made on the moderation page, <slug>.json; this writes there",
+        help="the challenges made on the moderation page, <slug>.json; this writes there",
+    )
+    p.add_argument(
+        "--generator",
+        type=Path,
+        help="the socket of the generator's own unit (§47.4); without, a subprocess",
     )
     args = p.parse_args(argv)
     for place in (args.seeds, args.labels, args.tables, args.board):
@@ -794,6 +1235,11 @@ def main(argv: list[str] | None = None) -> int:
             args.www,
             args.board,
             folder=args.competitions,
+            runner=(
+                local_runner
+                if args.generator is None
+                else socket_runner(args.generator)
+            ),
         )
     except Exception as error:  # noqa: BLE001  (a traceback could quote a seed)
         print(

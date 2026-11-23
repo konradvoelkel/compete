@@ -208,7 +208,9 @@ def score(
     except runs.Broken as broken:
         raise NotScored(f"seed history: {broken}") from None
     brought = not runs.drawn(seeds, name, contest.brought_first_run)
-    current = history[-1].number if history else 0
+    # The run that is going: none before the first, and none after one ended (§47.3).
+    going = runs.current(history)
+    current = going.number if going else 0
 
     def truth_of(number: int) -> np.ndarray:
         truth_file = runs.labels_file(labels, name, number, brought)
@@ -312,7 +314,7 @@ def first_place(contest: Contest, tables: Path) -> str | None:
     the board's: one team, its best."""
     table = tables / f"{contest.slug}.json"
     known = contest.runs_of(table)
-    if not known:
+    if runs.current(known) is None:
         return None
     results = contest.rank_runs(
         contest.for_the_board(contest.load_scores(table, contest.CONTRACT.rows))
@@ -329,7 +331,11 @@ def publish_home(
     already."""
     public = [c for c in contests if c.public]
     leaders = {c.slug: name for c in public if (name := first_place(c, tables))}
-    running = {c.slug for c in public if c.runs_of(tables / f"{c.slug}.json")}
+    running = {
+        c.slug
+        for c in public
+        if runs.current(c.runs_of(tables / f"{c.slug}.json")) is not None
+    }
     return sum(
         publish(board, rel, content)
         for rel, content in site_build.home_files(

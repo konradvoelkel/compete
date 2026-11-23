@@ -20,10 +20,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import challenge  # noqa: E402
 from build import COMPETITIONS, load_competition  # noqa: E402
 from sitelib import ROOT, SITE_ENV, read_env  # noqa: E402
-
-import kinds  # noqa: E402
 
 SERVICE = (
     "service/__init__.py",
@@ -33,6 +32,9 @@ SERVICE = (
     # tools/make_data.py, the same recipe as run 1's. No seed is on this list or in these files.
     "service/draw.py",
     "service/draws.py",
+    # A challenge's generator, run in a process of its own (§47.4): on the server by a unit of
+    # its own, started for each connection on a socket.
+    "service/generate.py",
     # Requests to erase: the moderation page writes them, the worker carries them out with
     # service/history.py, which writes the branch anew without a submission (§23).
     "service/erasure.py",
@@ -67,11 +69,10 @@ TOOLS = (
     "tools/sitelib.py",
     "tools/rules.py",
     "tools/contract.py",
-    # Scoring, ranking and the pages of any competition (DEVELOPMENT_PLAN.md §43.7), the kinds a
-    # competition can be made of on the moderation page, and their generator.
+    # Scoring, ranking and the pages of any competition (DEVELOPMENT_PLAN.md §43.7), and the
+    # challenges made on the moderation page (§47): their entries, what is derived from them.
     "tools/contest.py",
-    "tools/kinds.py",
-    "tools/shapes.py",
+    "tools/challenge.py",
     "tools/build.py",
     "tools/brand.py",
     # The lettering of the sharing cards, which the scorer draws for every competition (§44).
@@ -123,18 +124,13 @@ def files() -> list[str]:
             set((load_competition(slug).COMPETITION.example or {}).values())
         )
     ]
-    # The example models of the kinds: the develop page of a competition made on the moderation
-    # page starts from them.
-    per_competition += [
-        f"kinds/{name}"
-        for name in sorted(
-            {
-                name
-                for kind in kinds.KINDS.values()
-                for name in kind.examples.values()
-            }
-        )
-    ]
+    # The templates the moderation page offers for a new challenge (§47.5): read by the page,
+    # never run there; their generators run only in the generator's own unit (§47.4).
+    per_competition += sorted(
+        str(path.relative_to(ROOT))
+        for path in challenge.TEMPLATES.glob("*/*")
+        if path.suffix in (".json", ".py")
+    )
     tables = [
         f"{slug}/{TABLE}"
         for slug in COMPETITIONS

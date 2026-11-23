@@ -23,11 +23,12 @@ sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT))  # the package service/
 
 import build as build_module  # noqa: E402
+import challenge  # noqa: E402
 import pyodide_files  # noqa: E402
 from contest import Contest  # noqa: E402
 from sitelib import Site  # noqa: E402
 
-import kinds  # noqa: E402
+from service import generate as generator_process  # noqa: E402
 
 SAMPLE = ROOT / "geomforms1" / "data" / "sample_submission.csv"
 EXAMPLES = ROOT / "geomforms1" / "examples"
@@ -37,32 +38,58 @@ NULLEN = EXAMPLES / "nullen.py"
 RUNNER = ROOT / "web" / "runner.js"
 HARNESS = ROOT / "web" / "harness.py"
 
-# The two competitions of §43.7, as the moderation page makes them: the beginners' shapes and
-# the area of a triangle. Not public, no run; a test that needs one draws or builds it.
-BEGINNERS: dict[str, Any] = {
-    "slug": "formen1",
-    "kind": "formen",
-    "params": {
-        "formen": ["dreieck", "quadrat", "kreis"],
-        "stoerkreise": False,
-        "kontrast": False,
-    },
-    "title": {
-        "de": "Dreiecke, Quadrate, Kreise",
-        "en": "Triangles, squares, circles",
-    },
-}
-AREA: dict[str, Any] = {
-    "slug": "flaeche1",
-    "kind": "flaeche",
-    "params": {"stoerkreise": True, "kontrast": True},
-    "title": {"de": "Flächeninhalt", "en": "Area"},
-}
+# The challenges of §47 the tests make, from the templates: the beginners' shapes, the area of a
+# triangle, the smallest one. Their generators are the templates' with fewer pictures, so that a
+# draw takes a moment: (template, slug).
+BEGINNERS = ("formen", "formen1")
+AREA = ("flaeche", "flaeche1")
+SMALLEST = ("leer", "leer1")
+# How many pictures the tests' generators draw: training, test.
+SMALL = (60, 30)
+SIZES = re.compile(r"^TRAIN, TEST = [0-9]+, [0-9]+$", re.MULTILINE)
 
 
-def made(definition: dict) -> Contest:
-    """A competition as the moderation page makes it from *definition*."""
-    return kinds.make(kinds.checked(definition))
+def small_generator(name: str) -> str:
+    """The generator of the template *name*, drawing SMALL pictures."""
+    code = challenge.templates()[name].fields["generator"]
+    assert SIZES.search(code), name
+    return SIZES.sub(f"TRAIN, TEST = {SMALL[0]}, {SMALL[1]}", code)
+
+
+DRAWN: dict[tuple[str, int], dict[str, np.ndarray]] = {}
+
+
+def drawn_template(name: str, seed: int = challenge.ILLUSTRATION_SEED) -> dict:
+    """The arrays of the small generator of *name* for *seed*, drawn once per process."""
+    if (name, seed) not in DRAWN:
+        DRAWN[(name, seed)] = generator_process.call(
+            small_generator(name), seed
+        )
+    return DRAWN[(name, seed)]
+
+
+def entry_of(spec: tuple[str, str], public: bool = False) -> challenge.Entry:
+    """The challenge (template, slug) as the draw keeps it after making it: with the facts and
+    the card's pictures of seed 0."""
+    name, slug = spec
+    template = challenge.templates()[name]
+    arrays = drawn_template(name)
+    facts = challenge.facts_of(arrays, template.task, template.size)
+    return challenge.Entry(
+        slug=slug,
+        task=template.task,
+        size=template.size,
+        **{**template.fields, "generator": small_generator(name)},
+        public=public,
+        created="2026-11-23T12:00:00+00:00",
+        facts=facts,
+        illustration=challenge.illustration_of(arrays, template.task, facts),
+    )
+
+
+def made(spec: tuple[str, str]) -> Contest:
+    """A challenge as every page and the scorer see it."""
+    return challenge.make(entry_of(spec))
 
 
 # Tests that run a model in real Pyodide, under Node. CI has no distribution (it is megabytes and

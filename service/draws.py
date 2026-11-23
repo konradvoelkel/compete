@@ -22,10 +22,16 @@ Since §43.6 and §43.7 a request may ask for three more things, each named by `
   nothing. Run 1 is then a new run with `after` 0.
 * `public`: turn a competition made on the moderation page on or off for the site (`public`,
   true or false).
-* `create`: make a competition of a kind (`definition`: slug, kind, parameters, titles; never a
-  seed). It is not public until a `public` request says so.
-* `delete` (§45): put a competition made on the moderation page aside, one that is not public:
-  its definition, history and labels; its slug stays taken.
+* `create` (§47): make a challenge from its `fields` (slug, task, size, generator, example,
+  texts; never a seed). The draw runs the generator with seed 0 first and makes nothing where it
+  fails. It is not public until a `public` request says so.
+* `edit` (§47): change the `fields` of a challenge that can change (generator, example, texts).
+  A new generator ends the current run, and only with `end` ticked; the draw runs it first.
+* `delete` (§45): put a challenge aside, one that is not public: its entry, history and labels;
+  its slug stays taken.
+
+A new run of a challenge has one seed (`seed`, §47.3); one of this repository's competitions has
+two, as before.
 
 The draw does not take the page's word for more than that (§19.10 applies here as it does to the
 queue): the page shows strangers' files, and whoever took it over could write here. A request is
@@ -42,12 +48,14 @@ import secrets
 import stat
 from pathlib import Path
 
-import kinds
+import challenge
+
 from service import shape
 
 NAME = re.compile(r"[0-9a-f]{32}\.json")
-# A few short fields, or a definition with its titles. More than this is not a request.
-MAX = 3_000
+# A few short fields, or a challenge with two files of code (at most CODE_MAX bytes each, which
+# JSON may write at twice their length) and its texts. More than this is not a request.
+MAX = 600_000
 # The highest run a request may name: as many as the history's file names allow (runs.NAME).
 LAST = 999_999
 # A seed: as many bits as make_data.py draws for run 1's test set.
@@ -59,8 +67,10 @@ DIGITS = 20
 LONGEST = len(str((1 << BITS) - 1))
 TYPED = re.compile(rf"[1-9][0-9]{{{DIGITS - 1},{LONGEST - 1}}}")
 SEEDS = ("train_seed", "test_seed")
+# The one seed of a challenge's run (§47.3).
+SEED = "seed"
 NEEDED = {"competition", "after"}
-ACTIONS = ("reset", "public", "create", "delete")
+ACTIONS = ("reset", "public", "create", "edit", "delete")
 
 
 class Repeated(Exception):
@@ -93,9 +103,11 @@ def valid(record: object) -> bool:
         return False
     action = record.get("action")
     if action is None:
-        if not NEEDED <= set(record) <= {*NEEDED, *SEEDS}:
+        if not NEEDED <= set(record) <= {*NEEDED, *SEEDS, SEED}:
             return False
-        chosen = [record[name] for name in SEEDS if name in record]
+        if SEED in record and set(record) & set(SEEDS):
+            return False  # a challenge's run has one seed, one of the repository's two
+        chosen = [record[name] for name in (*SEEDS, SEED) if name in record]
         return (
             slug_and_run(record)
             and all(typed(seed) for seed in chosen)
@@ -117,17 +129,25 @@ def valid(record: object) -> bool:
             and type(record["public"]) is bool
         )
     if action == "create":
-        if set(record) != {"action", "definition"}:
-            return False
-        definition = record["definition"]
-        if not isinstance(definition, dict) or set(definition) & {
-            "public",
-            "created",
-        }:
+        if set(record) != {"action", "fields"}:
             return False
         try:
-            kinds.checked(definition)
-        except kinds.Unfit:
+            challenge.request_fields(record["fields"], new=True)
+        except challenge.Unfit:
+            return False
+        return True
+    if action == "edit":
+        if set(record) != {"action", "competition", "fields", "end"}:
+            return False
+        if not (
+            isinstance(record["competition"], str)
+            and bool(shape.SLUG.fullmatch(record["competition"]))
+            and type(record["end"]) is bool
+        ):
+            return False
+        try:
+            challenge.request_fields(record["fields"], new=False)
+        except challenge.Unfit:
             return False
         return True
     return False

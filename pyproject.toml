@@ -74,7 +74,7 @@ disallow_incomplete_defs = true
 # Built trees hold a copy of web/harness.py, which mypy would take for a second module. The
 # kinds' example models share their names with geomforms1's (nullen.py, zeros.py), which mypy
 # checks; the regression's two are held by tests/test_kinds.py, which runs them.
-exclude = ['^dist/', '^\.dev/', '^vendor/', '^kinds/examples/']
+exclude = ['^dist/', '^\.dev/', '^vendor/', '^(kinds/examples|vorlagen)/']
 
 # Frozen while a data set is installed (CLAUDE.md, "Was beißt" 21): three of its functions carry
 # no annotations, and adding them would change the file's hash.

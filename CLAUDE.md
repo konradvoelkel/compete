@@ -250,30 +250,36 @@ uv run python tools/moderate.py --repo DIR --serve
   2026-11-18, 02:53, `/mod/` seit dem 2026-11-23, 16:59) und hat dort einen Knopf, den Mülleimer: Er bittet den Worker um eine
   Löschung (Nr. 24, eingeschaltet seit 04:13 desselben Tages). Bei Konrad gibt ihr `Desk` in
   `tools/moderate.py` die zwei Knöpfe Auswerten und Verwerfen.
-- **Wettbewerbe aus der Moderationsseite** (`DEVELOPMENT_PLAN.md` §43.7, Konrads Wunsch vom
-  2026-11-23): Eine **Art** ist Code (`tools/kinds.py`: Parameter, Vertrag, Texte beider Sprachen,
-  Ziehen, Beispielmodell unter `kinds/examples/`), mit dem Generator `tools/shapes.py`: `formen`
-  (Klassifikation aus zwei oder drei von Dreieck, Quadrat, Kreis) und `flaeche` (Regression,
-  Flächeninhalt des Dreiecks). Ein **Wettbewerb** einer Art ist ein Eintrag
-  `<competitions>/<slug>.json` (`service/competitions.py`), den nur das Ziehen schreibt, auf
-  einen Auftrag der Moderationsseite (`create`, `public`, `reset` in `service/draws.py`); Dienst,
-  Moderationsseite, Auswerter und Ziehen lesen ihn. Nicht öffentlich heißt: keine Seite, kein
-  Eintrag auf der Startseite, keine Abgabe; die Moderationsseite zeigt ihn mit den
-  Vorschaublättern seines Durchlaufs (`?bild=`, neben den Tabellen) und dem Schalter. Im
+- **Challenges aus der Moderationsseite** (`DEVELOPMENT_PLAN.md` §47, Konrads Präzisierung vom
+  2026-11-23; vorher die Arten von §43.7): Eine Challenge ist ein **Eintrag**
+  `<competitions>/<slug>.json` (`tools/challenge.py`, `Entry`; `service/competitions.py`): fest
+  Kürzel, Typ (`exclusive`, `inclusive`, `regression`) und Zahl (k Klassen, d Werte); änderbar
+  **Generator** (Python mit numpy, `generate(seed)` gibt genau `x_train`, `y_train`, `x_test`,
+  `y_test`), **Beispielmodell**, Texte je Sprache und Klassennamen; und was das Ziehen beim
+  Speichern mit Seed 0 fand: die **Fakten** der Daten (Größen, Formen, dtypes) und die Bilder der
+  Vorschaukarte. Vertrag, Metriken, Seiten und Texte leitet `challenge.make()` daraus ab.
+  **Der Generator läuft nie im Prozess des Auswerters oder des Ziehens**, sondern in
+  `service/generate.py`: lokal als Unterprozess, auf dem Server hinter einem Socket einer eigenen
+  Einheit (`--generator`, §47.4). Nur das Ziehen schreibt Einträge, auf Aufträge der
+  Moderationsseite (`create`, `edit`, `public`, `reset`, `delete` in `service/draws.py`); was
+  daraus wurde, steht in `<tables>/requests.json`, und die Seite zeigt es. Vorlagen für „Neu
+  anlegen“ liegen in `vorlagen/` (`formen`, `flaeche`, `leer`). Nicht öffentlich heißt: keine
+  Seite, kein Eintrag auf der Startseite, keine Abgabe; die Moderationsseite zeigt die
+  Vorschaublätter seines Durchlaufs (`?bild=`, neben den Tabellen) und den Schalter. Im
   Probierstand führt der Schreibtisch die Aufträge sofort aus (`StackDesk.carry`).
-  `tools/validate.js` prüft gegen einen ganz genannten Vertrag (`--rows N --classes K` oder
-  `--regression`), und das druckt jede Prüfseite (`cli_line()`). Der Code ist seit dem
-  2026-11-23, 16:16 im Netz, Verzeichnis und Route der Rolle seit 16:35 (§43.8), die Übersicht
-  `/mod/` seit 16:59 (§45).
-- **Auf den Server** geht vom Dienst nur, was `tools/app_files.py` beim Namen nennt (40 Dateien,
+  `tools/validate.js` prüft gegen einen ganz genannten Vertrag (`--rows N --classes K
+  [--inclusive]` oder `--regression [--targets D] [--dtype T]`), und das druckt jede Prüfseite
+  (`cli_line()`). Gebaut bis Stufe 3 von §47 (§47.10); im Netz läuft noch der Stand der Arten
+  (§43, §45).
+- **Auf den Server** geht vom Dienst nur, was `tools/app_files.py` beim Namen nennt (45 Dateien,
   seit dem Löschen aus der Geschichte auch `service/erasure.py` und `service/history.py`, seit
   §24 `service/score.py` und `service/scoring.py`, seit §25 `tools/contract.py` und dafür die
   Beispielabgabe nicht mehr, seit §26 `tools/pyodide_files.py`, weil die Seitenhülle es
   importiert, seit §40 `service/runs.py`, `service/draws.py`, `service/draw.py`,
   `tools/make_data.py`, der Generator und die Beispielmodelle, seit §40.4 das Manifest von
-  Durchlauf 1 für seinen Trainings-Seed, seit §43.7 `tools/contest.py`, `tools/kinds.py`,
-  `tools/shapes.py`, `service/competitions.py` und die vier Beispielmodelle der Arten, seit §44
-  `tools/lettering.py`, weil der Auswerter die Karten zeichnet; Labels und
+  Durchlauf 1 für seinen Trainings-Seed, seit §43.7 `tools/contest.py` und
+  `service/competitions.py`, seit §44 `tools/lettering.py`, weil der Auswerter die Karten
+  zeichnet, seit §47 `tools/challenge.py`, `service/generate.py` und die Vorlagen; Labels und
   verborgene Seeds nie, ein Test sucht ihren Inhalt in jeder Datei der Liste),
   geliefert von `site/deploy-app.sh` nach `/srv/compete/app`; installiert wird dort
   `service/requirements.txt`. Was die Rolle `compete` dafür bereitstellt, steht in
@@ -622,7 +628,8 @@ uv run python tools/moderate.py --repo DIR --serve
     und Auftrag nur in die Historie** (`service/draw.py`, `service/draws.py`, `service/runs.py`,
     `DEVELOPMENT_PLAN.md` §40, §40.4; Konrads Beschlüsse vom 2026-11-19). Ein getippter Seed hat
     mindestens `DIGITS` Ziffern (Konrads Wahl: 20), nichts wird an ihm berichtigt, die beiden
-    sind verschieden, und **keinen darf schon ein Durchlauf gehabt haben**: Ein Test-Seed, der
+    sind verschieden (ein Durchlauf einer Challenge hat seit §47.3 nur einen, `seed`), und
+    **keinen darf schon ein Durchlauf gehabt haben**: Ein Test-Seed, der
     einmal ein Trainings-Seed war, veröffentlicht die Testbilder samt Klassen. Das prüft nur das
     Ziehen (`draw.used()`, mit dem Trainings-Seed von Durchlauf 1 aus dem Manifest), und es
     verwirft den Auftrag. Die Seed-Historie ist so geheim wie die Labels (wer sie hat, zieht sie
@@ -638,18 +645,24 @@ uv run python tools/moderate.py --repo DIR --serve
     der nächste Lauf aus den Seeds nach. Durchläufe werden nicht miteinander gereiht; eine
     Abgabe gehört zu dem Durchlauf, der vor ihrem Eingang begann. Auswerter und Ziehen schreiben
     unter derselben Sperre (`score.locked()`). `tools/moderate.py` kennt nur Durchlauf 1.
-36. **Eine Art ist ein Rezept wie ein Generator, und ein Eintrag ist nur ein Name dafür**
-    (`tools/kinds.py`, `tools/shapes.py`, `DEVELOPMENT_PLAN.md` §43.7). `tools/shapes.py` und die
-    Funktionen `generate_*` in `tools/kinds.py` ändern jeden Durchlauf, der aus ihnen gezogen
-    wurde, wie Nr. 21: Sobald einer existiert, sind sie eingefroren, und
-    `test_the_recipe_of_each_kind_is_pinned` nagelt je Art die Hashes eines kleinen Zugs fest.
-    Texte und Parameterprüfung derselben Datei dürfen sich ändern. Ein Eintrag hält nie einen
-    Seed oder ein Label; `kinds.checked()` prüft jedes Feld (Kürzel aus `[a-z][a-z0-9]{2,23}`,
-    nicht `RESERVED`, nicht vergeben; Titel einzeilig, ohne Steuerzeichen), und wer ein Feld
-    dazunimmt, gibt ihm einen Fall in `tests/test_kinds.py` und unter `HOSTILE` in
-    `tests/test_runs.py`. **Nicht öffentlich ist nichts öffentlich**: keine Datei im Baum des
-    Auswerters (der räumt ihn leer), auch nicht die Bilddatei; wer dem Auswerter für einen
-    verdeckten Wettbewerb etwas zu schreiben gibt, schreibt es neben die Tabellen.
+36. **Ein Generator ist ein Rezept, sein Code läuft nur in seinem eigenen Prozess, und jeder
+    Durchlauf behält den Code, aus dem er gezogen ist** (`tools/challenge.py`,
+    `service/generate.py`, `service/draw.py`, `DEVELOPMENT_PLAN.md` §47). Ein Generator kommt
+    aus einem Formular: Wer ihn im Auswerter, im Ziehen oder auf der Moderationsseite ausführt,
+    gibt ihm alle Labels und Seeds. Ausgeführt wird er nur über `generate.call()`; die Seiten
+    bekommen alles, was sie brauchen, aus dem Eintrag (Fakten, Kartenbilder). Gezogen wird
+    zweimal und verglichen; die Datei eines Durchlaufs in der Historie hält Seed **und**
+    Generator im Wortlaut, und `complete_challenge()` zieht nach diesem, nicht nach dem
+    Eintrag. **Ein neuer Generator beendet den laufenden Durchlauf** (`until` in seiner Datei,
+    nur mit dem Häkchen des Formulars); danach läuft keiner, bis der nächste gezogen ist.
+    Was der Generator bei Seed 0 sagt, darf auf die Moderationsseite (sonst ist niemand da, der
+    ihn kennt); was er bei einem Durchlauf sagt, nur als Art, denn er kannte den Seed. Ein
+    Eintrag hält nie einen Seed oder ein Label; `challenge.checked()` prüft jedes Feld, und wer
+    eines dazunimmt, gibt ihm einen Fall unter `HOSTILE_ENTRIES` in `tests/test_challenge.py`
+    und unter `HOSTILE` in `tests/test_runs.py`. **Nicht öffentlich ist nichts öffentlich**:
+    keine Datei im Baum des Auswerters (der räumt ihn leer), auch nicht die Bilddatei; wer dem
+    Auswerter für einen verdeckten Wettbewerb etwas zu schreiben gibt, schreibt es neben die
+    Tabellen.
 37. **Ein Reset legt beiseite und löscht nichts** (§43.6). Historie nach
     `<seeds>/.retired/<slug>-<Zeitpunkt>/`, Labels nach `<labels>/retired/<slug>-<Zeitpunkt>/`,
     dazu `reset.json` (ohne Seed). Ab dann ist jeder Durchlauf gezogen. Die Seeds beiseitegelegter

@@ -20,7 +20,9 @@ user reads it, and nothing it reads leaves this module but run numbers and the m
 began.
 
 Which run a submission belongs to says the time it was received: the last run that began before;
-none (0), where it came before the first.
+none (0), where it came before the first, or after the last ended. A run of a challenge ends when
+its generator changes (§47.3): its file then names the moment as `until`, and until the next one
+begins there is none.
 """
 
 from __future__ import annotations
@@ -42,8 +44,9 @@ RESET = "reset.json"
 # Where a reset puts a competition's history aside, under <slug>-<moment> (§43.6).
 RETIRED = ".retired"
 STAMP = re.compile(r"[0-9]{8}T[0-9]{6}Z")
-# A seed file is small; a bigger one is no seed file.
-MAX = 4_000
+# A run's file holds its seeds and, for a challenge, the generator it was drawn with (§47.3);
+# a bigger one is no run's file.
+MAX = 400_000
 # Only the scorer's user reads and writes the history.
 MODE = 0o600
 
@@ -155,6 +158,30 @@ def read_seed(folder: int, name: str) -> dict:
     return record
 
 
+def moment_of(value: object, name: str, what: str) -> str:
+    if not isinstance(value, str):
+        raise Broken(f"{name}: {what} that is no moment")
+    try:
+        moment = dt.datetime.fromisoformat(value)
+    except ValueError:
+        raise Broken(f"{name}: {what} that is no moment") from None
+    if moment.utcoffset() != dt.timedelta(0):
+        raise Broken(f"{name}: {what} that is not in UTC")
+    return value
+
+
+def until_of(record: dict, since: str | None, name: str) -> str | None:
+    """The end a run's file names, where its run ended without a next one (§47.3)."""
+    if "until" not in record:
+        return None
+    until = moment_of(record["until"], name, "an end")
+    if since is None or dt.datetime.fromisoformat(
+        until
+    ) <= dt.datetime.fromisoformat(since):
+        raise Broken(f"{name}: ends before it begins")
+    return until
+
+
 def since_of(
     record: dict, number: int, name: str, brought: bool = True
 ) -> str | None:
@@ -237,15 +264,36 @@ def history(seeds: Path | None, slug: str, brought: bool = True) -> list[Run]:
             raise Broken(
                 f"{slug}/{number}.json: begins before run {number - 1}"
             )
-        runs.append(Run(number, since))
+        until = until_of(files[number], since, f"{slug}/{number}.json")
+        if (
+            runs
+            and runs[-1].until is not None
+            and (
+                since is None
+                or dt.datetime.fromisoformat(since)
+                < dt.datetime.fromisoformat(runs[-1].until)
+            )
+        ):
+            raise Broken(
+                f"{slug}/{number}.json: begins before run {number - 1} ended"
+            )
+        runs.append(Run(number, since, until))
     if 1 in files and not every_drawn:
         since_of(files[1], 1, f"{slug}/1.json")
     return runs
 
 
+def current(runs: list[Run]) -> Run | None:
+    """The run that is going: the last, unless it ended without a next one (§47.3)."""
+    if not runs or runs[-1].until is not None:
+        return None
+    return runs[-1]
+
+
 def run_of(runs: list[Run], received: str) -> int:
     """The run a submission received at *received* (ISO 8601) belongs to: the last that began
-    at or before that moment, and 0 where none had (before the first drawn run)."""
+    at or before that moment, and 0 where none had (before the first drawn run) or where that
+    one had ended (§47.3)."""
     if not runs:
         return 0
     moment = dt.datetime.fromisoformat(received)
@@ -255,11 +303,16 @@ def run_of(runs: list[Run], received: str) -> int:
         and dt.datetime.fromisoformat(first.since) > moment
     ):
         return 0
-    number = first.number
+    chosen = first
     for run in runs[1:]:
         if (
             run.since is not None
             and dt.datetime.fromisoformat(run.since) <= moment
         ):
-            number = run.number
-    return number
+            chosen = run
+    if (
+        chosen.until is not None
+        and dt.datetime.fromisoformat(chosen.until) <= moment
+    ):
+        return 0
+    return chosen.number
