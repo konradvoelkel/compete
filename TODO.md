@@ -9,11 +9,8 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 
 - **Auf der Moderationsseite** (§43.8): geomforms1 zurücksetzen und Durchlauf 1 ziehen; die zwei
   neuen Wettbewerbe anlegen (Kürzel wählst du dort; im Probierstand hießen sie `geomforms0` und
-  `geomarea1`), Durchlauf 1 ziehen, die Vorschaublätter ansehen, umlegen. Die Rolle kann es seit
-  dem 2026-11-23, 16:35; im Netz steht der Code, der das noch auf `/geomforms1/mod/` anbietet.
-  Nach der Auslieferung von §45 auf `/mod/`.
-- **Ob `/var/lib/compete-competitions` in die Sicherung kommt** (Frage der Server-Sitzung): Die
-  Einträge sind klein, nicht geheim und aus nichts anderem herzustellen.
+  `geomarea1`), Durchlauf 1 ziehen, die Vorschaublätter ansehen, umlegen. Anlegen, Zurücksetzen
+  und Umlegen auf `/mod/`, Durchlauf 1 ziehen auf `/<slug>/mod/`.
 - **Die Festlegungen in §43.8** ansehen, vor allem RMSE als Metrik der Regression und die
   Fläche des ganzen Dreiecks auch hinter einem Kreis.
 - **Die Festlegungen in §40.2** ansehen, vor allem, ab wann ein Durchlauf gilt, und dass
@@ -108,12 +105,13 @@ Solange `STAGING=1` gilt, ist das alles nicht eilig; `STAGING=0` verlangt es.
   Caddys Journal hinterlässt (§22.7), ist nicht gemessen.
 - **Dass die Bestenliste im Netz die Zahlen der gezeigten Hälfte trägt**, ist von außen nicht
   zu sehen und nur durch die Tests gehalten.
-- **Im Browser getestet ist nur Chromium** (`tests/test_browser.py`, §43.3), und nur sieben
-  einfache Abläufe. Von Hand gesehen und von keinem Test gehalten: Zeitgrenze und Netzsperre
-  des Läufers im Browser (unter Node getestet), die Moderationsseite. Nie geklickt:
-  „Kopieren“ bei gefülltem Editor (Zwischenablage), „Code als Datei speichern“, der Dateidialog
-  auf „Entwickeln“; und kein Modell lief im Browser bis an die Zeitgrenze.
-- **24 Tests laufen nur, wo `vendor/pyodide/` liegt**, also nicht in der CI, und ein Skip liest
+- **Im Browser getestet ist nur Chromium** (`tests/test_browser.py`, §43.3), und nur acht
+  einfache Abläufe. Von Hand gesehen und von keinem Test gehalten: die Netzsperre des Läufers
+  im Browser (unter Node getestet), die Moderationsseite. Nie geklickt: „Kopieren“ bei
+  gefülltem Editor (Zwischenablage), „Code als Datei speichern“, der Dateidialog auf
+  „Entwickeln“. Seit §46 hat ein Lauf keine Grenze, aber keiner lief im Browser länger als ein
+  paar Minuten: Speicher und Drosselung über Stunden sind nicht gemessen.
+- **25 Tests laufen nur, wo `vendor/pyodide/` liegt**, also nicht in der CI, und ein Skip liest
   sich wie ein Erfolg: alles, was ein Modell wirklich in Pyodide laufen lässt, und die ganze
   Probe, dass ein Modell lernt. Der Workflow bräuchte einen Schritt, der Pyodides Dateien und
   das PyTorch-Rad nach Hash holt (48 MB je Lauf, oder ein Cache).
@@ -149,8 +147,5 @@ Solange `STAGING=1` gilt, ist das alles nicht eilig; `STAGING=0` verlangt es.
   `compete-worker` (§42.8 Nr. 32); die Kopfzeile ist Sache der Server-Sitzung.
 - **Ein Smoke-Test im Browser**, der die laufende Seite misst (fremde Anfragen, Konsole, Prüf-,
   Entwickeln- und Datenseite); die Audit-Matrix des Playbooks (§4) führt ihn als fehlend.
-- **Die Rolle `compete` für `/mod/`** (Nachtrag in §45, an die Server-Sitzung, auf dein Wort
-  dort): Anmeldung, Weiterleitung, CSP und Ausnahmen auch für `/mod`, `/mod/`, `/mod/*`. Erst
-  danach `site/deploy-app.sh` mit §45: Anlegen und Zurücksetzen sind auf `/mod/` umgezogen.
 - **Tags zum Versionsschema**: Wir stehen bei 0.1.0 ohne Tag; der Schnitt zur veröffentlichten
   1.0.0 kommt nach deinem Wort voraussichtlich bei 0.9.0.

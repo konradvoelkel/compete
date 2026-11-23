@@ -10,7 +10,9 @@
  * the browser's session storage; web/handover.js puts them into the form there.
  *
  * A worker and not this page: code that never ends would freeze the tab, and a worker can be
- * ended from outside. It gets one job and is thrown away after it.
+ * ended from outside. It gets one job and is thrown away after it. A run has no limit of time
+ * (the owner, 2026-11-23: it is the visitor's own machine); it ends when the model is done or
+ * when the visitor stops it, and while it goes the page asks before it is left (§46).
  *
  * No text of its own: every word comes from data-* attributes that tools/sitelib.py fills
  * from STRINGS (CLAUDE.md, "Was beisst" 7). Never innerHTML: what a model prints and what its
@@ -40,6 +42,10 @@
   var text = function (key) { return box.getAttribute('data-' + key) || ''; };
   var number = function (key) { return parseInt(text(key), 10) || 0; };
   var next = document.getElementById('next');
+  // While a run goes: the button that ends it, and how long the model has been at it. Pages
+  // made before §46 have neither, and a run there goes until it is done.
+  var stop = document.getElementById('run-stop');
+  var clock = document.getElementById('run-clock');
   var ENVIRONMENT = 'UMGEBUNG.md';
   var INDENT = '    ';
 
@@ -90,10 +96,33 @@
     out.appendChild(document.createTextNode(line + '\n'));
   }
 
+  // Leaving the page ends the run, and a long one is lost with it: while one goes, the browser
+  // asks first. The guard is there only then, so that it costs nothing otherwise.
+  function guard(event) {
+    event.preventDefault();
+    event.returnValue = '';
+  }
+
   // While a run goes, the button stays where it is and does nothing: one that is disabled
   // while it has the focus drops it (DEVELOPMENT_PLAN.md §42.3 Nr. 5).
-  function busy(on) { go.setAttribute('aria-disabled', String(on)); }
+  function busy(on) {
+    go.setAttribute('aria-disabled', String(on));
+    if (stop) stop.hidden = !on;
+    if (clock && !on) clock.hidden = true;
+    if (on) window.addEventListener('beforeunload', guard);
+    else window.removeEventListener('beforeunload', guard);
+  }
   function idle() { return go.getAttribute('aria-disabled') !== 'true'; }
+
+  // A duration as a clock shows it: m:ss, and h:mm:ss from the first hour on.
+  function duration(milliseconds) {
+    var whole = Math.floor(milliseconds / 1000);
+    var two = function (n) { return (n < 10 ? '0' : '') + n; };
+    var hours = Math.floor(whole / 3600);
+    var minutes = Math.floor(whole / 60) % 60;
+    var seconds = whole % 60;
+    return hours ? hours + ':' + two(minutes) + ':' + two(seconds) : minutes + ':' + two(seconds);
+  }
 
   // ---- the editor ----
 
@@ -280,32 +309,49 @@
     policy = null;
   }
 
+  // Ends the run that goes, as its button does; null while none goes.
+  var current = null;
+
   function start(source) {
     // A module worker: Pyodide's loader is a module and runs in no classic worker.
     var from = policy ? policy.createScriptURL(text('worker')) : text('worker');
     var worker = new Worker(from, { type: 'module' });
     var over = false;
-    var clock = 0;
+    // When the model began, 0 while Pyodide is still arriving: the clock is for the model, and
+    // how long Pyodide takes depends on the line. A timer in a tab in the background fires
+    // seldom; the clock reads the time anew each time, so it is never behind for long.
+    var began = 0;
+    var ticking = 0;
     function end() {
       over = true;
-      window.clearTimeout(clock);
+      current = null;
+      window.clearInterval(ticking);
       worker.terminate();
       busy(false);
     }
-    // The limit is for the model. How long Pyodide takes to arrive depends on the line.
-    function limit() {
-      clock = window.setTimeout(function () {
-        if (over) return;
-        end();
-        say('timeout', { seconds: number('seconds') });
-      }, number('seconds') * 1000);
+    function tick() {
+      clock.textContent = fill(text('clock'), { time: duration(Date.now() - began) });
     }
+    function timing() {
+      began = Date.now();
+      if (!clock) return;
+      tick();
+      clock.hidden = false;
+      ticking = window.setInterval(tick, 1000);
+    }
+    current = function () {
+      if (over) return;
+      var lasted = Date.now() - began;
+      end();
+      if (began) say('stopped', { time: duration(lasted) });
+      else say('cancelled');
+    };
 
     worker.onmessage = function (event) {
       if (over) return;
       var message = event.data;
       if (message.kind === 'out' || message.kind === 'err') print(message.value);
-      else if (message.kind === 'state') { limit(); say('running'); }
+      else if (message.kind === 'state') { timing(); say('running'); }
       else if (message.kind === 'failed') { end(); print(message.value); say('broken'); }
       else if (message.kind === 'done') { end(); finish(source, message.value); }
     };
@@ -323,6 +369,15 @@
       packages: text('packages').split(' ').filter(Boolean),
       header: text('header'),
       output: { name: text('csv'), max: number('csv-max') },
+    });
+  }
+
+  // The focus goes back to the button that starts a run: the one that was pressed is gone.
+  if (stop) {
+    stop.addEventListener('click', function () {
+      if (!current) return;
+      current();
+      go.focus();
     });
   }
 

@@ -3398,7 +3398,8 @@ zwischen 0,476 und 0,524 und in fast jedem zweiten über 0,5.
    Grenze aus `tools/rules.py`. `UMGEBUNG.md` schreibt die Seite selbst, wenn das Feld leer
    ist: ein Satz, die Fassungen, die Einstiegsdatei, der SHA-256 der Vorhersagen.
 6. **300 Sekunden für das Programm**, gezählt ab seiner ersten Zeile, nicht ab dem Laden.
-   Danach wird der Worker beendet.
+   Danach wird der Worker beendet. **Aufgehoben am 2026-11-23 auf Konrads Wort (§46):** Ein
+   Lauf hat keine Grenze mehr und endet mit dem Modell oder mit „Abbrechen“.
 7. **Ein neuer Lauf nimmt zurück, was der letzte ins Formular gelegt hat.** Sonst stünden nach
    einem gescheiterten Lauf die Vorhersagen des alten Codes neben dem neuen.
 8. **Kein COOP und kein COEP.** §10 und §15.2 nennen beide als Voraussetzung; das kam vom
@@ -5731,7 +5732,7 @@ das Ziehen auf dem Server.
 den Baum des Auswerters für jeden Pfad zuerst, ausgenommen `/api/*`, `/*/mod*` und jeder Pfad mit
 einem Glied, das mit einem Punkt beginnt (auch `%2E`); ein Verzeichnis, das nur im Baum liegt,
 bekommt 308 auf den Schrägstrich. Von ihr gemessen: Punktpfade 404, `/geomforms1/mod/` 401.
-Offen bei Konrad: ob das Verzeichnis in die Sicherung kommt.
+Das Verzeichnis ist seit 16:44 in der Sicherung (restic, auf Konrads Wort dort).
 
 **Reihenfolge im Netz:** zuerst `site/deploy-app.sh` (der neue Code liest ohne `--competitions`
 nur geomforms1 und tut für ihn, was er bisher tat: Durchlauf 1 bleibt der mitgebrachte, bis zum
@@ -5829,10 +5830,70 @@ die Socket-Datei von compete-mod (GET und POST, 4 KB), `no-store`, die CSP der M
 und die Ausnahmen von „Baum zuerst“ und den 404-Seiten auch für `/mod`, `/mod/`, `/mod/*`.
 **Reihenfolge:** erst die Rolle, dann `site/deploy-app.sh`; mit dem alten Code antwortet
 compete-mod auf `/mod/` mit 404, andersherum wären Anlegen und Zurücksetzen bis zur Rolle nicht
-erreichbar.
+erreichbar. **Die Rolle steht seit dem 2026-11-23, 16:52** (Server-Commit `82e4917`, auf Konrads
+Wort dort): `/mod`, `/mod/`, `/mod/*` überall, wo `/*/mod` steht. Von außen: alle drei 401 mit
+`no-store`. In ihrer VM mit `13121bc`: `/mod/` mit Anmeldung 200, `/mod` 308, `/mod/x` 404, ein
+POST ohne Token 403, 5 000 Bytes 413 von Caddy.
 
 **Gehalten von Tests:** die Übersicht mit ihren Formularen und Routen, Löschen nur außerhalb der
 Website und mit Häkchen, das Kürzel bleibt vergeben, die Seite eines Wettbewerbs hat keines der
 Formulare der Übersicht, Feindfälle des neuen Auftrags, die Regel der fünf für eine Regression.
 **Gesehen im Probierstand:** die Übersicht, `geomarea1` über sie heruntergenommen (das Löschen
 erscheint) und wieder umgelegt, `/geomarea1/mod/` mit dem Link auf die Übersicht.
+
+**Im Netz seit dem 2026-11-23, 16:59** (`13121bc`, auf Konrads Wort): `site/deploy-app.sh`
+startete compete-web und compete-mod neu, Ziehen und Auswerter liefen je einmal. `site/deploy.sh`
+um 17:00 änderte nur Zeitstempel: Am Bau hat §45 nichts geändert. Von außen gemessen: `/mod/`,
+`/mod`, `/mod/x`, `/geomforms1/mod/` und `/geomforms1/mod` 401 mit `no-store`; die öffentlichen
+Seiten 200, die statischen Byte für Byte der Bau, die des Auswerters mit Durchlauf 2 oben. Die
+Übersicht selbst ist nicht gesehen, sie steht hinter der Anmeldung.
+
+## §46 Ein Lauf ohne Zeitgrenze, mit „Abbrechen“ (2026-11-23)
+
+Konrad am 2026-11-23, zum Satz der Seite „Über“, nach 300 Sekunden breche die Seite ab: „wieso
+das? es läuft doch eh alles auf dem client in der browser sandbox, da darf es ruhig ewig lange
+trainieren“. Auf die Rückfrage, die Grenze durch einen Knopf zu ersetzen: „Ja, umbauen“.
+
+**Woher die Grenze kam:** eine Festlegung der Sitzung in §26.3 Nr. 6, zum Lesen für Konrad, nicht
+seine. Der Dienst prüft sie nicht und könnte es nicht (eine Datei aus dem Browser beweist nichts,
+§15.2). Sie tat nur eines: Sie war der einzige Weg, einen Lauf zu beenden, der nicht endet; die
+Seite hatte keinen Knopf dafür.
+
+**Was jetzt gilt:**
+
+- **Keine Grenze.** `RUN_SECONDS_MAX` ist aus `tools/rules.py` gestrichen, `data-seconds` und der
+  Zustand `timeout` aus der Seite.
+- **„Abbrechen“** (`#run-stop`) steht neben dem Knopf, der einen Lauf startet, und ist nur
+  während eines Laufs da. Er beendet den Worker. Vor dem Start des Modells heißt es danach
+  „Abgebrochen, bevor dein Code lief.“ (`run.cancelled`), sonst „Abgebrochen nach 1:23.“
+  (`run.stopped`). Der Fokus geht danach auf den Startknopf, weil der gedrückte verschwindet.
+  Gestaltet wie die kleinen Knöpfe (umrandet): Der Weg weiter bleibt der laute.
+- **Eine Uhr** (`#run-clock`, „Läuft seit 1:23.“, ab einer Stunde h:mm:ss) zählt ab dem Start
+  des Modells, wie vorher die Grenze, nicht ab dem Laden von Pyodide. Sie steht unter dem
+  Zustand und ist **keine Live-Region**: Ein Screenreader läse sonst jede Sekunde vor. Was sie
+  zeigt, rechnet sie bei jedem Schlag aus der Uhrzeit neu, denn in einem Tab im Hintergrund
+  schlägt ein Timer selten.
+- **Vor dem Verlassen fragt der Browser**, solange ein Lauf geht (`beforeunload`, nur dann
+  angemeldet): Wer die Seite verlässt, beendet den Lauf, und ein langer wäre verloren. Ohne
+  Lauf gibt es den Wächter nicht, er kostet also sonst nichts.
+- **Die Sätze:** `develop.how.limits` sagt, dass ein Lauf so lange dauert, wie er braucht, mit
+  „Abbrechen“ früher endet, die Seite dafür offen bleiben muss und der Browser im Hintergrund
+  oft langsamer rechnet (gemessen in §38: derselbe Durchgang 16 oder 30 s, je nachdem, ob das
+  Fenster vorn lag). `about.not.time` sagt, was nicht geht: ein Lauf ohne die offene Seite.
+- **Nebenbei, aus derselben Frage Konrads:** `about.not.hardware` sagt jetzt, dass Browser über
+  WebGPU auf der Grafikkarte rechnen können, dieses PyTorch dort aber nur vorhersagt. Das Rad
+  bringt ein experimentelles `torch.webgpu` mit; in `torch/_C.so` steht „WebGPU autograd is not
+  supported; use `torch.no_grad()` for inference“, das README nennt es eine „float32 eager
+  inference subset“ ohne Faltungen, und r7 vom 2026-08-10 ist am 2026-11-23 der neueste Bau.
+
+**Gehalten von Tests:** Die Seite hat Knopf und Uhr verborgen und kein `data-seconds`;
+`test_a_run_has_no_limit_and_stops_with_its_button` bricht in Chromium einmal ab, bevor das
+Modell läuft, und einmal ein Modell, das nie endet, nachdem die Uhr gelaufen ist, und prüft
+Sätze, Fokus und den Wächter vor und nach dem Lauf. **Gesehen im Probierstand:** ein Modell mit
+Endlosschleife, „Läuft seit 0:10.“, nach „Abbrechen“ „Abgebrochen nach 0:14.“, keine Meldung
+auf der Konsole.
+
+**Reihenfolge im Netz, diesmal andersherum:** zuerst `site/deploy.sh`, dann
+`site/deploy-app.sh`. „Entwickeln“ rendert der Auswerter (Nr. 27), `assets/develop.js` kommt mit
+der Seite. Das neue Skript auf einer alten Seite läuft ohne Grenze und ohne Knopf; das alte
+Skript auf einer neuen Seite fände kein `data-seconds` und bräche jeden Lauf sofort ab.

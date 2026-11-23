@@ -146,11 +146,13 @@ STRINGS = {
         "{func} melden sich mit einem Fehler.",
         "about.not.packages": "Weitere Pakete. torchvision, pandas, scikit-learn, matplotlib und alles andere "
         "gibt es hier nicht, und nichts lädt sie nach.",
-        "about.not.hardware": "Grafikkarte, Threads und Prozesse. Gerechnet wird auf einem Kern, um ein "
-        "Vielfaches langsamer als mit PyTorch auf deinem Rechner.",
+        "about.not.hardware": "Grafikkarte, Threads und Prozesse. Browser können über WebGPU auf der "
+        "Grafikkarte rechnen, dieses PyTorch kann dort aber nur vorhersagen, nicht lernen. Gerechnet wird auf "
+        "einem Kern, um ein Vielfaches langsamer als mit PyTorch auf deinem Rechner.",
         "about.not.net": "Das Netz. Dein Code erreicht keinen anderen Server, und er sieht keine Dateien außer "
         "seiner eigenen und den Bildern.",
-        "about.not.time": "Lange Läufe. Nach {seconds} Sekunden bricht die Seite ab.",
+        "about.not.time": "Ein Lauf ohne die Seite. Dein Code rechnet, so lange er braucht, aber nur, solange "
+        "die Seite offen ist: Wer sie schließt oder neu lädt, fängt von vorn an.",
         "about.not.notebook": "Notebook-Zeilen wie {pip} oder {magic}. Deine Datei ist ein Python-Modul.",
         "about.server": "Was auf dem Server läuft",
         "about.server.service": "Ein kleiner Dienst nimmt das Formular an, zählt die Abgaben je Team und Tag und "
@@ -280,7 +282,9 @@ STRINGS = {
         "run.done": "Fertig nach {seconds} s. {name} ist erzeugt und unten geprüft.",
         "run.failed": "Dein Code ist mit einem Fehler abgebrochen.",
         "run.exit": "Dein Code hat sich mit dem Status {status} beendet.",
-        "run.timeout": "Nach {seconds} Sekunden abgebrochen. Länger läuft hier kein Code.",
+        "run.stopped": "Abgebrochen nach {time}.",
+        "run.cancelled": "Abgebrochen, bevor dein Code lief.",
+        "run.clock": "Läuft seit {time}.",
         "run.broken": "Pyodide konnte nicht gestartet werden.",
         "run.missing": "Deine Datei hat keine Funktion {name}.",
         "run.type": "predict hat keinen Tensor zurückgegeben, sondern {got}.",
@@ -319,8 +323,9 @@ STRINGS = {
         "develop.how.speed": "torch rechnet hier auf einem Kern, ohne Grafikkarte, und ist deshalb langsamer als "
         "auf deinem Rechner. Ein kleines Netz aus vollverbundenen Schichten lernt auf allen Trainingsbildern in "
         "wenigen Sekunden je Durchgang, ein kleines Faltungsnetz in unter einer Minute.",
-        "develop.how.limits": "Ein Lauf darf {seconds} Sekunden dauern. Dein Code hat kein Netz und sieht keine "
-        "anderen Dateien. Was er mit print ausgibt, steht unter dem Editor.",
+        "develop.how.limits": "Ein Lauf dauert, so lange er braucht, und mit „{stop}“ endet er früher. Die "
+        "Seite muss dafür offen bleiben; im Hintergrund rechnet der Browser oft langsamer. Dein Code hat kein "
+        "Netz und sieht keine anderen Dateien. Was er mit print ausgibt, steht unter dem Editor.",
         "develop.how.example": "Das kleinste gültige Modell lernt nichts und sagt für jedes Bild die Klasse {first}:",
         "develop.how.interface.target": "Deine Datei stellt zwei Funktionen bereit. {train} bekommt die "
         "Trainingsbilder und ihre Werte und wird einmal aufgerufen. Danach wird {predict} einmal mit den "
@@ -380,6 +385,7 @@ STRINGS = {
         "develop.toolarge": "Die Datei ist zu groß.",
         "develop.unreadable": "Die Datei ließ sich nicht lesen.",
         "develop.go": "Trainieren und vorhersagen",
+        "develop.stop": "Abbrechen",
         "develop.go.hint": "Strg+Enter im Editor startet ebenfalls. Beim ersten Mal lädt der Browser etwa {mb} MB.",
         "develop.next": "Weiter zur Abgabe",
         "develop.next.hint": "Dein Code, {csv} und eine Notiz zur Umgebung gehen mit ins Formular. Abgeschickt "
@@ -556,11 +562,13 @@ STRINGS = {
         "fail with an error.",
         "about.not.packages": "Further packages. torchvision, pandas, scikit-learn, matplotlib and everything "
         "else are not here, and nothing loads them.",
-        "about.not.hardware": "A graphics card, threads and processes. One core computes, many times slower "
-        "than PyTorch on your machine.",
+        "about.not.hardware": "A graphics card, threads and processes. Browsers can compute on the graphics "
+        "card through WebGPU, but this PyTorch can only predict there, not learn. One core computes, many "
+        "times slower than PyTorch on your machine.",
         "about.not.net": "The network. Your code reaches no other server, and it sees no files but its own "
         "and the images.",
-        "about.not.time": "Long runs. After {seconds} seconds the page stops.",
+        "about.not.time": "A run without the page. Your code computes for as long as it needs, but only while "
+        "the page is open: close or reload it and you start again.",
         "about.not.notebook": "Notebook lines like {pip} or {magic}. Your file is a Python module.",
         "about.server": "What runs on the server",
         "about.server.service": "A small service takes the form, counts the submissions per team and day, and "
@@ -686,7 +694,9 @@ STRINGS = {
         "run.done": "Done after {seconds} s. {name} has been made and is checked below.",
         "run.failed": "Your code stopped with an error.",
         "run.exit": "Your code ended with status {status}.",
-        "run.timeout": "Stopped after {seconds} seconds. No code runs longer here.",
+        "run.stopped": "Stopped after {time}.",
+        "run.cancelled": "Stopped before your code ran.",
+        "run.clock": "Running for {time}.",
         "run.broken": "Pyodide could not be started.",
         "run.missing": "Your file has no function {name}.",
         "run.type": "predict did not return a tensor but {got}.",
@@ -723,8 +733,9 @@ STRINGS = {
         "develop.how.speed": "torch computes on one core here, without a graphics card, and is therefore slower "
         "than on your computer. A small network of fully connected layers learns on all training images in a "
         "few seconds per epoch, a small convolutional network in under a minute.",
-        "develop.how.limits": "A run may take {seconds} seconds. Your code has no network and sees no other "
-        "files. What it prints is shown below the editor.",
+        "develop.how.limits": "A run takes as long as it needs, and “{stop}” ends it sooner. The page has to "
+        "stay open for it; in the background the browser often computes more slowly. Your code has no "
+        "network and sees no other files. What it prints is shown below the editor.",
         "develop.how.example": "The smallest valid model learns nothing and predicts class {first} for every image:",
         "develop.how.interface.target": "Your file provides two functions. {train} gets the training images and "
         "their values and is called once. Then {predict} is called once with the test images and returns one "
@@ -783,6 +794,7 @@ STRINGS = {
         "develop.toolarge": "The file is too large.",
         "develop.unreadable": "The file could not be read.",
         "develop.go": "Train and predict",
+        "develop.stop": "Stop",
         "develop.go.hint": "Ctrl+Enter in the editor starts it as well. The first time, the browser loads about {mb} MB.",
         "develop.next": "Go on to submit",
         "develop.next.hint": "Your code, {csv} and a note on the environment go into the form with you. "
@@ -1539,7 +1551,9 @@ RUN_STATES = {
     "done": ("seconds", "name"),
     "failed": (),
     "exit": ("status",),
-    "timeout": ("seconds",),
+    "stopped": ("time",),
+    "cancelled": (),
+    "clock": ("time",),
     "broken": (),
     "missing": ("name",),
     "type": ("got",),
@@ -1757,7 +1771,7 @@ def about_page(site: Site, *, lang: str, numpy: str = "") -> str:
                 say("about.not.packages"),
                 say("about.not.hardware"),
                 say("about.not.net"),
-                say("about.not.time", seconds=str(rules.RUN_SECONDS_MAX)),
+                say("about.not.time"),
                 say(
                     "about.not.notebook",
                     pip=code("!pip install"),
@@ -1861,7 +1875,6 @@ def develop_page(
         "data-name": fetched,
         "data-url": f"/{slug}/{pictures}",
         "packages": " ".join(pyodide_files.PACKAGES),
-        "seconds": rules.RUN_SECONDS_MAX,
         "csv-max": rules.CSV_MAX,
         "code-max": rules.CODE_MAX,
         "mb": mb,
@@ -1916,7 +1929,7 @@ def develop_page(
             numpy="numpy",
         ),
         esc(t(lang, "develop.how.speed")),
-        esc(t(lang, "develop.how.limits", seconds=rules.RUN_SECONDS_MAX)),
+        esc(t(lang, "develop.how.limits", stop=t(lang, "develop.stop"))),
         esc(
             t(lang, "develop.how.example.target")
             if regression(contract)
@@ -1964,8 +1977,10 @@ def develop_page(
 <p><label for="editor">{esc(t(lang, "develop.editor", name=MODEL_NAME))}</label>
 <textarea id="editor" rows="24" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="editor-keys"></textarea></p>
 <p><button type="button" id="run-go" aria-describedby="run-go-hint">{esc(t(lang, "develop.go"))}</button>
+<button type="button" id="run-stop" hidden>{esc(t(lang, "develop.stop"))}</button>
 <span class="hint" id="run-go-hint">{esc(t(lang, "develop.go.hint", mb=mb))}</span></p>
 <p id="run-state" class="note" role="status"></p>
+<p id="run-clock" class="note" hidden></p>
 <pre id="run-log" tabindex="0" hidden><samp id="run-out"></samp></pre>
 <div id="check" {check_attributes(lang, contract)}>
 <input id="csv" type="file" hidden>

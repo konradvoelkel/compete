@@ -165,7 +165,9 @@ uv run python tools/moderate.py --repo DIR --serve
 The same page runs on the server at `/geomforms1/mod/`, behind a password (since 2026-11-18).
 There it reads the worker's clone and has one button, the bin: it leaves a request, and the
 worker erases the submission from the repository and its history (`DEVELOPMENT_PLAN.md` §22,
-§23). The labels and the two buttons above stay on the owner's machine.
+§23). The labels and the two buttons above stay on the owner's machine. The overview of all
+competitions is at `/mod/` (since 2026-11-23, §45): create one from a kind, put it on the site or
+take it down, reset, delete.
 
 The worker holds the key to the submissions repository and does not trust the queue: what a
 healthy web process would never write is set aside as `queue/.refused-<id>`, and the worker then

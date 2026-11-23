@@ -1329,7 +1329,15 @@ def test_the_develop_page_carries_everything_its_script_needs(
             contract.header,
         )
         assert given["slug"] == "geomforms1"
-        assert given["seconds"] == str(rules.RUN_SECONDS_MAX)
+        # No limit of time (§46): a run ends when the model is done or with its button, which
+        # waits hidden beside the one that starts it, and the clock waits under the state.
+        assert "seconds" not in given
+        stop = sitelib.esc(sitelib.t(lang, "develop.stop"))
+        assert (
+            f'<button type="button" id="run-stop" hidden>{stop}</button>'
+            in text
+        )
+        assert '<p id="run-clock" class="note" hidden></p>' in text
         assert (given["csv-max"], given["code-max"]) == (
             str(rules.CSV_MAX),
             str(rules.CODE_MAX),
@@ -1516,7 +1524,6 @@ def test_the_about_page_names_the_versions_that_are_pinned(
     the lock file of the distribution that is shipped, none of it typed into a sentence. And
     every page leads there from its footer."""
     import pyodide_files
-    import rules
 
     out, distribution = running
     numpy = pyodide_files.versions(distribution)["numpy"]
@@ -1534,7 +1541,7 @@ def test_the_about_page_names_the_versions_that_are_pinned(
                 python=pyodide_files.PYTHON,
                 mb=pyodide_files.DOWNLOAD_MB,
             ),
-            sitelib.t(lang, "about.not.time", seconds=rules.RUN_SECONDS_MAX),
+            sitelib.t(lang, "about.not.time"),
             said["about.server.score"],
             said["about.server.draw"],
         ):

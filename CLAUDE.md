@@ -138,7 +138,8 @@ uv run python tools/moderate.py --repo DIR --serve
   ist ein Editor für eine Datei `model.py` mit `train(x, y)` und `predict(x)`, dazu ein
   aufklappbarer Text, was ein Modell können muss, und das kleinste gültige Modell als Beispiel
   (`COMPETITION.example`, je Sprache eine Datei unter `geomforms1/examples/`).
-  `web/develop.js` ist der Editor und der Knopf; `web/runner.js` führt das Modell in Pyodide
+  `web/develop.js` ist der Editor und der Knopf (ein Lauf hat seit §46 keine Zeitgrenze, nur
+  „Abbrechen“ und eine Uhr); `web/runner.js` führt das Modell in Pyodide
   aus (ein Kern mit zwei Schalen: im Browser ein Modul-Worker, unter Node die Kommandozeile der
   Tests); **`web/harness.py` ist die eine Stelle, die sagt, was ein Modell bekommt und
   zurückgibt**, und schreibt `submission.csv`, die `web/check.js` prüft wie jede andere.
@@ -243,7 +244,7 @@ uv run python tools/moderate.py --repo DIR --serve
   seinen Abgaben (die einzelne mit `?id=`), dem Mülleimer, den Durchläufen und den
   Vorschaublättern (`?bild=`). Das Kürzel `mod` ist gesperrt. Auf dem Server liest sie den Klon
   des Workers (`python -m service.mod`, hinter Caddys `basic_auth`; im Netz seit dem
-  2026-11-18, 02:53) und hat dort einen Knopf, den Mülleimer: Er bittet den Worker um eine
+  2026-11-18, 02:53, `/mod/` seit dem 2026-11-23, 16:59) und hat dort einen Knopf, den Mülleimer: Er bittet den Worker um eine
   Löschung (Nr. 24, eingeschaltet seit 04:13 desselben Tages). Bei Konrad gibt ihr `Desk` in
   `tools/moderate.py` die zwei Knöpfe Auswerten und Verwerfen.
 - **Wettbewerbe aus der Moderationsseite** (`DEVELOPMENT_PLAN.md` §43.7, Konrads Wunsch vom
@@ -259,8 +260,8 @@ uv run python tools/moderate.py --repo DIR --serve
   Probierstand führt der Schreibtisch die Aufträge sofort aus (`StackDesk.carry`).
   `tools/validate.js` prüft gegen einen ganz genannten Vertrag (`--rows N --classes K` oder
   `--regression`), und das druckt jede Prüfseite (`cli_line()`). Der Code ist seit dem
-  2026-11-23, 16:16 im Netz; Wettbewerbe aus der Moderation gibt es dort erst, wenn die Rolle
-  Verzeichnis und Route hat (§43.8), den Reset schon.
+  2026-11-23, 16:16 im Netz, Verzeichnis und Route der Rolle seit 16:35 (§43.8), die Übersicht
+  `/mod/` seit 16:59 (§45).
 - **Auf den Server** geht vom Dienst nur, was `tools/app_files.py` beim Namen nennt (40 Dateien,
   seit dem Löschen aus der Geschichte auch `service/erasure.py` und `service/history.py`, seit
   §24 `service/score.py` und `service/scoring.py`, seit §25 `tools/contract.py` und dafür die

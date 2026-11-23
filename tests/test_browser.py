@@ -14,6 +14,7 @@ workflow run it). Missing, the tests fail instead of skipping: a skip reads like
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -250,13 +251,12 @@ def test_the_page_speaks_the_other_language_after_one_click(
     assert page.locator("html").get_attribute("lang") == "en"
 
 
-@IN_PYODIDE
-def test_a_model_runs_on_the_develop_page_and_its_file_goes_to_the_form(
-    browser: Browser, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Variant B in the browser (§26, §27): the guess model runs in Pyodide in the page's worker,
-    under the worker's own CSP, writes a valid file, and the way on to the form takes code and
-    file along (web/handover.js). Needs the pinned distribution in vendor/pyodide/."""
+@pytest.fixture
+def developing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[str]:
+    """The local stack with Pyodide and a small picture file, served; its address. Needs the
+    pinned distribution in vendor/pyodide/."""
     import threading
 
     import dev
@@ -303,7 +303,21 @@ def test_a_model_runs_on_the_develop_page_and_its_file_goes_to_the_form(
     local.rebuild()
     server = local.server(0)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    url = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}"
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+@IN_PYODIDE
+def test_a_model_runs_on_the_develop_page_and_its_file_goes_to_the_form(
+    browser: Browser, developing: str
+) -> None:
+    """Variant B in the browser (§26, §27): the guess model runs in Pyodide in the page's worker,
+    under the worker's own CSP, writes a valid file, and the way on to the form takes code and
+    file along (web/handover.js)."""
+    url = developing
     context = browser.new_context(locale="de-DE")
     try:
         page = context.new_page()
@@ -343,5 +357,78 @@ def test_a_model_runs_on_the_develop_page_and_its_file_goes_to_the_form(
         assert [error for error in errors if aborted not in error] == []
     finally:
         context.close()
-        server.shutdown()
-        server.server_close()
+
+
+# A model that never ends: it learns forever.
+ENDLESS = """def train(x, y):
+    while True:
+        pass
+
+
+def predict(x):
+    raise RuntimeError("never reached")
+"""
+
+# Whether the page would ask before it is left: its guard, called as the browser calls it.
+ASKS_BEFORE_LEAVING = """() => {
+    const leaving = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(leaving);
+    return leaving.defaultPrevented;
+}"""
+
+
+@IN_PYODIDE
+def test_a_run_has_no_limit_and_stops_with_its_button(
+    browser: Browser, developing: str
+) -> None:
+    """No limit of time (§46; the owner, 2026-11-23): a run goes until it is done or until the
+    visitor stops it. Stopped while Pyodide arrives, the page says the code never ran; stopped
+    while the model learns, it says for how long it did, by the clock it showed. While a run
+    goes, the page asks before it is left, and afterwards no longer."""
+    context = browser.new_context(locale="de-DE")
+    try:
+        page = context.new_page()
+        page.set_default_timeout(60_000)
+        errors: list[str] = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(developing + "/geomforms1/develop/")
+        go, stop = page.locator("#run-go"), page.locator("#run-stop")
+        state, clock = page.locator("#run-state"), page.locator("#run-clock")
+        expect(stop).to_be_hidden()
+        assert page.evaluate(ASKS_BEFORE_LEAVING) is False
+        page.locator("#editor").fill(ENDLESS)
+
+        go.click()
+        expect(stop).to_be_visible()
+        assert page.evaluate(ASKS_BEFORE_LEAVING) is True
+        stop.click()
+        expect(state).to_have_text(sitelib.t("de", "run.cancelled"))
+        expect(stop).to_be_hidden()
+        expect(go).to_have_attribute("aria-disabled", "false")
+        expect(go).to_be_focused()
+        assert page.evaluate(ASKS_BEFORE_LEAVING) is False
+
+        go.click()
+        # Pyodide and PyTorch first, then the model, and the clock with it: under a full
+        # parallel test run that can take minutes.
+        expect(clock).to_be_visible(timeout=300_000)
+        running = sitelib.t("de", "run.clock", time="")[:-1]
+        expect(clock).to_have_text(
+            re.compile(re.escape(running) + r"\d+:\d\d\.")
+        )
+        # The clock goes on while the model learns.
+        expect(clock).not_to_have_text(clock.inner_text(), timeout=QUICK)
+        assert page.evaluate(ASKS_BEFORE_LEAVING) is True
+        stop.click()
+        stopped = sitelib.t("de", "run.stopped", time="")[:-1]
+        expect(state).to_have_text(
+            re.compile(re.escape(stopped) + r"\d+:\d\d\.")
+        )
+        expect(clock).to_be_hidden()
+        expect(stop).to_be_hidden()
+        expect(go).to_be_focused()
+        assert page.evaluate(ASKS_BEFORE_LEAVING) is False
+        aborted = "Transition was aborted because of invalid state"
+        assert [error for error in errors if aborted not in error] == []
+    finally:
+        context.close()

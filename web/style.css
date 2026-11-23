@@ -173,14 +173,16 @@ details.how summary { cursor: pointer; font-weight: 600; }
   cursor: pointer;
 }
 .develop button:disabled, .develop button[aria-disabled="true"] { opacity: .6; cursor: default; }
-/* The small buttons beside the work: outlined, so the one that runs stays the loud one. */
-.develop .tools button, form.submit .note button {
+/* The small buttons beside the work: outlined, so the one that runs stays the loud one. So is
+   the one that stops a run: it is not the way on. */
+.develop .tools button, .develop #run-stop, form.submit .note button {
   padding: .3rem .8rem;
   border: 1px solid var(--muted);
   background: var(--bg);
   color: var(--fg);
   font-weight: 400;
 }
+.develop #run-stop { margin-left: .5rem; }
 .develop #run-log { max-height: 16rem; overflow: auto; overscroll-behavior: contain; }
 pre samp { font: inherit; }
 /* The example with its button in the corner: room above the first line, so the two never meet. */

@@ -12,10 +12,6 @@ ENVIRONMENT_MAX = 16_000  # UMGEBUNG.md
 CODE_MAX = 256_000  # all code files together
 CODE_FILES_MAX = 20  # flat, no directories
 
-# How long a program may run on the submit page, where the predictions are made in the browser
-# (DEVELOPMENT_PLAN.md §26). Counted from its first line, not from the loading of Pyodide.
-RUN_SECONDS_MAX = 300
-
 # What a request may weigh before anybody reads it: the caps plus room for the form's own framing.
 BODY_MAX = CSV_MAX + ENVIRONMENT_MAX + CODE_MAX + 64_000
 

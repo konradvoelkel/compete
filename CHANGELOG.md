@@ -2,10 +2,21 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-23: Ein Lauf ohne Zeitgrenze
+
+Deine Antwort „Ja, umbauen“ (`DEVELOPMENT_PLAN.md` §46). Nicht committet, nicht im Netz.
+
+- **Auf „Entwickeln“ hat ein Lauf keine Grenze mehr**; die 300 Sekunden sind gestrichen. Er
+  endet, wenn das Modell fertig ist, oder mit dem neuen Knopf „Abbrechen“.
+- **Eine Uhr** zeigt, wie lange das Modell schon läuft, und solange es läuft, fragt der Browser,
+  bevor man die Seite verlässt.
+- **Die Seite „Über“** sagt jetzt, warum die Grafikkarte nicht hilft: Das PyTorch im Browser kann
+  über WebGPU nur vorhersagen, nicht lernen.
+
 ## 2026-11-23: Die Moderation in zwei Adressen
 
-Dein Wunsch nach `/mod/` (`DEVELOPMENT_PLAN.md` §45). Nicht committet, nicht im Netz; die Rolle
-braucht dafür einen Nachtrag.
+Dein Wunsch nach `/mod/` (`DEVELOPMENT_PLAN.md` §45). Im Netz seit 16:59, die Rolle dafür seit
+16:52.
 
 - **`/mod/`** ist die Übersicht über alle Wettbewerbe: anlegen, auf die Website stellen oder
   herunternehmen, zurücksetzen, löschen.
@@ -18,14 +29,14 @@ braucht dafür einen Nachtrag.
 ## 2026-11-23: Wettbewerbe aus der Moderation, Reset, Regression
 
 Deine Antworten vom 2026-11-23 (`DEVELOPMENT_PLAN.md` §43, §44). Im Netz seit 16:17 (Dienst
-16:16). Neue Wettbewerbe gibt es dort erst, wenn die Rolle Verzeichnis und Route hat.
+16:16), Verzeichnis und Route der Rolle seit 16:35.
 
 - **Neue Wettbewerbe entstehen auf der Moderationsseite**, aus zwei Arten: Formen erkennen (zwei
   oder drei von Dreieck, Quadrat, Kreis; Störkreise und Kontrast schaltbar) und den
   Flächeninhalt des Dreiecks schätzen (Regression, RMSE). Ein neuer Wettbewerb ist nicht
   öffentlich, bis du ihn umlegst; seine Durchläufe und Bilder siehst du vorher auf der
   Moderationsseite. Im Probierstand sind so `geomforms0` und `geomarea1` entstanden; im Netz
-  legst du sie selbst an, nachdem die Rolle das Verzeichnis und die Route hat.
+  legst du sie selbst an, auf `/mod/`.
 - **Reset**: Die Moderationsseite setzt einen Wettbewerb auf „kein Durchlauf“ zurück, legt Historie
   und Labels beiseite und löscht nichts; Durchlauf 1 ziehst du danach mit Seeds aus der
   Oberfläche. Der Bau liefert keine Bilddatei mehr aus.
