@@ -4,8 +4,8 @@ Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
 ## 2026-11-23: Das Ziehen nach der Probe der Rolle (Stufe 5 von §47)
 
-Was die Server-Sitzung in der VM fand (`DEVELOPMENT_PLAN.md` §47.12). Nicht committet, nicht im
-Netz.
+Was die Server-Sitzung in der VM fand (`DEVELOPMENT_PLAN.md` §47.12). Im Netz seit 23:35 (Seite
+23:36), mit allen Stufen von §47; den Generator hat die Rolle um 23:46 eingeschaltet.
 
 - **Während ein Generator läuft, ist die Sperre des Auswerters frei.** Vorher hielt das Ziehen
   sie die ganze Zeit, und eine Abgabe in diesen bis zu zwanzig Minuten ließ den Auswerter nach
@@ -18,7 +18,7 @@ Netz.
 
 ## 2026-11-23: geomforms1 ist eine Challenge (Stufe 4 von §47)
 
-Dein „Ja, weiter“ (`DEVELOPMENT_PLAN.md` §47.11). Committet, nicht im Netz.
+Dein „Ja, weiter“ (`DEVELOPMENT_PLAN.md` §47.11). Im Netz seit 23:35.
 
 - **geomforms1 wird aus einem Eintrag gemacht** wie jede Challenge: die Vorlage „geomforms1“
   (sein Generator wörtlich, dazu `generate(seed)`), seine Texte, sein mitgebrachter Durchlauf 1.
@@ -32,7 +32,7 @@ Dein „Ja, weiter“ (`DEVELOPMENT_PLAN.md` §47.11). Committet, nicht im Netz.
 
 ## 2026-11-23: Challenges aus Generator, Beispiel und Texten (Stufen 2 und 3 von §47)
 
-Dein „Push und continue“ (`DEVELOPMENT_PLAN.md` §47.10). Committet, nicht im Netz.
+Dein „Push und continue“ (`DEVELOPMENT_PLAN.md` §47.10). Im Netz seit 23:35.
 
 - **Eine Challenge ist ein Eintrag** aus Generator (Python mit numpy, `generate(seed)`),
   Beispielmodell, Texten und Klassennamen; Kürzel, Typ und Zahl stehen ab dem Anlegen fest.
@@ -49,7 +49,7 @@ Dein „Push und continue“ (`DEVELOPMENT_PLAN.md` §47.10). Committet, nicht i
 
 ## 2026-11-23: Drei Arten von Aufgaben im Vertrag (Stufe 1 von §47)
 
-Dein „Ja, anfangen“ (`DEVELOPMENT_PLAN.md` §47.9). Committet, nicht im Netz.
+Dein „Ja, anfangen“ (`DEVELOPMENT_PLAN.md` §47.9). Im Netz seit 23:35.
 
 - **Abgabedateien für alle drei Fälle:** eine Klasse je Testfall wie bisher, k Spalten aus 0 und 1,
   wenn jede Klasse für sich da sein kann, und eine Regression mit einem oder mehreren Werten,

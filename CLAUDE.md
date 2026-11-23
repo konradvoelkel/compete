@@ -273,8 +273,8 @@ uv run python tools/moderate.py --repo DIR --serve
   Probierstand führt der Schreibtisch die Aufträge sofort aus (`StackDesk.carry`).
   `tools/validate.js` prüft gegen einen ganz genannten Vertrag (`--rows N --classes K
   [--inclusive]` oder `--regression [--targets D] [--dtype T]`), und das druckt jede Prüfseite
-  (`cli_line()`). Gebaut bis Stufe 4 von §47 (§47.10, §47.11); im Netz läuft noch der Stand der
-  Arten (§43, §45).
+  (`cli_line()`). Im Netz seit dem 2026-11-23, 23:35 (`e5d09eb`, §47.12); das Ziehen ruft den
+  Generator dort seit 23:46 über das Socket von `compete-generate` (`compete_draw_generator`).
 - **Auf den Server** geht vom Dienst nur, was `tools/app_files.py` beim Namen nennt (44 Dateien,
   seit dem Löschen aus der Geschichte auch `service/erasure.py` und `service/history.py`, seit
   §24 `service/score.py` und `service/scoring.py`, seit §25 `tools/contract.py` und dafür die

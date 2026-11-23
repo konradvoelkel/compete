@@ -6254,3 +6254,26 @@ Durchlauf in seiner verdeckten Datei, und jeder Lauf des Ziehens endet mit 1, bi
 oder ein Reset ihn beiseitelegt; Bearbeiten weist das Ziehen solange ab („a run is being
 drawn“). Das ist Absicht: ein Wettbewerb, der seinen Durchlauf nicht ziehen kann, soll die Wache
 wecken.
+
+**Im Netz seit dem 2026-11-23, 23:35** (`e5d09eb`, auf Konrads „Ja jetzt“), mit allen Stufen
+von §47: `site/deploy-app.sh` um 23:35 (44 Dateien; gelöscht `kinds/`, `tools/shapes.py`,
+`tools/kinds.py`, `tools/make_data.py`, `evaluate.py`, Generator und Beispiele von geomforms1;
+Web und Moderation ohne Neustart, Ziehen und Auswerter je einmal gelaufen), `site/deploy.sh` um
+23:36 (Seiten und Vorschaukarten von geomforms1, `tools/validate.js`). Nicht auf die Probe der
+Server-Sitzung gewartet: Ohne `--generator` führt dieser Stand keinen Generator aus. Von außen:
+`/geomforms1/` aus dem Baum des Auswerters mit „Durchlauf 2, seit 19.11.2026, 23:41 UTC“, Daten-,
+Entwickeln-, Abgabe- und Prüfseiten mit 200, die Bilddatei von Durchlauf 2 und die
+Vorschaublätter mit 200, `tools/validate.js` und die Vorschaukarten Byte für Byte der Bau,
+`/mod/` mit 401. Den Generator schaltet die Rolle nach der Probe von `e5d09eb` ein
+(`compete_draw_generator: true`).
+
+**Den Generator hat die Rolle um 23:46 eingeschaltet** (Server-Sitzung, `compete_draw_generator:
+true`; ihre Commits `62e9ac3` und `a2efa4a`). Sie hat gesehen: Das Ziehen um 23:35:32 sagte
+„geomforms1: kept in the directory of the challenges“ mit Status 0, kein „completed“ für
+geomforms1, `geomforms1.json` mit `brought_first_run` und `public`. In der VM mit `e5d09eb`: ohne
+Schalter Art `unit` und Status 1, kein Generator gestartet; mit Schalter `sleep(700)` bei Seed 0
+als `time` mit Status 0, der Auswerter daneben in 2 s durch. Auf dem Server nach dem Schalter:
+`compete-draw` mit `--generator` und Status 0, ein harmloser Generator über das Socket in 0,3 s,
+aus seiner Sicht unter `/srv` nur App und venv, `/var` und `/run` leer. Über das Formular von
+`/mod/` lief auf dem Server noch nichts: Das Passwort hat nur Konrad, und sein erstes Anlegen ist
+die Gegenprobe.
