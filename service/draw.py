@@ -1,7 +1,7 @@
 """Drawing a new run on the server (DEVELOPMENT_PLAN.md §40), and the other requests of the
 moderation page that change a competition: reset it, make one, show it on the site (§43.6, §43.7).
 
-    uv run python -m service.draw --draws DIR --seeds DIR --clone DIR --labels DIR --tables DIR --www DIR --board DIR [--competitions DIR]
+    uv run python -m service.draw --draws DIR --seeds DIR --clone DIR --labels DIR --tables DIR --www DIR --board DIR [--competitions DIR] [--generator SOCKET | --generator-subprocess]
 
 A run is one draw of a competition's data: training pictures, test pictures and their hidden
 labels, from one seed and the competition's generator (§47.3; geomforms1's runs 1 and 2 had two
@@ -48,8 +48,15 @@ The other requests (service/draws.py):
 was drawn with, word for word: the run can be drawn again from it, whatever the entry says now.
 **The generator never runs in this process**: it is code from a form, and this user reads every
 label. It runs where service/generate.py says, on the server behind a socket of its own
-(`--generator`). What it says when it fails reaches the moderation page only for seed 0, never
-for a run's seed (it could print the seed), and never the journal.
+(`--generator`), in the local stack and the tests as a subprocess (`--generator-subprocess`);
+named neither, no generator runs and what needs one is refused (fail closed, §47.12). While it
+runs, the draw lets go of the scorer's lock: a generator may take minutes, and writes come only
+after it. What it says when it fails reaches the moderation page only for seed 0, never for a
+run's seed (it could print the seed), and never the journal.
+
+The command ends with 0 where every request was carried out or refused for a reason the moderation
+page shows (a generator's own error, a seed a run had before), and with 1 where the draw itself
+failed: no generator's unit, a run that could not be drawn or completed, a write, the scorer.
 
 What became of each request, the moderation page reads in `<tables>/requests.json`.
 
@@ -311,14 +318,47 @@ def socket_runner(path: Path) -> Runner:
     return run
 
 
+# The kind of the failure where no generator may run on this machine.
+NO_UNIT = "unit"
+# The kinds of a failure that are this machine's, not the generator's: they make the draw fail,
+# where a generator's own error is a refused request (§47.12).
+MACHINE = frozenset({NO_UNIT, "socket"})
+
+
+def no_runner(code: str, seed: int) -> dict[str, np.ndarray]:
+    """Where neither the generator's unit nor a subprocess is named, no generator runs: the
+    draw runs as the user that reads every label and seed (fail closed, §47.12)."""
+    raise generator_process.Failed(
+        NO_UNIT, "no generator's unit is named here (--generator)"
+    )
+
+
+def unlocked(runner: Runner, held: score.Held) -> Runner:
+    """*runner* with the scorer's lock let go of while the generator runs. A generator may take
+    ten minutes, twice, and the scorer after a submission waited for the lock and gave up
+    (found in the VM on 2026-11-23, §47.12). The draw writes nothing while its generator runs,
+    and the scorer writes nothing the draw reads: what a run's beginning writes, it writes
+    after the generator, under the lock again."""
+
+    def run(code: str, seed: int) -> dict[str, np.ndarray]:
+        with held.released():
+            return runner(code, seed)
+
+    return run
+
+
 class Unsaved(Exception):
     """A request of the moderation page that was not carried out: what the journal may say (no
-    word of the generator's), and what the page may say (for seed 0, the generator's own)."""
+    word of the generator's), and what the page may say (for seed 0, the generator's own).
+    *machine* where the fault is this machine's, not the request's (MACHINE)."""
 
-    def __init__(self, line: str, said: str = "") -> None:
+    def __init__(
+        self, line: str, said: str = "", machine: bool = False
+    ) -> None:
         super().__init__(line)
         self.line = line
         self.said = said or line
+        self.machine = machine
 
 
 def same(first: dict[str, np.ndarray], second: dict[str, np.ndarray]) -> bool:
@@ -354,6 +394,7 @@ def tried(
         raise Unsaved(
             f"{slug}: the generator failed ({failed.kind})",
             f"generate(0): {failed.kind}\n{failed.said}".strip(),
+            machine=failed.kind in MACHINE,
         ) from None
     except (Refused, Unfit) as error:
         raise Unsaved(f"{slug}: {error}") from None
@@ -797,7 +838,8 @@ def carry_out(
     changed = False
     # A competition whose last run is not whole gets no next one until it is.
     stuck: set[str] = set()
-    with score.locked(tables):
+    with score.locked(tables) as held:
+        runner = unlocked(runner, held)
         if folder is not None:
             moved = migrate(folder)
             changed = changed or bool(moved)
@@ -861,7 +903,9 @@ def carry_out(
                         )
                     )
                 except Unsaved as unsaved:
-                    well = False
+                    # Refused, and the page says why: the draw went well, unless the fault is
+                    # this machine's (§47.12).
+                    well = well and not unsaved.machine
                     said.append(unsaved.line)
                     report(tables, name, slug, action, False, unsaved.said, now)
                     continue
@@ -970,13 +1014,15 @@ def carry_out(
                     runner=runner,
                 )
             except draws.Repeated:
-                # Trying again would not help: the request goes, and nothing is drawn.
+                # Trying again would not help: the request goes, and nothing is drawn. A
+                # refused request, and the page says why (§47.12).
                 draws.remove(requests, name)
-                well = False
                 said.append(
                     f"{slug}: request after run {after} names a seed that a run had before, "
                     "removed, nothing drawn"
                 )
+                if contest.origin == "challenge":
+                    report(tables, name, slug, "draw", False, said[-1], now)
                 continue
             except (Refused, OSError) as error:
                 # The request stays: the next run tries again, and the page says it is waiting.
@@ -1057,10 +1103,18 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         help="the challenges made on the moderation page, <slug>.json; this writes there",
     )
-    p.add_argument(
+    where = p.add_mutually_exclusive_group()
+    where.add_argument(
         "--generator",
         type=Path,
-        help="the socket of the generator's own unit (§47.4); without, a subprocess",
+        help="the socket of the generator's own unit (§47.4); without it and without "
+        "--generator-subprocess, no generator runs (§47.12)",
+    )
+    where.add_argument(
+        "--generator-subprocess",
+        action="store_true",
+        help="run a challenge's generator as a subprocess of this one, without walls: for the "
+        "local stack and the tests, never where this process reads the labels of others",
     )
     args = p.parse_args(argv)
     for place in (args.seeds, args.labels, args.tables, args.board):
@@ -1082,9 +1136,11 @@ def main(argv: list[str] | None = None) -> int:
             args.board,
             folder=args.competitions,
             runner=(
-                local_runner
-                if args.generator is None
-                else socket_runner(args.generator)
+                socket_runner(args.generator)
+                if args.generator is not None
+                else local_runner
+                if args.generator_subprocess
+                else no_runner
             ),
         )
     except Exception as error:  # noqa: BLE001  (a traceback could quote a seed)

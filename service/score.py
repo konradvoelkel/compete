@@ -72,8 +72,26 @@ class NotScored(Exception):
     """A run that wrote nothing for a competition. The text names no team and quotes no file."""
 
 
+class Held:
+    """The lock of locked(), as its holder has it."""
+
+    def __init__(self, handle: int) -> None:
+        self.handle = handle
+
+    @contextlib.contextmanager
+    def released(self) -> Iterator[None]:
+        """Let the others write for a while, and wait for the lock again after: the draw while
+        a challenge's generator runs, which may take minutes (DEVELOPMENT_PLAN.md §47.12). Who
+        holds the lock writes nothing meanwhile."""
+        fcntl.flock(self.handle, fcntl.LOCK_UN)
+        try:
+            yield
+        finally:
+            fcntl.flock(self.handle, fcntl.LOCK_EX)
+
+
 @contextlib.contextmanager
-def locked(tables: Path) -> Iterator[None]:
+def locked(tables: Path) -> Iterator[Held]:
     """One writer at a time: the scorer after the worker, and the draw of a new run, which
     scores when it is done, run as the same user and write the same files. Whoever comes
     second waits. The lock is a file in *tables*, the one place both write anyway."""
@@ -82,7 +100,7 @@ def locked(tables: Path) -> Iterator[None]:
     )
     try:
         fcntl.flock(handle, fcntl.LOCK_EX)
-        yield
+        yield Held(handle)
     finally:
         os.close(handle)
 

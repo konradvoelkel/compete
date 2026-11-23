@@ -2,9 +2,23 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-23: Das Ziehen nach der Probe der Rolle (Stufe 5 von §47)
+
+Was die Server-Sitzung in der VM fand (`DEVELOPMENT_PLAN.md` §47.12). Nicht committet, nicht im
+Netz.
+
+- **Während ein Generator läuft, ist die Sperre des Auswerters frei.** Vorher hielt das Ziehen
+  sie die ganze Zeit, und eine Abgabe in diesen bis zu zwanzig Minuten ließ den Auswerter nach
+  zwei Minuten aufgeben.
+- **Ein abgewiesener Auftrag ist kein Fehler des Ziehens**: Ein Generator, der scheitert, oder ein
+  Seed, den ein Durchlauf schon hatte, steht auf der Moderationsseite, und das Ziehen endet mit 0.
+  Die Wache des Servers meldet sich nur noch, wenn das Ziehen selbst scheitert.
+- **Ohne `--generator` läuft kein Generator** (fail closed); der Probierstand und die Tests sagen
+  es mit `--generator-subprocess` ausdrücklich.
+
 ## 2026-11-23: geomforms1 ist eine Challenge (Stufe 4 von §47)
 
-Dein „Ja, weiter“ (`DEVELOPMENT_PLAN.md` §47.11). Nicht committet, nicht im Netz.
+Dein „Ja, weiter“ (`DEVELOPMENT_PLAN.md` §47.11). Committet, nicht im Netz.
 
 - **geomforms1 wird aus einem Eintrag gemacht** wie jede Challenge: die Vorlage „geomforms1“
   (sein Generator wörtlich, dazu `generate(seed)`), seine Texte, sein mitgebrachter Durchlauf 1.
@@ -18,7 +32,7 @@ Dein „Ja, weiter“ (`DEVELOPMENT_PLAN.md` §47.11). Nicht committet, nicht im
 
 ## 2026-11-23: Challenges aus Generator, Beispiel und Texten (Stufen 2 und 3 von §47)
 
-Dein „Push und continue“ (`DEVELOPMENT_PLAN.md` §47.10). Nicht committet, nicht im Netz.
+Dein „Push und continue“ (`DEVELOPMENT_PLAN.md` §47.10). Committet, nicht im Netz.
 
 - **Eine Challenge ist ein Eintrag** aus Generator (Python mit numpy, `generate(seed)`),
   Beispielmodell, Texten und Klassennamen; Kürzel, Typ und Zahl stehen ab dem Anlegen fest.
@@ -35,7 +49,7 @@ Dein „Push und continue“ (`DEVELOPMENT_PLAN.md` §47.10). Nicht committet, n
 
 ## 2026-11-23: Drei Arten von Aufgaben im Vertrag (Stufe 1 von §47)
 
-Dein „Ja, anfangen“ (`DEVELOPMENT_PLAN.md` §47.9). Nicht committet, nicht im Netz.
+Dein „Ja, anfangen“ (`DEVELOPMENT_PLAN.md` §47.9). Committet, nicht im Netz.
 
 - **Abgabedateien für alle drei Fälle:** eine Klasse je Testfall wie bisher, k Spalten aus 0 und 1,
   wenn jede Klasse für sich da sein kann, und eine Regression mit einem oder mehreren Werten,

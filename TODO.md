@@ -133,13 +133,13 @@ Solange `STAGING=1` gilt, ist das alles nicht eilig; `STAGING=0` verlangt es.
 
 ## Noch zu bauen
 
-- **Challenges aus Generator, Typ und Beispiel** (§47), Stufe 5 (§47.7; 1 bis 4 stehen,
-  §47.9 bis §47.11): die Rolle (§47.10: Einheit des Generators hinter einem Socket,
-  `--generator` für `compete-draw`, Formulare der Moderationsseite bis 700 kB, GET mit `?neu=`
-  und `?bearbeiten=1`), am 2026-11-23 bei der Server-Sitzung angefragt, mit der Reihenfolge
-  Einheit, Auslieferung, dann sofort `--generator` (der Stand von §46 kennt den Schalter nicht;
-  bis er steht, keine Challenge anlegen oder bearbeiten). Dann ausliefern; beim ersten Lauf des
-  Ziehens kommt geomforms1 ins Register (§47.11).
+- **Challenges aus Generator, Typ und Beispiel** (§47), Stufe 5 (§47.7, §47.12): Die Rolle hat
+  die Server-Sitzung gebaut und in der VM mit `d8daa8a` erprobt (Server-Commit `62e9ac3`, nicht
+  ausgespielt). Ihre zwei Funde im Ziehen und „fail closed“ sind hier gebaut (§47.12) und warten
+  auf ihre zweite Probe in der VM. Dann, auf dein Wort: Probeläufe, Dienst und Seite ausliefern,
+  danach ein Lauf der Rolle mit `compete_draw_generator: true`. Bis dahin weist das Ziehen alles
+  ab, was einen Generator braucht. Beim ersten Lauf des Ziehens kommt geomforms1 ins Register
+  (§47.11).
 - **Sätze für Daten, die keine Bilder sind**: „Entwickeln“ und die Datenseite sprechen von
   Bildern, auch wo `x` andere Zahlen sind (§47.10).
 - **`tools/moderate.py` abbauen** (deine Antwort vom 2026-11-18: bei dir wird nicht mehr

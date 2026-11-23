@@ -9,7 +9,9 @@ with the real one, for a small training set.
 from __future__ import annotations
 
 import datetime as dt
+import fcntl
 import json
+import os
 import random
 import re
 from pathlib import Path
@@ -393,12 +395,18 @@ def test_a_request_with_a_used_seed_is_removed_and_draws_nothing(
         stack.site,
         runner=fake_runner,
     )
-    assert not well
+    # Refused, and the moderation page says why: the draw itself went well (§47.12).
+    assert well
     assert said == [
         f"{SLUG}: request after run 1 names a seed that a run had before, removed, nothing drawn"
     ]
     assert list(requests.iterdir()) == []
     assert runs.history(stack.seeds, SLUG) == [Run(1)]
+    [result] = json.loads(
+        (stack.base / "tables" / draw.REQUESTS).read_text("utf-8")
+    )["results"]
+    assert result["action"] == "draw" and result["ok"] is False
+    assert result["said"] == said[0]
 
 
 def test_a_request_that_was_overtaken_draws_nothing(stack: dev.Stack) -> None:
@@ -754,7 +762,7 @@ def test_the_command_says_kinds_and_places_and_never_a_seed(
     arguments = [
         "--draws", requests, "--seeds", stack.seeds, "--clone", stack.base / "worker-clone",
         "--labels", stack.base / "labels", "--tables", stack.base / "tables",
-        "--www", stack.dist, "--board", stack.board,
+        "--www", stack.dist, "--board", stack.board, "--generator-subprocess",
     ]  # fmt: skip
     assert draw.main([str(a) for a in arguments]) == 0
     printed = capfd.readouterr()
@@ -765,9 +773,111 @@ def test_the_command_says_kinds_and_places_and_never_a_seed(
     assert str(seed_of(stack, 2)) not in printed.out
     # A place that is missing: said by its name, nothing done.
     assert (
-        draw.main([*map(str, arguments[:-1]), str(stack.base / "nowhere")]) == 1
+        draw.main(
+            [
+                *map(str, arguments[:-2]),
+                str(stack.base / "nowhere"),
+                "--generator-subprocess",
+            ]
+        )
+        == 1
     )
     assert capfd.readouterr().err == "service.draw: no directory nowhere\n"
+
+
+def test_without_a_place_for_the_generator_none_runs(
+    stack: dev.Stack,
+    capfd: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Fail closed (§47.12): named neither the generator's socket nor --generator-subprocess, the
+    command runs no generator, since it runs as the user that reads every label. The run waits
+    in its hidden file and the request stays; the next command with a place for the generator
+    draws it."""
+    called: list[int] = []
+
+    def counted(code: str, seed: int) -> dict[str, np.ndarray]:
+        called.append(seed)
+        return fake_runner(code, seed)
+
+    monkeypatch.setattr(draw, "local_runner", counted)
+    monkeypatch.setattr(score.sitelib, "load_site", lambda: stack.site)
+    requests = stack.draws
+    requests.mkdir(exist_ok=True)
+    stack.score()
+    draws.ask(requests, SLUG, 1)
+    arguments = [
+        "--draws", requests, "--seeds", stack.seeds, "--clone", stack.base / "worker-clone",
+        "--labels", stack.base / "labels", "--tables", stack.base / "tables",
+        "--www", stack.dist, "--board", stack.board,
+    ]  # fmt: skip
+    assert draw.main([str(a) for a in arguments]) == 1
+    assert called == []
+    assert capfd.readouterr().err == (
+        f"service.draw: {SLUG}: no new run ({SLUG}: the generator failed (unit))\n"
+    )
+    assert runs.history(stack.seeds, SLUG) == [Run(1)]
+    assert draws.asked(requests) == [{"competition": SLUG, "after": 1}]
+    # Both places at once: refused before anything is read.
+    with pytest.raises(SystemExit):
+        draw.main(
+            [str(a) for a in arguments]
+            + ["--generator", "x.sock", "--generator-subprocess"]
+        )
+    capfd.readouterr()
+    assert draw.main([*map(str, arguments), "--generator-subprocess"]) == 0
+    assert len(called) == 2
+    assert [run.number for run in runs.history(stack.seeds, SLUG)] == [1, 2]
+    assert draws.asked(requests) == []
+
+
+def test_the_draw_lets_go_of_the_lock_while_the_generator_runs(
+    stack: dev.Stack,
+) -> None:
+    """A generator may take ten minutes, twice; the scorer after a submission waits for the lock
+    for two (found in the VM on 2026-11-23, §47.12). While the generator runs, the lock is free;
+    before and after it, the draw holds it."""
+    tables = stack.base / "tables"
+    stack.score()
+    requests = stack.draws
+    requests.mkdir(exist_ok=True)
+    assert draws.ask(requests, SLUG, 1)
+
+    def free() -> bool:
+        handle = os.open(tables / ".lock", os.O_RDWR)
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return False
+        finally:
+            os.close(handle)
+        return True
+
+    seen: list[bool] = []
+
+    def runner(code: str, seed: int) -> dict[str, np.ndarray]:
+        seen.append(free())
+        return fake_runner(code, seed)
+
+    said, well = draw.carry_out(
+        requests,
+        stack.seeds,
+        stack.base / "worker-clone",
+        stack.base / "labels",
+        tables,
+        stack.dist,
+        stack.board,
+        stack.site,
+        runner=runner,
+    )
+    assert well, said
+    assert seen == [True, True]
+    with score.locked(tables) as held:
+        assert not free()
+        with held.released():
+            assert free()
+        assert not free()
+    assert free()
 
 
 # ------------------------------------------------------- the moderation page

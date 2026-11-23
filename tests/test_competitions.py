@@ -647,6 +647,64 @@ def test_on_the_server_the_page_only_asks(
     assert draws.read_all(stack.draws) == []
 
 
+def test_a_refused_generator_ends_the_draw_well_and_a_missing_unit_does_not(
+    stack: dev.Stack,  # noqa: F811
+    fast: None,
+) -> None:
+    """A generator's own error refuses the request, and the page says why: the draw went well,
+    and the watch of the server is not woken for a slip in a form. A generator that cannot run
+    at all is this machine's fault: the draw fails (§47.12)."""
+    from service import mod
+
+    stack.score()
+    assert carried(stack)[1]  # geomforms1 into the directory of the challenges
+    page = mod.Mod(
+        stack.base / "worker-clone",
+        stack.site,
+        draws=stack.draws,
+        folder=stack.competitions,
+        tables=stack.base / "tables",
+    )
+
+    def ask(**changed: str) -> None:
+        fields = {
+            "token": page.token,
+            "action": "create",
+            "confirm": "1",
+            **form_values(BEGINNERS, **changed),
+        }
+        assert page.post(None, {k: [v] for k, v in fields.items()}) is not None
+
+    def results() -> list[dict[str, Any]]:
+        return json.loads(
+            (stack.base / "tables" / draw.REQUESTS).read_text("utf-8")
+        )["results"]
+
+    ask(generator="def generate(seed):\r\n    return 1 / seed\r\n")
+    said, well = carried(stack)
+    assert well, said
+    assert said == ["formen1: the generator failed (ZeroDivisionError)"]
+    assert results()[0]["ok"] is False
+    assert "ZeroDivisionError" in results()[0]["said"]
+    ask()
+    said, well = draw.carry_out(
+        stack.draws,
+        stack.seeds,
+        stack.base / "worker-clone",
+        stack.base / "labels",
+        stack.base / "tables",
+        stack.dist,
+        stack.board,
+        stack.site,
+        folder=stack.competitions,
+        runner=draw.no_runner,
+    )
+    assert not well
+    assert "formen1: the generator failed (unit)" in said
+    assert results()[0]["said"].startswith("generate(0): unit")
+    assert not (stack.competitions / "formen1.json").exists()
+
+
 def test_the_overview_lists_every_competition_with_its_forms(
     stack: dev.Stack,  # noqa: F811
     fast: None,

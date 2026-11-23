@@ -670,7 +670,12 @@ uv run python tools/moderate.py --repo DIR --serve
     und unter `HOSTILE` in `tests/test_runs.py`. **Nicht öffentlich ist nichts öffentlich**:
     keine Datei im Baum des Auswerters (der räumt ihn leer), auch nicht die Bilddatei; wer dem
     Auswerter für einen verdeckten Wettbewerb etwas zu schreiben gibt, schreibt es neben die
-    Tabellen.
+    Tabellen. **Ohne `--generator` (Socket) oder `--generator-subprocess` (Probierstand, Tests)
+    führt `service/draw.py` keinen Generator aus** (§47.12). Während er läuft, lässt das Ziehen
+    die Sperre des Auswerters los (`unlocked()`): Wer dort etwas schreibt, schreibt es vor dem
+    Aufruf oder danach, nie mittendrin. Ein Auftrag, den die Seite als abgewiesen zeigt, endet
+    mit 0; mit 1 nur, was das Ziehen selbst nicht kann (`MACHINE`, Schreiben, Auswerten), denn
+    darauf hört die Wache des Servers.
 37. **Ein Reset legt beiseite und löscht nichts** (§43.6). Historie nach
     `<seeds>/.retired/<slug>-<Zeitpunkt>/`, Labels nach `<labels>/retired/<slug>-<Zeitpunkt>/`,
     dazu `reset.json` (ohne Seed). Ab dann ist jeder Durchlauf gezogen. Die Seeds beiseitegelegter

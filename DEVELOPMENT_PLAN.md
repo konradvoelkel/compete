@@ -6203,3 +6203,54 @@ Auf Konrads „Ja, weiter“. Nicht committet, nicht im Netz.
   weiter; Schalter, aber kein Löschen) und `tests/test_runs.py` (ein Seed, ein Durchlauf von vor
   §47, nachziehen aus dem eigenen Generator, ein schneller Ersatz für den Generator von
   geomforms1 im Probierstand der Tests).
+
+### §47.12 Stufe 5: die Rolle, und was ihre Probe am Ziehen fand (2026-11-23)
+
+Auf Konrads „Commit push und beauftrage Stufe 5“ hat die Server-Sitzung die Rolle gebaut und in
+der VM mit `d8daa8a` erprobt (ihr Commit `62e9ac3`, nicht ausgespielt):
+
+- `compete-generate.socket` (`/run/compete-generate/generate.sock`, `Accept=yes`,
+  `MaxConnections=2`, nur für compete-score) und `compete-generate@.service` (stdin und stdout
+  am Socket, stderr nach `/dev/null`, `DynamicUser`, kein Netz, kein neues Socket, `/srv`, `/var`
+  und `/run` leer bis auf App und venv, 1 GB, 8 Tasks, ein Kern, 620 s).
+- `compete-draw` mit 45 statt 10 Minuten; `--generator` an einem eigenen Schalter der Rolle,
+  `compete_draw_generator`, noch aus. Caddy nimmt Formulare der Moderation bis 700 kB.
+- Gemessen: die Vorlage „formen“ in voller Größe angelegt in 16 s (zwei Aufrufe je etwa 7 s und
+  263 MB), Durchlauf 1 in 11 s, „Durchlauf beenden“ mit `until` und `.versions/`.
+  Feindliche Generatoren scheitern mit ihrer Art auf der Moderationsseite: Labels und Seeds
+  lesen, `socket()`, Fork-Schleife, 2 GB, `sleep(700)`. Was sie drucken, auch mit dem Seed des
+  Durchlaufs, steht nicht im Journal.
+- `/run` ist dicht, weil ein Generator dort `/run/utmp` las (wer per ssh angemeldet ist, von wo).
+- Mit `python -I` lässt sich `PYTHONHASHSEED` nicht setzen: Ein Generator, der über eine Menge
+  von Zeichenketten läuft, zieht zweimal verschieden, und das doppelte Ziehen weist ihn ab.
+
+Ihre zwei Funde, hier gebaut (nicht committet):
+
+1. **Die Sperre während des Generators.** `carry_out()` hielt `score.locked()` über den ganzen
+   Lauf, auch während der Generator lief; eine Abgabe in diesen Minuten ließ den Auswerter nach
+   `compete_score_timeout` (2 min) aufgeben. Jetzt lässt `unlocked()` die Sperre für jeden Aufruf
+   los (`score.Held.released()`) und wartet danach wieder auf sie. Das geht, weil das Ziehen
+   während des Aufrufs nichts schreibt (die verdeckte Datei eines Durchlaufs liegt davor, alles
+   andere danach) und der Auswerter nichts schreibt, was das Ziehen liest (Historie, Einträge,
+   Labels, Bilddatei neben den Tabellen). Ein Test prüft, dass die Sperre während jedes Aufrufs
+   frei ist.
+2. **Der Status.** Jeder abgewiesene Generator ließ compete-draw mit 1 enden, und darauf hört die
+   Wache. Jetzt endet mit 0, was die Seite als abgewiesen zeigt: ein Generator, der bei Seed 0
+   scheitert, ein Seed, den ein Durchlauf schon hatte (er steht jetzt auch in `requests.json`).
+   Mit 1 endet, was das Ziehen selbst nicht kann: keine Einheit für den Generator oder ihr Socket
+   (`MACHINE`), ein Durchlauf, der sich nicht ziehen oder vervollständigen lässt, Schreiben,
+   Auswerten.
+
+Dazu **fail closed**, auf Wunsch der Server-Sitzung: Ohne `--generator` führt das Ziehen keinen
+Generator aus (`no_runner`, Art `unit`): Ein Anlegen oder Bearbeiten mit neuem Generator wird
+abgewiesen und als Fehler gemeldet, ein Durchlauf wartet in seiner verdeckten Datei, und sein
+Auftrag bleibt. Den Unterprozess gibt es nur mit `--generator-subprocess`, für Probierstand und
+Tests (die beiden schließen sich aus). Reihenfolge beim Ausliefern: erst Dienst und Seite von §47,
+dann auf Konrads Wort ein Lauf der Rolle mit `compete_draw_generator: true`; dazwischen weist das
+Ziehen ab, statt als compete-score zu rechnen.
+
+**Bleibt:** Scheitert ein Generator am Seed eines Durchlaufs (bei Seed 0 lief er ja), bleibt der
+Durchlauf in seiner verdeckten Datei, und jeder Lauf des Ziehens endet mit 1, bis er gezogen ist
+oder ein Reset ihn beiseitelegt; Bearbeiten weist das Ziehen solange ab („a run is being
+drawn“). Das ist Absicht: ein Wettbewerb, der seinen Durchlauf nicht ziehen kann, soll die Wache
+wecken.
