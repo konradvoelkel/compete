@@ -5638,7 +5638,24 @@ Testfälle (§30). Festlegung der Sitzung, zu kippen.
 
 ### §43.8 Gebaut: Reset und Wettbewerbe aus der Moderation (2026-11-23)
 
-Nicht committet, nicht im Netz.
+**Ausgeliefert am 2026-11-23** (Konrads „Ja, alles drei“, Commit `e3ac41b`, zusammen mit §43.1 bis
+§43.5 und §44): `site/deploy-app.sh` von 16:15 bis 16:16 (40 Dateien; `compete-web` und
+`compete-mod` danach stabil, `compete-draw` und `compete-score` je einmal gelaufen),
+`site/deploy.sh` um 16:17. Die Rolle ist unverändert, also gibt es im Netz noch keinen Wettbewerb
+aus der Moderation; der Reset ist auf der Moderationsseite da.
+
+**Von außen gemessen, gleich danach:** 20 Adressen antworten mit 200 (Startseiten, alle Seiten
+von geomforms1, Bilddatei, Vorschaublatt, drei Karten, die englischen und deutschen Rechtstexte,
+`leaderboard.json`). Neun Dateien aus dem Bau sind Byte für Byte die gebauten (die drei Karten,
+die englischen Rechtstexte, Datenschutz, Nutzungsbedingungen, Prüfseite, Validator). Die Seiten
+des Auswerters sind die neuen: Die Wettbewerbsseite nennt `og-card-de.png`, oben Durchlauf 2 seit
+19.11.2026, 23:41 UTC, darunter Durchlauf 1; das Formular trägt `value="2026-11-23"` und „mein
+Browser merkt sich den Teamnamen“. Dass der Auswerter schrieb, heißt auch, dass das Ziehen die
+Bilddatei von Durchlauf 2 aus den Seeds neben die Tabellen gelegt hat: Ohne sie hätte er nicht
+bewertet. `leaderboard.json` trägt weiter `accuracy` und `macro_f1`. Im Browser: die englische
+Wettbewerbsseite ohne Meldung auf der Konsole, `/en/imprint/` mit dem Hinweis auf die deutsche
+Fassung. **Nicht gesehen:** die Moderationsseite im Netz (401 ohne Anmeldung), eine Abgabe seit
+der neuen Fassung der Nutzungsbedingungen.
 
 | Datei | Was sie tut |
 |---|---|
@@ -5721,7 +5738,8 @@ neuen Wettbewerbe anlegen, ihren Durchlauf 1 ziehen, ansehen, umlegen.
 Konrad: „Erledige dies hier: Open-Graph-Karte, eigene Schrift“, der offene Punkt aus `TODO.md`:
 Die Karte hatte keine Schrift (§39: „Schrift setzen hieße inkscape oder Pillow“) und zeigte auf
 jeder Seite die Bilder des ersten Wettbewerbs; mit mehreren Wettbewerben sollte jeder seine eigene
-bekommen. Nicht committet, nicht im Netz.
+bekommen. **Im Netz seit dem 2026-11-23, 16:17** (mit §43, `e3ac41b`): die Karte der Website und
+die zwei von geomforms1, Byte für Byte die gebauten.
 
 **Die Schrift** (`tools/lettering.py`): eine eigene, runde Grotesk aus gleich breiten Strichen,
 jede Glyphe ein paar Linien und Ellipsenbögen auf einem Raster (Grundlinie 0, Mittellinien der

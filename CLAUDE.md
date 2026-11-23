@@ -255,7 +255,9 @@ uv run python tools/moderate.py --repo DIR --serve
   Vorschaublättern seines Durchlaufs (`?bild=`, neben den Tabellen) und dem Schalter. Im
   Probierstand führt der Schreibtisch die Aufträge sofort aus (`StackDesk.carry`).
   `tools/validate.js` prüft gegen einen ganz genannten Vertrag (`--rows N --classes K` oder
-  `--regression`), und das druckt jede Prüfseite (`cli_line()`).
+  `--regression`), und das druckt jede Prüfseite (`cli_line()`). Der Code ist seit dem
+  2026-11-23, 16:16 im Netz; Wettbewerbe aus der Moderation gibt es dort erst, wenn die Rolle
+  Verzeichnis und Route hat (§43.8), den Reset schon.
 - **Auf den Server** geht vom Dienst nur, was `tools/app_files.py` beim Namen nennt (40 Dateien,
   seit dem Löschen aus der Geschichte auch `service/erasure.py` und `service/history.py`, seit
   §24 `service/score.py` und `service/scoring.py`, seit §25 `tools/contract.py` und dafür die

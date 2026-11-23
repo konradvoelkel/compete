@@ -7,17 +7,18 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 
 ### Tun
 
-- **Nach der Auslieferung von §43 auf der Moderationsseite** (§43.8): geomforms1 zurücksetzen und
-  Durchlauf 1 ziehen; sobald die Rolle Verzeichnis und Route hat, die zwei neuen Wettbewerbe
-  anlegen (Kürzel wählst du dort; im Probierstand hießen sie `geomforms0` und `geomarea1`),
-  Durchlauf 1 ziehen, die Vorschaublätter ansehen, umlegen.
+- **Auf der Moderationsseite** (§43.8, seit dem 2026-11-23, 16:16 im Netz): geomforms1
+  zurücksetzen und Durchlauf 1 ziehen. Sobald die Rolle Verzeichnis und Route hat, die zwei neuen
+  Wettbewerbe anlegen (Kürzel wählst du dort; im Probierstand hießen sie `geomforms0` und
+  `geomarea1`), Durchlauf 1 ziehen, die Vorschaublätter ansehen, umlegen.
 - **Die Festlegungen in §43.8** ansehen, vor allem RMSE als Metrik der Regression und die
   Fläche des ganzen Dreiecks auch hinter einem Kreis.
 - **Die Festlegungen in §40.2** ansehen, vor allem, ab wann ein Durchlauf gilt, und dass
   „Durchlauf 1“ schon jetzt auf den Seiten steht.
-- **Eine echte Abgabe aus dem Browser** (§42.8 Nr. 30): Seit dem 2026-11-22, 15:23 weist der
-  Dienst ein Formular von einer fremden Seite ab. Dass das eigene durchkommt, halten nur die
-  Tests; eine Abgabe von dir zeigt es im Netz.
+- **Eine echte Abgabe aus dem Browser** (§42.8 Nr. 30, §43.1): Seit dem 2026-11-22, 15:23 weist
+  der Dienst ein Formular von einer fremden Seite ab, und seit dem 2026-11-23, 16:16 verlangt er
+  die Nutzungsbedingungen vom 23.11.2026. Dass das eigene Formular durchkommt, halten die Tests
+  (auch im Browser, aber im Probierstand); eine Abgabe von dir zeigt es im Netz.
 
 ### Entscheiden
 

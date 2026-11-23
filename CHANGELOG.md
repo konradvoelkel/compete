@@ -4,7 +4,8 @@ Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
 ## 2026-11-23: Wettbewerbe aus der Moderation, Reset, Regression
 
-Deine Antworten vom 2026-11-23 (`DEVELOPMENT_PLAN.md` §43). Nicht committet, nicht im Netz.
+Deine Antworten vom 2026-11-23 (`DEVELOPMENT_PLAN.md` §43, §44). Im Netz seit 16:17 (Dienst
+16:16). Neue Wettbewerbe gibt es dort erst, wenn die Rolle Verzeichnis und Route hat.
 
 - **Neue Wettbewerbe entstehen auf der Moderationsseite**, aus zwei Arten: Formen erkennen (zwei
   oder drei von Dreieck, Quadrat, Kreis; Störkreise und Kontrast schaltbar) und den
