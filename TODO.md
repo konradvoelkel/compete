@@ -136,8 +136,10 @@ Solange `STAGING=1` gilt, ist das alles nicht eilig; `STAGING=0` verlangt es.
 - **Challenges aus Generator, Typ und Beispiel** (§47), Stufe 5 (§47.7; 1 bis 4 stehen,
   §47.9 bis §47.11): die Rolle (§47.10: Einheit des Generators hinter einem Socket,
   `--generator` für `compete-draw`, Formulare der Moderationsseite bis 700 kB, GET mit `?neu=`
-  und `?bearbeiten=1`), dann ausliefern; beim ersten Lauf des Ziehens kommt geomforms1 ins
-  Register (§47.11).
+  und `?bearbeiten=1`), am 2026-11-23 bei der Server-Sitzung angefragt, mit der Reihenfolge
+  Einheit, Auslieferung, dann sofort `--generator` (der Stand von §46 kennt den Schalter nicht;
+  bis er steht, keine Challenge anlegen oder bearbeiten). Dann ausliefern; beim ersten Lauf des
+  Ziehens kommt geomforms1 ins Register (§47.11).
 - **Sätze für Daten, die keine Bilder sind**: „Entwickeln“ und die Datenseite sprechen von
   Bildern, auch wo `x` andere Zahlen sind (§47.10).
 - **`tools/moderate.py` abbauen** (deine Antwort vom 2026-11-18: bei dir wird nicht mehr
