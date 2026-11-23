@@ -91,16 +91,18 @@ def without_sentences(source: str) -> str:
 def test_the_example_is_one_model_in_every_language_of_the_competition(
     ev: ModuleType,
 ) -> None:
-    """The page shows the example in its own language. Two files, so two chances to drift:
-    their code is the same, only the sentences differ."""
-    examples = ev.COMPETITION.example
-    assert set(examples) == set(ev.COMPETITION.languages)
-    sources = {
-        lang: (sitelib.ROOT / "geomforms1" / name).read_text(encoding="utf-8")
-        for lang, name in examples.items()
-    }
-    assert len({without_sentences(source) for source in sources.values()}) == 1
-    assert len(set(sources.values())) == len(sources)
+    """A challenge has one example (§47.8 Nr. 8): the page shows the same model in every
+    language, the one of its template."""
+    assert set(ev.examples) == set(ev.COMPETITION.languages)
+    assert len(set(ev.examples.values())) == 1
+    template = sitelib.ROOT / "vorlagen" / "geomforms1" / "beispiel.py"
+    assert ev.examples["de"] == template.read_text(encoding="utf-8")
+    # The two files of geomforms1/examples/ are the same model, only their sentences differ.
+    sources = [
+        (sitelib.ROOT / "geomforms1" / "examples" / name).read_text("utf-8")
+        for name in ("nullen.py", "zeros.py")
+    ]
+    assert len({without_sentences(source) for source in sources}) == 1
 
 
 @IN_PYODIDE

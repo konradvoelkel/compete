@@ -27,9 +27,9 @@ from sitelib import ROOT, SITE_ENV, read_env  # noqa: E402
 SERVICE = (
     "service/__init__.py",
     "service/app.py",
-    # A new run (DEVELOPMENT_PLAN.md §40): the moderation page leaves a request (draws.py), the
-    # draw carries it out as the scorer's user, with the competition's generator and
-    # tools/make_data.py, the same recipe as run 1's. No seed is on this list or in these files.
+    # A new run (DEVELOPMENT_PLAN.md §40, §47.3): the moderation page leaves a request
+    # (draws.py), the draw carries it out as the scorer's user, with the challenge's generator in
+    # its own process. No seed is on this list or in these files.
     "service/draw.py",
     "service/draws.py",
     # A challenge's generator, run in a process of its own (§47.4): on the server by a unit of
@@ -79,7 +79,6 @@ TOOLS = (
     "tools/lettering.py",
     "tools/palette.py",
     "tools/pyodide_files.py",
-    "tools/make_data.py",
 )
 # Address and contact for the answer pages.
 SETTINGS = ("site/site.env",)
@@ -98,15 +97,13 @@ def ship_table(env: Path = SITE_ENV) -> bool:
 
 
 def files() -> list[str]:
-    """Paths relative to the repository, sorted. Per competition: its evaluate.py, which brings
-    the contract a file is checked against, its generator and its example models, and, behind
-    its switch and once there is one, the score table."""
-    per_competition = [f"{slug}/evaluate.py" for slug in COMPETITIONS]
-    # The generator a new run is drawn with (§40), where the competition has one.
-    per_competition += [
-        f"{slug}/generator.py"
-        for slug in COMPETITIONS
-        if (ROOT / slug / "generator.py").is_file()
+    """Paths relative to the repository, sorted. Per competition of this repository: its
+    entry.json and run 1's manifest, and, behind its switch and once there is one, the score
+    table; then the templates, whose fields (generator, example, texts) make every challenge."""
+    # Its entry (§47.6): slug, template, run 1, facts. The draw keeps it in the directory of the
+    # challenges once; until then, and as the fallback of the build, it is the competition.
+    per_competition = [
+        f"{slug}/{challenge.REPO_ENTRY}" for slug in COMPETITIONS
     ]
     # Run 1's manifest, for its training seed: a typed seed must not be one a run had (§40.4).
     # It names the generator's Config, which the server has anyway, and no hidden seed.
@@ -114,15 +111,6 @@ def files() -> list[str]:
         f"{slug}/data/manifest.json"
         for slug in COMPETITIONS
         if (ROOT / slug / "data" / "manifest.json").is_file()
-    ]
-    # The examples the develop page starts from: since the runs (§40) the scorer renders that
-    # page too, because it names the current run.
-    per_competition += [
-        f"{slug}/{example}"
-        for slug in COMPETITIONS
-        for example in sorted(
-            set((load_competition(slug).COMPETITION.example or {}).values())
-        )
     ]
     # The templates the moderation page offers for a new challenge (§47.5): read by the page,
     # never run there; their generators run only in the generator's own unit (§47.4).

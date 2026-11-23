@@ -16,7 +16,6 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import functools
-import importlib.util
 import re
 import shutil
 import struct
@@ -24,12 +23,12 @@ import sys
 import tempfile
 from dataclasses import replace
 from pathlib import Path
-from types import ModuleType
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import brand  # noqa: E402
+import challenge  # noqa: E402
 import pyodide_files  # noqa: E402
 import rules  # noqa: E402
 from contest import Contest  # noqa: E402
@@ -69,7 +68,9 @@ from sitelib import (  # noqa: E402
     t,
 )
 
-# One directory per competition, each with its own evaluate.py.
+# The challenges of this repository (§47.6): one directory each, with its entry.json and the
+# files of its run 1. On the server the draw keeps each in the directory of the challenges once
+# (service/draw.py, migrate()), and that one is it from then on; here it is the build's fallback.
 COMPETITIONS = ("geomforms1",)
 
 # Imprint and privacy, in every language of the site (sitelib.LEGAL_PATHS, §43.2): the title is
@@ -94,28 +95,11 @@ OPEN_GRAPH = re.compile(
 
 
 @functools.cache
-def code_module(slug: str) -> ModuleType:
-    """The competition's evaluate.py as a module, loaded once. Requires the directory *slug*
-    with that file; raises ImportError where there is none to load."""
-    spec = importlib.util.spec_from_file_location(
-        f"compete_{slug}", ROOT / slug / "evaluate.py"
-    )
-    if spec is None or spec.loader is None:
-        raise ImportError(f"no evaluate.py to load for {slug}")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = (
-        module  # dataclasses look their module up while it is being executed
-    )
-    spec.loader.exec_module(module)
-    return module
-
-
 def load_competition(slug: str) -> Contest:
-    """A competition of this repository (COMPETITIONS) as its object: what its evaluate.py
-    calls CONTEST. Raises ImportError where there is none. Competitions made on the moderation
-    page come from service/competitions.py instead."""
-    contest: Contest = code_module(slug).CONTEST
-    return contest
+    """A challenge of this repository (COMPETITIONS) as its object, made from its entry.json
+    and the template it names (tools/challenge.py). Raises FileNotFoundError where there is
+    none. Those made on the moderation page come from service/competitions.py instead."""
+    return challenge.make(challenge.repo_entry(ROOT / slug), ROOT / slug)
 
 
 def landing(

@@ -28,7 +28,7 @@ from conftest import (
     form,
     small_generator,
 )
-from test_runs import fake_generate, stack  # noqa: F401  (a fixture)
+from test_runs import stack  # noqa: F401  (a fixture)
 
 from service import competitions, draw, draws, runs
 from service.app import App
@@ -37,22 +37,12 @@ GEOM = "geomforms1"
 
 
 @pytest.fixture
-def fast(monkeypatch: pytest.MonkeyPatch) -> None:
-    """geomforms1's draws with the stand-in, the desk's at once and the requests'; a challenge
-    draws with its own small generator."""
-    real_draw = dev.Stack.draw
-    real_carry = draw.carry_out
+def fast(stack: dev.Stack) -> None:  # noqa: F811  (the fixture of tests/test_runs.py)
+    """geomforms1's draws with the stand-in of tests/test_runs.py (the stand's runner); a
+    challenge made here draws with its own small generator, in its own process."""
+    from test_runs import fake_runner
 
-    def quick(self: dev.Stack, *args: Any, **kwargs: Any) -> Any:
-        kwargs.setdefault("generate", fake_generate)
-        return real_draw(self, *args, **kwargs)
-
-    def carry(*args: Any, **kwargs: Any) -> tuple[list[str], bool]:
-        kwargs.setdefault("generate", fake_generate)
-        return real_carry(*args, **kwargs)
-
-    monkeypatch.setattr(dev.Stack, "draw", quick)
-    monkeypatch.setattr(draw, "carry_out", carry)
+    assert stack.runner is fake_runner
 
 
 def post(stand: dev.Stack, slug: str | None, fields: dict[str, str]) -> Any:
@@ -200,9 +190,6 @@ def test_what_is_no_entry_is_left_out_and_said(tmp_path: Path) -> None:
     (tmp_path / "broken.json").write_text("{")
     (tmp_path / "big.json").write_bytes(b" " * (competitions.MAX + 1))
     (tmp_path / "linked.json").symlink_to(tmp_path / "flaeche1.json")
-    (tmp_path / "geomforms1.json").write_text(
-        json.dumps({**record, "slug": GEOM})
-    )
     (tmp_path / "classes.json").write_text(
         json.dumps({**record, "slug": "classes", "class_names": {"de": ["a"]}})
     )
@@ -216,12 +203,10 @@ def test_what_is_no_entry_is_left_out_and_said(tmp_path: Path) -> None:
         "broken.json",
         "big.json",
         "linked.json",
-        "geomforms1.json",
         "classes.json",
         "folder.json",
     }
     assert said["other.json"] == "names another slug"
-    assert said["geomforms1.json"] == "slug: taken"
     assert said["classes.json"] == "class_names: a regression has no classes"
 
 
@@ -377,26 +362,25 @@ def test_the_page_makes_nothing_that_is_no_challenge(
         generator=small_generator("flaeche").replace("\n", "\r\n"),
     )
     assert "y_train: whole numbers" in wrong.html
-    # A competition of this repository has no switch: the page has no such form for it.
+    # One of this repository's (§47.6) has a switch and its form, but is never deleted.
     page = stack.moderation_page()
     fields = {
         "token": page.token,
-        "action": "public",
+        "action": "delete",
         "competition": GEOM,
-        "public": "0",
         "confirm": "1",
     }
     assert page.post(None, {k: [v] for k, v in fields.items()}) is None
-    # Nor can it be deleted or edited, and the slug page has none of the overview's forms.
-    fields = {**fields, "action": "delete"}
-    del fields["public"]
-    assert page.post(None, {k: [v] for k, v in fields.items()}) is None
-    assert page.get(GEOM, {"bearbeiten": ["1"]}) is None
+    edit_page = page.get(GEOM, {"bearbeiten": ["1"]})
+    assert (
+        edit_page is not None
+        and "geomforms1: exklusiv, 2 Klassen." in edit_page.html
+    )
     own = page.get(GEOM, {})
     assert own is not None
     for action in ("create", "public", "reset", "delete", "edit"):
         assert f'value="{action}"' not in own.html, action
-    assert 'href="/mod/"' in own.html
+    assert 'href="/mod/"' in own.html and "?bearbeiten=1" in own.html
     assert competitions.find(stack.competitions, GEOM, public_only=True)
 
 
@@ -506,6 +490,46 @@ def test_a_run_of_a_challenge_is_drawn_again_from_its_own_record(
     assert (labels.read_bytes(), pictures.read_bytes()) == kept
 
 
+def test_the_draw_keeps_geomforms1_among_the_challenges_once(
+    stack: dev.Stack,  # noqa: F811
+    fast: None,
+) -> None:
+    """§47.6: the first run of the draw keeps this repository's challenge in the directory of
+    the challenges; its runs go on as they were, and from then on that entry is it."""
+    stack.score()
+    said, well = carried(stack)
+    assert well and f"{GEOM}: kept in the directory of the challenges" in said
+    kept = competitions.entry(stack.competitions, GEOM)
+    assert kept is not None and kept.brought_first_run and kept.public
+    assert runs.history(stack.seeds, GEOM) == [runs.Run(1)]
+    said, well = carried(stack)
+    assert well and not any("kept in" in line for line in said)
+    # Changed like any other; the page and the scorer read that one.
+    answer = post(
+        stack,
+        GEOM,
+        {
+            "action": "edit",
+            "competition": GEOM,
+            "confirm": "1",
+            **{
+                **edit_values(
+                    ("geomforms1", GEOM), summary_de="Dreiecke, Quadrate."
+                ),
+                "generator": kept.generator,
+                "example": kept.example,
+            },
+        },
+    )
+    assert f"{GEOM}: saved" in answer.html, answer.html
+    contest = competitions.find(stack.competitions, GEOM)
+    assert (
+        contest is not None
+        and contest.COMPETITION.summary["de"] == "Dreiecke, Quadrate."
+    )
+    assert runs.current(runs.history(stack.seeds, GEOM)) == runs.Run(1)
+
+
 # --------------------------------------------------------------------- reset
 
 
@@ -515,7 +539,7 @@ def test_a_reset_puts_history_and_labels_aside_and_leaves_no_run(
     labels: dict[int, int],
 ) -> None:
     stack.score()
-    typed = {"train_seed": "1" + "2" * 24, "test_seed": "3" + "4" * 24}
+    typed = {"seed": "1" + "2" * 24}
     first = stack.draw(GEOM, 1, chosen=typed)
     assert first is not None and first.number == 2
     before = json.loads((stack.seeds / GEOM / "2.json").read_text("utf-8"))
@@ -547,7 +571,7 @@ def test_a_reset_puts_history_and_labels_aside_and_leaves_no_run(
             "action": "draw",
             "after": "0",
             "confirm": "1",
-            "test_seed": typed["train_seed"],
+            "seed": typed["seed"],
         },
     )
     assert "Nichts gezogen" in repeated.html, repeated.html
@@ -638,9 +662,10 @@ def test_the_overview_lists_every_competition_with_its_forms(
     for slug in (GEOM, "formen1"):
         assert f'href="/{slug}/mod/"' in html
         assert f'id="manage-{slug}"' in html
-    assert "exklusiv, 3 Klassen" in html and "aus dem Depot" in html
-    assert 'id="reset-geomforms1"' in html
-    assert 'id="public-geomforms1"' not in html
+    assert "exklusiv, 3 Klassen" in html and "exklusiv, 2 Klassen" in html
+    # geomforms1 (§47.6): a run to reset and a switch, no delete.
+    assert 'id="reset-geomforms1"' in html and 'id="public-geomforms1"' in html
+    assert 'id="delete-geomforms1"' not in html
     assert 'id="public-formen1"' in html and 'id="delete-formen1"' in html
     assert 'id="reset-formen1"' not in html
     assert page.get(None, {"x": ["1"]}) is None

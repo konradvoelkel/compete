@@ -6030,10 +6030,9 @@ Code aus einem Formular der Moderationsseite läuft auf dem Server. Bisher zieht
 
 - **Sein Eintrag:** `exklusiv`, k = 2, der Generator aus der Vorlage `geomforms1`, das Beispiel
   `guess.py`, die Texte, soweit Klartext sie trägt.
-- **Seine Historie bleibt:** Durchlauf 1 (mitgebracht) und 2 (mit zwei Seeds gezogen) stehen als
-  frühere Durchläufe mit ihren Bestenlisten. Weil der Generator mit dem Umzug ein anderer wird,
-  endet Durchlauf 2 (Antwort 2); der nächste wird aus dem Eintrag gezogen. Der Reset aus
-  `TODO.md` bleibt möglich.
+- **Seine Historie bleibt:** Durchlauf 1 (mitgebracht) und 2 (mit zwei Seeds gezogen) bleiben,
+  wie sie sind; der nächste wird aus dem Eintrag gezogen. Der Reset aus `TODO.md` bleibt
+  möglich. (Zuerst stand hier, der Umzug beende Durchlauf 2; gebaut ist es ohne, §47.11.)
 - **Danach ist im Repo kein Wettbewerb mehr:** `tools/build.py` baut nur die Website (Startseite,
   Rechtstexte, Über, Karte), jede Seite eines Wettbewerbs schreibt der Auswerter, wie seit §43.7
   für die aus der Moderation. Die Tests bauen mit Einträgen in einem eigenen Verzeichnis.
@@ -6160,3 +6159,47 @@ Formulare der Moderationsseite bis 700 kB statt 4 kB; GET mit `?neu=` und `?bear
 **Bekannt und offen:** Die Sätze auf „Entwickeln“ und der Datenseite sprechen von Bildern, auch
 wo `x` keine sind (nur der Eingabesatz und das Datenformat wissen es). geomforms1 ist noch ein
 Wettbewerb aus dem Repo (Stufe 4).
+
+### §47.11 Stufe 4 gebaut: geomforms1 ist eine Challenge (2026-11-23)
+
+Auf Konrads „Ja, weiter“. Nicht committet, nicht im Netz.
+
+- **Die Vorlage `vorlagen/geomforms1/`** hält die Zeilen von `geomforms1/generator.py` von
+  `class Config` bis `to_uint8` wörtlich (ein Test vergleicht sie), dazu das Ziehen in Blöcken
+  von `tools/make_data.py` und `generate(seed)`, das Training und Test aus zwei Strömen eines
+  `SeedSequence` zieht. Beispiel ist `nullen.py`, die Texte sind die von `evaluate.py` als
+  Klartext; Aufgabe, Datenformat und „Datei schreiben“ entstehen jetzt aus dem Typ, wie bei jeder
+  Challenge, also mit leicht anderem Wortlaut als bisher.
+- **`geomforms1/entry.json`** nennt Kürzel, Vorlage, öffentlich, `brought_first_run` und die
+  Fakten mit den Kartenbildern von Seed 0 (ein Test zieht sie einmal ganz nach). `Entry` hat dafür
+  das Feld `brought_first_run`; keine Anfrage kann es setzen.
+- **`tools/build.py`** macht geomforms1 aus diesem Eintrag (`load_competition()`); der Bau baut
+  seine Seiten weiter als Rückfall. `geomforms1/evaluate.py` ist nur noch die Kommandozeile.
+- **Das Ziehen legt den Eintrag beim ersten Lauf ins Register** (`draw.migrate()`, ebenso der
+  Probierstand vor einem Ziehen); von da an ist der Eintrag im Register geomforms1, die
+  Moderationsseite bearbeitet ihn, und ein Schalter für die Website ist da. **Gelöscht wird
+  geomforms1 nie**, nur zurückgesetzt.
+- **Abweichung von §47.6:** Der Umzug beendet Durchlauf 2 nicht. Die Regel „ein neuer Generator
+  beendet den laufenden Durchlauf“ gilt für das Bearbeiten; der Umzug ändert nicht, was
+  Durchlauf 2 ist (seine Dateien bleiben, wie sie sind), er ändert nur, woraus der nächste
+  gezogen wird. So bleibt im Netz alles stehen, bis Konrad zurücksetzt oder neu zieht.
+- **Ein Durchlauf von vor §47** (zwei Seeds, kein Generator in seiner Datei) kann nicht neu
+  gezogen werden: Fehlen seine Dateien, sagt das Ziehen es. Seine Seeds zählen weiter als
+  benutzt (`draw.used()`), der Trainings-Seed von Durchlauf 1 aus dem Manifest auch.
+- **Der Weg mit zwei Seeds ist aus `service/draw.py` gestrichen** (`begin`, `complete`,
+  `drawer`, `data_of`); ein Durchlauf hat einen Seed, und ein Auftrag mit zweien wird abgelehnt.
+  Auf den Server gehen `geomforms1/evaluate.py`, `geomforms1/generator.py`, die Beispiele und
+  `tools/make_data.py` nicht mehr, dafür `geomforms1/entry.json` (44 Dateien).
+- **Ein Generator, der das Format einer Abgabe ändert** (Zahl der Testfälle, dtype der Labels),
+  wird nur angenommen, solange der Wettbewerb keinen Durchlauf hat: Der Auswerter wertet nach
+  jeder Abgabe alle früheren neu, unter dem Vertrag von heute, und ein anderer würde sie alle
+  ungültig machen (Nr. 30). Davor kommt ein Reset. Ebenso muss jede Ziehung die Fakten des
+  Eintrags treffen (bis auf die Größe des Trainingssatzes).
+- **Formulare der Moderationsseite bis 700 kB** brauchen dort ein Limit, das ein zu großes
+  Formular an der angekündigten Länge abweist, bevor ein Byte gelesen ist; der Test prüft das
+  jetzt so (vorher schickte er 4 kB).
+- **Gehalten von** den Tests in `tests/test_challenge.py` (die wörtlichen Zeilen, die Fakten von
+  geomforms1), `tests/test_competitions.py` (Umzug einmal, danach bearbeiten, Durchlauf 1 läuft
+  weiter; Schalter, aber kein Löschen) und `tests/test_runs.py` (ein Seed, ein Durchlauf von vor
+  §47, nachziehen aus dem eigenen Generator, ein schneller Ersatz für den Generator von
+  geomforms1 im Probierstand der Tests).

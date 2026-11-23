@@ -4,30 +4,33 @@ moderation page that change a competition: reset it, make one, show it on the si
     uv run python -m service.draw --draws DIR --seeds DIR --clone DIR --labels DIR --tables DIR --www DIR --board DIR [--competitions DIR]
 
 A run is one draw of a competition's data: training pictures, test pictures and their hidden
-classes, from two seeds. The owner asks for a new one on the moderation page, which leaves a
-request (service/draws.py). This process runs as the scorer's user, the one that reads the
-labels, and carries each request out:
+labels, from one seed and the competition's generator (§47.3; geomforms1's runs 1 and 2 had two
+seeds and tools/make_data.py, and their files say so). The owner asks for a new one on the
+moderation page, which leaves a request (service/draws.py). This process runs as the scorer's
+user, the one that reads the labels, and carries each request out:
 
-1. two seeds: what the owner typed on the moderation page (§40.4), the rest 128 bits from the
-   operating system (`secrets`). No page shows them, and no command line or shell history holds
-   them. A seed that an earlier run had, as training or test seed, is not drawn: the request is
-   removed (draws.Repeated), because a test seed that was once a training seed publishes the
-   test pictures with their classes;
-2. the seeds first, into a hidden file of the history (`<seeds>/<slug>/.<n>.json`): whatever goes
-   wrong after this, the run can be drawn again from it;
-3. the data, twice, compared (tools/make_data.py, the same generator and recipe as run 1);
+1. the seed: what the owner typed on the moderation page (§40.4), or 128 bits from the operating
+   system (`secrets`). No page shows it, and no command line or shell history holds it. A seed
+   that an earlier run had is not drawn: the request is removed (draws.Repeated);
+2. seed and generator first, into a hidden file of the history (`<seeds>/<slug>/.<n>.json`):
+   whatever goes wrong after this, the run can be drawn again from it;
+3. the data, twice, in the generator's own process (service/generate.py), compared, and held
+   against the facts of the entry;
 4. the hidden labels into `<labels>/<slug>.<n>.csv`;
-5. the run's file in the history, `<seeds>/<slug>/<n>.json`, with seeds, the moment it begins and
-   the hashes of what was written. From this moment submissions count for the new run;
+5. the run's file in the history, `<seeds>/<slug>/<n>.json`, with seed, generator, the moment it
+   begins and the hashes of what was written. From this moment submissions count for the new run;
 6. the pictures next to the score tables, `<tables>/<slug>.npz`, in one rename: the scorer
    checks them there and, where the competition is public, puts a copy into its tree, where the
    web server takes it from (§43.7: a competition that is not public shows nothing);
 7. the hidden file goes, and the scorer runs (service/score.py): every page that names the run or
    shows its pictures is written anew, and earlier submissions stand under "earlier runs".
 
-Every run of this command first completes what an earlier one left half done: a hidden file of
-the history without its run, a run without its labels or pictures. From the seeds it draws the
-same data again; where a file is there and is not what its run's file names, it refuses.
+Every run of this command first keeps this repository's challenges in the directory of the
+challenges where they are not yet (§47.6, migrate()), then completes what an earlier one left
+half done: a hidden file of the history without its run, a run without its labels or pictures.
+From its seed and its own generator it draws the same data again; where a file is there and is
+not what its run's file names, it refuses. A run of before §47 holds no generator and cannot be
+drawn again; its files are what there is.
 
 The other requests (service/draws.py):
 
@@ -74,7 +77,6 @@ from dataclasses import replace
 from pathlib import Path
 
 import challenge
-import make_data
 import numpy as np
 import sitelib
 from challenge import Entry, Unfit
@@ -85,8 +87,7 @@ from service import competitions, draws, runs, score
 from service import generate as generator_process
 
 # The size of a run: what run 1 has, so that a run is a run, whichever it is.
-TRAIN, TEST = make_data.TRAIN, make_data.TEST
-# A seed: as many bits as make_data.py draws for run 1's test set.
+# A seed: as many bits as make_data.py drew for run 1's test set.
 BITS = draws.BITS
 # The history and the labels: the scorer's user alone.
 SECRET_MODE = 0o600
@@ -157,57 +158,6 @@ def read_record(folder: Path, name: str) -> dict:
         os.close(handle)
 
 
-def seeds_of(
-    record: dict, slug: str, number: int, name: str
-) -> tuple[int, int]:
-    """The two seeds a file of the history names for run *number*, as numbers."""
-    if record.get("competition") != slug or record.get("run") != number:
-        raise Refused(f"{slug}/{name}: names another run")
-    try:
-        train, test = int(record["train_seed"]), int(record["test_seed"])
-    except (KeyError, TypeError, ValueError):
-        raise Refused(f"{slug}/{name}: holds no seeds") from None
-    if not (0 <= train < 1 << BITS and 0 <= test < 1 << BITS):
-        raise Refused(f"{slug}/{name}: seeds out of range")
-    return train, test
-
-
-# A generator as tools/make_data.py has one: every file of a set by name, from the slug, the
-# two sizes and the two seeds. Tests hand in a small one; without, each competition draws with
-# its own (Contest.generate).
-Generate = Callable[[str, int, int, int, int], dict[str, bytes]]
-Draws = Callable[[int, int, int, int], tuple[bytes, bytes]]
-
-
-def drawer(contest: Contest, generate: Generate | None) -> Draws:
-    """How *contest* draws a run: with *generate* where one is handed in, else its own."""
-    if generate is not None:
-        slug = contest.slug
-
-        def handed(
-            train: int, test: int, train_seed: int, test_seed: int
-        ) -> tuple[bytes, bytes]:
-            files = generate(slug, train, test, train_seed, test_seed)
-            return files[f"{slug}.npz"], files["ground_truth.csv"]
-
-        return handed
-    if contest.generate is None:
-        raise Refused(f"{contest.slug}: no generator to draw with")
-    return contest.generate
-
-
-def data_of(
-    slug: str, train_seed: int, test_seed: int, draws_with: Draws
-) -> tuple[bytes, bytes]:
-    """The pictures (.npz) and the hidden labels of a run, drawn twice and compared: a seed is a
-    recipe, and a recipe that gives two answers is no recipe (DEVELOPMENT_PLAN.md §16.3)."""
-    first = draws_with(TRAIN, TEST, train_seed, test_seed)
-    second = draws_with(TRAIN, TEST, train_seed, test_seed)
-    if first != second:
-        raise Refused(f"{slug}: two draws from the same seeds differ")
-    return first
-
-
 def put_labels(path: Path, content: bytes) -> None:
     """The hidden labels of a run, unless they are there already with exactly this content."""
     if path.is_symlink():
@@ -253,65 +203,6 @@ def labels_of(contest: Contest, seeds: Path, labels: Path, number: int) -> Path:
     return runs.labels_file(labels, contest.slug, number, brought)
 
 
-def complete(
-    slug: str | Contest,
-    seeds: Path,
-    labels: Path,
-    tables: Path,
-    *,
-    generate: Generate | None = None,
-    now: Callable[[], dt.datetime] = utc_now,
-    folder: Path | None = None,
-) -> Run | None:
-    """Finish what an earlier draw left half done for *slug*, and return the run it finished, or
-    None where nothing was left. Raises Refused where a file is there and is not what its run's
-    file names. *generate* is the competition's own unless a test hands in another; *folder*
-    holds the competitions made on the moderation page."""
-    contest = slug if isinstance(slug, Contest) else contest_of(slug, folder)
-    name = contest.slug
-    history = history_of(contest, seeds)
-    number = history[-1].number if history else 0
-    home = seeds / name
-    pending = f".{number + 1}.json"
-    if home.is_dir() and (home / pending).exists():
-        return begin(contest, number + 1, seeds, labels, tables, generate, now)
-    if not history or (
-        number == 1 and not runs.drawn(seeds, name, contest.brought_first_run)
-    ):
-        return None
-    record = read_record(home, f"{number}.json")
-    labels_file = labels_of(contest, seeds, labels, number)
-    training = contest.COMPETITION.training
-    pictures = tables / score.pictures_name(name)
-    files = record.get("files") or {}
-    if (
-        labels_file.is_file()
-        and sha256(labels_file.read_bytes()) == files.get("labels")
-        and (
-            not training
-            or (
-                pictures.is_file()
-                and sha256(pictures.read_bytes()) == files.get("pictures")
-            )
-        )
-    ):
-        return None
-    train_seed, test_seed = seeds_of(record, name, number, f"{number}.json")
-    archive, truth = data_of(
-        name, train_seed, test_seed, drawer(contest, generate)
-    )
-    if (sha256(archive), sha256(truth)) != (
-        files.get("pictures"),
-        files.get("labels"),
-    ):
-        raise Refused(
-            f"{name}/{number}.json: the seeds no longer give the files it names"
-        )
-    put_labels(labels_file, truth)
-    put_pictures(tables, contest, archive)
-    return history[-1]
-
-
 def used(seeds: Path, slug: str) -> set[int]:
     """Every seed a run of *slug* ever had: training and test seeds of its history, of every
     history put aside by a reset (§43.6: a training set that was published stays published),
@@ -328,7 +219,7 @@ def used(seeds: Path, slug: str) -> set[int]:
                 found.add(int(record[name]))
             except (KeyError, TypeError, ValueError):
                 pass  # run 1's file has no training seed, a challenge's run one seed
-    manifest = make_data.ROOT / slug / "data" / "manifest.json"
+    manifest = sitelib.ROOT / slug / "data" / "manifest.json"
     if manifest.is_file():
         try:
             found.add(
@@ -341,79 +232,6 @@ def used(seeds: Path, slug: str) -> set[int]:
     return found
 
 
-def begin(
-    contest: Contest,
-    number: int,
-    seeds: Path,
-    labels: Path,
-    tables: Path,
-    generate: Generate | None,
-    now: Callable[[], dt.datetime],
-    chosen: dict[str, str] | None = None,
-) -> Run:
-    """Draw run *number* of *contest* and let it begin: steps 2 to 6 of the module's text. The
-    seeds come from the hidden file where an earlier draw left one, else from *chosen*, what the
-    owner typed, and what is not typed is rolled here. Raises draws.Repeated for a seed that an
-    earlier run had."""
-    slug = contest.slug
-    folder = history_dir(seeds, slug)
-    hidden = f".{number}.json"
-    if (folder / hidden).exists():
-        record = read_record(folder, hidden)
-    else:
-        typed = {
-            name: seed
-            for name, seed in (chosen or {}).items()
-            if name in draws.SEEDS and draws.typed(seed)
-        }
-        if len(typed) != len(chosen or {}):
-            raise Refused(f"{slug}: a typed seed that is none")
-        record = {
-            "competition": slug,
-            "run": number,
-            "train_seed": typed.get("train_seed")
-            or str(secrets.randbits(BITS)),
-            "test_seed": typed.get("test_seed") or str(secrets.randbits(BITS)),
-            # Which of the two the owner typed: whoever looks into the history later sees it.
-            "typed": sorted(typed),
-        }
-        pair = {int(record["train_seed"]), int(record["test_seed"])}
-        if len(pair) < 2 or pair & used(seeds, slug):
-            raise draws.Repeated(f"{slug}: a seed that a run had before")
-        write_secret(
-            folder / hidden, (json.dumps(record, indent=2) + "\n").encode()
-        )
-    train_seed, test_seed = seeds_of(record, slug, number, hidden)
-    archive, truth = data_of(
-        slug, train_seed, test_seed, drawer(contest, generate)
-    )
-    put_labels(labels_of(contest, seeds, labels, number), truth)
-
-    since = now().astimezone(dt.UTC).replace(microsecond=0)
-    recipe = b"".join(path.read_bytes() for path in contest.recipe)
-    final = {
-        **record,
-        "since": since.isoformat(),
-        # The recipe, as far as it is not the seeds: with these the run can be drawn again.
-        "generator": sha256(recipe),
-        "block": make_data.BLOCK,
-        "train": TRAIN,
-        "test": TEST,
-        "files": {"pictures": sha256(archive), "labels": sha256(truth)},
-    }
-    if contest.origin == "moderation":
-        # A competition made on the moderation page: its kind and parameters are part of it.
-        final["kind"] = contest.kind
-        final["params"] = contest.params
-    # From here on the run has begun: submissions received from this moment count for it.
-    write_secret(
-        folder / f"{number}.json", (json.dumps(final, indent=2) + "\n").encode()
-    )
-    put_pictures(tables, contest, archive)
-    (folder / hidden).unlink()
-    return Run(number, final["since"])
-
-
 def draw(
     slug: str | Contest,
     after: int,
@@ -422,44 +240,56 @@ def draw(
     tables: Path,
     *,
     chosen: dict[str, str] | None = None,
-    generate: Generate | None = None,
     now: Callable[[], dt.datetime] = utc_now,
     folder: Path | None = None,
     runner: Runner | None = None,
 ) -> Run | None:
     """Carry out a request for a new run of *slug*: run *after* + 1, if *after* is the current
-    run (0: there is none yet), from the seeds the owner typed (*chosen*) and the rest rolled:
-    one for a challenge (§47.3, its generator called through *runner*), two for one of this
-    repository's competitions. Returns the new run, or None for a request that was overtaken.
-    Raises draws.Repeated for a seed a run had before."""
+    run (0: there is none yet), from the seed the owner typed (*chosen*) or one rolled, with its
+    generator called through *runner* (§47.3). Returns the new run, or None for a request that
+    was overtaken. Raises draws.Repeated for a seed a run had before."""
     contest = slug if isinstance(slug, Contest) else contest_of(slug, folder)
     history = history_of(contest, seeds)
     current = history[-1].number if history else 0
     if current != after:
         return None
     chosen = chosen or {}
-    if contest.origin == "challenge":
-        if set(chosen) - {draws.SEED}:
-            raise Refused(f"{contest.slug}: a challenge's run has one seed")
-        entry = competitions.entry(folder, contest.slug)
-        if entry is None:
-            raise Refused(f"{contest.slug}: no entry")
-        return begin_challenge(
-            entry,
-            contest,
-            after + 1,
-            seeds,
-            labels,
-            tables,
-            runner or local_runner,
-            now,
-            chosen.get(draws.SEED),
-        )
-    if draws.SEED in chosen:
-        raise Refused(f"{contest.slug}: a run of it has two seeds")
-    return begin(
-        contest, after + 1, seeds, labels, tables, generate, now, chosen
+    if set(chosen) - {draws.SEED}:
+        raise Refused(f"{contest.slug}: a run has one seed (§47.3)")
+    return begin_challenge(
+        entry_of(contest.slug, folder),
+        contest,
+        after + 1,
+        seeds,
+        labels,
+        tables,
+        runner or local_runner,
+        now,
+        chosen.get(draws.SEED),
     )
+
+
+def entry_of(slug: str, folder: Path | None) -> Entry:
+    """The entry of *slug*: the one the directory of the challenges keeps, or, for one of this
+    repository's before it is kept there, its entry.json (§47.6)."""
+    found = competitions.entry_or_repo(folder, slug)
+    if found is None:
+        raise Refused(f"{slug}: no entry")
+    return found
+
+
+def migrate(folder: Path) -> list[str]:
+    """Keep each of this repository's challenges in the directory of the challenges, once
+    (§47.6): from then on that entry is it, and the moderation page changes it. Its history,
+    its labels and its run go on as they are. Returns what happened, one line each."""
+    said = []
+    for slug in sorted(competitions.code_slugs()):
+        if competitions.entry(folder, slug) is None:
+            competitions.write(
+                folder, challenge.repo_entry(sitelib.ROOT / slug)
+            )
+            said.append(f"{slug}: kept in the directory of the challenges")
+    return said
 
 
 # ------------------------------------------------------------------ challenges (§47)
@@ -603,6 +433,10 @@ def begin_challenge(
         )
     seed = seed_of(record, slug, number, hidden)
     archive, truth, facts = data_of_run(entry, record, seed, runner)
+    if entry.facts is not None and not alike(facts, entry.facts):
+        raise Refused(
+            f"{slug}: this seed draws data of other sizes or types than the entry's facts"
+        )
     put_labels(labels_of(contest, seeds, labels, number), truth)
     since = now().astimezone(dt.UTC).replace(microsecond=0)
     final = {
@@ -639,8 +473,10 @@ def complete_challenge(
         return begin_challenge(
             entry, contest, number + 1, seeds, labels, tables, runner, now
         )
-    if not history:
-        return None
+    if not history or (
+        number == 1 and not runs.drawn(seeds, slug, contest.brought_first_run)
+    ):
+        return None  # none yet, or the run 1 this repository brought along
     record = read_record(home, f"{number}.json")
     labels_file = labels_of(contest, seeds, labels, number)
     pictures = tables / score.pictures_name(slug)
@@ -682,6 +518,12 @@ def end_run(
     record["until"] = moment.isoformat()
     write_secret(folder / name, (json.dumps(record, indent=2) + "\n").encode())
     return going.number
+
+
+def alike(drawn: challenge.Facts, kept: challenge.Facts) -> bool:
+    """Whether a draw has the facts the entry keeps, but for the size of its training set: the
+    pages and the contract are made from the entry's (§47.3)."""
+    return replace(drawn, n_train=kept.n_train) == kept
 
 
 def taken_slugs(folder: Path) -> frozenset[str]:
@@ -761,6 +603,20 @@ def edit(
         facts, illustration = tried(
             after.task, after.size, after.generator, runner, slug
         )
+        history = history_of(contest, seeds)
+        if (
+            history
+            and before.facts is not None
+            and challenge.contract_of(after.task, after.size, facts)
+            != challenge.contract_of(before.task, before.size, before.facts)
+        ):
+            # The submissions of every run are scored again after each submission, under the
+            # contract of today: one with another size of test set or another type of labels
+            # would void them all (CLAUDE.md, "Was beißt" 30).
+            raise Unsaved(
+                f"{slug}: not saved, the new generator changes the format of a submission "
+                f"({facts.n_test} test cases, labels {facts.y_dtype}); that needs a reset first"
+            )
         after = replace(after, facts=facts, illustration=illustration)
     if after == before:
         return f"{slug}: nothing changed"
@@ -927,7 +783,6 @@ def carry_out(
     board: Path,
     site: sitelib.Site | None = None,
     *,
-    generate: Generate | None = None,
     now: Callable[[], dt.datetime] = utc_now,
     folder: Path | None = None,
     runner: Runner = local_runner,
@@ -943,31 +798,21 @@ def carry_out(
     # A competition whose last run is not whole gets no next one until it is.
     stuck: set[str] = set()
     with score.locked(tables):
-        entries = {
-            found.slug: found for found in competitions.read_all(folder)[0]
-        }
+        if folder is not None:
+            moved = migrate(folder)
+            changed = changed or bool(moved)
+            said += moved
         for contest in competitions.every(folder):
             slug = contest.slug
             try:
-                finished = (
-                    complete_challenge(
-                        entries[slug],
-                        contest,
-                        seeds,
-                        labels,
-                        tables,
-                        runner,
-                        now,
-                    )
-                    if contest.origin == "challenge"
-                    else complete(
-                        contest,
-                        seeds,
-                        labels,
-                        tables,
-                        generate=generate,
-                        now=now,
-                    )
+                finished = complete_challenge(
+                    entry_of(slug, folder),
+                    contest,
+                    seeds,
+                    labels,
+                    tables,
+                    runner,
+                    now,
                 )
             except (Refused, OSError) as error:
                 well = False
@@ -1040,9 +885,11 @@ def carry_out(
                 continue
             if action == "public":
                 draws.remove(requests, name)
-                if contest.origin != "challenge" or folder is None:
+                if folder is None:
                     well = False
-                    said.append(f"{slug}: always public, nothing switched")
+                    said.append(
+                        f"{slug}: no place for challenges, nothing switched"
+                    )
                     continue
                 competitions.published(folder, slug, record["public"])
                 changed = True
@@ -1052,10 +899,10 @@ def carry_out(
                 continue
             if action == "delete":
                 draws.remove(requests, name)
-                if contest.origin != "challenge" or folder is None:
+                if folder is None or slug in competitions.code_slugs():
                     well = False
                     said.append(
-                        f"{slug}: not made on the moderation page, not deleted"
+                        f"{slug}: comes with the repository, not deleted; a reset sets it back"
                     )
                     continue
                 if contest.public:
@@ -1118,7 +965,6 @@ def carry_out(
                         for key in (*draws.SEEDS, draws.SEED)
                         if key in record
                     },
-                    generate=generate,
                     now=now,
                     folder=folder,
                     runner=runner,

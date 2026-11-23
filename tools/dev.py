@@ -189,6 +189,9 @@ class Stack:
     # The scorer's own tree, as on the server, which the files prefer (§24, §40). Without it the
     # scorer writes into the built tree, which shows the same until the next build.
     own_board: bool = False
+    # How a challenge's generator is called (service/draw.py, §47.4): a subprocess here, unless
+    # a test hands in a quicker stand-in.
+    runner: Any = None
 
     def __post_init__(self) -> None:
         # Trying the path means having the form, whatever site.env says about the live site.
@@ -284,13 +287,13 @@ class Stack:
             site=self.site,
             now=cast(Callable[[], dt.datetime], self.now),
             folder=self.competitions,
+            runner=self.runner or draw.local_runner,
         )
 
     def draw(
         self,
         slug: str,
         after: int,
-        generate: draw.Generate | None = None,
         chosen: dict[str, str] | None = None,
     ) -> sitelib.Run | None:
         """Run *after* + 1 of *slug*, drawn here as the draw on the server draws it, and the
@@ -299,6 +302,9 @@ class Stack:
         labels, tables = self.base / "labels", self.base / "tables"
         for place in (labels, tables):
             place.mkdir(exist_ok=True)
+        # As the draw on the server does first: this repository's challenges into the directory
+        # of the challenges (§47.6).
+        draw.migrate(self.competitions)
         made = draw.draw(
             slug,
             after,
@@ -306,9 +312,9 @@ class Stack:
             labels,
             tables,
             chosen=chosen,
-            generate=generate,
             now=cast(Callable[[], dt.datetime], self.now),
             folder=self.competitions,
+            runner=self.runner or draw.local_runner,
         )
         if made is not None:
             self.score()

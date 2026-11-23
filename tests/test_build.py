@@ -1294,7 +1294,8 @@ def test_the_develop_page_carries_everything_its_script_needs(
 
     out, _ = running
     contract = build_module.load_competition("geomforms1").CONTRACT
-    examples = build_module.load_competition("geomforms1").COMPETITION.example
+    # The example of the challenge, the same model in every language (§47.8 Nr. 8).
+    examples = build_module.load_competition("geomforms1").examples
     for rel, lang, go in zip(
         DEVELOP_PAGES,
         ("de", "en"),
@@ -1361,10 +1362,7 @@ def test_the_develop_page_carries_everything_its_script_needs(
             and '<button type="button" id="run-go" aria-describedby="run-go-hint">'
             in text
         )
-        assert examples is not None
-        example = (sitelib.ROOT / "geomforms1" / examples[lang]).read_text(
-            encoding="utf-8"
-        )
+        example = examples[lang]
         assert sitelib.code_block(example, "example-code") in text, rel
         how = text.split('<details class="how">')[1].split("</details>")[0]
         assert (

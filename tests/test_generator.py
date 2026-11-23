@@ -71,7 +71,7 @@ def test_the_classes_are_the_evaluators(
     )
     assert ev.CONTRACT.classes == len(ev.CLASS_NAMES) == 2
     assert (
-        "Dreieck zeigt (Klasse <code>0</code>)" in ev.TEXT["de"]
+        "Dreieck (Klasse <code>0</code>)" in ev.TEXT["de"]
         and "triangle (class <code>0</code>)" in ev.TEXT["en"]
     )
     assert (

@@ -9,8 +9,9 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 
 - **Auf der Moderationsseite, erst nach §47:** die zwei neuen Wettbewerbe aus den Vorlagen
   anlegen (im Probierstand hießen sie `geomforms0` und `geomarea1`), Durchlauf 1 ziehen, die
-  Vorschaublätter ansehen, umlegen; dazu bei geomforms1 den nächsten Durchlauf ziehen (der Umzug
-  beendet Durchlauf 2, §47.6). Wer jetzt noch aus den Arten von §43.7 anlegt, zieht später um.
+  Vorschaublätter ansehen, umlegen; bei geomforms1 entscheiden, ob Durchlauf 2 weiterläuft oder
+  du zurücksetzt und Durchlauf 1 mit dem neuen Generator ziehst (§47.11). Wer jetzt noch aus den
+  Arten von §43.7 anlegt, zieht später um.
 - **Die Festlegungen in §47.8** lesen: ein Seed je Durchlauf, Spaltennamen, Hamming-Accuracy,
   MSE, Klartext statt HTML, Grenzen des Generators. Dazu aus §43.8 die Fläche des ganzen
   Dreiecks auch hinter einem Kreis.
@@ -132,10 +133,11 @@ Solange `STAGING=1` gilt, ist das alles nicht eilig; `STAGING=0` verlangt es.
 
 ## Noch zu bauen
 
-- **Challenges aus Generator, Typ und Beispiel** (§47), die Stufen 4 und 5 (§47.7; 1 bis 3
-  stehen, §47.9, §47.10): geomforms1 in die Einträge und der Bau ohne Wettbewerbe aus dem Repo;
-  dann die Rolle (§47.10: Einheit des Generators hinter einem Socket, `--generator`, Formulare
-  der Moderationsseite bis 700 kB) und ausliefern.
+- **Challenges aus Generator, Typ und Beispiel** (§47), Stufe 5 (§47.7; 1 bis 4 stehen,
+  §47.9 bis §47.11): die Rolle (§47.10: Einheit des Generators hinter einem Socket,
+  `--generator` für `compete-draw`, Formulare der Moderationsseite bis 700 kB, GET mit `?neu=`
+  und `?bearbeiten=1`), dann ausliefern; beim ersten Lauf des Ziehens kommt geomforms1 ins
+  Register (§47.11).
 - **Sätze für Daten, die keine Bilder sind**: „Entwickeln“ und die Datenseite sprechen von
   Bildern, auch wo `x` andere Zahlen sind (§47.10).
 - **`tools/moderate.py` abbauen** (deine Antwort vom 2026-11-18: bei dir wird nicht mehr

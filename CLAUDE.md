@@ -115,11 +115,13 @@ uv run python tools/moderate.py --repo DIR --serve
 - **Ein Wettbewerb ist ein Objekt von `Contest`** (`tools/contest.py`, seit §43.7): Bewerten
   (Accuracy und Macro-F1 bei einer exklusiven Klassifikation, Hamming-Accuracy und Macro-F1 bei
   einer inklusiven, MSE und MAE bei einer Regression, `METRICS`, §47.2),
-  Reihen und alle Seiten, für jeden Wettbewerb derselbe Code. Er kommt aus dem Depot (ein
-  Verzeichnis mit `evaluate.py`, die nur noch Definition und Texte trägt und ihr `CONTEST`
-  macht; `tools/build.py` führt sie in `COMPETITIONS`, `load_competition()`) oder von der
-  Moderationsseite (ein Eintrag, siehe unten). `geomforms1/evaluate.py` reicht jeden Namen des
-  Objekts als Modulnamen durch (`__getattr__`), wie die Tests ihn kennen.
+  Reihen und alle Seiten, für jeden Wettbewerb derselbe Code. **Seit §47.6 ist jeder Wettbewerb
+  eine Challenge** (siehe unten): geomforms1 ist ein Eintrag im Repo (`geomforms1/entry.json`:
+  Kürzel, Vorlage `vorlagen/geomforms1`, öffentlich, mitgebrachter Durchlauf 1, Fakten), den
+  `tools/build.py` über `COMPETITIONS` und `load_competition()` macht und das Ziehen beim ersten
+  Lauf ins Register legt (`draw.migrate()`); von da an ist der Eintrag im Register er.
+  `geomforms1/evaluate.py` ist nur noch die Kommandozeile und reicht jeden Namen des Objekts als
+  Modulnamen durch (`__getattr__`), wie die Tests ihn kennen.
 - `tools/build.py` ist die einzige Stelle, die `dist/` schreibt. `tools/sitelib.py` hält Seitenhülle,
   den Sprachkatalog `STRINGS` und `site/site.env`, die eine Datei mit Adresse, Kontakt und
   Vorschau-Schalter.
@@ -189,8 +191,10 @@ uv run python tools/moderate.py --repo DIR --serve
   ihn auf der Moderationsseite zurücksetzt (§43.6, `reset.json` in der Historie); danach, und bei
   jedem Wettbewerb aus der Moderation, ist jeder Durchlauf gezogen, auch der erste, und davor gibt
   es keinen. Jeden fordert die Moderationsseite an (Häkchen, Auftrag über `service/draws.py`),
-  und `service/draw.py` zieht ihn auf dem Server unter dem Benutzer des Auswerters, aus zwei
-  Seeds: was Konrad auf der Moderationsseite eingibt, den Rest würfelt es selbst (§40.4).
+  und `service/draw.py` zieht ihn auf dem Server unter dem Benutzer des Auswerters, aus einem
+  Seed (seit §47.3; Durchlauf 2 von geomforms1 hatte noch zwei): was Konrad auf der
+  Moderationsseite eingibt, oder es würfelt ihn selbst (§40.4), mit dem Generator der Challenge
+  in dessen eigenem Prozess.
   `service/runs.py` sagt, welche Durchläufe es gibt (Seed-Historie `<seeds>/<slug>/<n>.json`), wo
   ihre Labels liegen (`<slug>.csv` für einen mitgebrachten Durchlauf 1, `<slug>.<n>.csv` für
   jeden gezogenen) und zu welchem eine Abgabe gehört (nach ihrem Eingang; 0, keiner, vor dem
@@ -269,9 +273,9 @@ uv run python tools/moderate.py --repo DIR --serve
   Probierstand führt der Schreibtisch die Aufträge sofort aus (`StackDesk.carry`).
   `tools/validate.js` prüft gegen einen ganz genannten Vertrag (`--rows N --classes K
   [--inclusive]` oder `--regression [--targets D] [--dtype T]`), und das druckt jede Prüfseite
-  (`cli_line()`). Gebaut bis Stufe 3 von §47 (§47.10); im Netz läuft noch der Stand der Arten
-  (§43, §45).
-- **Auf den Server** geht vom Dienst nur, was `tools/app_files.py` beim Namen nennt (45 Dateien,
+  (`cli_line()`). Gebaut bis Stufe 4 von §47 (§47.10, §47.11); im Netz läuft noch der Stand der
+  Arten (§43, §45).
+- **Auf den Server** geht vom Dienst nur, was `tools/app_files.py` beim Namen nennt (44 Dateien,
   seit dem Löschen aus der Geschichte auch `service/erasure.py` und `service/history.py`, seit
   §24 `service/score.py` und `service/scoring.py`, seit §25 `tools/contract.py` und dafür die
   Beispielabgabe nicht mehr, seit §26 `tools/pyodide_files.py`, weil die Seitenhülle es
@@ -279,16 +283,20 @@ uv run python tools/moderate.py --repo DIR --serve
   `tools/make_data.py`, der Generator und die Beispielmodelle, seit §40.4 das Manifest von
   Durchlauf 1 für seinen Trainings-Seed, seit §43.7 `tools/contest.py` und
   `service/competitions.py`, seit §44 `tools/lettering.py`, weil der Auswerter die Karten
-  zeichnet, seit §47 `tools/challenge.py`, `service/generate.py` und die Vorlagen; Labels und
+  zeichnet, seit §47 `tools/challenge.py`, `service/generate.py`, die Vorlagen und
+  `geomforms1/entry.json`, dafür `evaluate.py`, Generator und Beispiele von geomforms1 und
+  `tools/make_data.py` nicht mehr; Labels und
   verborgene Seeds nie, ein Test sucht ihren Inhalt in jeder Datei der Liste),
   geliefert von `site/deploy-app.sh` nach `/srv/compete/app`; installiert wird dort
   `service/requirements.txt`. Was die Rolle `compete` dafür bereitstellt, steht in
   `DEVELOPMENT_PLAN.md` §19.8. Die Abgaben liegen im privaten Depot
   `konradvoelkel/compete-submissions`, Zweig `submissions`.
-- `geomforms1/generator.py` ist die Verteilung des Wettbewerbs: unsere eigene Fassung des Samplers
-  aus dem EiDL-Skript, mit Kreisen vor und hinter der Form und verringertem Kontrast
-  (`DEVELOPMENT_PLAN.md` §21). Nur NumPy; ausgeliefert wird er nirgendwohin. Die Werte in
-  `Config` hat Konrad unter gemessenen Fassungen gewählt (§21.3, §21.4).
+- `geomforms1/generator.py` ist die Verteilung des Wettbewerbs, mit der sein Durchlauf 1 gezogen
+  ist: unsere eigene Fassung des Samplers aus dem EiDL-Skript, mit Kreisen vor und hinter der
+  Form und verringertem Kontrast (`DEVELOPMENT_PLAN.md` §21). Nur NumPy; ausgeliefert wird er
+  nirgendwohin. Die Werte in `Config` hat Konrad unter gemessenen Fassungen gewählt (§21.3,
+  §21.4). Seit §47.6 stehen dieselben Zeilen wörtlich in `vorlagen/geomforms1/generator.py`,
+  dazu das Ziehen in Blöcken und `generate(seed)`; ein Test hält die beiden zusammen.
   `tools/make_data.py` zieht damit einen Trainings- und einen Testsatz in ein eigenes Verzeichnis
   (`--out`), prüft einen gezogenen Satz gegen sein Rezept (`--verify`), legt ihn an seinen
   Platz (`--install`) und zieht den eingebauten Satz aus seinem eigenen Rezept noch einmal
@@ -457,10 +465,10 @@ uv run python tools/moderate.py --repo DIR --serve
     nichts. `ground_truth.seed.json` ist so geheim wie die Labels: Wer den Seed hat, zieht sie
     neu. Im Manifest steht deshalb weder er noch ein Hash der Labels, und das Manifest kommt
     nicht nach `dist/`, weil es `Config` nennt; auf den Server geht es seit §40.4, weil das
-    Ziehen den Trainings-Seed von Durchlauf 1 kennen muss. Seit §40 zieht der Server neue Durchläufe mit
-    demselben Generator und `tools/make_data.py`: Wer Generator, `Config` oder `BLOCK` ändert,
-    macht auch die Seeds der Historie zu Rezepten für andere Dateien, und `draw.complete()`
-    verweigert dann, einen Durchlauf aus ihnen wiederherzustellen.
+    Ziehen den Trainings-Seed von Durchlauf 1 kennen muss. Seit §47.6 zieht der Server neue
+    Durchläufe aus dem Generator des Eintrags (Nr. 36); `tools/make_data.py` und
+    `geomforms1/generator.py` gehen nicht mehr auf den Server, und ein Durchlauf von vor §47 hält
+    keinen Generator: Gehen seine Dateien verloren, zieht ihn nichts wieder.
 22. **Die Bilddatei ist öffentlich, und der Bau hält sie an drei Toren fest**
     (`check_public_data` in `evaluate.py`): nur die drei Felder `x_train`, `y_train`, `x_test`
     (ein viertes könnten die Antworten sein), je Label ein Testbild mit dem Index als

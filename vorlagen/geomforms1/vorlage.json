@@ -1,0 +1,27 @@
+{
+  "label": "Dreiecke gegen Quadrate (wie geomforms1)",
+  "task": "exclusive",
+  "size": 2,
+  "title": {
+    "de": "Dreiecke gegen Quadrate",
+    "en": "Triangles vs. Squares"
+  },
+  "summary": {
+    "de": "Binäre Bildklassifikation. Metrik: Accuracy.",
+    "en": "Binary image classification. Metric: accuracy."
+  },
+  "description": {
+    "de": "Jedes Bild zeigt ein Dreieck oder ein Quadrat, 32 × 32 Pixel in Graustufen. Im Bild liegen außerdem mehrere Kreise, manche hinter der Form und manche davor, und der Kontrast ist von Bild zu Bild verschieden stark verringert.\n\nManche Formen sind fast ganz verdeckt: Alles richtig zu haben ist praktisch ausgeschlossen. Beide Klassen kommen gleich oft vor.",
+    "en": "Each image shows a triangle or a square, 32 × 32 pixels in grey. There are several circles in it as well, some behind the shape and some in front of it, and the contrast is reduced by a different amount from image to image.\n\nSome shapes are almost entirely covered: getting everything right is practically out of reach. Both classes occur equally often."
+  },
+  "class_names": {
+    "de": [
+      "Dreieck",
+      "Quadrat"
+    ],
+    "en": [
+      "triangle",
+      "square"
+    ]
+  }
+}

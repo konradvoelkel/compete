@@ -849,12 +849,19 @@ def test_scoring_is_a_button_and_only_this_pages_own(
     assert at_home.ask(HERE, {**press, "action": "format-disk"})[0] == 404
     assert at_home.ask(HERE, {**press, "extra": "1"})[0] == 404
     assert at_home.ask(f"{HERE}?x=1", press)[0] == 404
-    big = urllib.request.Request(
-        here + HERE, data=b"token=" + b"x" * mod.FORM_MAX
+    # A form larger than any (FORM_MAX, two files of code since §47.5): refused by what it says
+    # it weighs, before a byte of it is read.
+    import http.client
+
+    connection = http.client.HTTPConnection(
+        "127.0.0.1", at_home.port, timeout=10
     )
-    with pytest.raises(urllib.error.HTTPError) as caught:
-        urllib.request.urlopen(big, timeout=10)
-    assert caught.value.code == 413 and not table.exists()
+    connection.putrequest("POST", HERE)
+    connection.putheader("Content-Length", str(mod.FORM_MAX + 1))
+    connection.putheader("Content-Type", "application/x-www-form-urlencoded")
+    connection.endheaders()
+    assert connection.getresponse().status == 413 and not table.exists()
+    connection.close()
 
     # The button, as a browser sends it. The page goes out with `Referrer-Policy: no-referrer`,
     # and under it the browser's own form carries `Origin: null` (Chromium, 2026-11-18; Playbook

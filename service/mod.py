@@ -1236,8 +1236,8 @@ class Mod:
         values: dict[str, str] | None = None,
         note: tuple[bool, list[str]] | None = None,
     ) -> Answer | None:
-        entry = competitions.entry(self.folder, slug)
-        if entry is None or not self.can_draw:
+        entry = competitions.entry_or_repo(self.folder, slug)
+        if entry is None or not self.can_draw or self.folder is None:
             return None
         trail = [
             (sitelib.home_path(LANG), self.site.host),
@@ -1279,7 +1279,7 @@ class Mod:
             slug = contest.slug
             known = contest.runs_of(self.run_table(slug))
             entry = (
-                competitions.entry(self.folder, slug)
+                competitions.entry_or_repo(self.folder, slug)
                 if contest.origin == "challenge"
                 else None
             )
@@ -1358,6 +1358,8 @@ class Mod:
         reset and delete it, each with its box."""
         slug = contest.slug
         made_here = contest.origin == "challenge" and self.folder is not None
+        # One of this repository's has a switch, but is never deleted (§47.6).
+        deletable = made_here and slug not in competitions.code_slugs()
 
         def form(
             action: str, heading: str, fields: str, label: str, button: str
@@ -1409,7 +1411,7 @@ class Mod:
                     say("button.reset"),
                 )
             )
-        if made_here:
+        if deletable:
             if contest.public:
                 parts.append(f"<p>{say('delete.public', slug=slug)}</p>")
             else:
@@ -1519,7 +1521,12 @@ class Mod:
             }
             asked = say("done.reset.asked", slug=slug)
         elif action == "delete":
-            if contest.origin != "challenge" or self.folder is None:
+            # One of this repository's is set back by a reset, never deleted (§47.6).
+            if (
+                contest.origin != "challenge"
+                or self.folder is None
+                or slug in competitions.code_slugs()
+            ):
                 return None
             record = {"action": "delete", "competition": slug}
             asked = say("done.delete.asked", slug=slug)
@@ -1580,7 +1587,7 @@ class Mod:
         above the form, and the form keeps what was typed into it."""
         if self.folder is None or not self.can_draw:
             return None
-        entry = competitions.entry(self.folder, slug) if slug else None
+        entry = competitions.entry_or_repo(self.folder, slug) if slug else None
         if slug is not None and entry is None:
             return None
         values = {

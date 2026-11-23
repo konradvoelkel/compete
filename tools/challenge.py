@@ -89,7 +89,7 @@ EDITABLE = (
     "class_names",
 )
 DERIVED = ("facts", "illustration")
-STATE = ("public", "created")
+STATE = ("public", "created", "brought_first_run")
 
 
 class Unfit(ValueError):
@@ -173,6 +173,10 @@ class Entry:
     created: str = ""
     facts: Facts | None = None
     illustration: tuple[bytes, ...] = ()
+    # Whether its run 1 came with the repository (geomforms1, §43.6, §47.6): then run 1 has no
+    # file in the history and its labels lie where they always lay, until it is reset. Only an
+    # entry of the repository says so; no request can.
+    brought_first_run: bool = False
 
     @property
     def kind(self) -> Kind:
@@ -211,6 +215,7 @@ class Entry:
                 base64.b64encode(picture).decode("ascii")
                 for picture in self.illustration
             ],
+            "brought_first_run": self.brought_first_run,
         }
 
 
@@ -415,6 +420,9 @@ def checked(record: object, taken: frozenset[str] = frozenset()) -> Entry:
     public = record.get("public", False)
     if not isinstance(public, bool):
         raise Unfit("public: yes or no")
+    brought = record.get("brought_first_run", False)
+    if not isinstance(brought, bool):
+        raise Unfit("brought_first_run: yes or no")
     created = record.get("created", "")
     if not isinstance(created, str):
         raise Unfit("created: a moment")
@@ -457,6 +465,7 @@ def checked(record: object, taken: frozenset[str] = frozenset()) -> Entry:
         created=created,
         facts=facts,
         illustration=illustration,
+        brought_first_run=brought,
         **fields,
     )
 
@@ -963,9 +972,10 @@ def default_summary(entry: Entry, lang: str) -> str:
     return f"Regression with {entry.size} {'value' if entry.size == 1 else 'values'}. Metric: MSE."
 
 
-def make(entry: Entry) -> Contest:
+def make(entry: Entry, home: Path | None = None) -> Contest:
     """The challenge as the object every competition is (tools/contest.py). Requires facts: a
-    challenge whose generator never ran has no contract, and no page."""
+    challenge whose generator never ran has no contract, and no page. *home* is its directory in
+    this repository, where it has one (geomforms1: its pictures of run 1, its sample)."""
     facts = entry.facts
     if facts is None:
         raise Unfit(f"{entry.slug}: no facts yet, the generator has not run")
@@ -1010,12 +1020,12 @@ def make(entry: Entry) -> Contest:
             for lang in LANGS
         },
         DATA_TEXT={lang: data_text(entry, contract, lang) for lang in LANGS},
-        HERE=TEMPLATES,
+        HERE=home or TEMPLATES,
         examples={lang: entry.example for lang in LANGS},
         sample_file=None,
         generate=None,
         recipe=(),
-        brought_first_run=False,
+        brought_first_run=entry.brought_first_run,
         public=entry.public,
         origin="challenge",
         kind=entry.task,
@@ -1094,3 +1104,31 @@ def json_bytes(entry: Entry) -> bytes:
 
 def template_path(name: str) -> Path:
     return TEMPLATES / name
+
+
+# The file that makes a directory of this repository a challenge (§47.6): its slug, the template
+# its fields come from, and what an entry holds beyond them.
+REPO_ENTRY = "entry.json"
+
+
+def repo_entry(home: Path) -> Entry:
+    """The challenge of this repository in *home* (geomforms1): the fields of its template, and
+    from its entry.json slug, switch, run 1 and the facts of seed 0. The draw keeps it in the
+    directory of the challenges once (service/draw.py, migrate()); from then on that one is it."""
+    said = json.loads((home / REPO_ENTRY).read_text(encoding="utf-8"))
+    template = templates()[said.pop("template")]
+    return checked(
+        {
+            **said,
+            "task": template.task,
+            "size": template.size,
+            **{
+                name: (
+                    {lang: list(names) for lang, names in value.items()}
+                    if name == "class_names"
+                    else value
+                )
+                for name, value in template.fields.items()
+            },
+        }
+    )

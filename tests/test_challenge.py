@@ -584,3 +584,39 @@ def test_every_templates_example_makes_a_valid_file(
         contract.check((tmp_path / "work" / "submission.csv").read_bytes())
         == []
     )
+
+
+# ------------------------------------------------------------------- geomforms1 (§47.6)
+
+
+def test_geomforms1_draws_with_the_lines_of_its_frozen_generator() -> None:
+    """The template of geomforms1 holds geomforms1/generator.py word for word, the sampler its
+    run 1 was drawn with; only the blocks and generate(seed) come after it."""
+    frozen = (sitelib.ROOT / "geomforms1" / "generator.py").read_text("utf-8")
+    body = frozen[frozen.index('"""', 3) + 3 :].strip()
+    template = challenge.templates()["geomforms1"].fields["generator"]
+    assert body in template
+    assert template.index(body) < template.index("def generate(seed: int)")
+
+
+def test_the_entry_of_geomforms1_holds_the_facts_of_its_generator() -> None:
+    """entry.json keeps what the draw would find with seed 0: the facts and the card's
+    pictures. Drawn here once, in full."""
+    entry = challenge.repo_entry(sitelib.ROOT / "geomforms1")
+    assert (entry.slug, entry.task, entry.size) == (
+        "geomforms1",
+        "exclusive",
+        2,
+    )
+    assert entry.public and entry.brought_first_run
+    found = generate.call(entry.generator, challenge.ILLUSTRATION_SEED)
+    facts = challenge.facts_of(found, entry.task, entry.size)
+    assert facts == entry.facts
+    assert (
+        challenge.illustration_of(found, entry.task, facts)
+        == entry.illustration
+    )
+    # Its contract is the one every submission so far was checked against.
+    assert entry.contract() == challenge.Contract.classification(
+        rows=4000, classes=2
+    )

@@ -19,7 +19,7 @@ import app_files
 import build as build_module
 import challenge
 import dev
-import make_data
+import numpy as np
 import pytest
 from sitelib import Run, Site
 from test_mod import SLUG, submit
@@ -31,25 +31,36 @@ MODULE = build_module.load_competition(SLUG)
 PICTURES = MODULE.COMPETITION.training or ""
 
 
-def fake_generate(
-    slug: str, train: int, test: int, train_seed: int, test_seed: int
-) -> dict[str, bytes]:
-    """A set from the two seeds, as make_data.generate() gives one, but small and at once: six
-    training pictures, the test pictures the contract asks for, the classes from the test seed."""
-    import numpy as np
+# geomforms1's generator (vorlagen/geomforms1, §47.6), which a run of it is drawn with.
+GEOM_CODE = challenge.templates()["geomforms1"].fields["generator"]
 
-    rng = random.Random(test_seed)
-    classes = [rng.randrange(2) for _ in range(MODULE.CONTRACT.rows)]
-    shade = train_seed % 200
-    arrays = {
-        "x_train": np.full((6, 32, 32), shade, np.uint8),
-        "y_train": np.array([0, 1, 0, 1, 0, 1], np.uint8),
-        "x_test": np.zeros((MODULE.CONTRACT.rows, 32, 32), np.uint8),
-    }
+
+def fake_arrays(seed: int) -> dict[str, np.ndarray]:
+    """A draw of geomforms1 from *seed*, small and at once: six training pictures in a grey of
+    the seed, the test pictures the contract asks for, the classes from the seed. Of the entry's
+    facts but for the size of the training set, which a draw may have of its own."""
+    rng = random.Random(seed)
+    rows = MODULE.CONTRACT.rows
     return {
-        f"{slug}.npz": make_data.npz_bytes(arrays),
-        "ground_truth.csv": MODULE.CONTRACT.write(classes),
+        "x_train": np.full((6, 32, 32), seed % 200, np.uint8),
+        "y_train": np.array([0, 1, 0, 1, 0, 1], np.uint8),
+        "x_test": np.zeros((rows, 32, 32), np.uint8),
+        "y_test": np.array([rng.randrange(2) for _ in range(rows)], np.uint8),
     }
+
+
+def fake_runner(code: str, seed: int) -> dict[str, np.ndarray]:
+    """geomforms1's generator as fake_arrays(); every other one as it is, in its own process."""
+    if code == GEOM_CODE:
+        return fake_arrays(seed)
+    return draw.local_runner(code, seed)
+
+
+def fake_files(seed: int) -> tuple[bytes, bytes]:
+    """The published file and the labels of fake_arrays(seed), as the draw writes them."""
+    arrays = fake_arrays(seed)
+    facts = challenge.facts_of(arrays, "exclusive", 2)
+    return challenge.files_of(arrays, "exclusive", 2, facts)
 
 
 @pytest.fixture
@@ -77,6 +88,7 @@ def stack(
         sources=sources,
         now=Clock(),
         own_board=True,
+        runner=fake_runner,
     )
     made.rebuild()
     return made
@@ -215,7 +227,7 @@ def test_a_new_run_ranks_on_its_own_and_earlier_submissions_stay_below(
 ) -> None:
     submit(stack, "Ada", predictions(labels, 10))
     stack.score()
-    made = stack.draw(SLUG, 1, generate=fake_generate)
+    made = stack.draw(SLUG, 1)
     assert made is not None and made.number == 2 and made.since
     second = labels_of(stack.base / "labels" / f"{SLUG}.2.csv")
     assert second != labels
@@ -258,45 +270,42 @@ def test_a_new_run_ranks_on_its_own_and_earlier_submissions_stay_below(
     for rel in ("data/index.html", "submit/index.html", "en/data/index.html"):
         text = (board / rel).read_text(encoding="utf-8")
         assert re.search(r"(Durchlauf|run) 2\b", text), rel
-    drawn = fake_generate(SLUG, 0, 0, *seeds_of(stack, 2))
-    assert (board / PICTURES).read_bytes() == drawn[f"{SLUG}.npz"]
+    drawn, _ = fake_files(seed_of(stack, 2))
+    assert (board / PICTURES).read_bytes() == drawn
     # The built tree is left as it was: run 1's pictures, served where the board has none.
-    assert (stack.dist / SLUG / PICTURES).read_bytes() != drawn[f"{SLUG}.npz"]
+    assert (stack.dist / SLUG / PICTURES).read_bytes() != drawn
 
 
-def seeds_of(stack: dev.Stack, number: int) -> tuple[int, int]:
+def seed_of(stack: dev.Stack, number: int) -> int:
     record = json.loads(
         (stack.seeds / SLUG / f"{number}.json").read_text("utf-8")
     )
-    return int(record["train_seed"]), int(record["test_seed"])
+    return int(record["seed"])
 
 
 def test_the_seeds_are_drawn_kept_secret_and_never_published(
     stack: dev.Stack, labels: dict[int, int]
 ) -> None:
     submit(stack, "Ada", predictions(labels, 10))
-    made = stack.draw(SLUG, 1, generate=fake_generate)
+    made = stack.draw(SLUG, 1)
     assert made is not None
     path = stack.seeds / SLUG / "2.json"
     record = json.loads(path.read_text(encoding="utf-8"))
     assert set(record) == {
-        "competition", "run", "since", "train_seed", "test_seed", "typed", "generator",
-        "block", "train", "test", "files",
+        "competition", "run", "since", "seed", "typed", "generator", "generator_sha256",
+        "facts", "files",
     }  # fmt: skip
-    # Drawn by the operating system, of the size of run 1's test seed: nobody chose them.
-    assert record["typed"] == []
-    train, test = seeds_of(stack, 2)
-    assert train != test and max(train, test) > 1 << 64
+    # One seed (§47.3), drawn by the operating system: nobody chose it. With it the generator
+    # it was drawn with, word for word.
+    assert record["typed"] is False and record["generator"] == GEOM_CODE
+    seed = seed_of(stack, 2)
+    assert seed > 1 << 64
     assert path.stat().st_mode & 0o777 == draw.SECRET_MODE
     assert (stack.seeds / SLUG).stat().st_mode & 0o777 == draw.SECRET_DIR_MODE
     labels_file = stack.base / "labels" / f"{SLUG}.2.csv"
     assert labels_file.stat().st_mode & 0o777 == draw.SECRET_MODE
     # No seed and no label leaves for anything that is served or read by another user.
-    needles = [
-        str(train).encode(),
-        str(test).encode(),
-        labels_file.read_bytes().strip(),
-    ]
+    needles = [str(seed).encode(), labels_file.read_bytes().strip()]
     served = [p for p in stack.board.rglob("*") if p.is_file()]
     served += [stack.base / "tables" / f"{SLUG}.json"]
     for found in served:
@@ -310,6 +319,8 @@ def test_the_seeds_are_drawn_kept_secret_and_never_published(
 # Seeds as the owner may type them (§40.4): twenty digits and more, below 2**128.
 TRAIN_SEED = "12345678901234567890123"
 TEST_SEED = "98765432109876543210987"
+# A training seed of a run of before §47, which had two (§40).
+LEGACY_SEED = "31415926535897932384626"
 
 
 def run_one_training_seed() -> str:
@@ -317,69 +328,51 @@ def run_one_training_seed() -> str:
     return str(json.loads(manifest.read_text("utf-8"))["train"]["seed"])
 
 
-def test_typed_seeds_are_drawn_marked_and_never_published(
+def test_a_typed_seed_is_drawn_marked_and_never_published(
     stack: dev.Stack,
 ) -> None:
-    chosen = {"train_seed": TRAIN_SEED, "test_seed": TEST_SEED}
-    made = stack.draw(SLUG, 1, generate=fake_generate, chosen=chosen)
+    made = stack.draw(SLUG, 1, chosen={"seed": TRAIN_SEED})
     assert made is not None
     record = json.loads(
         (stack.seeds / SLUG / "2.json").read_text(encoding="utf-8")
     )
-    assert (record["train_seed"], record["test_seed"]) == (
-        TRAIN_SEED,
-        TEST_SEED,
-    )
-    assert record["typed"] == ["test_seed", "train_seed"]
+    assert (record["seed"], record["typed"]) == (TRAIN_SEED, True)
     served = [p for p in stack.board.rglob("*") if p.is_file()]
     served += [stack.base / "tables" / f"{SLUG}.json"]
     for found in served:
-        content = found.read_bytes()
-        assert TRAIN_SEED.encode() not in content, found
-        assert TEST_SEED.encode() not in content, found
-
-    # One typed, one rolled.
-    other = "55555555555555555555"
-    assert stack.draw(
-        SLUG, 2, generate=fake_generate, chosen={"test_seed": other}
-    )
-    third = json.loads(
-        (stack.seeds / SLUG / "3.json").read_text(encoding="utf-8")
-    )
-    assert third["test_seed"] == other and third["typed"] == ["test_seed"]
-    assert int(third["train_seed"]) not in {int(TRAIN_SEED), int(TEST_SEED)}
+        assert TRAIN_SEED.encode() not in found.read_bytes(), found
+    # Two seeds are the way of runs of before §47; a run of a challenge has one.
+    with pytest.raises(draw.Refused):
+        stack.draw(SLUG, 2, chosen={"train_seed": TEST_SEED})
 
 
 @pytest.mark.parametrize(
-    "chosen",
-    [
-        # A training seed of an earlier run as test seed: its pictures are public, with classes.
-        {"test_seed": TRAIN_SEED},
-        # Run 1's training seed, from its manifest.
-        {"test_seed": run_one_training_seed()},
-        # An earlier test seed again, in either field.
-        {"test_seed": TEST_SEED},
-        {"train_seed": TEST_SEED},
-        {"train_seed": TRAIN_SEED},
-    ],
+    "seed",
+    [TRAIN_SEED, run_one_training_seed(), LEGACY_SEED],
     ids=[
-        "earlier training",
-        "run 1 training",
-        "earlier test",
-        "test as training",
-        "training again",
+        "an earlier run's",
+        "run 1's training seed",
+        "a seed of a run of before §47",
     ],
 )
 def test_a_seed_that_a_run_had_is_not_drawn(
-    stack: dev.Stack, chosen: dict[str, str]
+    stack: dev.Stack, seed: str
 ) -> None:
-    first = {"train_seed": TRAIN_SEED, "test_seed": TEST_SEED}
-    assert stack.draw(SLUG, 1, generate=fake_generate, chosen=first)
+    assert stack.draw(SLUG, 1, chosen={"seed": TRAIN_SEED})
+    # A run of before §47, drawn from two seeds: its seeds count as well.
+    seed_file(
+        stack.seeds / SLUG,
+        "3.json",
+        {**later(3, "2100-01-01T00:00:00+00:00"), "train_seed": LEGACY_SEED},
+    )
     with pytest.raises(draws.Repeated):
-        stack.draw(SLUG, 2, generate=fake_generate, chosen=chosen)
+        stack.draw(SLUG, 3, chosen={"seed": seed})
     # Nothing was begun or kept for it.
-    assert [run.number for run in runs.history(stack.seeds, SLUG)] == [1, 2]
-    assert sorted(p.name for p in (stack.seeds / SLUG).iterdir()) == ["2.json"]
+    assert [run.number for run in runs.history(stack.seeds, SLUG)] == [1, 2, 3]
+    assert sorted(p.name for p in (stack.seeds / SLUG).iterdir()) == [
+        "2.json",
+        "3.json",
+    ]
 
 
 def test_a_request_with_a_used_seed_is_removed_and_draws_nothing(
@@ -388,7 +381,7 @@ def test_a_request_with_a_used_seed_is_removed_and_draws_nothing(
     stack.score()
     requests = stack.draws
     requests.mkdir(exist_ok=True)
-    assert draws.ask(requests, SLUG, 1, {"test_seed": run_one_training_seed()})
+    assert draws.ask(requests, SLUG, 1, {"seed": run_one_training_seed()})
     said, well = draw.carry_out(
         requests,
         stack.seeds,
@@ -398,7 +391,7 @@ def test_a_request_with_a_used_seed_is_removed_and_draws_nothing(
         stack.dist,
         stack.board,
         stack.site,
-        generate=fake_generate,
+        runner=fake_runner,
     )
     assert not well
     assert said == [
@@ -409,27 +402,31 @@ def test_a_request_with_a_used_seed_is_removed_and_draws_nothing(
 
 
 def test_a_request_that_was_overtaken_draws_nothing(stack: dev.Stack) -> None:
-    assert stack.draw(SLUG, 1, generate=fake_generate) is not None
-    assert stack.draw(SLUG, 1, generate=fake_generate) is None
+    assert stack.draw(SLUG, 1) is not None
+    assert stack.draw(SLUG, 1) is None
     assert runs.history(stack.seeds, SLUG)[-1].number == 2
-    assert stack.draw(SLUG, 2, generate=fake_generate) is not None
+    assert stack.draw(SLUG, 2) is not None
     assert [run.number for run in runs.history(stack.seeds, SLUG)] == [1, 2, 3]
 
 
-def test_the_real_generator_gives_the_same_set_twice(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """The one draw here with the generator itself: a small training set, the test set the
-    contract asks for. What it gives passes the gates of the published file."""
-    monkeypatch.setattr(draw, "TRAIN", 64)
-    archive, truth = draw.data_of(
-        SLUG, 11, 12, MODULE.generate or draw.drawer(MODULE, None)
+def test_the_real_generator_gives_the_same_set_twice(tmp_path: Path) -> None:
+    """The one draw of geomforms1 here with its generator itself, in its own process: a small
+    training set, the test set its facts name, twice the same. What it gives passes the gates of
+    the published file."""
+    small = GEOM_CODE.replace(
+        "TRAIN, TEST = 16384, 4000", "TRAIN, TEST = 64, 4000"
     )
+    assert small != GEOM_CODE
+    arrays = draw.drawn_twice(small, 11, draw.local_runner, SLUG)
+    facts = challenge.facts_of(arrays, "exclusive", 2)
+    entry = MODULE.CONTRACT
+    assert facts.n_test == entry.rows
+    archive, truth = challenge.files_of(arrays, "exclusive", 2, facts)
     pictures = tmp_path / Path(PICTURES).name
     pictures.write_bytes(archive)
     (tmp_path / "truth.csv").write_bytes(truth)
-    truth_series = MODULE.load_ground_truth(tmp_path / "truth.csv")
-    assert MODULE.check_public_data(pictures, truth_series) == 64
+    found = MODULE.load_ground_truth(tmp_path / "truth.csv")
+    assert MODULE.check_public_data(pictures, found) == 64
 
 
 # ------------------------------------------------------------ the draw itself
@@ -462,7 +459,7 @@ def test_requests_are_carried_out_and_what_is_none_is_removed(
         stack.dist,
         stack.board,
         stack.site,
-        generate=fake_generate,
+        runner=fake_runner,
         now=lambda: dt.datetime(2027, 3, 1, 8, tzinfo=dt.UTC),
     )
 
@@ -479,8 +476,7 @@ def test_requests_are_carried_out_and_what_is_none_is_removed(
     page = (stack.board / SLUG / "index.html").read_text(encoding="utf-8")
     assert "Ada" in page.split("Frühere Durchläufe")[1]
     # Nothing of a seed in what it says.
-    for number in seeds_of(stack, 2):
-        assert str(number) not in "\n".join(said)
+    assert str(seed_of(stack, 2)) not in "\n".join(said)
 
 
 # The fields of a challenge as a request carries them: a template's, made smaller.
@@ -685,75 +681,63 @@ def test_the_largest_seeds_fit_a_request(tmp_path: Path) -> None:
     assert not draws.ask(tmp_path, slug, draws.LAST - 1)
 
 
-def test_an_interrupted_draw_is_completed_from_its_seeds(
+def test_an_interrupted_draw_is_completed_from_its_seed(
     stack: dev.Stack,
 ) -> None:
-    calls = []
-
-    def failing(*args: Any) -> dict[str, bytes]:
-        calls.append(args)
+    def failing(code: str, seed: int) -> dict:
         raise MemoryError
 
+    stack.runner = failing
     with pytest.raises(MemoryError):
-        stack.draw(SLUG, 1, generate=failing)
-    # The seeds were kept before anything was drawn; the run has not begun.
+        stack.draw(SLUG, 1)
+    # Seed and generator were kept before anything was drawn; the run has not begun.
     hidden = stack.seeds / SLUG / ".2.json"
     kept = json.loads(hidden.read_text(encoding="utf-8"))
+    assert kept["generator"] == GEOM_CODE
     assert runs.history(stack.seeds, SLUG) == [Run(1)]
 
-    finished = draw.complete(
-        SLUG,
-        stack.seeds,
-        stack.base / "labels",
-        stack.base / "tables",
-        generate=fake_generate,
-        now=lambda: dt.datetime(2027, 3, 1, 8, tzinfo=dt.UTC),
-    )
+    def complete(runner: Any = fake_runner) -> Run | None:
+        return draw.complete_challenge(
+            draw.entry_of(SLUG, stack.competitions),
+            MODULE,
+            stack.seeds,
+            stack.base / "labels",
+            stack.base / "tables",
+            runner,
+            lambda: dt.datetime(2027, 3, 1, 8, tzinfo=dt.UTC),
+        )
+
+    finished = complete()
     assert finished == Run(2, "2027-03-01T08:00:00+00:00")
-    assert seeds_of(stack, 2) == (
-        int(kept["train_seed"]),
-        int(kept["test_seed"]),
-    )
+    assert seed_of(stack, 2) == int(kept["seed"])
     assert not hidden.exists()
 
-    # A run that has begun and lost its files gets the same files back from its seeds.
+    # A run that has begun and lost its files gets the same files back from its seed and its
+    # own generator.
     labels_file = stack.base / "labels" / f"{SLUG}.2.csv"
     # Kept next to the tables (§43.7), where the scorer takes them from.
     pictures = stack.base / "tables" / f"{SLUG}.npz"
     before = (labels_file.read_bytes(), pictures.read_bytes())
     labels_file.unlink()
     pictures.unlink()
-    again = draw.complete(
-        SLUG,
-        stack.seeds,
-        stack.base / "labels",
-        stack.base / "tables",
-        generate=fake_generate,
-    )
-    assert again == finished
+    assert complete() == finished
     assert (labels_file.read_bytes(), pictures.read_bytes()) == before
     # Whole: nothing to do.
-    assert (
-        draw.complete(
-            SLUG,
-            stack.seeds,
-            stack.base / "labels",
-            stack.base / "tables",
-            generate=fake_generate,
-        )
-        is None
-    )
-    # Labels that are not what the seeds give are not overwritten.
+    assert complete() is None
+    # Labels that are not what the seed gives are not overwritten.
     labels_file.write_bytes(before[0].replace(b",0\n", b",1\n", 1))
     with pytest.raises(draw.Refused):
-        draw.complete(
-            SLUG,
-            stack.seeds,
-            stack.base / "labels",
-            stack.base / "tables",
-            generate=fake_generate,
-        )
+        complete()
     assert labels_file.read_bytes() != before[0]
+    # A run of before §47 holds no generator: its files are what there is.
+    labels_file.write_bytes(before[0])
+    record = json.loads((stack.seeds / SLUG / "2.json").read_text("utf-8"))
+    del record["generator"]
+    (stack.seeds / SLUG / "2.json").write_text(json.dumps(record), "utf-8")
+    assert complete() is None
+    labels_file.unlink()
+    with pytest.raises(draw.Refused, match="without its generator"):
+        complete()
 
 
 def test_the_command_says_kinds_and_places_and_never_a_seed(
@@ -761,7 +745,7 @@ def test_the_command_says_kinds_and_places_and_never_a_seed(
     capfd: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(draw.make_data, "generate", fake_generate)
+    monkeypatch.setattr(draw, "local_runner", fake_runner)
     monkeypatch.setattr(score.sitelib, "load_site", lambda: stack.site)
     requests = stack.draws
     requests.mkdir(exist_ok=True)
@@ -778,8 +762,7 @@ def test_the_command_says_kinds_and_places_and_never_a_seed(
         rf"service\.draw: {SLUG}: run 2 begins \S+\n", printed.out
     ), printed.out
     assert printed.err == ""
-    for number in seeds_of(stack, 2):
-        assert str(number) not in printed.out
+    assert str(seed_of(stack, 2)) not in printed.out
     # A place that is missing: said by its name, nothing done.
     assert (
         draw.main([*map(str, arguments[:-1]), str(stack.base / "nowhere")]) == 1
@@ -828,7 +811,7 @@ def test_the_page_asks_for_a_new_run_only_with_the_box_ticked_and_the_run_unchan
     assert stale is not None and "anderer Durchlauf" in stale.html
     assert draws.asked(requests) == []
     # A field the form does not have, or a token of another process: no answer.
-    assert press(page, after="1", confirm="1", seed="5") is None
+    assert press(page, after="1", confirm="1", train_seed="5") is None
     assert page.post(
         SLUG,
         {"token": ["x"], "action": ["draw"], "after": ["1"], "confirm": ["1"]},
@@ -847,7 +830,7 @@ def test_the_page_asks_for_a_new_run_only_with_the_box_ticked_and_the_run_unchan
     assert twice is not None and "schon angefordert" in twice.html
 
 
-def test_the_page_takes_typed_seeds_and_never_says_them_back(
+def test_the_page_takes_a_typed_seed_and_never_says_it_back(
     stack: dev.Stack,
 ) -> None:
     stack.score()
@@ -856,17 +839,16 @@ def test_the_page_takes_typed_seeds_and_never_says_them_back(
     page = page_with_requests(stack, requests)
     listing = page.get(SLUG, {})
     assert listing is not None
-    for name in draws.SEEDS:
-        field = re.search(
-            rf'<input id="{name}" name="{name}"[^>]*>', listing.html
-        )
-        assert field is not None, name
-        assert 'autocomplete="off"' in field.group(0)
-        assert f'pattern="{draws.TYPED.pattern}"' in field.group(0)
-        assert "value=" not in field.group(0)
+    # One field: a run of a challenge has one seed (§47.3).
+    field = re.search(r'<input id="seed" name="seed"[^>]*>', listing.html)
+    assert field is not None
+    assert 'autocomplete="off"' in field.group(0)
+    assert f'pattern="{draws.TYPED.pattern}"' in field.group(0)
+    assert "value=" not in field.group(0)
+    assert 'name="train_seed"' not in listing.html
 
-    # Empty fields are rolled: the request carries no seed.
-    blank = press(page, after="1", confirm="1", train_seed="", test_seed="")
+    # An empty field is rolled: the request carries no seed.
+    blank = press(page, after="1", confirm="1", seed="")
     assert blank is not None and "Angefordert: Durchlauf 2" in blank.html
     assert draws.asked(requests) == [{"competition": SLUG, "after": 1}]
     for name, _ in draws.read_all(requests):
@@ -874,33 +856,23 @@ def test_the_page_takes_typed_seeds_and_never_says_them_back(
 
     short = "1" * (draws.DIGITS - 1)
     for wrong in (short, " " + TEST_SEED, "0" + TEST_SEED[1:], str(1 << 128)):
-        answer = press(page, after="1", confirm="1", test_seed=wrong)
+        answer = press(page, after="1", confirm="1", seed=wrong)
         assert (
             answer is not None
             and "Nichts angefordert: Ein Seed ist" in answer.html
         )
         assert wrong.strip() not in answer.html
-    same = press(
-        page, after="1", confirm="1", train_seed=TEST_SEED, test_seed=TEST_SEED
-    )
-    assert same is not None and "sind gleich" in same.html
-    assert TEST_SEED not in same.html
+    # Two seeds are not what its form has.
+    assert press(page, after="1", confirm="1", train_seed=TEST_SEED) is None
     assert draws.asked(requests) == []
 
-    asked = press(
-        page, after="1", confirm="1", train_seed=TRAIN_SEED, test_seed=TEST_SEED
-    )
+    asked = press(page, after="1", confirm="1", seed=TEST_SEED)
     assert asked is not None and "Angefordert: Durchlauf 2" in asked.html
-    assert TRAIN_SEED not in asked.html and TEST_SEED not in asked.html
+    assert TEST_SEED not in asked.html
     assert draws.asked(requests) == [
-        {
-            "competition": SLUG,
-            "after": 1,
-            "train_seed": TRAIN_SEED,
-            "test_seed": TEST_SEED,
-        }
+        {"competition": SLUG, "after": 1, "seed": TEST_SEED}
     ]
-    # The request is the one place the page puts them; the draw takes them from there.
+    # The request is the one place the page puts it; the draw takes it from there.
     said, well = draw.carry_out(
         requests,
         stack.seeds,
@@ -910,10 +882,10 @@ def test_the_page_takes_typed_seeds_and_never_says_them_back(
         stack.dist,
         stack.board,
         stack.site,
-        generate=fake_generate,
+        runner=fake_runner,
     )
     assert well, said
-    assert seeds_of(stack, 2) == (int(TRAIN_SEED), int(TEST_SEED))
+    assert seed_of(stack, 2) == int(TEST_SEED)
     shown = page.get(SLUG, {})
     assert shown is not None and TEST_SEED not in shown.html
 
@@ -930,9 +902,8 @@ def test_a_page_without_a_place_for_requests_has_no_form(
 
 
 def test_the_desk_of_the_local_stand_draws_at_once(
-    stack: dev.Stack, labels: dict[int, int], monkeypatch: pytest.MonkeyPatch
+    stack: dev.Stack, labels: dict[int, int]
 ) -> None:
-    monkeypatch.setattr(draw.make_data, "generate", fake_generate)
     submit(stack, "Ada", predictions(labels, 10))
     stack.score()
     page = stack.moderation_page()
@@ -945,13 +916,11 @@ def test_the_desk_of_the_local_stand_draws_at_once(
     # The desk scores against run 1 only, so after a new run it refuses.
     with pytest.raises(SystemExit):
         dev.StackDesk(stack).run(SLUG, prune=False)
-    # Typed seeds go to the draw; one that a run had says so at once, and nothing is drawn.
-    typed = press(
-        page, after="2", confirm="1", train_seed=TRAIN_SEED, test_seed=TEST_SEED
-    )
+    # A typed seed goes to the draw; one that a run had says so at once, and nothing is drawn.
+    typed = press(page, after="2", confirm="1", seed=TRAIN_SEED)
     assert typed is not None and "Durchlauf 3 hat begonnen" in typed.html
-    assert seeds_of(stack, 3) == (int(TRAIN_SEED), int(TEST_SEED))
-    again = press(page, after="3", confirm="1", test_seed=TRAIN_SEED)
+    assert seed_of(stack, 3) == int(TRAIN_SEED)
+    again = press(page, after="3", confirm="1", seed=TRAIN_SEED)
     assert again is not None and "Nichts gezogen" in again.html
     assert TRAIN_SEED not in again.html
     assert runs.history(stack.seeds, SLUG)[-1].number == 3
@@ -964,7 +933,16 @@ def test_no_seed_goes_to_the_server(tmp_path: Path) -> None:
     listed = app_files.files()
     for rel in ("service/draw.py", "service/draws.py", "service/runs.py"):
         assert rel in listed, rel
-    assert f"{SLUG}/generator.py" in listed and "tools/make_data.py" in listed
+    # Its entry and the templates (§47.6); its old generator and make_data.py no more, since no
+    # run of it is drawn with them again.
+    assert (
+        f"{SLUG}/entry.json" in listed
+        and "vorlagen/geomforms1/generator.py" in listed
+    )
+    assert (
+        f"{SLUG}/generator.py" not in listed
+        and "tools/make_data.py" not in listed
+    )
     # Run 1's manifest, for its training seed (§40.4); the hidden test seed is not in it.
     assert f"{SLUG}/data/manifest.json" in listed
     assert not any("seed" in rel for rel in listed)

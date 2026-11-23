@@ -97,7 +97,8 @@ def read_all(
                 continue
             try:
                 record = read_one(handle, name)
-                definition = challenge.checked(record, taken=code_slugs())
+                # A challenge of this repository is kept here too, once (§47.6, migrate()).
+                definition = challenge.checked(record)
             except Unfit as unfit:
                 unread.append(f"{name}: {unfit}")
                 continue
@@ -111,16 +112,25 @@ def read_all(
     return found, unread
 
 
+def made(entry: Entry) -> Contest:
+    """The competition of *entry*: one of this repository's at home in its directory there."""
+    home = site_build.ROOT / entry.slug if entry.slug in code_slugs() else None
+    return challenge.make(entry, home)
+
+
 def every(folder: Path | None, public_only: bool = False) -> list[Contest]:
     """Every competition: this repository's first, in the order of COMPETITIONS, then those of
-    *folder* in the order they were made. *public_only*: only what the site shows."""
+    *folder* in the order they were made. Where *folder* keeps one of this repository's
+    (§47.6), that one is it. *public_only*: only what the site shows."""
+    kept = {entry.slug: entry for entry in read_all(folder)[0]}
     contests = [
-        site_build.load_competition(slug) for slug in site_build.COMPETITIONS
+        made(kept.pop(slug))
+        if slug in kept
+        else site_build.load_competition(slug)
+        for slug in site_build.COMPETITIONS
     ]
     contests += [
-        challenge.make(entry)
-        for entry in read_all(folder)[0]
-        if entry.facts is not None
+        made(entry) for entry in kept.values() if entry.facts is not None
     ]
     return [c for c in contests if c.public or not public_only]
 
@@ -142,6 +152,15 @@ def entry(folder: Path | None, slug: str) -> Entry | None:
         if found.slug == slug:
             return found
     return None
+
+
+def entry_or_repo(folder: Path | None, slug: str) -> Entry | None:
+    """The entry of *slug*: the one *folder* keeps, or, for one of this repository's that is
+    not kept there yet, its entry.json (§47.6). None where there is neither."""
+    found = entry(folder, slug)
+    if found is None and slug in code_slugs():
+        return challenge.repo_entry(site_build.ROOT / slug)
+    return found
 
 
 def write(folder: Path, definition: Entry) -> None:

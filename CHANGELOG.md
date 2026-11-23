@@ -2,6 +2,20 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-23: geomforms1 ist eine Challenge (Stufe 4 von §47)
+
+Dein „Ja, weiter“ (`DEVELOPMENT_PLAN.md` §47.11). Nicht committet, nicht im Netz.
+
+- **geomforms1 wird aus einem Eintrag gemacht** wie jede Challenge: die Vorlage „geomforms1“
+  (sein Generator wörtlich, dazu `generate(seed)`), seine Texte, sein mitgebrachter Durchlauf 1.
+  Auf dem Server legt das Ziehen ihn beim ersten Lauf ins Register; danach bearbeitest du ihn auf
+  der Moderationsseite wie die anderen, und er hat einen Schalter. Gelöscht wird er nie.
+- **Seine Durchläufe bleiben**, wie sie sind; der nächste wird mit einem Seed aus dem neuen
+  Generator gezogen. Aufgabe und Datenformat auf seinen Seiten entstehen jetzt aus dem Typ, mit
+  leicht anderem Wortlaut.
+- **Ein Generator, der das Abgabeformat ändert** (Zahl der Testfälle, Typ der Labels), geht nur
+  nach einem Reset: Sonst würden alle früheren Abgaben ungültig.
+
 ## 2026-11-23: Challenges aus Generator, Beispiel und Texten (Stufen 2 und 3 von §47)
 
 Dein „Push und continue“ (`DEVELOPMENT_PLAN.md` §47.10). Nicht committet, nicht im Netz.

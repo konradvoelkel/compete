@@ -7,7 +7,7 @@ service that takes submissions through a form.
 
 | Path | Purpose |
 |---|---|
-| `geomforms1/evaluate.py` | The competition *geomforms1*: its contract, texts in both languages, example model and generator |
+| `geomforms1/entry.json`, `vorlagen/geomforms1/` | The competition *geomforms1*, a challenge since §47.6: its entry (template, run 1 brought along, the facts of its data) and its template (generator, example, texts). `geomforms1/evaluate.py` scores a directory of submissions from the command line |
 | `tools/contest.py` | What every competition does: scores (accuracy and macro F1 for a classification, RMSE and MAE for a regression), ranks and renders its pages (`DEVELOPMENT_PLAN.md` §43.7) |
 | `tools/challenge.py`, `vorlagen/` | Challenges (`DEVELOPMENT_PLAN.md` §47): a generator (`generate(seed)`, numpy), an example model, texts and a task that is fixed (k classes one per case, k classes each there or not, or d values); everything else is derived. The templates the moderation page starts a new one from |
 | `service/generate.py` | One call of a challenge's generator in a process of its own: never where labels or seeds can be read (§47.4) |
@@ -199,7 +199,7 @@ uv run python tools/make_data.py --install /some/empty/dir
 
 Drawing writes into a directory of its own. Installing verifies the set, moves the hidden files
 that are in place into `geomforms1/data/retired/` (nothing is deleted) and copies the new ones
-in. Then update the rows of the contract in `geomforms1/evaluate.py` and in `CONTRACTS` of
+in. Then update the facts in `geomforms1/entry.json` and the rows in `CONTRACTS` of
 `tools/validate.js` if the number of test pictures changed; a test holds the two together. Every
 earlier submission is void, and service and site have to be delivered together, because both
 carry the contract.
@@ -213,10 +213,9 @@ installed: a test holds it against the manifest.
 
 The interface is German and English. Every page exists once per language under its own URL, linked
 by `hreflang` and a language switcher: the landing page at `/` (German) and `/en/`, a competition in
-its first language at `/<slug>/` and in every further one at `/<slug>/<lang>/`. A competition names
-its languages in `COMPETITION.languages` of its `evaluate.py`; one language is enough. The words
-shared by all pages live in `STRINGS` in `tools/sitelib.py`, a competition's own task text in its
-`TEXT`. The legal pages are German only, and the validator's messages English only.
+its first language at `/<slug>/` and in every further one at `/<slug>/<lang>/`. A challenge has
+German and English (`LANGS` in `tools/challenge.py`). The words shared by all pages live in
+`STRINGS` in `tools/sitelib.py`; a challenge's own text is made from its entry. The legal pages are German only, and the validator's messages English only.
 
 ## The contract of a submission file
 
