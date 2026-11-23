@@ -47,7 +47,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import build as site_build
-import polars as pl
+import numpy as np
 import sitelib
 from contest import Contest
 
@@ -210,7 +210,7 @@ def score(
     brought = not runs.drawn(seeds, name, contest.brought_first_run)
     current = history[-1].number if history else 0
 
-    def truth_of(number: int) -> pl.Series:
+    def truth_of(number: int) -> np.ndarray:
         truth_file = runs.labels_file(labels, name, number, brought)
         if not truth_file.is_file():
             run = "" if number == 1 and brought else f", run {number}"

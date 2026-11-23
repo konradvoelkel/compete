@@ -16,7 +16,6 @@ from types import ModuleType
 from typing import Any
 
 import numpy as np
-import polars as pl
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -182,13 +181,13 @@ def turned(labels: dict[int, int], seen: int = 0, hidden: int = 0) -> bytes:
     """The truth as a submission, with *seen* labels turned over in the half of the test set
     the leaderboard shows and *hidden* ones in the other half (shown_half() in evaluate.py)."""
     shown = build_module.load_competition("geomforms1").shown_half(
-        pl.Series(list(labels.values()))
+        np.array(list(labels.values()))
     )
     in_sight = [
-        i for i, mask in zip(labels, shown.to_list(), strict=True) if mask
+        i for i, mask in zip(labels, shown.tolist(), strict=True) if mask
     ]
     out_of_sight = [
-        i for i, mask in zip(labels, shown.to_list(), strict=True) if not mask
+        i for i, mask in zip(labels, shown.tolist(), strict=True) if not mask
     ]
     flipped = {*in_sight[:seen], *out_of_sight[:hidden]}
     return csv_bytes(

@@ -12,7 +12,13 @@ give back:
 
 In a regression (the header's column is `target`, DEVELOPMENT_PLAN.md §43.7) y holds the values,
 float32, and predict() returns a tensor of floating-point numbers, one value per picture; each is
-written as the float32 it is.
+written as the float32 it is. With d values per picture (columns `target_0` to `target_{d-1}`,
+§47) both have the shape (n, d). Where each of k classes is there or not (columns `class_0` to
+`class_{k-1}`), y holds rows of 0 and 1 as float32, (n, k), what a loss on each class takes, and
+predict() returns whole numbers of that shape.
+
+Pictures are bytes, uint8, and come divided by 255; data of any other number type comes as it is,
+as float32 (§47.2).
 
 train() is called once, then predict() once. The file is written here, from what predict()
 returned, and nothing is bent into shape on the way: a list, a tensor of decimals or of truth
@@ -41,6 +47,7 @@ from typing import Any
 X_DTYPE = "float32"
 Y_DTYPE = "int64"
 TARGET_DTYPE = "float32"
+LABELS_DTYPE = "float32"
 X_SCALE = 255
 FUNCTIONS = ("train", "predict")
 
@@ -72,17 +79,21 @@ def own_traceback(error: BaseException, home: str) -> str:
     )
 
 
-def classes(result: Any, rows: int, target: bool = False) -> Any:
-    """What predict() returned, as a NumPy array with one entry per test picture: whole numbers,
-    or floating-point numbers where *target* (a regression). Raises Refused for anything else."""
+def classes(
+    result: Any, rows: int, target: bool = False, width: int = 1
+) -> Any:
+    """What predict() returned, as a NumPy array with one entry per test picture, or a row of
+    *width* where a file has that many columns of predictions: whole numbers, or floating-point
+    numbers where *target* (a regression). Raises Refused for anything else."""
     import numpy as np
     import torch
 
     if not isinstance(result, torch.Tensor):
         raise Refused("type", got=type(result).__name__)
     shape = tuple(int(n) for n in result.shape)
-    if shape != (rows,):
-        raise Refused("shape", got=str(shape), want=str((rows,)))
+    want = (rows,) if width == 1 else (rows, width)
+    if shape != want:
+        raise Refused("shape", got=str(shape), want=str(want))
     # detach(): a tensor of decimals that still carries its gradient would raise in numpy()
     # before its type could be said. Nothing about the values changes.
     values = result.detach().numpy()
@@ -116,12 +127,22 @@ def run(module: str, data: str, out: str, header: str) -> dict[str, Any]:
     import torch
 
     home = os.getcwd()
-    target = header.split(",")[-1] == "target"
+    # What is predicted, from the header (tools/contract.py): class, class_0 ..., target, target_0 ...
+    columns = header.split(",")[1:]
+    width = len(columns)
+    target = columns[0].startswith("target")
+    labels = columns[0].startswith("class_")
     y_dtype = TARGET_DTYPE if target else Y_DTYPE
+    if labels:
+        y_dtype = LABELS_DTYPE
     with np.load(data, allow_pickle=False) as archive:
-        x_train = torch.tensor(archive["x_train"].astype(X_DTYPE) / X_SCALE)
+        if archive["x_train"].dtype == np.uint8:
+            x_train = torch.tensor(archive["x_train"].astype(X_DTYPE) / X_SCALE)
+            x_test = torch.tensor(archive["x_test"].astype(X_DTYPE) / X_SCALE)
+        else:
+            x_train = torch.tensor(archive["x_train"].astype(X_DTYPE))
+            x_test = torch.tensor(archive["x_test"].astype(X_DTYPE))
         y_train = torch.tensor(archive["y_train"].astype(y_dtype))
-        x_test = torch.tensor(archive["x_test"].astype(X_DTYPE) / X_SCALE)
     rows = int(x_test.shape[0])
     try:
         model = importlib.import_module(module)
@@ -129,7 +150,7 @@ def run(module: str, data: str, out: str, header: str) -> dict[str, Any]:
             if not callable(getattr(model, name, None)):
                 raise Refused("missing", name=name)
         model.train(x_train, y_train)
-        values = classes(model.predict(x_test), rows, target)
+        values = classes(model.predict(x_test), rows, target, width)
     except Refused as refused:
         return {"ok": False, "kind": refused.kind, **refused.values}
     except SystemExit as stop:
@@ -142,7 +163,17 @@ def run(module: str, data: str, out: str, header: str) -> dict[str, Any]:
         }
     with open(out, "w", encoding="utf-8", newline="\n") as stream:
         stream.write(header + "\n")
-        if target:
+        if width > 1 and target:
+            stream.writelines(
+                f"{index},{','.join(str(np.float32(value)) for value in row)}\n"
+                for index, row in enumerate(values)
+            )
+        elif width > 1:
+            stream.writelines(
+                f"{index},{','.join(str(int(value)) for value in row)}\n"
+                for index, row in enumerate(values)
+            )
+        elif target:
             stream.writelines(
                 f"{index},{np.float32(value)}\n"
                 for index, value in enumerate(values)

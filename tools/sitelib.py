@@ -71,6 +71,9 @@ class Competition:
     # The licence of the published pictures. With it the data page names licence and holder,
     # visibly and in its Dataset markup; without one it says nothing about rights.
     data_license: DataLicense | None = None
+    # The number type of x_train and x_test (§47.2): pictures are bytes, "uint8", and a model
+    # gets them divided by 255; any other type it gets as it is (web/harness.py).
+    pixels: str = "uint8"
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -190,7 +193,8 @@ STRINGS = {
         "col.name": "Name",
         "col.accuracy": "Accuracy",
         "col.f1": "Macro-F1",
-        "col.rmse": "RMSE",
+        "col.hamming": "Hamming-Accuracy",
+        "col.mse": "MSE",
         "col.mae": "MAE",
         "col.submitted": "Eingereicht",
         "col.problem": "Problem",
@@ -208,6 +212,7 @@ STRINGS = {
         "err.rows": "{found} Zeilen nach der Kopfzeile statt genau {rows}",
         "err.line": "{n} Zeile(n) nicht von der Form Index,Vorhersage (zuerst Zeile {line})",
         "err.class": "{n} Zeile(n) mit einer Klasse, die keine ganze Zahl von 0 bis {max} ist (zuerst Zeile {line})",
+        "err.label": "{n} Zeile(n) mit einer Klassenspalte, die nicht 0 oder 1 ist (zuerst Zeile {line})",
         "err.target": "{n} Zeile(n) mit einem Wert, der keine endliche Dezimalzahl ist (zuerst Zeile {line})",
         "err.index": "{n} Zeile(n) mit einem Index außerhalb von 0 bis {max} (zuerst Zeile {line})",
         "err.duplicate": "{n} Zeile(n) wiederholen einen Index (zuerst Zeile {line})",
@@ -219,12 +224,18 @@ STRINGS = {
         "format.rule.header": "Die erste Zeile ist genau {header}.",
         "format.rule.line": "Jede weitere Zeile ist ein Index, ein Komma und die Vorhersage, sonst nichts: keine "
         "Leerzeichen, keine Anführungszeichen, keine weitere Spalte, keine Leerzeile.",
+        "format.rule.lines": "Jede weitere Zeile ist ein Index und {n} Vorhersagen, durch Kommas getrennt, sonst "
+        "nichts: keine Leerzeichen, keine Anführungszeichen, keine weitere Spalte, keine Leerzeile.",
         "format.rule.index": "{index} ist die Nummer des Testfalls, eine ganze Zahl von {first} bis {last}. Jede "
         "kommt genau einmal vor; die Reihenfolge ist frei.",
         "format.rule.binary": "{column} ist die vorhergesagte Klasse: {first} oder {top}.",
         "format.rule.class": "{column} ist die vorhergesagte Klasse, eine ganze Zahl von {first} bis {top}.",
-        "format.rule.target": "{column} ist der vorhergesagte Wert, eine Dezimalzahl, die als float32 endlich ist, "
+        "format.rule.target": "{column} ist der vorhergesagte Wert, eine Dezimalzahl, die als {dtype} endlich ist, "
         "etwa {a}, {b} oder {c}.",
+        "format.rule.targets": "{first} bis {last} sind die {d} vorhergesagten Werte, jeder eine Dezimalzahl, die "
+        "als {dtype} endlich ist, etwa {a}, {b} oder {c}.",
+        "format.rule.labels": "{first} bis {last} sind die {k} Klassen: in jeder Spalte {one}, wenn der Testfall "
+        "die Klasse hat, sonst {zero}. Ein Testfall kann mehrere Klassen haben oder keine.",
         "format.rule.whole": "Eine ganze Zahl besteht nur aus Ziffern: kein Vorzeichen, keine führende Null, kein "
         "Dezimalpunkt. Also {good} und nicht {padded} oder {float}.",
         "format.rule.ends": "Zeilen enden mit LF oder CRLF. Die Datei beginnt nicht mit einer Byte-Order-Mark.",
@@ -358,9 +369,12 @@ STRINGS = {
         "develop.eval.server.target": "Auf dem Server läuft dein Code nicht. Bewertet wird nur {csv}: Die Datei "
         "wird auf ihre Form geprüft und dann mit den verborgenen Werten der Testbilder verglichen. Vereinfacht, "
         "wobei {labels} für die verborgene Datei steht, die wie eine Abgabe aufgebaut ist:",
-        "develop.eval.rmse": "Die Zahl, die das ausgibt, ist der RMSE: die Wurzel aus dem mittleren quadratischen "
-        "Fehler, kleiner ist besser. Auf der Bestenliste steht er für {shown} der {all} Testbilder; gereiht wird "
-        "nach dem RMSE auf allen.",
+        "develop.eval.mse": "Die Zahl, die das ausgibt, ist der MSE: der mittlere quadratische Fehler, kleiner ist "
+        "besser. Auf der Bestenliste steht er für {shown} der {all} Testbilder; gereiht wird nach dem MSE auf "
+        "allen.",
+        "develop.eval.hamming": "Die Zahl, die das ausgibt, ist die Hamming-Accuracy: der Anteil der Einträge, "
+        "Testbild für Testbild und Klasse für Klasse, die stimmen. Auf der Bestenliste steht sie für {shown} der "
+        "{all} Testbilder; gereiht wird nach ihr auf allen.",
         "develop.eval.holdout.target": "Die Werte der Testbilder bekommst du nicht. Um ein Modell vorher "
         "einzuschätzen, halte einen Teil der Trainingsbilder zurück und vergleiche darauf genauso; als {score} "
         "gespeichert, läuft das Skript mit:",
@@ -606,7 +620,8 @@ STRINGS = {
         "col.name": "Participant",
         "col.accuracy": "Accuracy",
         "col.f1": "Macro F1",
-        "col.rmse": "RMSE",
+        "col.hamming": "Hamming accuracy",
+        "col.mse": "MSE",
         "col.mae": "MAE",
         "col.submitted": "Submitted",
         "col.problem": "Problem",
@@ -622,6 +637,7 @@ STRINGS = {
         "err.rows": "{found} lines after the header instead of exactly {rows}",
         "err.line": "{n} line(s) not of the form index,prediction (first: line {line})",
         "err.class": "{n} line(s) with a class that is not a whole number from 0 to {max} (first: line {line})",
+        "err.label": "{n} line(s) with a class column that is not 0 or 1 (first: line {line})",
         "err.target": "{n} line(s) with a value that is not a finite decimal number (first: line {line})",
         "err.index": "{n} line(s) with an index outside 0 to {max} (first: line {line})",
         "err.duplicate": "{n} line(s) repeat an index (first: line {line})",
@@ -632,12 +648,18 @@ STRINGS = {
         "format.rule.header": "The first line is exactly {header}.",
         "format.rule.line": "Every further line is an index, a comma and the prediction, nothing else: no spaces, "
         "no quotes, no further column, no blank line.",
+        "format.rule.lines": "Every further line is an index and {n} predictions, separated by commas, nothing "
+        "else: no spaces, no quotes, no further column, no blank line.",
         "format.rule.index": "{index} is the number of the test case, a whole number from {first} to {last}. Each "
         "appears exactly once; the order is free.",
         "format.rule.binary": "{column} is the predicted class: {first} or {top}.",
         "format.rule.class": "{column} is the predicted class, a whole number from {first} to {top}.",
-        "format.rule.target": "{column} is the predicted value, a decimal number that is finite as a float32, such "
+        "format.rule.target": "{column} is the predicted value, a decimal number that is finite as a {dtype}, such "
         "as {a}, {b} or {c}.",
+        "format.rule.targets": "{first} to {last} are the {d} predicted values, each a decimal number that is finite "
+        "as a {dtype}, such as {a}, {b} or {c}.",
+        "format.rule.labels": "{first} to {last} are the {k} classes: in each column {one} where the test case has "
+        "the class, else {zero}. A test case may have several classes or none.",
         "format.rule.whole": "A whole number is digits only: no sign, no leading zero, no decimal point. So {good} "
         "and not {padded} or {float}.",
         "format.rule.ends": "Lines end with LF or CRLF. The file does not start with a byte order mark.",
@@ -767,9 +789,11 @@ STRINGS = {
         "develop.eval.server.target": "Your code does not run on the server. Only {csv} is scored: the file is "
         "checked for its form and then compared with the hidden values of the test images. Simplified, with "
         "{labels} standing for the hidden file, which is built like a submission:",
-        "develop.eval.rmse": "The number this prints is the RMSE: the root of the mean squared error, smaller is "
-        "better. The leaderboard shows it for {shown} of the {all} test images; the ranking follows the RMSE on "
-        "all of them.",
+        "develop.eval.mse": "The number this prints is the MSE: the mean squared error, smaller is better. The "
+        "leaderboard shows it for {shown} of the {all} test images; the ranking follows the MSE on all of them.",
+        "develop.eval.hamming": "The number this prints is the Hamming accuracy: the share of entries, test image "
+        "by test image and class by class, that are right. The leaderboard shows it for {shown} of the {all} "
+        "test images; the ranking goes by it on all of them.",
         "develop.eval.holdout.target": "You do not get the values of the test images. To judge a model "
         "beforehand, hold back part of the training images and compare on them the same way; saved as {score}, "
         "the script runs with:",
@@ -1374,9 +1398,16 @@ def cli_line(contract: Contract) -> str:
     """The command that checks a file against *contract* on one's own machine: the contract
     named in full, so that it is right for every competition, also one the validator's own
     table does not know (§43.7)."""
-    told = (
-        f"--classes {contract.classes}" if contract.classes else "--regression"
-    )
+    if contract.value_key == "target":
+        told = "--regression"
+        if contract.targets != 1:
+            told += f" --targets {contract.targets}"
+        if contract.dtype != "float32":
+            told += f" --dtype {contract.dtype}"
+    else:
+        told = f"--classes {contract.classes}"
+        if contract.value_key == "label":
+            told += " --inclusive"
     return f"{CLI_EXAMPLE} --rows {contract.rows} {told}"
 
 
@@ -1394,7 +1425,10 @@ def format_section(contract: Contract, lang: str) -> str:
         return esc(STRINGS[lang][key]).format(**code)
 
     last = contract.rows - 1
-    if contract.column == "class":
+    columns = contract.columns
+    width = contract.width
+    sample: list[str]
+    if contract.value_key == "class":
         key = (
             "format.rule.binary"
             if contract.classes == 2
@@ -1403,19 +1437,52 @@ def format_section(contract: Contract, lang: str) -> str:
         value = say(
             key, column=contract.column, first=0, top=contract.classes - 1
         )
-        sample: list[object] = [1, 0, contract.classes - 1, 1]
-    else:
+        sample = ["1", "0", str(contract.classes - 1), "1"]
+    elif contract.value_key == "label":
         value = say(
-            "format.rule.target",
-            column=contract.column,
-            a="-1.5",
-            b="3",
-            c="2.5e-3",
+            "format.rule.labels",
+            first=columns[0],
+            last=columns[-1],
+            k=contract.classes,
+            one=1,
+            zero=0,
         )
-        sample = ["0.25", "-1.5", "3", "2.5e-3"]
+        sample = [
+            ",".join(str((at + turn) % 2) for at in range(width))
+            for turn in (0, 1)
+        ] + [",".join("0" * width), ",".join("1" * width)]
+    else:
+        values = ["0.25", "-1.5", "3", "2.5e-3"]
+        if width == 1:
+            value = say(
+                "format.rule.target",
+                column=contract.column,
+                dtype=contract.dtype,
+                a="-1.5",
+                b="3",
+                c="2.5e-3",
+            )
+            sample = values
+        else:
+            value = say(
+                "format.rule.targets",
+                first=columns[0],
+                last=columns[-1],
+                d=width,
+                dtype=contract.dtype,
+                a="-1.5",
+                b="3",
+                c="2.5e-3",
+            )
+            sample = [
+                ",".join(values[(at + turn) % 4] for at in range(width))
+                for turn in range(4)
+            ]
     rules_list = [
         say("format.rule.header", header=contract.header),
-        say("format.rule.line"),
+        say("format.rule.line")
+        if width == 1
+        else say("format.rule.lines", n=width),
         say("format.rule.index", index="index", first=0, last=last),
         value,
         say("format.rule.whole", good="7", padded="07", float="7.0"),
@@ -1527,6 +1594,8 @@ X_DTYPE = "float32"
 Y_DTYPE = "int64"
 # y and what predict() returns in a regression (§43.7).
 TARGET_DTYPE = "float32"
+# y where each of k classes is there or not: rows of 0 and 1 (§47.2).
+LABELS_DTYPE = "float32"
 X_SCALE = 255
 
 
@@ -1602,45 +1671,66 @@ def run_script(competition: Competition, run: Run = Run()) -> str:
     name = data_name(competition, run)
     x_train, y_train, x_test = PICTURE_ARRAYS
     module = MODEL_NAME.removesuffix(".py")
-    # A class is written as the whole number it is, a value as the float32 it is (web/harness.py).
-    target = regression(competition.contract)
+    contract = competition.contract
+    # A class is written as the whole number it is, a value as the float32 it is, a row of them
+    # joined by commas (web/harness.py).
+    target = regression(contract)
     y_dtype = TARGET_DTYPE if target else Y_DTYPE
-    written = "np.float32(value)" if target else "int(value)"
+    if contract.value_key == "label":
+        y_dtype = LABELS_DTYPE
+    one = "np.float32(value)" if target else "int(value)"
+    if contract.width == 1:
+        written = (
+            f'f"{{index}},{{{one}}}\\n" for index, value in enumerate(values)'
+        )
+    else:
+        joined = f"','.join(str({one}) for value in row)"
+        written = f'f"{{index}},{{{joined}}}\\n"\n        for index, row in enumerate(values)'
+    # Pictures (bytes) come divided by 255, any other number type as it is (§47.2).
+    scale = f" / {X_SCALE}" if competition.pixels == "uint8" else ""
     return f'''import numpy as np
 import torch
 
 import {module}
 
 with np.load("{name}") as archive:
-    {x_train} = torch.tensor(archive["{x_train}"].astype("{X_DTYPE}") / {X_SCALE})
+    {x_train} = torch.tensor(archive["{x_train}"].astype("{X_DTYPE}"){scale})
     {y_train} = torch.tensor(archive["{y_train}"].astype("{y_dtype}"))
-    {x_test} = torch.tensor(archive["{x_test}"].astype("{X_DTYPE}") / {X_SCALE})
+    {x_test} = torch.tensor(archive["{x_test}"].astype("{X_DTYPE}"){scale})
 
 {module}.train({x_train}, {y_train})
 values = {module}.predict({x_test}).numpy()
 
 with open("{PREDICTIONS_NAME}", "w", encoding="utf-8", newline="\\n") as stream:
-    stream.write("{competition.contract.header}\\n")
+    stream.write("{contract.header}\\n")
     stream.writelines(
-        f"{{index}},{{{written}}}\\n" for index, value in enumerate(values)
+        {written}
     )
 '''
 
 
 def score_script(competition: Competition) -> str:
     """How a submission is scored, simplified to its one comparison: the predictions and the
-    labels, each put in the order of the index, and the share of places where they agree.
-    The page shows it; a test holds its number against the evaluator's accuracy."""
-    index, column = competition.contract.header.split(",")
+    labels, each put in the order of the index, and the share of places where they agree (or
+    the mean squared error of a regression). The page shows it; a test holds its number against
+    the evaluator's first metric."""
+    contract = competition.contract
+    index = contract.header.split(",")[0]
     compared = (
-        "((pred - truth) ** 2).mean() ** 0.5"
-        if regression(competition.contract)
+        "((pred - truth) ** 2).mean()"
+        if regression(contract)
         else "(pred == truth).mean()"
+    )
+    # One column of predictions as a series; several as a table without its index.
+    chosen = (
+        f'["{contract.column}"]'
+        if contract.width == 1
+        else f'.drop("{index}").to_numpy()'
     )
     return f'''import polars as pl
 
-pred = pl.read_csv("{PREDICTIONS_NAME}").sort("{index}")["{column}"]
-truth = pl.read_csv("{LABELS_NAME}").sort("{index}")["{column}"]
+pred = pl.read_csv("{PREDICTIONS_NAME}").sort("{index}"){chosen}
+truth = pl.read_csv("{LABELS_NAME}").sort("{index}"){chosen}
 print({compared})
 '''
 
@@ -1698,9 +1788,11 @@ def evaluated(competition: Competition, lang: str, run: Run = Run()) -> str:
         code_block(score, "score-script"),
         "<p>"
         + say(
-            "develop.eval.rmse"
-            if regression(contract)
-            else "develop.eval.accuracy",
+            {
+                "class": "develop.eval.accuracy",
+                "label": "develop.eval.hamming",
+                "target": "develop.eval.mse",
+            }[contract.value_key],
             shown=str(contract.rows // 2),
             all=str(contract.rows),
         )

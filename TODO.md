@@ -7,12 +7,13 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 
 ### Tun
 
-- **Auf der Moderationsseite** (§43.8): geomforms1 zurücksetzen und Durchlauf 1 ziehen; die zwei
-  neuen Wettbewerbe anlegen (Kürzel wählst du dort; im Probierstand hießen sie `geomforms0` und
-  `geomarea1`), Durchlauf 1 ziehen, die Vorschaublätter ansehen, umlegen. Anlegen, Zurücksetzen
-  und Umlegen auf `/mod/`, Durchlauf 1 ziehen auf `/<slug>/mod/`.
-- **Die Festlegungen in §43.8** ansehen, vor allem RMSE als Metrik der Regression und die
-  Fläche des ganzen Dreiecks auch hinter einem Kreis.
+- **Auf der Moderationsseite, erst nach §47:** die zwei neuen Wettbewerbe aus den Vorlagen
+  anlegen (im Probierstand hießen sie `geomforms0` und `geomarea1`), Durchlauf 1 ziehen, die
+  Vorschaublätter ansehen, umlegen; dazu bei geomforms1 den nächsten Durchlauf ziehen (der Umzug
+  beendet Durchlauf 2, §47.6). Wer jetzt noch aus den Arten von §43.7 anlegt, zieht später um.
+- **Die Festlegungen in §47.8** lesen: ein Seed je Durchlauf, Spaltennamen, Hamming-Accuracy,
+  MSE, Klartext statt HTML, Grenzen des Generators. Dazu aus §43.8 die Fläche des ganzen
+  Dreiecks auch hinter einem Kreis.
 - **Die Festlegungen in §40.2** ansehen, vor allem, ab wann ein Durchlauf gilt, und dass
   „Durchlauf 1“ schon jetzt auf den Seiten steht.
 - **Eine echte Abgabe aus dem Browser** (§42.8 Nr. 30, §43.1): Seit dem 2026-11-22, 15:23 weist
@@ -131,6 +132,10 @@ Solange `STAGING=1` gilt, ist das alles nicht eilig; `STAGING=0` verlangt es.
 
 ## Noch zu bauen
 
+- **Challenges aus Generator, Typ und Beispiel** (§47, deine Präzisierung vom 2026-11-23), die
+  Stufen 2 bis 5 (§47.7; Stufe 1 steht, §47.9): das Modell einer Challenge mit Generator im
+  Unterprozess und einem Seed, dabei die Seiten einer inklusiven Challenge; die Editierseite;
+  geomforms1 in die Einträge; die abgeschottete Einheit auf dem Server.
 - **`tools/moderate.py` abbauen** (deine Antwort vom 2026-11-18: bei dir wird nicht mehr
   ausgewertet, §30.4). Daran hängt:
   - **Wo das Verwerfen lebt.** „Höchstens fünf Abgaben je Team“ setzt heute nur

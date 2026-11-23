@@ -21,17 +21,16 @@ import datetime as dt
 import hashlib
 import io
 import json
-import math
 import os
 import subprocess
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from typing import Any
 
 import brand
 import numpy as np
-import polars as pl
 from contract import Contract, Kind
 from sitelib import (
     PICTURE_ARRAYS,
@@ -79,14 +78,19 @@ class Metric:
 
 
 # What each kind of contract is scored with, in the order of the ranking: the first decides,
-# the second breaks a tie, then the earlier submission (§4.9, §43.7).
+# the second breaks a tie, then the earlier submission (§4.9, §43.7, §47.2).
 METRICS = {
     Kind.CLASSIFICATION: (
         Metric("accuracy", "col.accuracy", True),
         Metric("macro_f1", "col.f1", True),
     ),
+    # Each of k classes there or not: the share of right entries, then F1 class by class.
+    Kind.INCLUSIVE: (
+        Metric("hamming", "col.hamming", True),
+        Metric("macro_f1", "col.f1", True),
+    ),
     Kind.REGRESSION: (
-        Metric("rmse", "col.rmse", False),
+        Metric("mse", "col.mse", False),
         Metric("mae", "col.mae", False),
     ),
 }
@@ -187,37 +191,69 @@ def fmt_time(iso: str, lang: str = "en") -> str:
     return moment.strftime(t(lang, "time"))
 
 
-def macro_f1(truth: pl.Series, pred: pl.Series, classes: int) -> float:
+def f1(hit: int, said: int, there: int) -> float:
+    """F1 from the count of hits, of predictions and of true cases; 0 where there are neither,
+    as scikit-learn's zero_division=0 counts it."""
+    return 2 * hit / (said + there) if said + there else 0.0
+
+
+def macro_f1(truth: np.ndarray, pred: np.ndarray, classes: int) -> float:
     """The mean of the classes' F1, for predictions and labels by index.
 
     A class that is never predicted and never true scores 0, as scikit-learn's
     f1_score(average="macro", zero_division=0) does.
     """
-    scores = []
-    for cls in range(classes):
-        hit = int(((truth == cls) & (pred == cls)).sum())
-        said = int((pred == cls).sum())
-        there = int((truth == cls).sum())
-        scores.append(2 * hit / (said + there) if said + there else 0.0)
+    scores = [
+        f1(
+            int(((truth == cls) & (pred == cls)).sum()),
+            int((pred == cls).sum()),
+            int((truth == cls).sum()),
+        )
+        for cls in range(classes)
+    ]
     return sum(scores) / len(scores)
 
 
-def errors_of(truth: pl.Series, pred: pl.Series) -> np.ndarray:
-    """prediction - truth for every test case, in float64: float32 squares lose digits."""
-    return pred.cast(pl.Float64).to_numpy() - truth.cast(pl.Float64).to_numpy()
+def macro_f1_columns(truth: np.ndarray, pred: np.ndarray) -> float:
+    """For an inclusive classification, rows of 0 and 1: the mean over the classes of each
+    one's F1, counting 1 as the class being there. scikit-learn's f1_score(average="macro",
+    zero_division=0) on the same rows."""
+    scores = [
+        f1(
+            int(((truth[:, cls] == 1) & (pred[:, cls] == 1)).sum()),
+            int((pred[:, cls] == 1).sum()),
+            int((truth[:, cls] == 1).sum()),
+        )
+        for cls in range(truth.shape[1])
+    ]
+    return sum(scores) / len(scores)
 
 
-def rmse(truth: pl.Series, pred: pl.Series) -> float:
-    """Root mean squared error, without scikit-learn (the scorer has polars and numpy alone)."""
-    return math.sqrt(float(np.mean(errors_of(truth, pred) ** 2)))
+def errors_of(truth: np.ndarray, pred: np.ndarray) -> np.ndarray:
+    """prediction - truth for every value, in float64: float32 squares lose digits."""
+    return pred.astype(np.float64) - truth.astype(np.float64)
 
 
-def mae(truth: pl.Series, pred: pl.Series) -> float:
+def mse(truth: np.ndarray, pred: np.ndarray) -> float:
+    """Mean squared error over every value, without scikit-learn (the scorer has polars and
+    numpy alone). With d values per case the mean over all of them, which is the mean of the d
+    errors scikit-learn's mean_squared_error() averages."""
+    return float(np.mean(errors_of(truth, pred) ** 2))
+
+
+def mae(truth: np.ndarray, pred: np.ndarray) -> float:
     """Mean absolute error."""
     return float(np.mean(np.abs(errors_of(truth, pred))))
 
 
-def shown_half(truth: pl.Series) -> pl.Series:
+def label_text(value: Any, whole: bool) -> str:
+    """One label as the shown half hashes it: a class as its number, a value as Python prints
+    the float it is. These are the spellings polars gave before §47, kept, so that the half of a
+    run scored before stays the same half."""
+    return str(int(value)) if whole else str(float(value))
+
+
+def shown_half(truth: np.ndarray) -> np.ndarray:
     """Which test cases the leaderboard's numbers are counted on: exactly half of them
     (DEVELOPMENT_PLAN.md §30; the owner's answer to label probing, 2026-11-18). A submission is
     ranked by all test cases, but shown with its scores on this half only, so that a number on
@@ -227,9 +263,14 @@ def shown_half(truth: pl.Series) -> pl.Series:
     wherever they are scored, in whatever spelling their file is written, and nobody without
     the labels can say which cases are in it. Returns a mask, True for a shown case.
     """
-    secret = hashlib.sha256(
-        ",".join(str(label) for label in truth.to_list()).encode("ascii")
-    ).digest()
+    whole = np.issubdtype(truth.dtype, np.integer)
+    labels = (
+        "|".join(label_text(value, whole) for value in row)
+        if truth.ndim == 2
+        else label_text(row, whole)
+        for row in truth
+    )
+    secret = hashlib.sha256(",".join(labels).encode("ascii")).digest()
     by_hash = sorted(
         range(len(truth)),
         key=lambda index: hashlib.sha256(
@@ -237,8 +278,8 @@ def shown_half(truth: pl.Series) -> pl.Series:
         ).digest(),
     )
     chosen = set(by_hash[: len(truth) // 2])
-    return pl.Series(
-        [index in chosen for index in range(len(truth))], dtype=pl.Boolean
+    return np.array(
+        [index in chosen for index in range(len(truth))], dtype=bool
     )
 
 
@@ -342,7 +383,7 @@ class Contest:
 
     def load_ground_truth(
         self, path: Path, contract: Contract | None = None
-    ) -> pl.Series:
+    ) -> np.ndarray:
         """The hidden labels: the class (or value) of each test picture, element i for the
         picture with index i.
 
@@ -402,13 +443,13 @@ class Contest:
                 f"[evaluate] {name} is no valid submission: "
                 + "; ".join(p.text("en") for p in problems)
             )
-        if contract.values(data).n_unique() != 1:
+        if len(np.unique(contract.values(data))) != 1:
             sys.exit(
                 f"[evaluate] {name} must carry one constant prediction.\n"
                 "  It is public. Varying predictions there could be the hidden answers."
             )
 
-    def check_public_data(self, path: Path, truth: pl.Series) -> int:
+    def check_public_data(self, path: Path, truth: np.ndarray) -> int:
         """The file of pictures is published, and its test pictures are what a submission answers.
 
         Four gates, and the number of training pictures as the result:
@@ -476,23 +517,31 @@ class Contest:
         return self.CONTRACT.check(data)
 
     def macro_f1(
-        self, truth: pl.Series, pred: pl.Series, classes: int | None = None
+        self, truth: np.ndarray, pred: np.ndarray, classes: int | None = None
     ) -> float:
         return macro_f1(truth, pred, classes or self.CONTRACT.classes)
 
-    def measure(self, truth: pl.Series, pred: pl.Series) -> tuple[float, float]:
+    def measure(
+        self, truth: np.ndarray, pred: np.ndarray
+    ) -> tuple[float, float]:
         """The two metrics of the competition for *pred* against *truth*, case by case."""
-        if self.CONTRACT.kind is Kind.CLASSIFICATION:
+        kind = self.CONTRACT.kind
+        if kind is Kind.CLASSIFICATION:
             return (
                 int((pred == truth).sum()) / len(truth),
                 macro_f1(truth, pred, self.CONTRACT.classes),
             )
-        return rmse(truth, pred), mae(truth, pred)
+        if kind is Kind.INCLUSIVE:
+            return (
+                int((pred == truth).sum()) / truth.size,
+                macro_f1_columns(truth, pred),
+            )
+        return mse(truth, pred), mae(truth, pred)
 
-    def shown_half(self, truth: pl.Series) -> pl.Series:
+    def shown_half(self, truth: np.ndarray) -> np.ndarray:
         return shown_half(truth)
 
-    def scored(self, res: Result, data: bytes, truth: pl.Series) -> Result:
+    def scored(self, res: Result, data: bytes, truth: np.ndarray) -> Result:
         """Fill *res* from a CSV against the hidden labels and return it.
 
         The numbers are counted here, without scikit-learn: the scorer on the server
@@ -510,14 +559,14 @@ class Contest:
         res.score, res.score2 = self.measure(truth, pred)
         half = shown_half(truth)
         res.shown_score, res.shown_score2 = self.measure(
-            truth.filter(half), pred.filter(half)
+            truth[half], pred[half]
         )
         return res
 
     def score_submission(
         self,
         path: Path,
-        truth: pl.Series,
+        truth: np.ndarray,
         participant: str = "",
         submitted: str = "",
     ) -> Result:
@@ -533,7 +582,7 @@ class Contest:
         return self.scored(res, path.read_bytes(), truth)
 
     def score_bytes(
-        self, data: bytes, truth: pl.Series, participant: str, submitted: str
+        self, data: bytes, truth: np.ndarray, participant: str, submitted: str
     ) -> Result:
         """Score a submission's CSV as it was read: from its bytes, never from a path a second
         time (the reader of the clone has checked the bytes, not what a path leads to later)."""

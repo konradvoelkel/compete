@@ -264,11 +264,10 @@
     say('done', { name: name, seconds: decimal(result.seconds) });
 
     // Going on is offered for a file the check accepts; the check itself is web/check.js.
-    var contract = {
-      rows: parseInt(document.getElementById('check').getAttribute('data-rows'), 10) || 0,
-      column: document.getElementById('check').getAttribute('data-column') || '',
-      classes: parseInt(document.getElementById('check').getAttribute('data-classes'), 10) || 0,
-    };
+    var checkBox = document.getElementById('check');
+    var contract = window.CompeteValidator.contractFrom(function (key) {
+      return checkBox.getAttribute('data-' + key) || '';
+    });
     var verdict = window.CompeteValidator.validateBytes(predictions, contract, { fileName: name });
     if (verdict.errors.length || !next || !store) return;
     var handOver = function (digest) {

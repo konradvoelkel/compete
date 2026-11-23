@@ -2,9 +2,22 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-23: Drei Arten von Aufgaben im Vertrag (Stufe 1 von §47)
+
+Dein „Ja, anfangen“ (`DEVELOPMENT_PLAN.md` §47.9). Nicht committet, nicht im Netz.
+
+- **Abgabedateien für alle drei Fälle:** eine Klasse je Testfall wie bisher, k Spalten aus 0 und 1,
+  wenn jede Klasse für sich da sein kann, und eine Regression mit einem oder mehreren Werten,
+  endlich im Typ der Labels (float16, float32 oder float64). Validator und Dienst sagen dasselbe.
+- **Gewertet wird** eine solche Klassifikation nach Hamming-Accuracy, dann Macro-F1; eine
+  Regression nach **MSE** statt RMSE, dann MAE.
+- **Was ein Modell bekommt**, folgt dem Typ; Daten, die keine Bilder aus Bytes sind, kommen
+  unverändert, nicht durch 255 geteilt.
+- Für geomforms1 ändert sich nichts: dieselbe Datei, dieselben Zahlen, dieselbe gezeigte Hälfte.
+
 ## 2026-11-23: Ein Lauf ohne Zeitgrenze
 
-Deine Antwort „Ja, umbauen“ (`DEVELOPMENT_PLAN.md` §46). Nicht committet, nicht im Netz.
+Deine Antwort „Ja, umbauen“ (`DEVELOPMENT_PLAN.md` §46). Im Netz seit 17:27 (Seite 17:26).
 
 - **Auf „Entwickeln“ hat ein Lauf keine Grenze mehr**; die 300 Sekunden sind gestrichen. Er
   endet, wenn das Modell fertig ist, oder mit dem neuen Knopf „Abbrechen“.

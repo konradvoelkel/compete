@@ -114,7 +114,8 @@ title in each language. The draw keeps the definition; the competition is not pu
 switch on the same page says so, and until then no page names it and the service takes no
 submission for it. Its runs can be drawn and their pictures looked at on the moderation page
 before. The command-line validator checks against a contract named in full
-(`node validate.js submission.csv --rows 4000 --classes 3`, or `--regression`), which is what
+(`node validate.js submission.csv --rows 4000 --classes 3`, with `--inclusive` for columns of 0
+and 1, or `--regression` with `--targets D` and `--dtype float16|float32|float64`), which is what
 every check page prints.
 
 A second way to make the predictions is built as a trial, while the site is a preview

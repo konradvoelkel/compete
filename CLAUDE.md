@@ -113,7 +113,8 @@ uv run python tools/moderate.py --repo DIR --serve
 ## Aufbau
 
 - **Ein Wettbewerb ist ein Objekt von `Contest`** (`tools/contest.py`, seit §43.7): Bewerten
-  (Accuracy und Macro-F1 bei einer Klassifikation, RMSE und MAE bei einer Regression, `METRICS`),
+  (Accuracy und Macro-F1 bei einer exklusiven Klassifikation, Hamming-Accuracy und Macro-F1 bei
+  einer inklusiven, MSE und MAE bei einer Regression, `METRICS`, §47.2),
   Reihen und alle Seiten, für jeden Wettbewerb derselbe Code. Er kommt aus dem Depot (ein
   Verzeichnis mit `evaluate.py`, die nur noch Definition und Texte trägt und ihr `CONTEST`
   macht; `tools/build.py` führt sie in `COMPETITIONS`, `load_competition()`) oder von der
@@ -129,7 +130,9 @@ uv run python tools/moderate.py --repo DIR --serve
   Textdatei in UTF-8, Kopfzeile `index,class`, dann je Testfall genau eine Zeile aus Index, Komma
   und Vorhersage, nur Zahlen. Ein Wettbewerb erklärt seinen als `COMPETITION.contract` in
   `evaluate.py` (geomforms1: 4 000 Zeilen, Klasse 0 oder 1); für spätere gibt es k Klassen
-  (0 bis k − 1) und die Regression (Spalte `target`, endliche Dezimalzahl als float32). Seiten,
+  (0 bis k − 1), k Klassen, von denen jede da ist oder nicht (Spalten `class_0` … mit 0 oder 1,
+  `Contract.inclusive`, §47), und die Regression mit d Werten (Spalte `target` oder `target_0` …,
+  endliche Dezimalzahl im Typ der Labels: float16, float32 oder float64). Seiten,
   Dienst, Auswerter und `tools/make_data.py` lesen ihn von dort; auch die verborgenen Labels
   sind eine Datei unter demselben Vertrag.
 - **Variante B: Die Vorhersagen entstehen im Browser, aus dem Code** (`DEVELOPMENT_PLAN.md` §26,
@@ -575,11 +578,15 @@ uv run python tools/moderate.py --repo DIR --serve
     nichts wird zurechtgebogen** (`DEVELOPMENT_PLAN.md` §27; Konrads Vorgabe vom 2026-11-18:
     `train(x, y)` und `predict(x)` mit torch-Tensoren). `x` ist float32 in der Form (n, Höhe,
     Breite), die Bytes der Bilddatei geteilt durch 255, wie der Sampler des EiDL-Skripts sie
-    gibt; `y` ist int64. `predict` gibt einen Tensor ganzer Zahlen zurück, einen je Testbild:
+    gibt (Daten eines anderen Zahlentyps kommen seit §47 unverändert als float32,
+    `Competition.pixels`); `y` ist int64, bei einer inklusiven Klassifikation float32-Zeilen aus 0
+    und 1, bei einer Regression float32 der Form (n,) oder (n, d). `predict` gibt einen Tensor
+    ganzer Zahlen zurück, einen je Testbild (bei inklusiv eine Zeile je Testbild):
     Eine Liste, Kommazahlen, Wahrheitswerte oder eine andere Form werden abgelehnt und gesagt,
     nie umgewandelt. Ob die Zahlen Klassen des Wettbewerbs sind, entscheidet nicht der Harness,
     sondern die eine Prüfung jeder Datei (Nr. 3, Nr. 30). Die Seite beschreibt dasselbe aus
-    `X_DTYPE`, `Y_DTYPE` und `X_SCALE` in `tools/sitelib.py`; ein Test hält beide gegeneinander.
+    `X_DTYPE`, `Y_DTYPE`, `TARGET_DTYPE`, `LABELS_DTYPE` und `X_SCALE` in `tools/sitelib.py`;
+    ein Test hält beide gegeneinander.
     Seit §34 zeigt die Seite unter „Wie dein Code evaluiert wird“ die Zeilen des Harness als
     Skript für den eigenen Rechner (`run_script()`) und den Vergleich des Auswerters in fünf
     Zeilen (`score_script()`): Tests halten das erste Zeile für Zeile und Datei für Datei

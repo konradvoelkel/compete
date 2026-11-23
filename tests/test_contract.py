@@ -20,6 +20,8 @@ from contract import Contract, Kind
 BINARY = Contract.classification(rows=12)
 FIVE = Contract.classification(rows=12, classes=5)
 REGRESSION = Contract.regression(rows=6)
+INCLUSIVE = Contract.inclusive(rows=5, classes=3)
+TWO_VALUES = Contract.regression(rows=5, targets=2, dtype="float64")
 
 
 def test_a_contract_says_its_header_and_its_size() -> None:
@@ -40,6 +42,52 @@ def test_a_contract_says_its_header_and_its_size() -> None:
         BINARY.kind is Kind.CLASSIFICATION
         and REGRESSION.kind is Kind.REGRESSION
     )
+    # §47: the contracts from before keep their three fields (score tables are read by them),
+    # the new ones say what is different.
+    assert (INCLUSIVE.header, INCLUSIVE.width, INCLUSIVE.value_key) == (
+        "index,class_0,class_1,class_2",
+        3,
+        "label",
+    )
+    assert INCLUSIVE.as_json() == {
+        "rows": 5,
+        "column": "class",
+        "classes": 3,
+        "kind": "inclusive",
+    }
+    assert (TWO_VALUES.header, TWO_VALUES.width, TWO_VALUES.dtype) == (
+        "index,target_0,target_1",
+        2,
+        "float64",
+    )
+    assert TWO_VALUES.as_json() == {
+        "rows": 5,
+        "column": "target",
+        "classes": 0,
+        "targets": 2,
+        "dtype": "float64",
+    }
+    assert (
+        REGRESSION.dtype == "float32" == Contract(6, Kind.REGRESSION, 0).dtype
+    )
+
+
+def test_rows_of_predictions_are_written_and_read_back() -> None:
+    """An inclusive classification and a regression with two values: one row of predictions per
+    test case, back as an array of that shape."""
+    import numpy as np
+
+    rows = [[1, 0, 1], [0, 0, 0], [1, 1, 1], [0, 1, 0], [0, 0, 1]]
+    data = INCLUSIVE.write(rows)
+    assert data.startswith(b"index,class_0,class_1,class_2\n0,1,0,1\n")
+    assert INCLUSIVE.values(data).tolist() == rows
+    pairs = [[0.5, -1.0], [1e300, 2.0], [3.0, 4.0], [0.0, 0.25], [7.0, 8.0]]
+    data = TWO_VALUES.write(pairs)
+    assert TWO_VALUES.values(data).tolist() == pairs
+    assert TWO_VALUES.values(data).dtype == np.float64
+    for wrong in ([[1, 0]] * 5, [[1, 0, 2]] * 5, [[0.5, 0, 1]] * 5):
+        with pytest.raises(ValueError, match="no valid file"):
+            INCLUSIVE.write(wrong)
 
 
 @pytest.mark.parametrize(
@@ -51,6 +99,14 @@ def test_a_contract_says_its_header_and_its_size() -> None:
         {"rows": 5, "classes": 1},
         {"rows": 5, "classes": 0},
         {"rows": 5, "kind": Kind.REGRESSION, "classes": 2},
+        {"rows": 5, "kind": Kind.INCLUSIVE, "classes": 1},
+        {"rows": 5, "kind": Kind.INCLUSIVE, "classes": 1001},
+        {"rows": 5, "kind": Kind.REGRESSION, "classes": 0, "targets": 0},
+        {"rows": 5, "kind": Kind.REGRESSION, "classes": 0, "targets": 1001},
+        {"rows": 5, "kind": Kind.REGRESSION, "classes": 0, "dtype": "float8"},
+        {"rows": 5, "kind": Kind.REGRESSION, "classes": 0, "dtype": "int8"},
+        {"rows": 5, "classes": 2, "dtype": "float32"},
+        {"rows": 5, "classes": 2, "targets": 2},
     ],
 )
 def test_a_contract_that_makes_no_sense_cannot_be_declared(
@@ -73,7 +129,7 @@ def test_what_is_written_is_valid_and_reads_back(ids: list[int]) -> None:
     assert data == b"index,class\n" + b"".join(
         f"{i},{c}\n".encode() for i, c in enumerate(classes)
     )
-    assert BINARY.check(data) == [] and BINARY.values(data).to_list() == classes
+    assert BINARY.check(data) == [] and BINARY.values(data).tolist() == classes
     assert BINARY.table(data).columns == ["index", "class"] and BINARY.table(
         data
     )["index"].to_list() == list(range(12))
@@ -85,7 +141,7 @@ def test_what_is_written_is_valid_and_reads_back(ids: list[int]) -> None:
         and REGRESSION.check(written) == []
     )
     read = REGRESSION.values(written)
-    assert read.dtype == pl.Float32 and read.to_list() == pytest.approx(
+    assert read.dtype == "float32" and read.tolist() == pytest.approx(
         targets, rel=1e-6
     )
 
@@ -135,7 +191,7 @@ def test_the_line_on_the_page_writes_a_valid_file(ev: ModuleType) -> None:
         whole.astype(np.int32),
     ):
         assert ev.CONTRACT.check(written(pred)) == []
-        assert ev.CONTRACT.values(written(pred)).to_list() == whole.tolist()
+        assert ev.CONTRACT.values(written(pred)).tolist() == whole.tolist()
     for pred in (
         whole.astype(np.float32),
         whole.astype(bool),
@@ -171,7 +227,7 @@ def test_polars_never_sees_a_file_that_did_not_pass(
         with pytest.raises(ValueError, match="not a file under this contract"):
             BINARY.table(bad)
     assert seen == []
-    assert BINARY.values(good).to_list() == [0] * 12 and seen == [good]
+    assert BINARY.values(good).tolist() == [0] * 12 and seen == [good]
 
 
 def test_polars_reads_what_the_contract_checked() -> None:
@@ -187,7 +243,7 @@ def test_polars_reads_what_the_contract_checked() -> None:
             "utf-8"
         )
         assert FIVE.check(data) == [], data
-        assert FIVE.values(data).to_list() == classes
+        assert FIVE.values(data).tolist() == classes
     numbers = [
         "0",
         "-0",
@@ -211,12 +267,13 @@ def test_polars_reads_what_the_contract_checked() -> None:
             .astype(np.float32)
             .tolist()
         )
-        assert REGRESSION.values(data).to_list() == wanted
+        assert REGRESSION.values(data).tolist() == wanted
 
 
 def spoiled(contract: Contract) -> list[bytes]:
     """Files that make every kind of mistake the contract names, between them."""
-    value = "0" if contract.kind is Kind.CLASSIFICATION else "1.5"
+    one = "1.5" if contract.kind is Kind.REGRESSION else "0"
+    value = ",".join([one] * contract.width)
     good = (
         contract.header
         + "\n"
@@ -237,7 +294,9 @@ def spoiled(contract: Contract) -> list[bytes]:
 
 
 @pytest.mark.parametrize(
-    "contract", [BINARY, FIVE, REGRESSION], ids=["binary", "five", "regression"]
+    "contract",
+    [BINARY, FIVE, REGRESSION, INCLUSIVE, TWO_VALUES],
+    ids=["binary", "five", "regression", "inclusive", "two_values"],
 )
 def test_every_problem_can_be_said_in_every_language(
     contract: Contract,
@@ -251,7 +310,7 @@ def test_every_problem_can_be_said_in_every_language(
             keys.add(problem.key)
             for lang in sitelib.STRINGS:
                 assert problem.text(lang).strip(), (problem.key, lang)
-    value_key = f"err.{contract.column}"
+    value_key = f"err.{contract.value_key}"
     named = {
         "err.empty",
         "err.bom",
@@ -267,6 +326,7 @@ def test_every_problem_can_be_said_in_every_language(
         said = {key for key in catalogue if key.startswith("err.")}
         assert said == named | {
             "err.class",
+            "err.label",
             "err.target",
             "err.duplicate",
             "err.missing",

@@ -12,6 +12,7 @@ import json
 import random
 import shutil
 import subprocess
+from collections.abc import Sequence
 from pathlib import Path
 from types import ModuleType
 
@@ -29,13 +30,18 @@ pytestmark = pytest.mark.skipif(NODE is None, reason="node is not installed")
 BINARY = Contract.classification(rows=12)
 FIVE = Contract.classification(rows=12, classes=5)
 REGRESSION = Contract.regression(rows=6)
+# §47: each of k classes there or not; d values per case; the labels' type decides what is finite.
+INCLUSIVE = Contract.inclusive(rows=8, classes=3)
+TWO_VALUES = Contract.regression(rows=6, targets=2)
+HALF = Contract.regression(rows=6, dtype="float16")
+DOUBLE = Contract.regression(rows=6, dtype="float64")
 
 Case = tuple[Contract, bytes, bool]
 
 
 def file_of(
     contract: Contract,
-    rows: list[tuple[object, object]],
+    rows: Sequence[tuple[object, object]],
     header: str | None = None,
     eol: str = "\n",
 ) -> str:
@@ -286,6 +292,100 @@ def cases() -> dict[str, Case]:
         False,
     )
 
+    # ---- §47: an inclusive classification, d values, the labels' float type
+    labels = [(index, f"{index % 2},{index // 2 % 2},0") for index in range(8)]
+
+    def label_line(text: str) -> str:
+        return file_of(
+            INCLUSIVE,
+            [(index, text if index == 5 else value) for index, value in labels],
+        )
+
+    table["labels_valid"] = (INCLUSIVE, file_of(INCLUSIVE, labels), True)
+    table["labels_none_and_all"] = (
+        INCLUSIVE,
+        file_of(
+            INCLUSIVE,
+            [(i, "0,0,0" if i % 2 else "1,1,1") for i in range(8)],
+        ),
+        True,
+    )
+    for name, text in {
+        "two": "0,2,0",
+        "float": "0,1.0,0",
+        "truth_value": "0,True,0",
+        "minus_one": "-1,0,0",
+        "empty_entry": "0,,0",
+        "space": "0, 1,0",
+        "nan": "nan,0,0",
+        "leading_zero": "00,1,0",
+    }.items():
+        table[f"labels_{name}"] = (INCLUSIVE, label_line(text), False)
+    table["labels_too_few_columns"] = (INCLUSIVE, label_line("0,1"), False)
+    table["labels_too_many_columns"] = (INCLUSIVE, label_line("0,1,0,1"), False)
+    table["labels_one_class_column"] = (
+        INCLUSIVE,
+        file_of(BINARY, [(i, 0) for i in range(8)]),
+        False,
+    )
+    table["labels_header_without_numbers"] = (
+        INCLUSIVE,
+        file_of(INCLUSIVE, labels, header="index,class,class,class"),
+        False,
+    )
+    table["labels_two_wrong_lines"] = (
+        INCLUSIVE,
+        file_of(
+            INCLUSIVE,
+            [
+                (index, "1,1,2" if index in (2, 6) else value)
+                for index, value in labels
+            ],
+        ),
+        False,
+    )
+
+    pairs = [(index, f"{index}.5,-{index}") for index in range(6)]
+
+    def pair_line(text: str) -> str:
+        return file_of(
+            TWO_VALUES,
+            [(index, text if index == 3 else value) for index, value in pairs],
+        )
+
+    table["values_valid"] = (TWO_VALUES, file_of(TWO_VALUES, pairs), True)
+    for name, text in {
+        "one_missing": "1.5",
+        "one_too_many": "1.5,2,3",
+        "nan_second": "1.5,nan",
+        "too_large_first": "1e39,0",
+        "empty_second": "1.5,",
+    }.items():
+        table[f"values_{name}"] = (TWO_VALUES, pair_line(text), False)
+
+    def typed(contract: Contract, text: str) -> str:
+        return file_of(
+            contract,
+            [(index, text if index == 2 else "0.5") for index in range(6)],
+        )
+
+    for name, (text, valid) in {
+        "largest": ("65504", True),
+        "rounds_down_to_the_largest": ("65519.99", True),
+        "rounds_to_infinity": ("65520", False),
+        "minus_rounds_to_infinity": ("-65520", False),
+        "too_large": ("1e5", False),
+        "tiny": ("1e-30", True),
+    }.items():
+        table[f"float16_{name}"] = (HALF, typed(HALF, text), valid)
+    for name, (text, valid) in {
+        "beyond_float32": ("1e39", True),
+        "largest_double": ("1.7976931348623157e308", True),
+        "beyond_double": ("1e309", False),
+        "nan": ("nan", False),
+    }.items():
+        table[f"float64_{name}"] = (DOUBLE, typed(DOUBLE, text), valid)
+
     return {
         name: (
             contract,
@@ -387,12 +487,21 @@ def test_a_thousand_spoiled_files_get_the_same_answer_from_both(
         b"index",
         b"class",
         b"target",
+        b"_1",
         b"",
     ]
     starts = {
         BINARY: BINARY.write(index % 2 for index in range(BINARY.rows)),
         FIVE: FIVE.write(index % 5 for index in range(FIVE.rows)),
         REGRESSION: REGRESSION.write([0.5, -1.25, 3, 2.5e-3, 1e30, 0]),
+        INCLUSIVE: INCLUSIVE.write(
+            [index % 2, index // 2 % 2, 1] for index in range(INCLUSIVE.rows)
+        ),
+        TWO_VALUES: TWO_VALUES.write(
+            [index * 0.5, 1e30] for index in range(TWO_VALUES.rows)
+        ),
+        HALF: HALF.write([0.5, -1.25, 3, 2.5e-3, 60000, 0]),
+        DOUBLE: DOUBLE.write([0.5, -1.25, 3, 2.5e-3, 1e300, 0]),
     }
     files: dict[str, tuple[Contract, bytes]] = {}
     for number in range(1000):
@@ -540,10 +649,22 @@ def test_the_command_line_takes_a_contract_named_in_full(
     does not know (§43.7). The same verdict as the contract's own check."""
     regression = Contract.regression(rows=3)
     three = Contract.classification(rows=3, classes=3)
+    labels = Contract.inclusive(rows=3, classes=2)
+    pairs = Contract.regression(rows=3, targets=2, dtype="float16")
     cases = {
         "values": (b"index,target\n0,1.5\n1,-2\n2,3e-2\n", regression),
         "classes": (b"index,class\n0,2\n1,0\n2,1\n", three),
         "a class too far": (b"index,class\n0,3\n1,0\n2,1\n", three),
+        "labels": (b"index,class_0,class_1\n0,1,1\n1,0,0\n2,1,0\n", labels),
+        "a label of 2": (
+            b"index,class_0,class_1\n0,1,2\n1,0,0\n2,1,0\n",
+            labels,
+        ),
+        "pairs": (b"index,target_0,target_1\n0,1,2\n1,3,4\n2,5,6\n", pairs),
+        "a pair too large for float16": (
+            b"index,target_0,target_1\n0,1,2\n1,3,70000\n2,5,6\n",
+            pairs,
+        ),
     }
     for name, (data, contract) in cases.items():
         path = tmp_path / "s.csv"
@@ -561,6 +682,13 @@ def test_the_command_line_takes_a_contract_named_in_full(
         ["--rows", "-3", "--regression"],
         ["--rows", "3", "--regression", "--competition", "geomforms1"],
         ["--classes", "3"],
+        ["--rows", "3", "--regression", "--inclusive"],
+        ["--rows", "3", "--classes", "3", "--targets", "2"],
+        ["--rows", "3", "--classes", "3", "--dtype", "float16"],
+        ["--rows", "3", "--regression", "--dtype", "float8"],
+        ["--rows", "3", "--regression", "--targets", "0"],
+        ["--rows", "3", "--regression", "--targets", "1001"],
+        ["--rows", "3", "--classes", "1001", "--inclusive"],
     ):
         run = on_the_command_line(path, *wrong)
         assert run.returncode == 2 and "a contract is --rows N" in run.stderr, (

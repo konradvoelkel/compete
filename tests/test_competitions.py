@@ -301,9 +301,7 @@ def test_a_regression_made_on_the_page_takes_values(
     )
     [row] = board["results"]
     assert (
-        row["participant"] == "Ada"
-        and row["rmse"] > 0
-        and "accuracy" not in row
+        row["participant"] == "Ada" and row["mse"] > 0 and "accuracy" not in row
     )
 
 
@@ -571,7 +569,7 @@ def test_a_competition_is_deleted_only_off_the_site_and_its_slug_stays_taken(
 
 def test_the_rule_of_five_ranks_a_regression_by_its_own_metrics() -> None:
     """The desk's rule (tools/moderate.py, §4.9) keeps a team's best and newest: for a
-    regression the smallest RMSE is the best (§43.7)."""
+    regression the smallest MSE is the best (§43.7, §47.2)."""
     import moderate
 
     rows = [
@@ -580,11 +578,11 @@ def test_the_rule_of_five_ranks_a_regression_by_its_own_metrics() -> None:
             "id": f"{i:02d}",
             "valid": True,
             "submitted": f"2026-11-23T10:{i:02d}:00+00:00",
-            "rmse": rmse,
-            "mae": rmse,
+            "mse": mse,
+            "mae": mse,
         }
-        for i, rmse in enumerate([9.0, 1.0, 5.0, 3.0, 7.0, 2.0, 8.0])
+        for i, mse in enumerate([9.0, 1.0, 5.0, 3.0, 7.0, 2.0, 8.0])
     ]
     dropped = {row["id"] for row in moderate.to_drop(rows)}
-    # Kept: the four smallest RMSE (01, 05, 03, 02) and the newest (06).
+    # Kept: the four smallest MSE (01, 05, 03, 02) and the newest (06).
     assert dropped == {"00", "04"}

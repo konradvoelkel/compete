@@ -24,17 +24,15 @@
 
 (function () {
   var box = document.getElementById('check');
-  if (!box) return;
+  // Without the core there is nothing to check with: the page stays as it is without script.
+  if (!box || !window.CompeteValidator) return;
   var input = document.getElementById('csv');
   var out = document.getElementById('result');
   if (!input || !out) return;
 
   var text = function (key) { return box.getAttribute('data-' + key) || ''; };
-  var contract = {
-    rows: parseInt(text('rows'), 10) || 0,
-    column: text('column'),
-    classes: parseInt(text('classes'), 10) || 0,
-  };
+  // What the file is checked against: the page's contract, read the one way the core reads it.
+  var contract = window.CompeteValidator.contractFrom(text);
 
   function clear() {
     out.replaceChildren();

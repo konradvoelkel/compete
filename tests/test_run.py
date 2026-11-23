@@ -50,7 +50,7 @@ SEEDS = (1, 2, 3)
 
 
 def accuracy(ev: ModuleType, data: bytes, labels: dict[int, int]) -> float:
-    predicted = ev.CONTRACT.values(data).to_list()
+    predicted = ev.CONTRACT.values(data).tolist()
     return sum(
         predicted[index] == label for index, label in labels.items()
     ) / len(labels)
@@ -231,11 +231,13 @@ def test_the_page_names_the_types_the_harness_hands_over() -> None:
         harness.X_DTYPE,
         harness.Y_DTYPE,
         harness.TARGET_DTYPE,
+        harness.LABELS_DTYPE,
         harness.X_SCALE,
     ) == (
         sitelib.X_DTYPE,
         sitelib.Y_DTYPE,
         sitelib.TARGET_DTYPE,
+        sitelib.LABELS_DTYPE,
         sitelib.X_SCALE,
     )
     assert harness.FUNCTIONS == ("train", "predict")

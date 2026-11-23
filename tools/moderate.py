@@ -39,7 +39,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-import polars as pl
+import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(
@@ -80,7 +80,7 @@ def read_submissions(repo: Path, slug: str) -> list[tuple[dict, Path]]:
     return sorted(found, key=lambda pair: (pair[0]["received"], pair[0]["id"]))
 
 
-def score(repo: Path, slug: str, truth: pl.Series) -> list[dict]:
+def score(repo: Path, slug: str, truth: np.ndarray) -> list[dict]:
     """One row of the table per submission in the clone (§15.6), built where the scorer on the
     server builds its rows (service/scoring.py), so that a row means the same in both tables.
     Here the row also names the commit that brought the submission in: it names exactly the
@@ -100,15 +100,17 @@ def score(repo: Path, slug: str, truth: pl.Series) -> list[dict]:
 def to_drop(rows: list[dict]) -> list[dict]:
     """§4.9: a team keeps the KEEP_BEST best ranked of its submissions and, on top, the newest.
 
-    Rank is accuracy, then macro F1, then the earlier submission (§1.6); for a regression
-    RMSE, then MAE, smaller first (§43.7). A rejected submission has no rank and goes first --
+    Rank is accuracy, then macro F1, then the earlier submission (§1.6); for an inclusive
+    classification Hamming accuracy, then macro F1; for a regression MSE, then MAE, smaller
+    first (§43.7, §47.2). A rejected submission has no rank and goes first --
     unless it is the newest, which always stays, so its reason stays readable.
     """
 
     def rank_of(r: dict) -> tuple:
-        if "rmse" in r:
-            return (r["rmse"], r["mae"], r["submitted"], r["id"])
-        return (-r["accuracy"], -r["macro_f1"], r["submitted"], r["id"])
+        if "mse" in r:
+            return (r["mse"], r["mae"], r["submitted"], r["id"])
+        first = r["hamming"] if "hamming" in r else r["accuracy"]
+        return (-first, -r["macro_f1"], r["submitted"], r["id"])
 
     teams: dict[str, list[dict]] = {}
     for row in rows:

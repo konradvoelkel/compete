@@ -15,7 +15,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-import polars as pl
+import numpy as np
 from sitelib import Run
 
 
@@ -23,7 +23,7 @@ def row(
     module: Any,
     record: dict,
     data: bytes,
-    truth: pl.Series,
+    truth: np.ndarray,
     commit: str = "",
     run: int = 1,
 ) -> dict:
@@ -35,8 +35,9 @@ def row(
     result = module.score_bytes(
         data, truth, participant=record["team"], submitted=record["received"]
     )
-    # The two metrics under their own names: accuracy and macro_f1 for a classification, rmse
-    # and mae for a regression (METRICS in tools/contest.py).
+    # The two metrics under their own names: accuracy and macro_f1 for a classification,
+    # hamming and macro_f1 for an inclusive one, mse and mae for a regression (METRICS in
+    # tools/contest.py).
     first, second = module.metrics
     return {
         "team": record["team"],

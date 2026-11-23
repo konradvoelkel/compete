@@ -5897,3 +5897,205 @@ auf der Konsole.
 `site/deploy-app.sh`. „Entwickeln“ rendert der Auswerter (Nr. 27), `assets/develop.js` kommt mit
 der Seite. Das neue Skript auf einer alten Seite läuft ohne Grenze und ohne Knopf; das alte
 Skript auf einer neuen Seite fände kein `data-seconds` und bräche jeden Lauf sofort ab.
+
+**Im Netz seit dem 2026-11-23, 17:27** (`f08fbc8`, auf Konrads Wort), in dieser Reihenfolge:
+`site/deploy.sh` um 17:26 (`assets/develop.js`, `assets/style.css`, die zwei Seiten „Über“),
+`site/deploy-app.sh` um 17:27 (`tools/rules.py`, `tools/sitelib.py`; Auswerter und Ziehen je
+einmal gelaufen). Von außen: die vier Dateien Byte für Byte der Bau, `/geomforms1/develop/` und
+`/geomforms1/en/develop/` mit „Abbrechen“ und „Stop“, der Uhr und ohne `data-seconds`. Im
+Browser der App auf der echten Seite: ein Modell mit Endlosschleife, „Läuft seit 0:07.“, nach
+„Abbrechen“ „Abgebrochen nach 0:15.“, der Fokus auf dem Startknopf, keine Meldung auf der
+Konsole.
+
+## §47 Challenges aus Generator, Typ und Beispiel (2026-11-23)
+
+Konrad am 2026-11-23, zu den Arten aus §43.7: „Eine Challenge besteht im Ursprung aus einem
+Generatorcode, der, gegeben ein Seed, ein Trainings- und Testset erstellen kann (python+numpy
+code) und ein Beispielcode zum ‚Lösen‘ sowie einem Auswertungscode, der sich im Wesentlichen aus
+einer der drei Metriken/Fälle ergibt: k-class mutually exclusive classes cross entropy, k-class
+inclusive classes cross entropy, regression with MSE; dabei gibt der Generatorcode durch seine
+Datentypen in der Ausgabe vor, was das Ausgabe- und Abgabeformat ist […]. Ich möchte so viel wie
+möglich aus diesen Grunddaten ‚generieren‘.“ Generator und Auswerter sollen sich auf der
+Moderationsseite einer Challenge ändern lassen, eine Editierseite zum Ändern und zum Anlegen;
+der Typ (Klassifikation, wie viele Klassen, oder Regression) nach dem Anlegen nicht mehr, und
+eine Änderung beendet den laufenden Durchlauf.
+
+**Seine Antworten auf vier Rückfragen** (alle vier die vorgeschlagene Wahl):
+
+1. **Harte Vorhersagen:** Eingereicht wird je Testfall dasselbe wie die Labels, im dtype des
+   Generators. Cross-Entropy ist der Name des Falls (der Trainingsverlust), nicht die Metrik.
+2. **Nur der Generator beendet den Lauf.** Titel, Texte, Klassennamen und Beispiel ändern sich,
+   ohne dass er endet.
+3. **geomforms1 zieht um:** ein Modell für alle Wettbewerbe; die Arten von §43.7 werden
+   Vorlagen, mit denen „Neu anlegen“ den Editor füllt.
+4. **Der Auswerter wird nur abgeleitet:** Typ und Klassenzahl legen die Bewertung fest. Kein
+   selbst geschriebener Code sieht je die verborgenen Labels.
+
+### §47.1 Was eine Challenge ist
+
+- **Fest ab dem Anlegen:** das Kürzel und der Typ, mit seiner Zahl: `exklusiv` mit k Klassen
+  (genau eine je Testfall, k ≥ 2), `inklusiv` mit k Klassen (jede Klasse für sich ja oder nein,
+  k ≥ 2), `regression` mit d Zielwerten (d ≥ 1).
+- **Der Generator:** eine Python-Datei, nur Standardbibliothek und numpy, mit
+  `generate(seed: int) -> dict`, die genau `x_train`, `y_train`, `x_test`, `y_test` als
+  numpy-Arrays zurückgibt. Ändern beendet den laufenden Durchlauf.
+- **Das Beispiel:** eine Python-Datei mit `train(x, y)` und `predict(x)` wie bisher (§27).
+- **Texte je Sprache** (de, en): Titel, Kurztext, Klassennamen (bei einer Klassifikation) und
+  eine Beschreibung der Daten in Absätzen.
+- **Öffentlich** ja oder nein, wie bisher (§43.7).
+
+### §47.2 Was daraus entsteht
+
+| Typ | `y` vom Generator | Kopfzeile der Abgabe | ein Wert | Rang, dann Gleichstand | `train` bekommt `y` | `predict` gibt zurück |
+|---|---|---|---|---|---|---|
+| exklusiv | (n,), ganzzahliger dtype, 0 … k−1 | `index,class` | ganze Zahl 0 … k−1 | Accuracy, Macro-F1 | int64 (n,) | ganze Zahlen (n,) |
+| inklusiv | (n, k), bool oder ganzzahlig mit 0 und 1 | `index,class_0,…,class_{k−1}` | 0 oder 1 je Spalte | Hamming-Accuracy, Macro-F1 über die Klassen | float32 (n, k) | ganze Zahlen 0/1 (n, k) |
+| regression | (n,) oder (n, d), float16, float32 oder float64 | `index,target` oder `index,target_0,…` | Dezimalzahl, endlich im dtype der Labels | MSE (kleiner ist besser), MAE | float32 (n,) oder (n, d) | Kommazahlen derselben Form |
+
+Danach entscheidet, wie bisher, die frühere Abgabe; öffentlich sind die Zahlen der gezeigten
+Hälfte (§30), gereiht wird nach allen Testfällen.
+
+- **`x`:** `x_train` und `x_test` haben denselben dtype und dieselbe Form hinter der ersten
+  Achse, und alles ist endlich. Das Modell bekommt float32: `uint8` geteilt durch 255 wie bisher
+  (Nr. 32), jeder andere Zahlentyp unverändert als float32.
+- **Abgeleitet** werden: der Vertrag (`tools/contract.py`, `tools/validate.js`, gleiche Regeln
+  wie bisher, Nr. 3, Nr. 30), Aufgabe und Wertung auf der Wettbewerbsseite, das Format der
+  Datei auf der Datenseite (aus Namen, Formen und dtypes), die Beispielabgabe (überall Klasse 0,
+  Nullen, 0), Prüfseite und Kommandozeile des Validators, die Schnittstelle auf „Entwickeln“, die
+  Skripte `run.py` und `score.py` (§34), die Vorschaublätter, die Vorschaukarte und die
+  Microdata der Datenseite.
+- **Bilder** sind Arrays der Form (n, H, W) oder (n, H, W, C) mit C 1 oder 3 und dtype `uint8`:
+  Dann gibt es Vorschaublätter (bei `exklusiv` je Klasse, bei `inklusiv` je Klasse die Bilder,
+  die sie haben, bei einer Regression die ersten zwölf mit ihrem Wert), das Durchblättern und
+  Bilder auf der Vorschaukarte. Sonst nennt die Datenseite Form und dtype, und die Karte hat nur
+  Text.
+
+### §47.3 Seeds und Durchläufe
+
+- **Ein Seed je Durchlauf** statt zwei (§40.4; Konrad: „gegeben ein Seed“). Getippt wie
+  bisher (mindestens `DIGITS` Ziffern) oder gewürfelt (128 Bit), nie ein zweites Mal, auch nicht
+  aus einer beiseitegelegten Historie (Nr. 35, Nr. 37). **Seed 0** ist der der Vorschaukarte
+  und der Probe beim Speichern; kein Durchlauf kann ihn haben.
+- **Die Historie eines Durchlaufs hält den Generator, aus dem er gezogen ist**, im Wortlaut und
+  mit Hash. `complete()` zieht einen Durchlauf aus seinem eigenen Code nach, nicht aus dem
+  aktuellen. Gezogen wird zweimal und verglichen, wie bisher.
+- **Ein geänderter Generator beendet den laufenden Durchlauf:** Seine Datei in der Historie
+  bekommt ein Ende. Danach läuft keiner: Der Dienst nimmt keine Abgabe an, die Seiten sagen es,
+  die Bestenliste des beendeten bleibt unter den früheren. Der nächste wird auf der
+  Moderationsseite gezogen.
+- Was sonst geändert wird (Texte, Klassennamen, Beispiel, öffentlich), steht nach dem nächsten
+  Lauf des Auswerters auf den Seiten; kein Durchlauf endet.
+
+### §47.4 Wo der Generator läuft
+
+Code aus einem Formular der Moderationsseite läuft auf dem Server. Bisher zieht
+`service/draw.py` als Benutzer des Auswerters, und der liest alle Labels und Seed-Historien.
+**Dort darf ein Generator nie laufen.** Vorschlag:
+
+- **`service/generate.py`** liest Code und Seed von der Standardeingabe, ruft `generate(seed)`
+  in einem frischen Namensraum, prüft Namen und Typen der Arrays und schreibt die `.npz` auf die
+  Standardausgabe. Fehler gehen als Art und Text zurück: Text aus dem Code des Moderators,
+  gezeigt nur auf der Moderationsseite, nie im Journal (Nr. 19).
+- **Auf dem Server eine eigene Einheit**, je Verbindung über ein Socket gestartet, mit
+  `DynamicUser`, ohne Netz, mit schreibgeschütztem System, ohne Weg nach `/var/lib/compete*`,
+  in den Docroot oder den Klon, mit Grenzen für Speicher, Zeit, Tasks und Größe der Ausgabe.
+  `service/draw.py` verbindet sich mit dem Socket. Das baut die Server-Sitzung, auf Konrads Wort
+  dort, sobald der Code steht.
+- **Im Probierstand und in den Tests** dasselbe Modul als Unterprozess, ohne Abschottung.
+- **Was bleibt:** Wer den Generator schreibt, bestimmt die Daten und könnte die Testlabels in
+  die öffentlichen Daten legen. Der Moderator ist vertrauenswürdig; geschützt wird gegen ein
+  gestohlenes Passwort oder ein fremdes Formular, die sonst alle Labels läsen.
+
+### §47.5 Die Editierseite
+
+- **`/<slug>/mod/`** bekommt einen Abschnitt „Bearbeiten“ mit allen Feldern; Kürzel, Typ und
+  k oder d stehen dort nur zum Lesen. Speichern legt einen Auftrag `edit` ab (Felder und Code,
+  bis 256 kB), `service/draw.py` führt ihn aus: prüfen, bei neuem Generator `generate(0)` im
+  abgeschotteten Prozess laufen lassen und das Ergebnis am Typ messen, den Eintrag schreiben
+  (den alten beiseite), bei neuem Generator den Durchlauf beenden, dann der Auswerter.
+- **Ein neuer Generator bei laufendem Durchlauf** braucht ein Häkchen „Laufenden Durchlauf
+  beenden“.
+- **Was aus einem Auftrag wurde**, sagt die Seite: Das Ziehen legt je Auftrag ein Ergebnis ab
+  (ohne Seed und ohne Label), die Moderationsseite zeigt das letzte.
+- **`/mod/`:** „Neu anlegen“ mit der Wahl einer Vorlage öffnet dasselbe Formular, leer oder aus
+  der Vorlage, mit Kürzel, Typ und Zahl zum Ausfüllen; Speichern ist der Auftrag `create`.
+- **Vorlagen** im Repo: `formen` (zwei oder drei Formen; was §43.7 Parameter nannte, sind
+  Konstanten oben im Code), `flaeche` (Regression), `geomforms1` (sein Generator in einer
+  Datei), `leer` (der kleinste gültige Generator). Jede mit Beispielmodell.
+- Kein Skript auf der Moderationsseite (Nr. 23): Der Code steht in einer `<textarea>`, jedes Byte
+  geht durch `esc()`.
+
+### §47.6 geomforms1 zieht um
+
+- **Sein Eintrag:** `exklusiv`, k = 2, der Generator aus der Vorlage `geomforms1`, das Beispiel
+  `guess.py`, die Texte, soweit Klartext sie trägt.
+- **Seine Historie bleibt:** Durchlauf 1 (mitgebracht) und 2 (mit zwei Seeds gezogen) stehen als
+  frühere Durchläufe mit ihren Bestenlisten. Weil der Generator mit dem Umzug ein anderer wird,
+  endet Durchlauf 2 (Antwort 2); der nächste wird aus dem Eintrag gezogen. Der Reset aus
+  `TODO.md` bleibt möglich.
+- **Danach ist im Repo kein Wettbewerb mehr:** `tools/build.py` baut nur die Website (Startseite,
+  Rechtstexte, Über, Karte), jede Seite eines Wettbewerbs schreibt der Auswerter, wie seit §43.7
+  für die aus der Moderation. Die Tests bauen mit Einträgen in einem eigenen Verzeichnis.
+
+### §47.7 Reihenfolge
+
+1. **Vertrag, Metriken, Harness** für die drei Typen mit dtype (`tools/contract.py`,
+   `tools/validate.js`, Parität, Sätze in beiden Sprachen, Hamming-Accuracy, MSE).
+2. **Das Modell einer Challenge:** Eintrag, abgeleiteter `Contest`, Vorlagen, Generator als
+   Unterprozess, ein Seed, Code in der Historie, Ende eines Durchlaufs, Aufträge mit Ergebnis.
+3. **Die Editierseite:** anlegen aus Vorlagen, bearbeiten, Ende bei neuem Generator.
+4. **geomforms1 in die Einträge**, der Bau ohne Wettbewerbe aus dem Repo, der Probierstand.
+5. **Der Server:** die abgeschottete Einheit für den Generator (Server-Sitzung), dann
+   ausliefern; Konrad legt die Challenges an.
+
+Jede Stufe endet mit grünen Tests und einem Commit auf Konrads Wort; ausgeliefert wird nach
+Stufe 5.
+
+### §47.8 Festlegungen der Sitzung (von Konrad zu lesen)
+
+1. Ein Seed je Durchlauf (§47.3).
+2. Spaltennamen `class_0` … bei `inklusiv`, `target_0` … bei einer Regression mit d > 1.
+3. `inklusiv` reiht nach Hamming-Accuracy (Anteil richtiger Einträge), bei Gleichstand nach
+   Macro-F1 über die Klassen.
+4. Die Regression wertet nach **MSE** statt RMSE (Konrad: „regression with MSE“; die Reihenfolge
+   ist dieselbe), bei Gleichstand MAE.
+5. `predict` gibt bei einer Klassifikation ganze Zahlen zurück; Wahrheitswerte werden abgelehnt
+   wie bisher (Nr. 32), auch bei `inklusiv`.
+6. Die Beschreibung der Daten ist Klartext in Absätzen, kein HTML aus dem Formular.
+7. Ein Generator: nur numpy und die Standardbibliothek, höchstens 50 MB je `.npz`, höchstens
+   zehn Minuten je Aufruf.
+8. Ein Beispiel je Challenge, nicht je Sprache.
+
+### §47.9 Stufe 1 gebaut: Vertrag, Metriken, Harness (2026-11-23)
+
+Auf Konrads „Ja, anfangen“. Nicht committet, nicht im Netz.
+
+- **Der Vertrag** (`tools/contract.py`) kennt `Kind.INCLUSIVE` und bei einer Regression
+  `targets` (d) und `dtype` (float16, float32, float64; ohne Angabe float32). Spalten, Kopfzeile
+  und der Schlüssel eines unpassenden Werts (`err.class`, neu `err.label`, `err.target`) folgen
+  daraus. `as_json()` schreibt die Verträge von vor §47 wie bisher mit drei Feldern, damit die
+  Punktetabellen im Netz weiter passen; die neuen nennen dazu `kind`, `targets` oder `dtype`.
+  **float16 ist endlich unter 65520:** ab dort rundet `struct` (und IEEE) auf unendlich, gemessen
+  in Python; der Validator hat dieselbe Grenze. `values()` gibt ein numpy-Array zurück, (n,) oder
+  (n, Breite), statt einer polars-Reihe; Bewertung und gezeigte Hälfte rechnen damit.
+- **Der Validator** (`tools/validate.js`) sagt dasselbe Problem für Problem: neue Fälle in
+  `tests/test_parity.py` für inklusiv, zwei Werte, float16 und float64, und vier weitere Verträge
+  unter den tausend verdorbenen Dateien. Prüfseite und „Entwickeln“ lesen den Vertrag der Seite
+  über `CompeteValidator.contractFrom()`, die Kommandozeile kennt `--inclusive`, `--targets D`,
+  `--dtype T`, und `cli_line()` druckt sie.
+- **Die Metriken** (`METRICS` in `tools/contest.py`): inklusiv Hamming-Accuracy, dann Macro-F1
+  über die Klassen (je Klasse das F1 der Einsen, wie scikit-learns `f1_score(average="macro",
+  zero_division=0)` auf denselben Zeilen); Regression **MSE** statt RMSE, dann MAE. Im Netz gab es
+  keine Tabelle einer Regression: Die Wettbewerbe aus §43.7 sind dort nicht angelegt.
+- **Die gezeigte Hälfte bleibt dieselbe:** Sie wird aus denselben Schreibweisen der Labels gehasht
+  wie mit polars (eine Klasse als Zahl, ein Wert, wie Python den float druckt); ein Test rechnet
+  sie wie vor §47 und vergleicht. Zeilen werden mit `|` zwischen den Einträgen gehasht.
+- **Der Harness** gibt `y` je nach Typ (int64; float32-Zeilen aus 0 und 1; float32 (n,) oder
+  (n, d)), nimmt von `predict` Zeilen an, wo die Datei mehrere Spalten hat, und teilt `x` nur bei
+  `uint8` durch 255 (`Competition.pixels`, bisher immer „uint8“). Das Skript für zu Hause
+  (`run_script()`) zeigt dieselben Zeilen, `score_script()` druckt Hamming-Accuracy oder MSE.
+- **Gehalten von** `tests/test_tasks.py` (Metriken gegen scikit-learn, Hälfte von Zeilen, Zeilen
+  von Seite und Harness für jeden Typ, das Bewertungsskript, zwei Modelle in Pyodide) und den
+  erweiterten Vertrags- und Paritätstests.
+- **Noch nicht:** die Seiten einer inklusiven Challenge (Vorschaublätter je Klasse, Datenseite,
+  Sätze auf „Entwickeln“). Sie entstehen in Stufe 2, wo die Texte aus dem Typ abgeleitet werden.

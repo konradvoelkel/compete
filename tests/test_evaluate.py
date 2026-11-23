@@ -8,6 +8,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
+import numpy as np
 import pytest
 from conftest import ROOT, turned, write_csv
 from contest import Result
@@ -265,7 +266,7 @@ def test_the_labels_are_a_file_under_the_contract_too(
 ) -> None:
     """The hidden labels are the submission that is right everywhere. A file in the format of
     before, or one row short, ends the program with the file's name and no label."""
-    assert ev.load_ground_truth(truth_file).to_list() == list(labels.values())
+    assert ev.load_ground_truth(truth_file).tolist() == list(labels.values())
     old = tmp_path / "old.csv"
     old.write_text(
         "id,label\n"
@@ -328,21 +329,51 @@ def test_the_shown_half_is_exactly_half_and_follows_from_the_labels_alone(
 ) -> None:
     """Which test cases the leaderboard counts on is not written down anywhere: the labels give
     it, the same wherever they are scored. Other labels give another half."""
-    import polars as pl
-
-    truth = pl.Series(list(labels.values()))
+    truth = np.array(list(labels.values()))
     half = ev.shown_half(truth)
     assert len(half) == len(truth) and int(half.sum()) == len(truth) // 2
-    assert (
-        ev.shown_half(pl.Series(list(labels.values()))).to_list()
-        == half.to_list()
-    )
     other = list(labels.values())
     other[0] = 1 - other[0]
-    assert ev.shown_half(pl.Series(other)).to_list() != half.to_list()
+    assert ev.shown_half(np.array(other)).tolist() != half.tolist()
     # Not the first half, not every second case: nothing one could guess from the index.
-    assert half.to_list() != [i < len(truth) // 2 for i in range(len(truth))]
-    assert half.to_list() != [i % 2 == 0 for i in range(len(truth))]
+    assert half.tolist() != [i < len(truth) // 2 for i in range(len(truth))]
+    assert half.tolist() != [i % 2 == 0 for i in range(len(truth))]
+
+
+def test_the_shown_half_is_the_one_of_before_the_labels_came_as_arrays(
+    ev: ModuleType, labels: dict[int, int]
+) -> None:
+    """Until §47 the labels came as a polars series, and the half was hashed from its values as
+    Python prints them. A run scored then keeps its half: a class and a float32 value are spelt
+    as they were, so no number on a page moves and no hidden case comes into view."""
+    import hashlib
+
+    import polars as pl
+
+    def before(series: pl.Series) -> list[bool]:
+        secret = hashlib.sha256(
+            ",".join(str(label) for label in series.to_list()).encode("ascii")
+        ).digest()
+        by_hash = sorted(
+            range(len(series)),
+            key=lambda index: hashlib.sha256(
+                secret + str(index).encode("ascii")
+            ).digest(),
+        )
+        chosen = set(by_hash[: len(series) // 2])
+        return [index in chosen for index in range(len(series))]
+
+    classes = list(labels.values())
+    assert ev.shown_half(np.array(classes)).tolist() == before(
+        pl.Series(classes)
+    )
+    rng = np.random.default_rng(47)
+    values = (
+        rng.uniform(60, 220, 501) * rng.choice([1, -1e-3, 1e5], 501)
+    ).astype(np.float32)
+    assert ev.shown_half(values).tolist() == before(
+        pl.Series(values.tolist(), dtype=pl.Float32)
+    )
 
 
 def test_the_shown_numbers_are_those_of_the_half_and_the_rank_follows_the_whole(
@@ -354,7 +385,7 @@ def test_the_shown_numbers_are_those_of_the_half_and_the_rank_follows_the_whole(
     from sklearn.metrics import accuracy_score, f1_score
 
     truth = ev.load_ground_truth(truth_file)
-    half = ev.shown_half(truth).to_list()
+    half = ev.shown_half(truth).tolist()
     shows_none = ev.score_bytes(
         turned(labels, hidden=400), truth, "Hidden", "2026-11-18T10:00:00+00:00"
     )
@@ -370,9 +401,7 @@ def test_the_shown_numbers_are_those_of_the_half_and_the_rank_follows_the_whole(
     ]
     # The public row carries the numbers of the half, and the oracle agrees with both counts.
     assert [ev.as_json(r)["accuracy"] for r in ranked] == [0.95, 1.0]
-    predicted = ev.CONTRACT.values(
-        turned(labels, seen=100, hidden=30)
-    ).to_list()
+    predicted = ev.CONTRACT.values(turned(labels, seen=100, hidden=30)).tolist()
     mixed = ev.score_bytes(
         turned(labels, seen=100, hidden=30),
         truth,
@@ -380,7 +409,7 @@ def test_the_shown_numbers_are_those_of_the_half_and_the_rank_follows_the_whole(
         "2026-11-18T12:00:00+00:00",
     )
     seen_truth = [
-        t for t, mask in zip(truth.to_list(), half, strict=True) if mask
+        t for t, mask in zip(truth.tolist(), half, strict=True) if mask
     ]
     seen_pred = [p for p, mask in zip(predicted, half, strict=True) if mask]
     assert mixed.shown_score == pytest.approx(
@@ -390,7 +419,7 @@ def test_the_shown_numbers_are_those_of_the_half_and_the_rank_follows_the_whole(
         f1_score(seen_truth, seen_pred, average="macro")
     )
     assert mixed.score == pytest.approx(
-        accuracy_score(truth.to_list(), predicted)
+        accuracy_score(truth.tolist(), predicted)
     )
 
 

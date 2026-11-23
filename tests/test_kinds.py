@@ -5,12 +5,10 @@ regression, the pages, and the example models in Pyodide."""
 from __future__ import annotations
 
 import hashlib
-import math
 from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
-import polars as pl
 import pytest
 import shapes
 import sitelib
@@ -37,7 +35,7 @@ def small(contest: kinds.Contest, rows: int) -> kinds.Contest:
 
 def drawn(
     contest: kinds.Contest, tmp_path: Path, train: int = 60, test: int = 30
-) -> tuple[kinds.Contest, Path, pl.Series]:
+) -> tuple[kinds.Contest, Path, np.ndarray]:
     """A small run of *contest*: the contest cut to its size, the pictures, the labels."""
     assert contest.generate is not None
     archive, labels = contest.generate(train, test, 11, 12)
@@ -197,29 +195,29 @@ def test_a_run_of_each_kind_passes_the_gates_of_the_published_file(
             assert y_train.dtype == np.uint8 and set(y_train) == {0, 1, 2}
         else:
             assert y_train.dtype == np.float32
-            assert truth.dtype == pl.Float32
+            assert truth.dtype == "float32"
 
 
-def test_a_regression_is_ranked_by_rmse_and_shown_on_half(
+def test_a_regression_is_ranked_by_mse_and_shown_on_half(
     tmp_path: Path,
 ) -> None:
-    """RMSE first, MAE next, smaller is better; counted without scikit-learn and held against
-    it here."""
+    """MSE first (§47.2: "regression with MSE"), MAE next, smaller is better; counted without
+    scikit-learn and held against it here."""
     from sklearn.metrics import mean_absolute_error, mean_squared_error
 
     cut, _, truth = drawn(made(AREA), tmp_path, test=40)
     rng = np.random.default_rng(1)
-    close = truth.to_numpy() + rng.normal(0, 5, len(truth))
-    far = truth.to_numpy() + rng.normal(0, 30, len(truth))
+    close = truth + rng.normal(0, 5, len(truth))
+    far = truth + rng.normal(0, 30, len(truth))
     results = []
     for name, values in (("far", far), ("close", close)):
         data = cut.CONTRACT.write(float(v) for v in values.astype(np.float32))
         res = cut.score_bytes(data, truth, name, SINCE)
         # In float64, as the scorer counts: float32 squares lose digits.
-        written = cut.CONTRACT.values(data).to_numpy().astype(np.float64)
-        exact = truth.to_numpy().astype(np.float64)
+        written = cut.CONTRACT.values(data).astype(np.float64)
+        exact = truth.astype(np.float64)
         assert res.score == pytest.approx(
-            math.sqrt(mean_squared_error(exact, written)), rel=1e-12
+            mean_squared_error(exact, written), rel=1e-12
         )
         assert res.score2 == pytest.approx(
             mean_absolute_error(exact, written), rel=1e-12
@@ -227,10 +225,10 @@ def test_a_regression_is_ranked_by_rmse_and_shown_on_half(
         results.append(res)
     ranked = cut.rank(results)
     assert [r.participant for r in ranked] == ["close", "far"]
-    assert [m.key for m in cut.metrics] == ["rmse", "mae"]
+    assert [m.key for m in cut.metrics] == ["mse", "mae"]
     row = cut.as_json(ranked[0])
-    assert set(row) >= {"rmse", "mae"} and "accuracy" not in row
-    assert row["rmse"] == ranked[0].shown_score != ranked[0].score
+    assert set(row) >= {"mse", "mae"} and "accuracy" not in row
+    assert row["mse"] == ranked[0].shown_score != ranked[0].score
 
 
 def test_the_sample_is_one_constant_value_under_the_contract() -> None:
@@ -238,7 +236,7 @@ def test_the_sample_is_one_constant_value_under_the_contract() -> None:
         contest = made(definition)
         data = contest.sample_bytes()
         assert contest.CONTRACT.check(data) == []
-        assert contest.CONTRACT.values(data).n_unique() == 1
+        assert len(np.unique(contest.CONTRACT.values(data))) == 1
 
 
 @pytest.mark.parametrize(
@@ -277,12 +275,13 @@ def test_every_page_of_a_run_speaks_both_languages_of_its_kind(
         assert "a circle (class <code>2</code>)" in english
         assert "Sonst liegt nichts im Bild" in german
     else:
-        assert "<strong>RMSE</strong>" in german and "RMSE" in english
+        assert "<strong>MSE</strong>" in german and "MSE" in english
         assert "Störkreise" not in german  # the word is the moderation page's
         assert "auch wo ein Kreis davor liegt" in german
         develop = files["develop/index.html"].decode()
         assert "Kommazahlen" in develop and "float32" in develop
-        assert "((pred - truth) ** 2).mean() ** 0.5" in develop
+        assert "((pred - truth) ** 2).mean()" in develop
+        assert "** 0.5" not in develop
     assert f"{cut.slug}-run1.npz" in german
 
 
@@ -330,7 +329,7 @@ def test_the_regression_example_predicts_the_mean_and_writes_a_valid_file(
     assert cut.CONTRACT.check(data) == []
     with np.load(pictures) as archive:
         mean = float(np.float32(archive["y_train"].astype(np.float32).mean()))
-    assert cut.CONTRACT.values(data).to_list() == pytest.approx(
+    assert cut.CONTRACT.values(data).tolist() == pytest.approx(
         [mean] * len(truth), rel=1e-6
     )
 
@@ -357,7 +356,7 @@ def test_the_classification_example_writes_class_zero_for_three_shapes(
     assert done.returncode == 0, done.stderr
     data = (tmp_path / "work" / "submission.csv").read_bytes()
     assert cut.CONTRACT.check(data) == []
-    assert set(cut.CONTRACT.values(data).to_list()) == {0}
+    assert set(cut.CONTRACT.values(data).tolist()) == {0}
     assert cut.CONTRACT.kind is Kind.CLASSIFICATION and len(truth) == 30
 
 

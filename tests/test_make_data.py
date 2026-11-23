@@ -131,8 +131,8 @@ def test_the_generated_sample_and_labels_are_files_under_the_contract(
     )
     assert contract.check(sample) == [] and contract.check(truth) == []
     assert (
-        contract.values(sample).n_unique() == 1
-        and contract.values(truth).n_unique() == 2
+        len(np.unique(contract.values(sample))) == 1
+        and len(np.unique(contract.values(truth))) == 2
     )
     ev.check_public_sample(made / "sample_submission.csv", contract)
     # And not under the competition's own, which counts another number of test pictures.
@@ -431,7 +431,7 @@ def test_placeholder_labels_are_a_file_under_the_contract_and_never_written_over
     before = (data / "ground_truth.csv").read_bytes()
     assert (
         ev.CONTRACT.check(before) == []
-        and ev.CONTRACT.values(before).n_unique() == 2
+        and len(np.unique(ev.CONTRACT.values(before))) == 2
     )
     assert (
         placeholder_data.main(data) == 1

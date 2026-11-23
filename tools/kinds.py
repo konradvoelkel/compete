@@ -444,8 +444,8 @@ def texts_flaeche(params: dict) -> tuple[dict, dict, dict, dict, dict]:
             task = f"""<h2>Aufgabe</h2>
 <p>Schätze für jedes der {{n_test}} Testbilder den Flächeninhalt des Dreiecks, in Pixeln² (ein
 Pixel ist ein Quadrat der Seitenlänge 1). Die Flächen liegen gleichverteilt zwischen
-{low} und {high}.{whole} Gewertet wird nach <strong>RMSE</strong> auf allen Testbildern, der Wurzel
-aus dem mittleren quadratischen Fehler: kleiner ist besser. Bei Gleichstand entscheidet der MAE,
+{low} und {high}.{whole} Gewertet wird nach <strong>MSE</strong> auf allen Testbildern, dem
+mittleren quadratischen Fehler: kleiner ist besser. Bei Gleichstand entscheidet der MAE,
 der mittlere absolute Fehler, danach die frühere Abgabe. Die Bestenliste zeigt beide Zahlen nur für
 die Hälfte der Testbilder.</p>
 
@@ -464,7 +464,7 @@ kein <code>inf</code> und kein Komma.</p>"""
                 "genau wie in der Abgabe."
             )
             summary[lang] = (
-                "Regression: den Flächeninhalt des Dreiecks schätzen. Metrik: RMSE."
+                "Regression: den Flächeninhalt des Dreiecks schätzen. Metrik: MSE."
             )
         else:
             whole = (
@@ -475,8 +475,8 @@ kein <code>inf</code> und kein Komma.</p>"""
             task = f"""<h2>Task</h2>
 <p>Estimate for each of the {{n_test}} test images the area of the triangle, in pixels² (a pixel
 is a square of side 1). The areas are uniform between {low} and {high}.{whole} Submissions are
-ranked by <strong>RMSE</strong> on all test images, the root of the mean squared error: smaller
-is better. Ties are broken by the MAE, the mean absolute error, and then by submission time. The
+ranked by <strong>MSE</strong> on all test images, the mean squared error: smaller is
+better. Ties are broken by the MAE, the mean absolute error, and then by submission time. The
 leaderboard shows both numbers for half of the test images only.</p>
 
 """
@@ -494,7 +494,7 @@ pl.DataFrame({{"index": range(len(pred)), "target": pred}}).write_csv("submissio
                 "exactly as in a submission."
             )
             summary[lang] = (
-                "Regression: estimate the area of the triangle. Metric: RMSE."
+                "Regression: estimate the area of the triangle. Metric: MSE."
             )
         text[lang] = task + TASK_HEAD[lang] + tail
         data_text[lang] = DATA_TEXT[lang].format(
