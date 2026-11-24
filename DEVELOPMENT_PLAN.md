@@ -5853,8 +5853,8 @@ Seiten 200, die statischen Byte für Byte der Bau, die des Auswerters mit Durchl
 Konrad: die Aktionen je Challenge „als Buttons in der Tabelle (wie schon das Löschen der
 Einreichungen), einmal ein Mülleimer und einmal ein Logo was irgendwie das Öffentlich/Privat
 anzeigt“; ein Klick öffnet einen modalen Dialog mit Häkchen und Knopf wie bisher, die Erklärungen
-wandern mit hinein, damit die Seite nicht mit jeder Challenge wächst. Gebaut, nicht committet,
-nicht im Netz.
+wandern mit hinein, damit die Seite nicht mit jeder Challenge wächst. Im Netz seit dem
+2026-11-24, 14:45 (am Ende von §45.3).
 
 - **In der Zeile eines Wettbewerbs** steht in der Spalte „Öffentlich“ ein **Schloss**: offen und in
   der Akzentfarbe, solange die Website ihn zeigt, geschlossen und grau, solange nicht. In einer
@@ -5894,8 +5894,8 @@ Konrad legte auf dem Server `geomforms0` an; auf der Moderationsseite sah alles 
 `/geomforms0/` ging nicht. Das lag daran, dass er ihn noch nicht öffentlich geschaltet hatte:
 „das sollte irgendwie als Hinweis nicht so leicht zu übersehen sein“. Der Weg dahin war eine Falle
 der Seite: Der Pfad oben auf `/<slug>/mod/` verlinkte `/<slug>/`, und das ist ohne den Schalter
-eine 404. Gesagt wurde es nur ganz unten („Auf der Website: nein.“). Gebaut, nicht committet,
-nicht im Netz.
+eine 404. Gesagt wurde es nur ganz unten („Auf der Website: nein.“). Im Netz seit dem
+2026-11-24, 14:45 (am Ende von §45.3).
 
 - **Oben auf `/<slug>/mod/`**, gleich unter der Überschrift, steht für einen Wettbewerb, den die
   Website nicht zeigt, ein Kasten mit dem geschlossenen Schloss und goldenem Rand: dass es seine
@@ -5913,7 +5913,7 @@ nicht im Netz.
 
 Konrad: „mich nervt auch etwas, dass ich im Moderationsinterface immer wieder nur die Nachricht
 bekomme ‚angefordert‘ und dann selbst den refresh ausführen muss“; und `/area51/mod/` in der
-Antwort auf das Anlegen soll ein Link sein. Gebaut, nicht committet, nicht im Netz.
+Antwort auf das Anlegen soll ein Link sein. Im Netz seit dem 2026-11-24, 14:45 (unten).
 
 - **Solange ein Auftrag offen ist**, steht oben auf der Übersicht (jeder Auftrag ans Ziehen) und
   auf der Seite eines Wettbewerbs (seine Aufträge ans Ziehen und seine Löschungen) ein
@@ -5940,6 +5940,15 @@ Antwort auf das Anlegen soll ein Link sein. Gebaut, nicht committet, nicht im Ne
   im Depot, bis der Worker sie ausgeführt hat) und `tests/test_browser.py` (in Chromium die
   Seite ohne Schreibtisch: Umstellen, die Seite lädt sich mit GET neu, ein einziges POST, nach
   dem Auftrag kein Laden mehr, keine Meldung der CSP).
+
+**§45.1 bis §45.3 im Netz seit dem 2026-11-24, 14:45** (`482fce0`, auf Konrads „alles
+committen, pushen und ausliefern“). Erst `site/deploy.sh` um 14:44, inhaltlich nur
+`assets/style.css`; dann `site/deploy-app.sh` um 14:45 mit `service/mod.py`, `tools/sitelib.py`
+und `tools/palette.py`. compete-web und compete-mod wurden neu gestartet, Ziehen und Auswerter
+liefen je einmal. Von außen gemessen: das Stylesheet Byte für Byte der Bau; `/`, `/en/`,
+`/geomforms1/`, `/geomforms0/` und seine Datenseite 200; `/area51/` 404 (nicht öffentlich); `/mod/`,
+`/mod`, `/geomforms0/mod/` und `/area51/mod/` 401 mit `no-store`. Die Seiten selbst stehen hinter
+der Anmeldung und sind im Netz nicht gesehen.
 
 ## §46 Ein Lauf ohne Zeitgrenze, mit „Abbrechen“ (2026-11-23)
 

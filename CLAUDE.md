@@ -250,7 +250,7 @@ uv run python tools/moderate.py --repo DIR --serve
   und Löschen (Konrads Wunsch vom 2026-11-23; seit §45.1 Schloss, Pfeil und Mülleimer in der
   Zeile, jeder öffnet einen `<dialog>` mit dem Formular, ohne Skript über `commandfor`; seit
   §45.3 lädt sie sich, solange ein Auftrag offen ist, über `<meta http-equiv="refresh">` alle
-  `REFRESH` Sekunden neu); und **`/<slug>/mod/`** für einen Wettbewerb, mit
+  `REFRESH` Sekunden neu; beides im Netz seit dem 2026-11-24, 14:45); und **`/<slug>/mod/`** für einen Wettbewerb, mit
   seinen Abgaben (die einzelne mit `?id=`), dem Mülleimer, den Durchläufen und den
   Vorschaublättern (`?bild=`). Das Kürzel `mod` ist gesperrt. Auf dem Server liest sie den Klon
   des Workers (`python -m service.mod`, hinter Caddys `basic_auth`; im Netz seit dem

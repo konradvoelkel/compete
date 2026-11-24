@@ -4,7 +4,8 @@ Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
 ## 2026-11-24: Die Moderation mit Knöpfen, Dialogen, Hinweisen, und sie wartet selbst
 
-Deine Wünsche vom selben Tag (`DEVELOPMENT_PLAN.md` §45.1 bis §45.3). Nicht im Netz.
+Deine Wünsche vom selben Tag (`DEVELOPMENT_PLAN.md` §45.1 bis §45.3). Im Netz seit 14:45
+(Stylesheet 14:44).
 
 - **Jede Zeile von `/mod/`** hat ein Schloss (offen: auf der Website, zu: nicht), einen Pfeil
   zum Zurücksetzen und einen Mülleimer zum Löschen, wo es das gibt.
