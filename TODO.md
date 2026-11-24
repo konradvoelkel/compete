@@ -98,6 +98,8 @@ Solange `STAGING=1` gilt, ist das alles nicht eilig; `STAGING=0` verlangt es.
   Browser ihn an die CSP seines Skripts halten, ist nicht gemessen), beim Bild-Browser der
   Datenseite (`DecompressionStream` mit `deflate-raw`) und beim Formular (Firefox und Safari
   schreiben ihr Formular selbst, gelesen wird es von eigenem Code in `service/multipart.py`).
+  Die Dialoge der Übersicht von `/mod/` (§45.1) öffnen ohne Skript über `commandfor`, was
+  Firefox erst seit 144 und Safari seit 26.2 kann.
 - **Eine Abgabe seit den Auslieferungen vom 2026-11-19:** Team `test123` um 12:07 UTC, über
   das Formular angekommen, bewertet und auf der Bestenliste (Platz 2, gleichauf mit
   „Codebeispiel“). Im Netz ungesehen bleiben: ob der Browser den Teamnamen behält (wenn die
@@ -133,10 +135,6 @@ Solange `STAGING=1` gilt, ist das alles nicht eilig; `STAGING=0` verlangt es.
 
 ## Noch zu bauen
 
-- **Das erste Anlegen auf dem Server ist die Gegenprobe** (§47.12): Der Weg über das Formular
-  von `/mod/` lief bisher nur in der VM, weil niemand außer dir das Passwort der Seite hat. Nach
-  deinem ersten Anlegen sieht die Server-Sitzung nach (ihr B54): zwei Aufrufe von
-  `compete-generate@` im Journal, `compete-draw` mit Status 0.
 - **Sätze für Daten, die keine Bilder sind**: „Entwickeln“ und die Datenseite sprechen von
   Bildern, auch wo `x` andere Zahlen sind (§47.10).
 - **`tools/moderate.py` abbauen** (deine Antwort vom 2026-11-18: bei dir wird nicht mehr

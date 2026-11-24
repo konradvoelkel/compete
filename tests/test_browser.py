@@ -14,7 +14,9 @@ workflow run it). Missing, the tests fail instead of skipping: a skip reads like
 
 from __future__ import annotations
 
+import dataclasses
 import re
+import threading
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -212,6 +214,128 @@ def test_a_form_without_what_it_needs_says_so_at_the_fields_and_sends_nothing(
         page.evaluate("() => window.localStorage.getItem('compete.team')")
         is None
     )
+
+
+def test_the_overview_asks_in_a_dialog_and_sends_only_from_there(
+    tab: Watched,
+    stack: Any,  # noqa: F811
+) -> None:
+    """/mod/ (§45.1): the lock in a competition's row opens its dialog without a script, under
+    the page's own CSP. The dialog is modal and takes the focus; "Abbrechen" closes it; its button
+    sends nothing without the box; with it, the switch is done and the lock shut."""
+    page = tab.page
+    page.goto(stack.url + "/mod/")
+    lock = page.get_by_role("button", name="geomforms1: öffentlich. Umstellen")
+    dialog = page.locator("#ask-public-geomforms1")
+    expect(dialog).to_be_hidden()
+    lock.click()
+    expect(dialog).to_be_visible()
+    modal = page.evaluate("() => document.querySelector('dialog:modal')?.id")
+    assert modal == "ask-public-geomforms1"
+    box = dialog.get_by_label(
+        "Ja, geomforms1 von der Website nehmen. Abgaben bleiben im Depot."
+    )
+    expect(box).to_be_focused()
+    dialog.get_by_role("button", name="Abbrechen").click()
+    expect(dialog).to_be_hidden()
+    expect(lock).to_be_focused()
+
+    lock.click()
+    send = dialog.get_by_role("button", name="Nicht mehr öffentlich")
+    send.click()
+    expect(dialog).to_be_visible()
+    assert page.url == stack.url + "/mod/"
+    box.check()
+    send.click()
+    expect(
+        page.get_by_role(
+            "button", name="geomforms1: nicht öffentlich. Umstellen"
+        )
+    ).to_be_visible()
+    expect(page.locator("#ask-public-geomforms1")).to_be_hidden()
+    assert tab.foreign() == []
+    assert tab.errors == [] and tab.console == []
+
+
+def test_while_the_server_works_the_overview_loads_itself_again(
+    browser: Browser,
+    stack: Any,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """/mod/ as on the server, without a desk (§45.3): after a request the answer says what the
+    server works on and loads the page again, by itself and without a script; the browser does
+    that with a GET, so the form goes out once. When the request is done, the page stays."""
+    from service import draws, mod
+
+    monkeypatch.setattr(mod, "REFRESH", 1)
+    for place in ("tables", "labels"):
+        (stack.base / place).mkdir(exist_ok=True)
+    moderation = mod.Mod(
+        stack.base / "worker-clone",
+        stack.site,
+        draws=stack.draws,
+        folder=stack.competitions,
+        tables=stack.base / "tables",
+    )
+    server = mod.serve(moderation, 0, assets=sitelib.ROOT)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    host = f"127.0.0.1:{server.server_address[1]}"
+    # On the server a POST must name the site's host; here that is this address.
+    moderation.site = dataclasses.replace(stack.site, origin=f"http://{host}")
+    context = browser.new_context(locale="de-DE")
+    try:
+        page = context.new_page()
+        page.set_default_timeout(QUICK)
+        loads: list[str] = []
+        page.on(
+            "request",
+            lambda request: (
+                loads.append(request.method)
+                if request.resource_type == "document"
+                else None
+            ),
+        )
+        refused: list[str] = []
+        page.on(
+            "console",
+            lambda message: (
+                refused.append(message.text)
+                if "Content Security Policy" in message.text
+                else None
+            ),
+        )
+        page.goto(f"http://{host}/mod/")
+        expect(page.locator(".waiting")).to_have_count(0)
+        page.get_by_role(
+            "button", name="geomforms1: öffentlich. Umstellen"
+        ).click()
+        dialog = page.locator("#ask-public-geomforms1")
+        dialog.get_by_label(
+            "Ja, geomforms1 von der Website nehmen. Abgaben bleiben im Depot."
+        ).check()
+        dialog.get_by_role("button", name="Nicht mehr öffentlich").click()
+        expect(page.locator(".waiting li")).to_have_text(
+            "geomforms1 von der Website nehmen"
+        )
+        # Loaded again, by a GET; the one POST was the button's.
+        for _ in range(50):
+            if loads.count("GET") >= 2:
+                break
+            page.wait_for_timeout(100)
+        assert loads[:2] == ["GET", "POST"] and loads.count("GET") >= 2, loads
+        expect(page.locator(".waiting")).to_be_visible()
+        # The draw has done it: the next load has nothing to wait for, and the page stays.
+        for name, _ in draws.read_all(stack.draws):
+            draws.remove(stack.draws, name)
+        expect(page.locator(".waiting")).to_have_count(0)
+        settled = len(loads)
+        page.wait_for_timeout(2500)
+        assert len(loads) == settled and loads.count("POST") == 1, loads
+        assert refused == []
+    finally:
+        context.close()
+        server.shutdown()
+        server.server_close()
 
 
 def test_the_data_page_loads_the_pictures_and_pages_through_them(

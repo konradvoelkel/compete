@@ -1681,6 +1681,10 @@ def test_on_the_server_the_bin_asks_and_the_worker_erases(
         {"competition": SLUG, "key": "bob", "id": ids["bob"]}
     ]
     assert all(erasure.NAME.fullmatch(p.name) for p in stack.requests.iterdir())
+    # Until the worker has run, the page says so at the top and loads itself again (§45.3).
+    refresh = f'<meta http-equiv="refresh" content="{mod.REFRESH}; url={HERE}">'
+    assert refresh in page and "<li>Löschungen im Depot: 1</li>" in page
+    assert refresh in served.ask(HERE)[2]
     # Until the worker has run the submission is still there, and the list says what is asked.
     assert [
         row[0].endswith('<br><span class="hint">Löschung angefordert</span>')
@@ -1725,6 +1729,7 @@ def test_on_the_server_the_bin_asks_and_the_worker_erases(
     assert stack.store.totals(SLUG)[0] == 2
     listing = served.ask(HERE)[2]
     assert len(rows_of(listing)) == 2 and "Bob" not in main_of(listing)
+    assert "http-equiv" not in listing and "Löschungen im Depot" not in listing
     # A request for what is already gone is done by being removed.
     erasure.ask(stack.requests, SLUG, "bob", ids["bob"])
     assert stack.work() == [] and list(stack.requests.iterdir()) == []

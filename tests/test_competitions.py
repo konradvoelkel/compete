@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -250,8 +251,14 @@ def test_a_challenge_made_on_the_page_shows_nowhere_until_it_is_switched_on(
         "x_dtype": "uint8",
         "y_dtype": "uint8",
     }
-    # Its moderation page is there, the site knows nothing of it.
-    assert stack.moderation_page().get("formen1", {}) is not None
+    # Its moderation page is there, the site knows nothing of it. The page says so at the top,
+    # and its way leads through the overview, never to /formen1/, which has no page (§45.2).
+    hidden = stack.moderation_page().get("formen1", {})
+    assert hidden is not None
+    assert '<div class="hidden-note">' in hidden.html
+    assert "formen1 ist nicht öffentlich." in hidden.html
+    assert 'href="/formen1/"' not in hidden.html
+    assert '<a href="/mod/">Moderation</a>' in hidden.html
     assert not (stack.board / "formen1").exists()
     assert "formen1" not in landing(stack)
     assert submit_to(stack, "formen1", "Ada", b"index,class\n") is None
@@ -281,6 +288,9 @@ def test_a_challenge_made_on_the_page_shows_nowhere_until_it_is_switched_on(
 
     # Switched on: pages, landing page, submissions.
     assert "formen1: public" in switch(stack, "formen1", True).html
+    shown = stack.moderation_page().get("formen1", {})
+    assert shown is not None and "hidden-note" not in shown.html
+    assert 'href="/formen1/"' in shown.html
     assert (stack.board / "formen1" / "index.html").is_file()
     assert (stack.board / "formen1" / "data" / "formen1.npz").is_file()
     board = (stack.board / "formen1" / "index.html").read_text("utf-8")
@@ -627,6 +637,19 @@ def test_on_the_server_the_page_only_asks(
     answer = page.post(None, {name: [value] for name, value in fields.items()})
     assert answer is not None
     assert "Angefordert: flaeche1 wird angelegt" in answer.html
+    # Its page is named as a link, and while the server works on it, the overview says so and
+    # loads itself again, with a GET of its own address (§45.3).
+    link = '<a href="/flaeche1/mod/">/flaeche1/mod/</a>'
+    assert f"steht er unter {link};" in answer.html
+    refresh = f'<meta http-equiv="refresh" content="{mod.REFRESH}; url=/mod/">'
+    overview, other = page.get(None, {}), page.get(GEOM, {})
+    assert overview is not None and other is not None
+    for html in (answer.html, overview.html):
+        assert refresh in html
+        assert '<div class="answer waiting" role="status">' in html
+        assert f"<li>flaeche1 anlegen, danach unter {link}</li>" in html
+    # A competition's page waits only for what is its own.
+    assert "http-equiv" not in other.html
     [(_, record)] = draws.read_all(stack.draws)
     assert record is not None and record["action"] == "create"
     assert record["fields"]["slug"] == "flaeche1"
@@ -645,6 +668,10 @@ def test_on_the_server_the_page_only_asks(
     assert not well and len(said) == 1
     assert "no place for challenges" in said[0]
     assert draws.read_all(stack.draws) == []
+    # Nothing waits any more: the page stays.
+    after = page.get(None, {})
+    assert after is not None
+    assert "http-equiv" not in after.html and "waiting" not in after.html
 
 
 def test_a_refused_generator_ends_the_draw_well_and_a_missing_unit_does_not(
@@ -710,7 +737,9 @@ def test_the_overview_lists_every_competition_with_its_forms(
     fast: None,
 ) -> None:
     """/mod/ (§45, §47): every competition with task, run, submissions and switch; per
-    competition the forms that switch, reset and delete it, and the templates to make one."""
+    competition the forms that switch, reset and delete it, and the templates to make one.
+    Since §45.1 the switch is a lock in the row and each form waits in a dialog that a button of
+    the row opens, without a script."""
     stack.score()
     create(stack, BEGINNERS)
     page = stack.moderation_page()
@@ -719,19 +748,65 @@ def test_the_overview_lists_every_competition_with_its_forms(
     html = answer.html
     for slug in (GEOM, "formen1"):
         assert f'href="/{slug}/mod/"' in html
-        assert f'id="manage-{slug}"' in html
+        assert (
+            f'commandfor="ask-public-{slug}" command="show-modal" aria-haspopup="dialog"'
+            in html
+        )
     assert "exklusiv, 3 Klassen" in html and "exklusiv, 2 Klassen" in html
+    # The lock says what the site does: open for geomforms1, shut for the new one.
+    assert (
+        'class="lock on"' in html
+        and 'aria-label="geomforms1: öffentlich. Umstellen"' in html
+    )
+    assert 'aria-label="formen1: nicht öffentlich. Umstellen"' in html
     # geomforms1 (§47.6): a run to reset and a switch, no delete.
     assert 'id="reset-geomforms1"' in html and 'id="public-geomforms1"' in html
     assert 'id="delete-geomforms1"' not in html
+    assert 'commandfor="ask-delete-geomforms1"' not in html
     assert 'id="public-formen1"' in html and 'id="delete-formen1"' in html
     assert 'id="reset-formen1"' not in html
+    assert 'commandfor="ask-reset-formen1"' not in html
+    # Every form of the overview waits in a dialog, one in each, and each button opens one there
+    # is; nothing on the page is a script.
+    dialogs = re.findall(r"<dialog .*?</dialog>", html, re.S)
+    assert len(dialogs) == 4
+    assert [d.count("<form") for d in dialogs] == [1, 1, 1, 1]
+    assert html.count("<form") == 4
+    opened = set(re.findall(r'commandfor="([^"]+)" command="show-modal"', html))
+    assert opened == set(re.findall(r'<dialog id="([^"]+)"', html))
+    for ident in opened:
+        assert f'commandfor="{ident}" command="close"' in html
+    assert "<script" not in html
     assert page.get(None, {"x": ["1"]}) is None
     from service import mod
 
     assert mod.owns("/mod/") and mod.owns("/mod")
     assert mod.owns("/geomforms1/mod/")
     assert not mod.owns("/mod/x") and not mod.owns("/a/b/mod/")
+
+
+def test_an_overview_that_cannot_ask_shows_the_lock_and_no_button(
+    stack: dev.Stack,  # noqa: F811
+) -> None:
+    """Without a place for requests the overview only reads (§45.1): the lock is a picture with
+    its state for a screen reader, and there is no button and no dialog."""
+    from service import mod
+
+    stack.score()
+    page = mod.Mod(
+        stack.base / "worker-clone",
+        stack.site,
+        folder=stack.competitions,
+        tables=stack.base / "tables",
+    )
+    answer = page.get(None, {})
+    assert answer is not None and answer.status == 200
+    html = answer.html
+    assert '<span class="lock on" role="img" aria-label="öffentlich">' in html
+    assert (
+        "<button" not in html and "<dialog" not in html and "<form" not in html
+    )
+    assert 'class="act"' not in html
 
 
 def test_a_challenge_is_deleted_only_off_the_site_and_its_slug_stays_taken(

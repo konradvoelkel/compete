@@ -5848,6 +5848,99 @@ um 17:00 änderte nur Zeitstempel: Am Bau hat §45 nichts geändert. Von außen 
 Seiten 200, die statischen Byte für Byte der Bau, die des Auswerters mit Durchlauf 2 oben. Die
 Übersicht selbst ist nicht gesehen, sie steht hinter der Anmeldung.
 
+### §45.1 Knöpfe in der Tabelle, Formulare in Dialogen (2026-11-24)
+
+Konrad: die Aktionen je Challenge „als Buttons in der Tabelle (wie schon das Löschen der
+Einreichungen), einmal ein Mülleimer und einmal ein Logo was irgendwie das Öffentlich/Privat
+anzeigt“; ein Klick öffnet einen modalen Dialog mit Häkchen und Knopf wie bisher, die Erklärungen
+wandern mit hinein, damit die Seite nicht mit jeder Challenge wächst. Gebaut, nicht committet,
+nicht im Netz.
+
+- **In der Zeile eines Wettbewerbs** steht in der Spalte „Öffentlich“ ein **Schloss**: offen und in
+  der Akzentfarbe, solange die Website ihn zeigt, geschlossen und grau, solange nicht. In einer
+  letzten Spalte (ihre Überschrift hört man nur, wie die der Mülleimer auf der Seite eines
+  Wettbewerbs) stehen **Zurücksetzen** (ein Pfeil zurück) und **Löschen** (der Mülleimer der
+  Abgaben). Jeder Knopf hat einen Namen für Screenreader („geomforms1: öffentlich. Umstellen“,
+  „formen1 löschen“), keinen Tooltip (§42.3 Nr. 22).
+- **Jeder Knopf öffnet einen `<dialog>`**: Überschrift, die Erklärung, die bisher unter der
+  Tabelle stand, und das Formular wie bisher, mit Häkchen, Knopf und „Abbrechen“. Geschickt wird
+  nur aus dem Dialog; Felder, Ziel und Sperren sind dieselben, der Dienst und die Rolle merken
+  nichts. Den Fokus nimmt der Dialog beim Öffnen aufs Häkchen, Esc und ein Klick daneben schließen
+  ihn.
+- **Ohne Skript:** Die Knöpfe öffnen ihren Dialog mit `commandfor` und `command="show-modal"`,
+  „Abbrechen“ schließt mit `command="close"`. Die Seite behält ihre CSP ohne `script-src` (Nr. 5,
+  Nr. 23). Das können Chromium seit 135, Firefox seit 144 und Safari seit 26.2; ein älterer Browser
+  öffnet nichts und schickt nichts.
+- **Was nichts zu tun hat, erklärt sich trotzdem:** Das Schloss eines Wettbewerbs aus dem Depot
+  und der Mülleimer eines öffentlichen öffnen einen Dialog mit dem Satz, warum (nur
+  „Schließen“). geomforms1 hat keinen Mülleimer (§47.6), ein Wettbewerb ohne Durchlauf oder mit
+  einem angeforderten keinen Pfeil zurück. Kann die Seite keine Aufträge ablegen, ist das Schloss
+  ein Bild mit seinem Zustand, und es gibt weder Knopf noch Dialog.
+- **Gehalten von Tests:** `tests/test_competitions.py` (jedes Formular der Übersicht steht in
+  genau einem Dialog, jeder Knopf öffnet einen, den es gibt, und jeder Dialog lässt sich
+  schließen; das Schloss sagt den Zustand; die Seite, die nur liest) und
+  `tests/test_browser.py` (in Chromium unter der CSP der Moderationsseite: der Dialog ist modal
+  und hat den Fokus, „Abbrechen“ schließt und gibt den Fokus dem Schloss zurück, ohne Häkchen
+  geht nichts hinaus, mit ihm ist umgestellt und das Schloss zu). **Gesehen im Probierstand:**
+  hell, dunkel und in Handybreite. Auf dem Handy liegen Schloss und Knöpfe, wie die ganze
+  Tabelle vorher, hinter dem seitlichen Scrollen der Tabelle.
+- **Ausliefern:** `service/mod.py` mit `site/deploy-app.sh`, das Stylesheet mit `site/deploy.sh`;
+  die Seite zuerst (die neuen Regeln stören die alte Übersicht nicht). Die Rolle bleibt, wie sie
+  ist.
+
+### §45.2 Ein Wettbewerb, den die Website nicht zeigt, sagt es oben (2026-11-24)
+
+Konrad legte auf dem Server `geomforms0` an; auf der Moderationsseite sah alles gut aus, aber
+`/geomforms0/` ging nicht. Das lag daran, dass er ihn noch nicht öffentlich geschaltet hatte:
+„das sollte irgendwie als Hinweis nicht so leicht zu übersehen sein“. Der Weg dahin war eine Falle
+der Seite: Der Pfad oben auf `/<slug>/mod/` verlinkte `/<slug>/`, und das ist ohne den Schalter
+eine 404. Gesagt wurde es nur ganz unten („Auf der Website: nein.“). Gebaut, nicht committet,
+nicht im Netz.
+
+- **Oben auf `/<slug>/mod/`**, gleich unter der Überschrift, steht für einen Wettbewerb, den die
+  Website nicht zeigt, ein Kasten mit dem geschlossenen Schloss und goldenem Rand: dass es seine
+  Seiten noch nicht gibt, die Startseite ihn nicht nennt und der Dienst keine Abgabe annimmt, und
+  ein Link zur Übersicht, wo das Schloss in seiner Zeile ihn umstellt.
+- **Der Pfad oben** führt bei so einem Wettbewerb über die Übersicht (Website / Moderation /
+  Kürzel) und verlinkt `/<slug>/` nicht. Bei einem öffentlichen bleibt er, wie er war
+  (Website / Kürzel / Moderation).
+- **Die Antwort auf das Anlegen** sagt dazu, wo er auf die Website kommt.
+- **Gehalten von** `tests/test_competitions.py`: vor dem Schalter der Kasten und kein Link auf
+  `/formen1/`, danach keiner und der Link. **Gesehen im Probierstand:** formen3 heruntergenommen,
+  seine Seite angesehen, wieder umgestellt.
+
+### §45.3 Die Seite wartet selbst, solange der Server arbeitet (2026-11-24)
+
+Konrad: „mich nervt auch etwas, dass ich im Moderationsinterface immer wieder nur die Nachricht
+bekomme ‚angefordert‘ und dann selbst den refresh ausführen muss“; und `/area51/mod/` in der
+Antwort auf das Anlegen soll ein Link sein. Gebaut, nicht committet, nicht im Netz.
+
+- **Solange ein Auftrag offen ist**, steht oben auf der Übersicht (jeder Auftrag ans Ziehen) und
+  auf der Seite eines Wettbewerbs (seine Aufträge ans Ziehen und seine Löschungen) ein
+  gestrichelter Kasten: was der Server noch tut, ein Auftrag je Zeile. Dazu kommt ein
+  `<meta http-equiv="refresh" content="5; url=…">` auf die eigene Adresse. Das ist kein Skript,
+  die CSP der Seite regelt es nicht, und der Browser lädt mit GET. **Gemessen in Chromium:** Auch
+  nach der Antwort auf ein Formular geht das Formular genau einmal hinaus. Ist nichts mehr offen,
+  hat die nächste Fassung weder Kasten noch Tag, und die Seite bleibt stehen; was der Auftrag
+  ergab, steht wie bisher unter „Letzter Auftrag“.
+- **Gelesen wird wie bisher** über `draws.asked()` und `erasure.asked()`, also nur Aufträge, die
+  gültig sind; keine Seite liest die Historie. Eine Obergrenze hat das Neuladen nicht: Ein Auftrag,
+  der hängen bleibt, lässt die Seite neu laden, solange sie offen ist, und der Kasten sagt, wo man
+  dann nachsieht. Ein Aufruf alle 5 s hinter der Anmeldung kostet nichts, und scheitert das Ziehen
+  selbst, endet es mit 1, und die Wache meldet es.
+- **Die Seite zum Bearbeiten lädt sich nicht neu:** Scheitert der Generator, wäre dort der
+  getippte Code weg. Ihre Antwort sagt das und verlinkt die Seite des Wettbewerbs, die wartet.
+  Wer auf einer wartenden Seite gerade einen Dialog offen hat, verliert ihn beim nächsten Laden;
+  das sagt der Kasten nicht, es ist aber nur, solange der Server arbeitet.
+- **Pfade in Antworten sind Links:** „In einigen Sekunden steht er unter /area51/mod/“, ebenso im
+  Kasten („area51 anlegen, danach unter /area51/mod/“) und in der Antwort auf das Speichern.
+- **Gehalten von Tests:** `tests/test_competitions.py` (ohne Schreibtisch wie auf dem Server: der
+  Link in der Antwort, Kasten und Tag auf der Übersicht, nicht auf der Seite eines anderen
+  Wettbewerbs, keine mehr, sobald der Auftrag erledigt ist), `tests/test_mod.py` (eine Löschung
+  im Depot, bis der Worker sie ausgeführt hat) und `tests/test_browser.py` (in Chromium die
+  Seite ohne Schreibtisch: Umstellen, die Seite lädt sich mit GET neu, ein einziges POST, nach
+  dem Auftrag kein Laden mehr, keine Meldung der CSP).
+
 ## §46 Ein Lauf ohne Zeitgrenze, mit „Abbrechen“ (2026-11-23)
 
 Konrad am 2026-11-23, zum Satz der Seite „Über“, nach 300 Sekunden breche die Seite ab: „wieso
@@ -6277,3 +6370,10 @@ als `time` mit Status 0, der Auswerter daneben in 2 s durch. Auf dem Server nach
 aus seiner Sicht unter `/srv` nur App und venv, `/var` und `/run` leer. Über das Formular von
 `/mod/` lief auf dem Server noch nichts: Das Passwort hat nur Konrad, und sein erstes Anlegen ist
 die Gegenprobe.
+
+**Die Gegenprobe auf dem Server ist grün** (2026-11-24, die Server-Sitzung nach dem Journal, nur
+lesend): Konrads erstes Anlegen über `/mod/`, `geomforms0` um 14:09, mit zwei Aufrufen von
+`compete-generate@` und `compete-draw` mit Status 0. Danach liefen über die Seite Durchlauf 1 von
+geomforms0, sein Umlegen, eine Abgabe und `area51` (Regression); davor geomforms1 umgelegt,
+zurückgesetzt und neu gezogen. Zusammen waren das 8 Generator-Läufe (Spitze 530 MB von 1 GB) und
+8 Ziehungen, alle mit Status 0, ohne Fehlerzeile.

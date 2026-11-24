@@ -371,8 +371,9 @@ SAYS = {
     "button.create": "Anlegen",
     "done.edit.unconfirmed": "Nichts gespeichert: Das Häkchen fehlte.",
     "done.edit.unfit": "Nichts gespeichert: {reason}",
-    "done.edit.asked": "Angefordert: {slug} wird gespeichert. Ob es geklappt hat, steht hier in einigen "
-    "Sekunden unter „Letzter Auftrag“.",
+    "done.edit.asked": "Angefordert: {slug} wird gespeichert. Ob es geklappt hat, steht in einigen Sekunden "
+    "auf {where} unter „Letzter Auftrag“; die Seite dort lädt sich neu, bis der Server fertig ist. Diese hier "
+    "bleibt stehen, damit dein Text nicht verloren geht, falls der Generator scheitert.",
     "result.heading": "Letzter Auftrag",
     "result.ok": "Erledigt",
     "result.failed": "Nicht erledigt",
@@ -384,7 +385,7 @@ SAYS = {
     "done.reset.asked": "Angefordert: {slug} wird zurückgesetzt. Danach hat er keinen Durchlauf.",
     "done.public.asked": "Angefordert: {slug} wird {state}.",
     "done.create.asked": "Angefordert: {slug} wird angelegt, nicht öffentlich. In einigen Sekunden steht er "
-    "unter /{slug}/mod/.",
+    "unter {where}; auf die Website stellst du ihn hier mit dem Schloss in seiner Zeile.",
     "done.change.again": "Das ist schon angefordert.",
     "done.create.go": "Zur Moderationsseite von {slug}",
     "state.public": "öffentlich",
@@ -407,6 +408,36 @@ SAYS = {
     "button.delete": "Löschen",
     "done.delete.unconfirmed": "Nichts gelöscht: Das Häkchen fehlte.",
     "done.delete.asked": "Angefordert: {slug} wird gelöscht.",
+    # The overview's buttons in the table and the dialogs they open (§45.1).
+    "comps.act": "Aktionen",
+    "comps.on": "öffentlich",
+    "comps.off": "nicht öffentlich",
+    "act.public": "{slug}: {state}. Umstellen",
+    "act.public.code": "{slug}: öffentlich, aus dem Depot",
+    "act.reset": "{slug} zurücksetzen",
+    "act.delete": "{slug} löschen",
+    "ask.public": "{slug} auf der Website",
+    "ask.reset": "{slug} zurücksetzen",
+    "ask.delete": "{slug} löschen",
+    "button.cancel": "Abbrechen",
+    "button.close": "Schließen",
+    # On the page of a competition the site does not show, at the top (§45.2).
+    "hidden.head": "{slug} ist nicht öffentlich.",
+    "hidden.what": "Die Seiten unter /{slug}/ gibt es noch nicht, die Startseite nennt ihn nicht, und der "
+    "Dienst nimmt keine Abgabe an. Auf die Website stellst du ihn mit dem Schloss in seiner Zeile:",
+    "hidden.go": "zur Übersicht",
+    # While the server works on a request, the page says what, and loads itself again (§45.3).
+    "wait.head": "Der Server arbeitet noch an:",
+    "wait.run": "Durchlauf {n} von {slug} ziehen",
+    "wait.create": "{slug} anlegen, danach unter {where}",
+    "wait.edit": "{slug} speichern",
+    "wait.public.on": "{slug} öffentlich machen",
+    "wait.public.off": "{slug} von der Website nehmen",
+    "wait.reset": "{slug} zurücksetzen",
+    "wait.delete": "{slug} löschen",
+    "wait.erase": "Löschungen im Depot: {n}",
+    "wait.again": "Diese Seite lädt sich alle {seconds} Sekunden neu, bis alles erledigt ist. Steht ein "
+    "Auftrag länger als einige Minuten hier, hängt er; warum, steht im Journal des Servers.",
 }
 
 # What the forms of a challenge send besides token, action and the box (§47.5): the fields it is
@@ -425,11 +456,27 @@ EDIT_FIELDS = (
     "names_en",
 )
 
-# The bin. Drawn here, in the colour of the text around it; no file, no script, no style.
-BIN = (
-    '<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" '
-    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
-    '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>'
+
+def drawn(lines: str) -> str:
+    """An icon, drawn here in the colour of the text around it: no file, no script, no style."""
+    return (
+        '<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" '
+        'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+        f"{lines}</svg>"
+    )
+
+
+# The bin; the lock, shut for a competition the site does not show and open for one it shows;
+# and the arrow back of a reset.
+BIN = drawn('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>')
+SHUT = drawn(
+    '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'
+)
+OPEN = drawn(
+    '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.7-1.5"/>'
+)
+BACK = drawn(
+    '<path d="M4 12a8 8 0 1 0 2.3-5.7L4 8.6"/><path d="M4 4v4.6h4.6"/>'
 )
 
 
@@ -441,6 +488,20 @@ def owns(path: str) -> bool:
 
 def say(key: str, **params: object) -> str:
     return esc(SAYS[key].format(**params))
+
+
+def say_with(key: str, **parts: str) -> str:
+    """A sentence with HTML in its places, a link say; each part is escaped by its caller."""
+    return esc(SAYS[key]).format(**parts)
+
+
+def mod_link(slug: str) -> str:
+    """The way to a competition's page of the moderation, as a link that shows its path."""
+    return f'<a href="/{slug}/mod/">/{esc(slug)}/mod/</a>'
+
+
+# Seconds between two loads of a page while the server works on what it asked for (§45.3).
+REFRESH = 5
 
 
 @dataclass(frozen=True)
@@ -710,7 +771,12 @@ class Mod:
     # -------------------------------------------------------------------- pages
 
     def shell(
-        self, slug: str, title: str, body: str, status: int = 200
+        self,
+        slug: str,
+        title: str,
+        body: str,
+        status: int = 200,
+        refresh: tuple[int, str] | None = None,
     ) -> Answer:
         html = sitelib.page(
             self.site,
@@ -719,14 +785,22 @@ class Mod:
             title=title,
             description=SAYS["description"],
             body=body,
+            refresh=refresh,
         )
         return Answer(status, html)
 
     def crumbs(self, slug: str, leaf: bool) -> str:
         """The way here, as on every page of the site. The list is the current page (*leaf*);
-        one submission or a question before acting is a step below it."""
-        trail = [(sitelib.home_path(LANG), self.site.host), (f"/{slug}/", slug)]
-        mod = (f"/{slug}/mod/", SAYS["crumb"])
+        one submission or a question before acting is a step below it. While the site does not
+        show the competition, its pages do not exist: the way leads through the overview, and
+        nothing links to /<slug>/ (§45.2)."""
+        home = (sitelib.home_path(LANG), self.site.host)
+        if self.contest(slug).public:
+            trail = [home, (f"/{slug}/", slug)]
+            mod = (f"/{slug}/mod/", SAYS["crumb"])
+        else:
+            trail = [home, (OVERVIEW, SAYS["crumb"])]
+            mod = (f"/{slug}/mod/", slug)
         if leaf:
             return sitelib.crumbs(LANG, trail, mod)
         return sitelib.crumbs(LANG, [*trail, mod])
@@ -844,6 +918,11 @@ class Mod:
         ]
         if note:
             body.append(self.note(*note))
+        waiting = self.waiting(slug)
+        if waiting:
+            body.append(self.waiting_box(waiting))
+        if hidden := self.hidden_note(slug):
+            body.append(hidden)
         body.append(
             self.controls(slug, dropped) if self.desk else self.reading_note()
         )
@@ -859,7 +938,74 @@ class Mod:
                 f'<h2>{say("odd.heading")}</h2>\n<p>{say("odd.intro")}</p>\n<ul class="msgs errors">\n{items}\n</ul>'
             )
         return self.shell(
-            slug, SAYS["title"].format(slug=slug), "\n\n".join(body)
+            slug,
+            SAYS["title"].format(slug=slug),
+            "\n\n".join(body),
+            refresh=(REFRESH, f"/{slug}/mod/") if waiting else None,
+        )
+
+    def waiting(self, slug: str | None) -> list[str]:
+        """What the server has not done yet of what this page asked for, a line each in words
+        (§45.3): on the overview every request for the draw, on a competition's page those about
+        it and its erasures. Read like the rest, through draws.asked() and erasure.asked()."""
+        lines = []
+        if self.draws is not None:
+            for record in draws.asked(self.draws):
+                action = record.get("action")
+                name = (
+                    record["fields"]["slug"]
+                    if action == "create"
+                    else record["competition"]
+                )
+                if slug is not None and name != slug:
+                    continue
+                if action is None:
+                    lines.append(
+                        say("wait.run", n=record["after"] + 1, slug=name)
+                    )
+                elif action == "create":
+                    lines.append(
+                        say_with(
+                            "wait.create", slug=esc(name), where=mod_link(name)
+                        )
+                    )
+                elif action == "public":
+                    on = record["public"]
+                    lines.append(
+                        say(
+                            "wait.public.on" if on else "wait.public.off",
+                            slug=name,
+                        )
+                    )
+                else:
+                    lines.append(say(f"wait.{action}", slug=name))
+        if slug is not None and self.requests is not None:
+            erasing = sum(
+                1
+                for record in erasure.asked(self.requests)
+                if record["competition"] == slug
+            )
+            if erasing:
+                lines.append(say("wait.erase", n=erasing))
+        return lines
+
+    def waiting_box(self, lines: list[str]) -> str:
+        items = "\n".join(f"<li>{line}</li>" for line in lines)
+        return (
+            f'<div class="answer waiting" role="status">\n<p>{say("wait.head")}</p>\n'
+            f"<ul>\n{items}\n</ul>\n"
+            f'<p class="note">{say("wait.again", seconds=REFRESH)}</p>\n</div>'
+        )
+
+    def hidden_note(self, slug: str) -> str:
+        """For a competition the site does not show, right under the heading: that its pages do
+        not exist yet, and where it is switched on (§45.2). Without it, the only sign was a "nein"
+        at the foot of the page, and the way above it led to a 404."""
+        if self.contest(slug).public:
+            return ""
+        return (
+            f'<div class="hidden-note">{SHUT}<p><strong>{say("hidden.head", slug=slug)}</strong> '
+            f'{say("hidden.what", slug=slug)} <a href="{OVERVIEW}">{say("hidden.go")}</a></p></div>'
         )
 
     def runs_section(self, slug: str) -> str:
@@ -1272,9 +1418,11 @@ class Mod:
     def overview(self, note: tuple[bool, list[str]] | None = None) -> Answer:
         """/mod/: every competition, and what is done to a competition as a whole (§45): make
         one, show it on the site or take it off, reset it, delete it. What is done within one,
-        its submissions and its runs, is on its own page."""
+        its submissions and its runs, is on its own page. Since §45.1 each of the three is a
+        button in the competition's row, and its form, with what it does, waits in a dialog."""
         contests = competitions.every(self.folder)
         rows = []
+        dialogs = []
         for contest in contests:
             slug = contest.slug
             known = contest.runs_of(self.run_table(slug))
@@ -1291,6 +1439,8 @@ class Mod:
             arrived = sum(
                 1 for entry in read_clone(self.clone, slug) if entry.record
             )
+            lock, acts, asks = self.asks(contest)
+            dialogs += asks
             rows.append(
                 "<tr>"
                 f'<th scope="row" class="name"><a href="/{slug}/mod/">{esc(slug)}</a></th>'
@@ -1298,8 +1448,9 @@ class Mod:
                 f"<td>{esc(kind)}</td>"
                 f'<td class="num">{known[-1].number if known else say("comps.norun")}</td>'
                 f'<td class="num">{arrived}</td>'
-                f"<td>{say('comps.yes' if contest.public else 'comps.no')}</td>"
-                "</tr>"
+                f'<td class="state">{lock}</td>'
+                + (f'<td class="act">{acts}</td>' if self.can_draw else "")
+                + "</tr>"
             )
         head = "".join(
             th(key, css)
@@ -1309,9 +1460,12 @@ class Mod:
                 ("comps.task", ""),
                 ("comps.run", "num"),
                 ("comps.count", "num"),
-                ("comps.public", ""),
+                ("comps.public", "state"),
             )
         )
+        if self.can_draw:
+            # As the bins' column on a competition's page: a heading to hear, none to read.
+            head += f'<th scope="col" class="act" aria-label="{say("comps.act")}"></th>'
         trail = [(sitelib.home_path(LANG), self.site.host)]
         body = [
             f"<header>\n{sitelib.crumbs(LANG, trail, (OVERVIEW, SAYS['crumb']))}\n"
@@ -1320,6 +1474,9 @@ class Mod:
         ]
         if note:
             body.append(self.note(*note))
+        waiting = self.waiting(None)
+        if waiting:
+            body.append(self.waiting_box(waiting))
         body.append(
             card(
                 "comps",
@@ -1340,7 +1497,7 @@ class Mod:
         if not self.can_draw:
             body.append(f'<p class="note">{say("overview.reading")}</p>')
         else:
-            body += [self.manage_section(contest) for contest in contests]
+            body += dialogs
             if self.folder is not None:
                 body.append(self.new_links())
         html = sitelib.page(
@@ -1350,82 +1507,125 @@ class Mod:
             title=SAYS["overview.title"],
             description=SAYS["description"],
             body="\n\n".join(body),
+            refresh=(REFRESH, OVERVIEW) if waiting else None,
         )
         return Answer(200, html)
 
-    def manage_section(self, contest: Any) -> str:
-        """One competition on the overview: whether the site shows it, and the forms that switch,
-        reset and delete it, each with its box."""
+    def asks(self, contest: Any) -> tuple[str, str, list[str]]:
+        """One competition in the overview's table (§45.1): the lock, shut or open as the site
+        hides or shows it; the buttons that reset and delete it; and the dialog each of them
+        opens, with what it does, the form, its box and its button, as the forms stood under the
+        table before. A button opens its dialog without a script (`commandfor`, `command`), and
+        nothing is sent until the box is ticked and the button in the dialog pressed. Where
+        nothing can be asked for, the lock is a picture and there are no buttons."""
         slug = contest.slug
+        on = contest.public
+        lock = OPEN if on else SHUT
+        state = SAYS["comps.on" if on else "comps.off"]
+        css = "lock on" if on else "lock"
+        if not self.can_draw:
+            return (
+                f'<span class="{css}" role="img" aria-label="{esc(state)}">{lock}</span>',
+                "",
+                [],
+            )
         made_here = contest.origin == "challenge" and self.folder is not None
         # One of this repository's has a switch, but is never deleted (§47.6).
         deletable = made_here and slug not in competitions.code_slugs()
 
-        def form(
-            action: str, heading: str, fields: str, label: str, button: str
-        ) -> str:
-            ident = f"{action}-{slug}"
+        def button(action: str, css: str, icon: str, label: str) -> str:
             return (
-                f'<form class="submit" method="post" action="{OVERVIEW}" aria-labelledby="{heading}">\n'
-                f"{self.token_field()}\n"
-                f'<input type="hidden" name="competition" value="{esc(slug)}">\n{fields}'
-                f'<p class="consent"><input id="{ident}" name="confirm" type="checkbox" value="1" required>'
-                f'<label for="{ident}">{label}</label></p>\n'
-                f'<p><button type="submit" name="action" value="{action}">{button}</button></p>\n'
-                "</form>"
+                f'<button type="button" class="{css}" commandfor="ask-{action}-{slug}" '
+                f'command="show-modal" aria-haspopup="dialog" aria-label="{label}">{icon}</button>'
             )
 
-        heading = f"manage-{slug}"
-        parts = [
-            f'<h2 id="{heading}">{esc(slug)} · {esc(contest.COMPETITION.title[LANG])}</h2>'
-        ]
-        if not made_here:
-            parts.append(f"<p>{say('public.code', slug=slug)}</p>")
-        else:
-            on = contest.public
-            parts.append(
-                f"<p>{say('public.on' if on else 'public.off', slug=slug)}</p>"
+        def dialog(
+            action: str, what: str, form: tuple[str, str, str] | None
+        ) -> str:
+            """*form* is the fields, the box's sentence and the button; without it, the dialog
+            only says why there is nothing to do."""
+            ident = f"ask-{action}-{slug}"
+            close = (
+                f'<button type="button" class="cancel" commandfor="{ident}" command="close">'
+                f"{say('button.cancel' if form else 'button.close')}</button>"
             )
-            parts.append(
-                form(
+            if form is None:
+                rest = f'<p class="buttons">{close}</p>'
+            else:
+                fields, label, pressed = form
+                box = f"{action}-{slug}"
+                rest = (
+                    f'<form class="submit" method="post" action="{OVERVIEW}">\n'
+                    f"{self.token_field()}\n"
+                    f'<input type="hidden" name="competition" value="{esc(slug)}">\n{fields}'
+                    f'<p class="consent"><input id="{box}" name="confirm" type="checkbox" value="1" required>'
+                    f'<label for="{box}">{label}</label></p>\n'
+                    f'<p class="buttons"><button type="submit" name="action" value="{action}">{pressed}</button>\n'
+                    f"{close}</p>\n"
+                    "</form>"
+                )
+            return (
+                f'<dialog id="{ident}" class="ask" aria-labelledby="{ident}-h" closedby="any">\n'
+                f'<h2 id="{ident}-h">{say("ask." + action, slug=slug)}</h2>\n'
+                f"<p>{what}</p>\n{rest}\n</dialog>"
+            )
+
+        asks = []
+        if made_here:
+            label = say("act.public", slug=slug, state=state)
+            asks.append(
+                dialog(
                     "public",
-                    heading,
-                    f'<input type="hidden" name="public" value="{"0" if on else "1"}">\n',
-                    say(
-                        "public.confirm.off" if on else "public.confirm.on",
-                        slug=slug,
+                    say("public.on" if on else "public.off", slug=slug),
+                    (
+                        f'<input type="hidden" name="public" value="{"0" if on else "1"}">\n',
+                        say(
+                            "public.confirm.off" if on else "public.confirm.on",
+                            slug=slug,
+                        ),
+                        say("button.public.off" if on else "button.public.on"),
                     ),
-                    say("button.public.off" if on else "button.public.on"),
                 )
             )
+        else:
+            label = say("act.public.code", slug=slug)
+            asks.append(dialog("public", say("public.code", slug=slug), None))
+        acts = []
         known = self.runs(slug)
         # While a run is asked for, nothing else is: the request names the run it comes after.
         if known and not self.drawing(slug):
-            parts.append(f"<p>{say('reset.what', slug=slug)}</p>")
-            parts.append(
-                form(
+            acts.append(
+                button("reset", "back", BACK, say("act.reset", slug=slug))
+            )
+            asks.append(
+                dialog(
                     "reset",
-                    heading,
-                    f'<input type="hidden" name="after" value="{known[-1].number}">\n',
-                    say("reset.confirm", slug=slug),
-                    say("button.reset"),
+                    say("reset.what", slug=slug),
+                    (
+                        f'<input type="hidden" name="after" value="{known[-1].number}">\n',
+                        say("reset.confirm", slug=slug),
+                        say("button.reset"),
+                    ),
                 )
             )
         if deletable:
-            if contest.public:
-                parts.append(f"<p>{say('delete.public', slug=slug)}</p>")
-            else:
-                parts.append(f"<p>{say('delete.what', slug=slug)}</p>")
-                parts.append(
-                    form(
-                        "delete",
-                        heading,
+            acts.append(
+                button("delete", "bin", BIN, say("act.delete", slug=slug))
+            )
+            asks.append(
+                dialog("delete", say("delete.public", slug=slug), None)
+                if on
+                else dialog(
+                    "delete",
+                    say("delete.what", slug=slug),
+                    (
                         "",
                         say("delete.confirm", slug=slug),
                         say("button.delete"),
-                    )
+                    ),
                 )
-        return "\n".join(parts)
+            )
+        return button("public", css, lock, label), "\n".join(acts), asks
 
     def preview_sheets(self, slug: str) -> list[str]:
         """The preview sheets the scorer left next to its tables for *slug*, by their names."""
@@ -1668,9 +1868,10 @@ class Mod:
                     target, None, (True, [esc(line) for line in lines])
                 )
             return again(say(f"done.{action}.unfit", reason="; ".join(lines)))
-        asked = say(
+        asked = say_with(
             "done.create.asked" if slug is None else "done.edit.asked",
-            slug=target,
+            slug=esc(target),
+            where=mod_link(target),
         )
         if slug is None:
             return self.overview((True, [asked]))

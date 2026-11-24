@@ -2,6 +2,22 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-24: Die Moderation mit Knöpfen, Dialogen, Hinweisen, und sie wartet selbst
+
+Deine Wünsche vom selben Tag (`DEVELOPMENT_PLAN.md` §45.1 bis §45.3). Nicht im Netz.
+
+- **Jede Zeile von `/mod/`** hat ein Schloss (offen: auf der Website, zu: nicht), einen Pfeil
+  zum Zurücksetzen und einen Mülleimer zum Löschen, wo es das gibt.
+- **Jeder Knopf öffnet einen Dialog** mit der Erklärung, dem Häkchen und dem Knopf, die vorher
+  unter der Tabelle standen; die Seite wächst nicht mehr um drei Formulare je Wettbewerb. Ohne
+  Skript (`commandfor`), die Formulare sind dieselben.
+- **Ein Wettbewerb, den die Website nicht zeigt, sagt es oben auf seiner Moderationsseite**, in
+  einem Kasten mit dem Weg zum Schloss (§45.2), und der Pfad dort verlinkt seine Seite nicht mehr,
+  die es dann nicht gibt.
+- **Solange der Server an einem Auftrag arbeitet**, sagt die Seite oben, woran, und lädt sich
+  alle 5 Sekunden selbst neu, ohne Skript; danach bleibt sie stehen (§45.3). Die Seite zum
+  Bearbeiten nicht, damit getippter Code nicht verloren geht. Pfade in den Antworten sind Links.
+
 ## 2026-11-23: Das Ziehen nach der Probe der Rolle (Stufe 5 von §47)
 
 Was die Server-Sitzung in der VM fand (`DEVELOPMENT_PLAN.md` §47.12). Im Netz seit 23:35 (Seite

@@ -88,6 +88,12 @@ PAIRS = [
         "rejected submissions, errors on the check page and at a field of the form",
     ),
     ("err", "row", "rejected submissions in an even row"),
+    ("muted", "row", "the icons of the moderation's tables in an even row"),
+    (
+        "accent",
+        "row",
+        "links and the open lock of the moderation's overview in an even row",
+    ),
     ("bg", "accent", "the button of the submit form"),
 ]
 

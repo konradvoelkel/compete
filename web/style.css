@@ -396,6 +396,9 @@ form.submit button:disabled { opacity: .6; cursor: default; }
 }
 .answer.ok { border-color: var(--accent); }
 .answer.bad { border-color: var(--err); }
+/* What the server still works on (moderation page, §45.3): dashed while it is not done. */
+.answer.waiting { border: 1px dashed var(--accent); }
+.answer.waiting ul { margin: .2rem 0; padding-inline-start: 1.2rem; }
 
 /* Moderation page (service/mod.py): the files of a submission, a stranger's text in <pre>, one
    <details> each. A long line scrolls inside its own box and never widens the page. */
@@ -413,13 +416,75 @@ table.tight td.err { min-width: 9rem; }
 td.act, th.act { width: 1%; text-align: end; }
 .icon { display: block; }
 a.bin { display: inline-flex; align-items: center; gap: .4rem; padding: .15rem; border-radius: 6px; color: var(--muted); }
-a.bin:hover, a.bin:focus-visible { color: var(--err); }
+a.bin:hover, a.bin:focus-visible, button.bin:hover, button.bin:focus-visible { color: var(--err); }
+
+/* The overview of the moderation (§45.1): in a competition's row the lock, open in the accent
+   while the site shows it, and the buttons that reset and delete it. Each is an icon without a
+   frame and opens a dialog; nothing is sent from the table. */
+td.state, th.state { width: 1%; }
+td.act button + button { margin-inline-start: .3rem; }
+.lock, button.back, button.bin {
+  display: inline-flex;
+  align-items: center;
+  padding: .15rem;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+}
+.lock.on { color: var(--accent); }
+button.lock, button.back, button.bin { cursor: pointer; }
+button.lock:hover, button.back:hover, button.back:focus-visible { color: var(--fg); }
+td button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* At the top of a competition's page while the site does not show it (§45.2): the shut lock and
+   what that means, in a box with the warning's edge, so that it is not missed. */
+.hidden-note {
+  display: flex;
+  gap: .8rem;
+  align-items: flex-start;
+  background: var(--card);
+  border: 1px solid var(--gold);
+  border-inline-start-width: 5px;
+  border-radius: 10px;
+  padding: .8rem 1.2rem;
+  margin: 1.2rem 0;
+  overflow-wrap: anywhere;
+}
+.hidden-note .icon { flex: none; width: 1.5rem; height: 1.5rem; color: var(--gold); }
+.hidden-note p { margin: 0; }
+/* The dialog: the form as it stood under the table, on the card's ground, over the page veiled
+   by its own background. */
+dialog.ask {
+  box-sizing: border-box;
+  width: min(36rem, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  padding: .4rem 1.4rem 1rem;
+  border: 1px solid var(--muted);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--fg);
+}
+dialog.ask::backdrop { background: var(--bg); opacity: .85; }
+dialog.ask h2 { margin: .8rem 0 .4rem; font-size: 1.2rem; overflow-wrap: anywhere; }
+dialog.ask form.submit { border: 0; border-radius: 0; padding: 0; margin: 0; background: none; }
+dialog.ask .buttons { display: flex; flex-wrap: wrap; gap: .6rem; margin-bottom: 0; }
+dialog.ask button.cancel {
+  font: inherit;
+  padding: .5rem 1.2rem;
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fg);
+  cursor: pointer;
+}
 
 /* A finger needs more room than a pointer (§42.3 Nr. 17). */
 @media (pointer: coarse) {
   form.submit input[type="checkbox"] { width: 1.5rem; height: 1.5rem; vertical-align: middle; }
   form.submit input[type="text"], form.submit button, .develop button, a.button,
   .browse button:not(.pic), .browse select, .browse input { min-height: 2.75rem; }
+  td button, dialog.ask button.cancel { min-width: 2.75rem; min-height: 2.75rem; justify-content: center; }
 }
 /* In forced colors the current page of the path is still marked, by its line. */
 @media (forced-colors: active) {

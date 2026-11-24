@@ -1377,9 +1377,12 @@ def page(
     footer: str = "",
     scripts: tuple[str, ...] = (),
     card: tuple[str, str] | None = None,
+    refresh: tuple[int, str] | None = None,
 ) -> str:
     """Wrap *body* (trusted HTML) into the full page at *path*. *card*: the sharing card it
-    names, where it is not the site's (open_graph()).
+    names, where it is not the site's (open_graph()). *refresh*: (seconds, own path) to load
+    after that many seconds, by the browser and without a script; only the moderation page
+    uses it, while the server works on something it asked for (DEVELOPMENT_PLAN.md §45.3).
 
     *alternates* maps language -> path for every language this page exists in, itself included.
 
@@ -1393,8 +1396,16 @@ def page(
             raise ValueError(
                 f"page(): script must be an own absolute path, got {src!r}"
             )
+    if refresh is not None and (
+        not refresh[1].startswith("/") or refresh[1].startswith("//")
+    ):
+        raise ValueError(
+            f"page(): refresh must lead to an own absolute path, got {refresh[1]!r}"
+        )
     alternates = alternates or {lang: path}
     robots = f"\n{ROBOTS_META}" if site.staging else ""
+    if refresh is not None:
+        robots += f'\n<meta http-equiv="refresh" content="{refresh[0]}; url={esc(refresh[1])}">'
     # What stands above every page: the note that the site is a preview, and the way to the
     # other language. Outside <main>, in the page's banner, so nothing on the page is outside
     # a landmark (§42.3 Nr. 1).
