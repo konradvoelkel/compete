@@ -6496,7 +6496,8 @@ Konrad: „Bau die sitemap.xml für die SEO-Runde“, dann „Ja, ausliefern“.
   `robots.txt` stimmt. Ein öffentlicher Probierstand prüft die Sitemap des Auswerters:
   geomforms1 und die Startseite; formen1 erst nach dem Umlegen, dann mit Datenseite; geomforms1
   nach dem Herunternehmen nicht mehr, obwohl der Bau seine Seite noch hat.
-- **Offen für Konrad:** die Sitemap in der Search Console einreichen.
+- **Eingereicht in der Search Console** am 2026-11-26 um 20:30 (auf Konrads Auftrag, von der Sitzung
+  im Browser); ob Google sie gelesen hat, steht in `TODO.md`.
 
 **Im Netz seit dem 2026-11-26, 20:18** (`c614517`). Zuerst `site/deploy.sh` um 20:17 mit
 `robots.txt` und der `sitemap.xml` des Baus, dann `site/deploy-app.sh` um 20:18 mit

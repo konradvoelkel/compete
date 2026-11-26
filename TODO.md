@@ -62,8 +62,10 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 
 - **Die Datenseite in der URL-Prüfung der Search Console ansehen** (Indexierung zulässig, Dataset
   erkannt, §41); die Rolle schickt seit dem 2026-11-26, 20:00 kein `noindex` mehr.
-- **Die Sitemap in der Search Console einreichen**: `https://compete.konradvoelkel.com/sitemap.xml`
-  (§48.1) in der Property `sc-domain:compete.konradvoelkel.com`. `robots.txt` nennt sie schon.
+- **Hat die Search Console die Sitemap gelesen?** Eingereicht am 2026-11-26 um 20:30 in der Property
+  `sc-domain:compete.konradvoelkel.com` (§48.1). Gleich danach stand dort „Couldn't fetch“, Typ
+  „Unknown“, nichts gelesen, wie oft direkt nach dem Einreichen; mit dem Agenten von Googlebot
+  antwortet sie 200. In ein, zwei Tagen sollte „Success“ mit 39 gefundenen Seiten dastehen.
 
 ## Nicht geprüft
 
