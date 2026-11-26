@@ -445,7 +445,9 @@ uv run python tools/moderate.py --repo DIR --serve
     `read_item` ein und bekommt dafür einen Fall unter `SPOILS` in `tests/test_service.py`.
 19. **Nichts von einer Abgabe auf den Fehlerkanal.** Was die Prozesse drucken, liegt monatelang im
     Journal. Fehler werden mit ihrer Art gemeldet, nie mit Traceback, Argumenten oder Werten; zwei
-    Tests halten den Wortlaut fest. Daran hängen zwei Sätze im Datenschutztext. Der zur
+    Tests halten den Wortlaut fest. Die eine Ausnahme (§19.12): Scheitert beim Worker `fetch` oder
+    `push`, stehen gits erste Zeilen dabei, gekürzt und mit „[…]“ für jeden Pfad im Baum der
+    Abgaben (`said()`); wer einen weiteren Schritt dazunimmt, prüft vorher, was git dort sagt. Daran hängen zwei Sätze im Datenschutztext. Der zur
     IP-Adresse: Der Dienst bekommt sie nicht zu sehen und speichert sie nicht, und Caddys Journal
     hält sie bei einer Abgabe nicht fest. Beides ist am 2026-11-17 gemessen und hängt an der Rolle:
     Caddy streicht die Adresse vor dem Dienst, und ein Filter am Standard-Logger (Server-Repo B38)

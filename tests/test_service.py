@@ -1298,11 +1298,89 @@ def test_a_failed_push_is_reported_without_the_teams_name(
     )
     printed = capsys.readouterr()
     assert status == 1 and printed.out == ""
-    assert (
-        printed.err
-        == "service.worker: git fetch failed with status 128; what is queued stays queued\n"
+    # Three tries (§19.12), each said with git's own first lines, none with the team's name; a
+    # fault that stays still ends the run with status 1.
+    lines = printed.err.splitlines()
+    assert len(lines) == 3, printed.err
+    assert all(
+        line.startswith(
+            "service.worker: git fetch failed with status 128 (fatal: "
+        )
+        for line in lines
     )
+    assert [line.rsplit("; ", 1)[1] for line in lines] == [
+        "trying again in 0 s",
+        "trying again in 0 s",
+        "what is queued stays queued",
+    ]
+    assert "does not appear to be a git repository" in lines[-1]
+    assert "Geheimname" not in printed.err and "geheimname" not in printed.err
     assert [p.name for p in store.queue.iterdir()] == [item.name]
+
+
+def test_a_fetch_that_fails_once_is_tried_again_and_goes_through(
+    app: App,
+    store: Store,
+    good: bytes,
+    tmp_path: Path,
+    remote: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """GitHub's SSH failed now and then at the full and the half hour (§19.12): the worker waits
+    and tries again, says so, and the run goes through without failing the unit."""
+    post(app, "Team Alpha", [("submission", "s.csv", good)])
+    clone = tmp_path / "worker-clone"
+    worker.prepare(clone, str(remote), "submissions")
+    git(clone, "remote", "set-url", "origin", str(tmp_path / "nowhere.git"))
+    waited: list[float] = []
+
+    def wait(seconds: float) -> None:
+        waited.append(seconds)
+        git(
+            clone, "remote", "set-url", "origin", str(remote)
+        )  # the network is back
+
+    monkeypatch.setattr(worker, "PAUSES", (15, 45))
+    monkeypatch.setattr(worker, "pause", wait)
+    assert len(worker.run(store.queue, clone, str(remote))) == 1
+    assert waited == [15] and queued(store) == []
+    [line] = capsys.readouterr().err.splitlines()
+    assert line.startswith(
+        "service.worker: git fetch failed with status 128 (fatal: "
+    )
+    assert line.endswith("; trying again in 15 s")
+
+
+def test_what_git_says_reaches_the_journal_without_a_path_of_a_submission() -> (
+    None
+):
+    """For fetch and push the first lines of git's own words, shortened and printable, with any
+    path inside the submissions tree blanked: it carries a team's key. For every other step
+    nothing, as before."""
+    pushed = (
+        "remote: error: File geomforms1/submissions/geheim/0123/code/big.bin is 120.00 MB\n"
+        "\n"
+        "error: failed to push some refs to 'github.com:x/y.git'\n"
+        "hint: one\nhint: two\n"
+    )
+    assert worker.said(pushed, "push") == (
+        "remote: error: File […] is 120.00 MB | error: failed to push some refs to "
+        "'github.com:x/y.git' | hint: one"
+    )
+    assert worker.said(
+        b"ssh: connect to host github.com port 22: \x1b[31mtimed out\n", "fetch"
+    ) == ("ssh: connect to host github.com port 22: [31mtimed out")
+    long = worker.said("x" * 500, "fetch")
+    assert len(long) == worker.SAID_WIDTH and long.endswith("…")
+    assert worker.said("fatal: pathspec 'geheim/x' did not match", "add") == ""
+    assert (
+        str(worker.GitFailed("commit", 1, ""))
+        == "git commit failed with status 1"
+    )
+    assert str(worker.GitFailed("fetch", 128, "fatal: no")) == (
+        "git fetch failed with status 128 (fatal: no)"
+    )
 
 
 def test_the_worker_says_how_many_it_set_aside_and_fails_so_that_somebody_looks(

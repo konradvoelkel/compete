@@ -50,10 +50,12 @@ import argparse
 import datetime as dt
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
 import sys
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -82,12 +84,77 @@ REFUSED = ".refused-"
 OWED = "compete-ledger-owed"
 
 
-class GitFailed(Exception):
-    """A git call that did not succeed. Says which step and which status, and nothing else: the
-    arguments name a team, and this text ends up in the journal."""
+# The steps that talk to GitHub, and the pauses before each further try (DEVELOPMENT_PLAN.md
+# §19.12): fetch and push failed now and then at the full and the half hour, and the next run
+# went through. Three tries take about a minute more, far under the unit's five; a fault that
+# stays (key gone, repository gone) still ends the run with status 1, which the watch sees.
+NETWORK = frozenset({"fetch", "push"})
+PAUSES = (15, 45)
+pause: Callable[[float], None] = time.sleep
+# What git says about a failed fetch or push goes into the journal: the first few lines, each one
+# short, and no path inside the submissions tree (it would carry a team's key).
+SAID_LINES = 3
+SAID_WIDTH = 160
+IN_TREE = re.compile(r"\S*submissions/\S*")
 
-    def __init__(self, step: str, status: int) -> None:
-        super().__init__(f"git {step} failed with status {status}")
+
+def said(stderr: str | bytes, step: str) -> str:
+    """What git wrote about a failed *step*, fit for the journal: for fetch and push the first
+    lines, printable only, shortened, paths of submissions blanked; for every other step nothing,
+    because its arguments and its words can name a team."""
+    if step not in NETWORK:
+        return ""
+    text = (
+        stderr.decode("utf-8", "replace")
+        if isinstance(stderr, bytes)
+        else stderr
+    )
+    lines = []
+    for line in text.splitlines():
+        line = "".join(c for c in line if c.isprintable()).strip()
+        if line:
+            line = IN_TREE.sub("[…]", line)
+            lines.append(
+                line
+                if len(line) <= SAID_WIDTH
+                else line[: SAID_WIDTH - 1] + "…"
+            )
+        if len(lines) == SAID_LINES:
+            break
+    return " | ".join(lines)
+
+
+class GitFailed(Exception):
+    """A git call that did not succeed. Says which step and which status, and for fetch and push
+    what git said about it (said()), nothing else: the arguments name a team, and this text ends
+    up in the journal."""
+
+    def __init__(self, step: str, status: int, words: str = "") -> None:
+        self.step, self.status, self.words = step, status, words
+        super().__init__(
+            f"git {step} failed with status {status}"
+            + (f" ({words})" if words else "")
+        )
+
+
+def tried(step: str, attempt: Callable[[], tuple[int, str | bytes]]) -> None:
+    """Run *attempt* (status, stderr); for fetch and push again after each of PAUSES, saying so
+    on the error channel. Raises GitFailed with the last status if no try went through."""
+    waits = list(PAUSES) if step in NETWORK else []
+    while True:
+        status, stderr = attempt()
+        if not status:
+            return
+        failure = GitFailed(step, status, said(stderr, step))
+        if not waits:
+            raise failure
+        wait = waits.pop(0)
+        print(
+            f"service.worker: {failure}; trying again in {wait} s",
+            file=sys.stderr,
+            flush=True,
+        )
+        pause(wait)
 
 
 class Refused(Exception):
@@ -100,14 +167,20 @@ def git(
     env = {**os.environ, **IDENTITY}
     if date:
         env |= {"GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date}
-    done = subprocess.run(
-        ["git", *HARDENED, "-C", str(clone), *args],
-        env=env,
-        capture_output=True,
-        text=True,
-    )
-    if check and done.returncode:
-        raise GitFailed(args[0], done.returncode)
+    done: subprocess.CompletedProcess | None = None
+
+    def attempt() -> tuple[int, str]:
+        nonlocal done
+        done = subprocess.run(
+            ["git", *HARDENED, "-C", str(clone), *args],
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        return (done.returncode if check else 0), done.stderr
+
+    tried(args[0], attempt)
+    assert done is not None
     return done
 
 
@@ -118,15 +191,21 @@ def plumbing(clone: Path) -> Callable[..., Any]:
     def run(
         *args: str, env: dict | None = None, data: bytes | None = None
     ) -> bytes:
-        done = subprocess.run(
-            ["git", *HARDENED, "-C", str(clone), *args],
-            env={**os.environ, **IDENTITY, **(env or {})},
-            input=data,
-            capture_output=True,
-        )
-        if done.returncode:
-            raise GitFailed(args[0], done.returncode)
-        return done.stdout
+        out = b""
+
+        def attempt() -> tuple[int, bytes]:
+            nonlocal out
+            done = subprocess.run(
+                ["git", *HARDENED, "-C", str(clone), *args],
+                env={**os.environ, **IDENTITY, **(env or {})},
+                input=data,
+                capture_output=True,
+            )
+            out = done.stdout
+            return done.returncode, done.stderr
+
+        tried(args[0], attempt)
+        return out
 
     return run
 

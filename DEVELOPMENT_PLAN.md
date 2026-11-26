@@ -2038,6 +2038,32 @@ Adresse nicht, auch wenn der Absender selbst eine mitschickte. Nicht gemessen is
 `http://` vor der Umleitung; die VM hat keine Domains. Der Absatz „Ihre IP-Adresse“ im
 Datenschutztext wird erst gekürzt, wenn auf der Maschine gemessen ist.
 
+### §19.12 Der Worker versucht fetch und push dreimal und sagt, was git sagt (2026-11-26)
+
+Aus der Server-Sitzung (ihr B55): Die Wache meldete Konrad seit dem 24.11., 19:34 fünfmal DOWN,
+jedes Mal „compete-worker.service ist failed“. Von 1052 Läufen seit dem 17.11. scheiterten genau
+fünf, alle mit `git fetch failed with status 128`, alle zur vollen oder halben Stunde (24.11. 19:30
+und 22:00, 25.11. 00:30, 01:30 und 02:00). Der nächste Lauf zehn Minuten später ging jeweils
+durch, verloren ging nichts. Am naheliegendsten ist GitHubs SSH zu diesen Zeiten; ohne gits
+Fehlerzeile war das nicht zu belegen. Konrad wählte bei der Server-Sitzung „Retry plus logging“ und
+hier „Ja, bauen und ausliefern“.
+
+- **Dreimal, mit Pausen von 15 und 45 Sekunden** (`PAUSES`, `tried()` in `service/worker.py`), für
+  `fetch` und `push` (`NETWORK`), in `git()` und in `plumbing()`, also auch für den Push einer
+  Löschung. Das kostet höchstens rund eine Minute je Schritt, weit unter den fünf Minuten der
+  Einheit. Jeder Fehlversuch, nach dem es weitergeht, steht mit „trying again in … s“ im Journal.
+  Ein Fehler, der bleibt (Schlüssel weg, Depot weg), endet wie bisher mit Status 1, und die Wache
+  sieht ihn. `Restart=` in der Rolle hatte die Server-Sitzung verworfen: Ein Oneshot, der immer
+  scheitert, hinge dann in „activating (auto-restart)“, und die Wache sähe ihn nie.
+- **Was git sagt** (`said()`), nur bei `fetch` und `push`: die ersten drei nicht leeren Zeilen, nur
+  druckbare Zeichen, jede auf 160 Zeichen gekürzt; jeder Pfad im Baum der Abgaben wird zu „[…]“,
+  denn er trüge den Schlüssel eines Teams (Nr. 19). Bei jedem anderen Schritt bleibt es bei Schritt
+  und Status: Seine Argumente und Worte können ein Team nennen.
+- **Gehalten von Tests** in `tests/test_service.py`: ein fetch, der einmal scheitert, geht beim
+  zweiten Versuch durch, mit genau einer Zeile im Journal; ein Fehler, der bleibt, gibt drei
+  Zeilen und Status 1 ohne den Teamnamen; `said()` schwärzt Pfade, kürzt und schweigt bei anderen
+  Schritten. In den Tests wartet niemand (`no_waiting_for_github` in `tests/conftest.py`).
+
 ## §20 Abgabe: zwei Optionen, Prüfung beim Wählen, Nutzungsbedingungen (2026-11-17, abends)
 
 **Konrad, 2026-11-17**, nach dem ersten Blick auf das Formular im Netz. Vier Entscheidungen, alle

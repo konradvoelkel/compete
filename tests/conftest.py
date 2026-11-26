@@ -102,6 +102,15 @@ IN_PYODIDE = pytest.mark.skipif(
 )
 
 
+@pytest.fixture(autouse=True)
+def no_waiting_for_github(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The worker waits before it tries a failed fetch or push again (DEVELOPMENT_PLAN.md
+    §19.12); a test that wants the pauses sets them itself."""
+    from service import worker
+
+    monkeypatch.setattr(worker, "PAUSES", (0, 0))
+
+
 @pytest.fixture(scope="session")
 def ev() -> Contest:
     """geomforms1 as its competition object (CONTEST in geomforms1/evaluate.py), with every name

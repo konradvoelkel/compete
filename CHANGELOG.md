@@ -2,6 +2,15 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-26: Der Worker versucht fetch und push dreimal
+
+Aus der Server-Sitzung, dein „Ja, bauen und ausliefern“ (`DEVELOPMENT_PLAN.md` §19.12).
+
+- **Scheitert `git fetch` oder `git push`**, wartet der Worker 15 und dann 45 Sekunden und
+  versucht es noch einmal. Die fünf Fehlalarme seit dem 24.11. (immer zur vollen oder halben
+  Stunde) wären so durchgegangen; ein Fehler, der bleibt, endet weiter mit Status 1.
+- **Im Journal steht jetzt, was git sagt**, gekürzt und ohne Pfade von Abgaben.
+
 ## 2026-11-26: Die öffentliche Fassung
 
 Dein „Mach das“ (`DEVELOPMENT_PLAN.md` §48). Im Netz seit 19:39 (Seite 19:38).
