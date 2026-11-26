@@ -2064,6 +2064,10 @@ hier „Ja, bauen und ausliefern“.
   Zeilen und Status 1 ohne den Teamnamen; `said()` schwärzt Pfade, kürzt und schweigt bei anderen
   Schritten. In den Tests wartet niemand (`no_waiting_for_github` in `tests/conftest.py`).
 
+**Im Netz seit dem 2026-11-26, 19:51** (`3764519`; `site/deploy-app.sh`, nur `service/worker.py`).
+Ob die nächste Häufung um :00 und :30 als Wiederholung durchgeht, liest die Server-Sitzung im
+Journal (`TODO.md`).
+
 ## §20 Abgabe: zwei Optionen, Prüfung beim Wählen, Nutzungsbedingungen (2026-11-17, abends)
 
 **Konrad, 2026-11-17**, nach dem ersten Blick auf das Formular im Netz. Vier Entscheidungen, alle

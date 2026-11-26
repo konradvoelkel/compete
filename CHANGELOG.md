@@ -4,7 +4,7 @@ Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
 ## 2026-11-26: Der Worker versucht fetch und push dreimal
 
-Aus der Server-Sitzung, dein „Ja, bauen und ausliefern“ (`DEVELOPMENT_PLAN.md` §19.12).
+Aus der Server-Sitzung, dein „Ja, bauen und ausliefern“ (`DEVELOPMENT_PLAN.md` §19.12). Im Netz seit 19:51.
 
 - **Scheitert `git fetch` oder `git push`**, wartet der Worker 15 und dann 45 Sekunden und
   versucht es noch einmal. Die fünf Fehlalarme seit dem 24.11. (immer zur vollen oder halben

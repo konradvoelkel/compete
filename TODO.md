@@ -74,6 +74,8 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   Abgabe darauf steht auf der Bestenliste. Nicht gesehen: wie lange das Ziehen auf dem Server
   dauerte und wie viel Speicher es brauchte (das Journal von `compete-draw`).
 
+- **Ob der Worker die Aussetzer zur vollen und halben Stunde jetzt übersteht** (§19.12, seit dem
+  2026-11-26, 19:51): Die Server-Sitzung liest es beim nächsten Mal im Journal, mit gits Zeile.
 - **Lizenzen in `pyodide.asm.wasm`:** Das Modul enthält die Laufzeit von Emscripten und die
   C-Bibliotheken, die CPython braucht; `LICENSES.txt` nennt nur, wo ihre Texte stehen (in der Quelle
   von Pyodide), weil die Distribution sie nicht mitbringt (§48).
