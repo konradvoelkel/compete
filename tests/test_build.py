@@ -733,9 +733,17 @@ def test_site_env_must_be_complete(tmp_path: Path, key: str) -> None:
         sitelib.load_site(env_file(tmp_path, **{key: None}))
 
 
-def test_the_repo_site_env_is_a_preview() -> None:
+def test_the_repo_site_env_is_the_public_version_with_its_texts_released() -> (
+    None
+):
+    """A preview until 2026-11-26; since then the public version (§48), which load_site() builds
+    only with the owner's release of the legal texts, dated."""
     site = sitelib.load_site()
-    assert site.staging is True
+    assert site.staging is False
+    assert (
+        sitelib.read_env(sitelib.SITE_ENV)["RECHTSTEXTE_FREIGEGEBEN"]
+        == "2026-11-26"
+    )
     assert site.host == "compete.konradvoelkel.com"
     # Switched on by the owner on 2026-11-17, after the service ran on the server. Whoever turns
     # the service off turns this off the same day: without it the form posts into nothing.
@@ -1182,6 +1190,7 @@ ASSETS_WITH_PYODIDE = (
 WITH_PYODIDE = (
     *(f"assets/{name}" for name in ASSETS_WITH_PYODIDE),
     *DEVELOP_PAGES,
+    "pyodide/LICENSES.txt",
 )
 
 
@@ -1662,12 +1671,53 @@ def test_gate_a_distribution_that_is_not_the_pinned_one(
     assert digest(out) == before
 
 
-def test_the_repo_site_env_runs_code_only_as_a_preview() -> None:
-    """The owner turned the switch on to try the run on the live site, on 2026-11-18, for a site
-    nobody has the address of. The public version waits for what is still missing (TODO.md:
-    the licence texts of what Pyodide brings), so the one switch does not outlive the other."""
-    site = sitelib.load_site()
-    assert site.staging or not site.pyodide
+def test_with_pyodide_every_licence_ships_and_the_about_page_links_it(
+    running: Any,
+) -> None:
+    """What the page "Develop" loads is other people's free software, and its licences ask for
+    their texts to go with it (§48): one file next to the distribution, with the MPL-2.0 of
+    Pyodide, the licence of CPython and every licence file of every wheel; the page "Über" links
+    it in each language."""
+    import pyodide_files
+
+    out, distribution = running
+    text = (out / "pyodide" / pyodide_files.LICENSES).read_text(
+        encoding="utf-8"
+    )
+    assert text == pyodide_files.licences(distribution)
+    assert "Mozilla Public License Version 2.0" in text
+    assert "PYTHON SOFTWARE FOUNDATION LICENSE VERSION 2" in text
+    for name in (*pyodide_files.PACKAGES, "torch"):
+        assert f"the licence of {name}\n" in text, name
+    link = f'<a href="/pyodide/{pyodide_files.LICENSES}">'
+    for about in ("ueber/index.html", "en/about/index.html"):
+        assert link in (out / about).read_text(encoding="utf-8"), about
+
+
+@pytest.mark.skipif(
+    not __import__("pyodide_files").installed(),
+    reason="needs the pinned Pyodide in vendor/pyodide/",
+)
+def test_the_licence_file_holds_every_licence_file_of_the_real_wheels() -> None:
+    """Over the real distribution: each of the licence files the wheels bring, PyTorch's about a
+    hundred among them, is in the file, under its own name."""
+    import pyodide_files
+
+    text = pyodide_files.licences()
+    names = [
+        name
+        for name, _, _ in pyodide_files.wheels(pyodide_files.VENDOR).values()
+    ]
+    counted = 0
+    for name in [*names, pyodide_files.TORCH]:
+        _, _, licence, texts = pyodide_files.wheel_licences(
+            pyodide_files.VENDOR / name
+        )
+        assert texts and f"Licence: {licence}\nFile: {name}\n" in text, name
+        for file, _ in texts:
+            assert f"---- {file} ----" in text, (name, file)
+        counted += len(texts)
+    assert counted > 100
 
 
 # ------------------------------------------------- the data page and the previews (§32)

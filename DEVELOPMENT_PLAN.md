@@ -6386,3 +6386,39 @@ lesend): Konrads erstes Anlegen über `/mod/`, `geomforms0` um 14:09, mit zwei A
 geomforms0, sein Umlegen, eine Abgabe und `area51` (Regression); davor geomforms1 umgelegt,
 zurückgesetzt und neu gezogen. Zusammen waren das 8 Generator-Läufe (Spitze 530 MB von 1 GB) und
 8 Ziehungen, alle mit Status 0, ohne Fehlerzeile.
+
+## §48 Die öffentliche Fassung (2026-11-26)
+
+Konrad: „Können wir jetzt offiziell ‚staging‘ beenden? Ich denke, schon. Mach das, damit ich dann
+bald wieder SEO Optimization laufen lassen kann und das Tool demnächst erst den Studenten zum
+Spielen gebe und dann später im Blog ankündige.“
+
+- **Die Rechtstexte sind freigegeben, so wie sie waren** (Konrads Antwort auf die Frage der Sitzung
+  am selben Tag). Gefragt war ausdrücklich nach der HHU-Anschrift wie bei hAInrich2 neben „privat,
+  keine Verbindung zur HHU“ und nach den zwei Zusagen im Datenschutztext: Löschen auf Wunsch auch
+  aus der Versionsgeschichte, und der Zustand des Dienstes wird mit dem Ende des Wettbewerbs
+  gelöscht. `site/site.env` trägt `STAGING=0` und `RECHTSTEXTE_FREIGEGEBEN=2026-11-26`.
+- **Die Lizenztexte der Distribution** waren das zweite, was vor der öffentlichen Fassung fehlte
+  (ein Test hielt `PYODIDE` an `STAGING`). Jetzt baut `pyodide_files.licences()` eine Textdatei
+  `/pyodide/LICENSES.txt` (rund 535 KB) aus den Dateien selbst: je Teil Name, Fassung, Lizenz
+  laut Metadaten, Datei und jeder Lizenztext, den sein Rad mitbringt (PyTorch 101, numpy 17).
+  Was kein Rad mitbringt, liegt im Repo unter `licenses/`: die MPL-2.0 von Pyodide (Debians
+  Fassung aus `/usr/share/common-licenses/`) und die `LICENSE.txt` von CPython 3.14 (aus der
+  3.14.6 von uv; die Bedingungen sind die jeder 3.x). Nach außen verlinkt wird nichts (Nr. 8):
+  Die Adressen der Quellen stehen als Text in der Datei. Die Seite „Über“ hat einen Abschnitt
+  „Lizenzen“ mit dem Link, in beiden Sprachen.
+- **Was die Datei nicht hat:** Das WebAssembly-Modul von Pyodide enthält auch die Laufzeit von
+  Emscripten und die C-Bibliotheken, die CPython braucht. Ihre Texte liefert die Distribution
+  nicht mit; die Datei sagt das und nennt die Quelle von Pyodide (`TODO.md`).
+- **Was der Schalter tut:** `robots.txt` erlaubt alles, kein `noindex` im Kopf, kein Banner; der
+  Bau prüft beides für jede Seite. Die Seiten des Auswerters folgen, weil `site/site.env` mit dem
+  Dienst auf den Server geht. **`X-Robots-Tag: noindex` kommt aus der Rolle** und fällt erst mit
+  ihr; darum ist die Server-Sitzung gebeten.
+- **Nicht in diesem Schritt:** die `sitemap.xml` mit `hreflang` und die Search Console. Das gehört
+  zur Runde der Suchmaschinenoptimierung, die Konrad als Nächstes laufen lässt; die Seiten der
+  Wettbewerbe aus der Moderation schreibt der Auswerter, also müsste eine Sitemap von ihm kommen.
+- **Gehalten von Tests:** die Lizenzdatei aus den Rädern (über eine Ersatz-Distribution aus
+  kleinen echten Rädern, und über die echte, wo sie liegt: jede ihrer Lizenzdateien steht darin),
+  der Link auf „Über“ in beiden Sprachen; der Test, der `PYODIDE` an `STAGING` hielt, ist durch
+  diesen ersetzt. Ein öffentlicher Bau besteht die Prüfungen des Baus.
+

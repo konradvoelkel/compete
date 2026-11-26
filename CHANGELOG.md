@@ -2,6 +2,16 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-26: Die öffentliche Fassung
+
+Dein „Mach das“ (`DEVELOPMENT_PLAN.md` §48).
+
+- **Keine Vorschau mehr:** `STAGING=0`, `robots.txt` erlaubt alles, kein Banner, kein `noindex` im
+  Kopf der Seiten. Die Kopfzeile `X-Robots-Tag: noindex` aus der Rolle streicht die Server-Sitzung.
+- **Die Rechtstexte sind von dir freigegeben**, so wie sie waren.
+- **Die Lizenztexte** von Pyodide, CPython, numpy, sympy, mpmath, typing-extensions und PyTorch
+  stehen vollständig in `/pyodide/LICENSES.txt`, und „Über“ verlinkt sie.
+
 ## 2026-11-24: Die Moderation mit Knöpfen, Dialogen, Hinweisen, und sie wartet selbst
 
 Deine Wünsche vom selben Tag (`DEVELOPMENT_PLAN.md` §45.1 bis §45.3). Im Netz seit 14:45

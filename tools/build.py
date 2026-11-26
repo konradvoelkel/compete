@@ -380,6 +380,11 @@ def assemble(
                 f"{PYODIDE_PATH.strip('/')}/{name}",
                 (source / name).read_bytes(),
             )
+        # Their licence texts, in full, from the files themselves (§48); the page "Über" links it.
+        write(
+            f"{PYODIDE_PATH.strip('/')}/{pyodide_files.LICENSES}",
+            pyodide_files.licences(source).encode("utf-8"),
+        )
         numpy_version = pyodide_files.versions(source)["numpy"]
     # The mark, where sitelib.ICON_LINKS points. /favicon.ico is the one address a browser asks
     # for unprompted, so it lies at the root.

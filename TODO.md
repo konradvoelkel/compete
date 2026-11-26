@@ -43,20 +43,6 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 
 - **Die Seite „Über“** (§36, im Netz seit dem 2026-11-19): Ihre Sätze sagen, was technisch
   geschieht und was nicht läuft, und die Sitzung hat sie geschrieben.
-- **Die Rechtstexte**, alle Entwürfe und von niemandem außer einer Sitzung gelesen:
-  - `texte/impressum.html` und `texte/datenschutz.html`, nach dem Muster von `assess`.
-    Übernommen ist „privat, keine Verbindung zur HHU“; die Startseite nennt zugleich die HHU
-    als Ort der Vorlesung. Die Anschrift in `site/site.env` ist nicht bestätigt.
-  - `texte/nutzungsbedingungen.html`: einfache Sprache nach dem Muster von hAInrich2, nicht
-    juristisch geprüft.
-  - Der neue Abschnitt „Was Ihr Browser speichert“ (`texte/datenschutz-browser*.html`, §42.8
-    Nr. 33): der Teamname im `localStorage`, der Code im `sessionStorage`.
-  - Im Datenschutztext vor allem: „Wo ausgewertet wird“ (niemand sieht eine Abgabe vorher an,
-    der Teamname erscheint ungeprüft), und die Absätze zur Abgabe mit zwei Zusagen, die du
-    dann halten musst: Löschen auf Wunsch auch aus der Versionsgeschichte, und dass der
-    Zustand des Dienstes mit dem Ende des Wettbewerbs gelöscht wird.
-  - Danach `RECHTSTEXTE_FREIGEGEBEN` setzen und die Seite in `~/files/work/RECHTSTEXTE.md` § 2
-    eintragen.
 - **Später:** die deutschen Texte der Oberfläche systematisch durchsehen und die ganzen
   Spielregeln (§14) in einem Review; beides ist bis dahin so in Ordnung (§43 Nr. 2, Nr. 7).
 - **Die Festlegungen der Sitzungen.** Wo dein Auftrag etwas offen ließ, hat eine Sitzung
@@ -72,20 +58,15 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
     Startseite ein Link, das Hauptwort bleibt „Abgabe“.
   - §34.1: die Skripte ohne Kommentare, `labels.csv` als Name für die verborgene Datei.
 
-## Vor der öffentlichen Fassung
+## Nach der öffentlichen Fassung (§48)
 
-Solange `STAGING=1` gilt, ist das alles nicht eilig; `STAGING=0` verlangt es.
-
-- Die Rechtstexte freigeben (oben).
-- **Lizenztexte** für Pyodide, CPython, numpy, sympy, mpmath und PyTorch (dessen Rad nennt rund
-  hundert Lizenzdateien seiner Bestandteile) auf der Seite. Ein Test
-  hält `PYODIDE` an `STAGING`, bis sie da sind.
-- `sitemap.xml` mit `hreflang`, und die Sitemap in der Search Console einreichen (die Property
-  `sc-domain:compete.konradvoelkel.com` gibt es seit dem 2026-11-17).
-- **`X-Robots-Tag: noindex` kommt aus der Rolle**, nicht aus dem Bau: `STAGING=0` nimmt nur
-  `robots.txt` und das `noindex` im Kopf weg. Die Kopfzeile streicht die Server-Sitzung am selben
-  Tag. Danach die Datenseite in der URL-Prüfung der Search Console ansehen (Indexierung zulässig,
-  Dataset erkannt, §41).
+- **`X-Robots-Tag: noindex` kommt noch aus der Rolle**: Die Server-Sitzung streicht die Kopfzeile
+  auf dein Wort dort. Danach die Datenseite in der URL-Prüfung der Search Console ansehen
+  (Indexierung zulässig, Dataset erkannt, §41).
+- **`sitemap.xml` mit `hreflang`**, und die Sitemap in der Search Console einreichen (die Property
+  `sc-domain:compete.konradvoelkel.com` gibt es seit dem 2026-11-17): für die Runde der
+  Suchmaschinenoptimierung. Die Seiten der Wettbewerbe aus der Moderation schreibt der Auswerter,
+  also müsste er auch die Sitemap schreiben.
 
 ## Nicht geprüft
 
@@ -93,6 +74,9 @@ Solange `STAGING=1` gilt, ist das alles nicht eilig; `STAGING=0` verlangt es.
   Abgabe darauf steht auf der Bestenliste. Nicht gesehen: wie lange das Ziehen auf dem Server
   dauerte und wie viel Speicher es brauchte (das Journal von `compete-draw`).
 
+- **Lizenzen in `pyodide.asm.wasm`:** Das Modul enthält die Laufzeit von Emscripten und die
+  C-Bibliotheken, die CPython braucht; `LICENSES.txt` nennt nur, wo ihre Texte stehen (in der Quelle
+  von Pyodide), weil die Distribution sie nicht mitbringt (§48).
 - **Nur Chromium.** Kein Firefox, kein Safari, kein echtes Handy, für keine Seite. Am meisten
   hängt daran bei „Entwickeln“ (der Läufer ist seit Pyodide 314 ein Modul-Worker; ob andere
   Browser ihn an die CSP seines Skripts halten, ist nicht gemessen), beim Bild-Browser der

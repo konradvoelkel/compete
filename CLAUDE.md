@@ -169,8 +169,8 @@ uv run python tools/moderate.py --repo DIR --serve
   (`dataset_markup()`, `DEVELOPMENT_PLAN.md` §41): in Microdata, nicht JSON-LD, also ohne
   Skript (Nr. 5), mit dem Durchlauf als `version` und der Lizenz aus `COMPETITION.data_license`
   (CC BY 4.0, Konrad Völkel), die die Seite auch sichtbar nennt. Ein Test liest die Microdata
-  zurück. Im Netz seit dem 2026-11-20, 09:10; wirksam erst mit der öffentlichen Fassung:
-  Solange `robots.txt` sperrt, liest sie niemand.
+  zurück. Im Netz seit dem 2026-11-20, 09:10; lesbar für Crawler erst seit der öffentlichen
+  Fassung (§48) und erst, wenn die Rolle kein `X-Robots-Tag: noindex` mehr schickt.
 - **Die Startseite nennt den ersten Platz** (§32.2): `landing()` und `home_files()` in
   `tools/build.py`. Den Namen kennt nur der Auswerter, also schreibt er auch die Startseiten.
 - **Die Vorschaukarten und `security.txt`** (`DEVELOPMENT_PLAN.md` §39, §44): `brand.card()`
@@ -341,8 +341,12 @@ uv run python tools/moderate.py --repo DIR --serve
    Zeile. `CONTRACTS` im Validator ist eine zweite Niederschrift des Vertrags für die
    Kommandozeile; ein Test hält sie gegen die erste.
 4. **Vorschau ist die Vorgabe.** Nur ein ausdrückliches `STAGING=0` baut die öffentliche Fassung, und
-   das verlangt `RECHTSTEXTE_FREIGEGEBEN=<Datum>` in `site/site.env`. Die Rechtstexte sind Entwürfe,
-   bis Konrad sie freigibt.
+   das verlangt `RECHTSTEXTE_FREIGEGEBEN=<Datum>` in `site/site.env`. **Seit dem 2026-11-26 steht
+   dort beides** (§48): Konrad hat die Rechtstexte so freigegeben, wie sie waren. Wer jetzt einen
+   Rechtstext ändert, ändert einen geltenden Text: am selben Tag `~/files/work/RECHTSTEXTE.md`
+   nachtragen, und Zusagen darin (Löschen aus der Geschichte, Zustand am Ende löschen) sind
+   Zusagen. `site/site.env` geht mit dem Dienst auf den Server: Ein Wechsel des Schalters braucht
+   beide Auslieferungen.
 5. **Skript nur auf den Prüf-, Entwickeln-, Daten- und Abgabeseiten; nirgends Inline-Skript, Inline-Style
    oder etwas von fremden Servern.** Die Datenseiten (`/*/data/`, `/*/*/data/`, seit §32)
    laden genau ein Skript, `web/browse.js`, und brauchen die Zeile der Prüfseiten; die Rolle
@@ -582,9 +586,11 @@ uv run python tools/moderate.py --repo DIR --serve
     (`TODO.md`), und `tools/dev.py` spiegelt sie Zeichen für Zeichen. Ohne
     sie startet der Worker und lädt nichts: Die Seite meldet „Pyodide konnte nicht gestartet
     werden“ (so am selben Tag im Netz gesehen, §26.7). Der Schalter ist seit dem
-    2026-11-18 an, auf Konrads Wort und zum Ausprobieren, solange die Seite Vorschau ist: Ein
-    Test hält `PYODIDE` an `STAGING`, denn vor der öffentlichen Fassung fehlen die Lizenztexte
-    (`TODO.md`). Seitdem braucht jeder Bau `vendor/pyodide/`. Der Läufer lädt
+    2026-11-18 an, auf Konrads Wort, und seit §48 auch öffentlich: Mit der Distribution geht
+    `/pyodide/LICENSES.txt` hinaus, aus den Dateien selbst gebaut (`pyodide_files.licences()`:
+    die MPL-2.0 von Pyodide und die Lizenz von CPython aus `licenses/`, dazu jede Lizenzdatei
+    jedes Rads), und „Über“ verlinkt sie. Wer ein Paket dazunimmt, bekommt seine Lizenztexte
+    damit von selbst. Seitdem braucht jeder Bau `vendor/pyodide/`. Der Läufer lädt
     nichts von fremden Servern: im Browser hält das `connect-src 'self'`, unter Node lädt er
     nur die Pakete aus dem Auftrag. `web/develop.js`, `web/handover.js` und `web/runner.js`
     haben wie `web/check.js` kein eigenes Wort (alles aus `STRINGS` über `data-*`) und nie

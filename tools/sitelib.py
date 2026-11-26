@@ -162,6 +162,12 @@ STRINGS = {
         "about.not.time": "Ein Lauf ohne die Seite. Dein Code rechnet, so lange er braucht, aber nur, solange "
         "die Seite offen ist: Wer sie schließt oder neu lädt, fängt von vorn an.",
         "about.not.notebook": "Notebook-Zeilen wie {pip} oder {magic}. Deine Datei ist ein Python-Modul.",
+        "about.licences": "Lizenzen",
+        "about.licences.text": "Was dein Browser für „Entwickeln“ lädt, ist freie Software, jedes Teil unter "
+        "seiner eigenen Lizenz: Pyodide {pyodide} unter der MPL-2.0, CPython unter der PSF-2.0, numpy, "
+        "sympy, mpmath und typing-extensions, und PyTorch mit rund hundert Bestandteilen. Alle Lizenztexte, "
+        "vollständig und auf Englisch:",
+        "about.licences.file": "LICENSES.txt",
         "about.server": "Was auf dem Server läuft",
         "about.server.service": "Ein kleiner Dienst nimmt das Formular an, zählt die Abgaben je Team und Tag und "
         "prüft die Datei gegen das Format des Wettbewerbs.",
@@ -621,6 +627,11 @@ STRINGS = {
         "about.not.time": "A run without the page. Your code computes for as long as it needs, but only while "
         "the page is open: close or reload it and you start again.",
         "about.not.notebook": "Notebook lines like {pip} or {magic}. Your file is a Python module.",
+        "about.licences": "Licences",
+        "about.licences.text": "What your browser loads for “Develop” is free software, each part under its own "
+        "licence: Pyodide {pyodide} under the MPL-2.0, CPython under the PSF-2.0, numpy, sympy, mpmath and "
+        "typing-extensions, and PyTorch with about a hundred parts. Every licence text, in full:",
+        "about.licences.file": "LICENSES.txt",
         "about.server": "What runs on the server",
         "about.server.service": "A small service takes the form, counts the submissions per team and day, and "
         "checks the file against the competition's format.",
@@ -1925,6 +1936,7 @@ def about_page(site: Site, *, lang: str, numpy: str = "") -> str:
 
     browser = [say("about.browser.check")]
     not_here = ""
+    licences = ""
     if site.pyodide:
         browser += [
             say(
@@ -1943,6 +1955,12 @@ def about_page(site: Site, *, lang: str, numpy: str = "") -> str:
                 typing=code("typing-extensions"),
             ),
         ]
+        licences = (
+            f"<h2>{esc(t(lang, 'about.licences'))}</h2>\n"
+            f"<p>{say('about.licences.text', pyodide=esc(pyodide_files.VERSION))} "
+            f'<a href="{PYODIDE_PATH}{pyodide_files.LICENSES}">'
+            f"{say('about.licences.file')}</a></p>\n\n"
+        )
         not_here = (
             f"<h2>{esc(t(lang, 'about.not'))}</h2>\n"
             + listed(
@@ -1989,7 +2007,7 @@ def about_page(site: Site, *, lang: str, numpy: str = "") -> str:
 <h2>{esc(t(lang, "about.browser"))}</h2>
 {listed(*browser)}
 
-{not_here}{server}<p>{say("about.static")}</p>
+{not_here}{licences}{server}<p>{say("about.static")}</p>
 <p><a href="{legal_path("datenschutz", lang)}">{say("about.privacy")}</a></p>"""
     return page(
         site,

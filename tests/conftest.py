@@ -4,12 +4,14 @@ labels for the test cases of the competition's contract, so the suite runs on a 
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import random
 import re
 import shutil
 import subprocess
 import sys
+import zipfile
 from dataclasses import replace
 from pathlib import Path
 from types import ModuleType
@@ -279,13 +281,34 @@ def ended(done: subprocess.CompletedProcess[str]) -> dict:
     return json.loads(last.removeprefix("runner: "))
 
 
+def tiny_wheel(name: str, licence: str) -> bytes:
+    """A wheel of a few hundred bytes: its metadata and one licence file, nothing to import.
+    Every entry carries the same date, so the bytes, and the pins made from them, stay the same."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as wheel:
+        for path, text in (
+            (
+                f"{name}-0.dist-info/METADATA",
+                f"Metadata-Version: 2.4\nName: {name}\nVersion: 0\nLicense-Expression: {licence}\n",
+            ),
+            (
+                f"{name}-0.dist-info/licenses/LICENSE",
+                f"the licence of {name}\n",
+            ),
+        ):
+            wheel.writestr(
+                zipfile.ZipInfo(path, date_time=(2026, 1, 1, 0, 0, 0)), text
+            )
+    return buffer.getvalue()
+
+
 def fake_distribution(directory: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A few bytes under the names of the distribution's files in *directory*, and the pins
     turned to name exactly them: what tools/pyodide_files.py does with a distribution, without
-    its megabytes."""
+    its megabytes. The wheels are wheels, each with one licence file (pyodide_files.licences())."""
     directory.mkdir(parents=True)
     packages = {
-        name: (f"{name}-0.bin", f"not {name}".encode())
+        name: (f"{name}-0.bin", tiny_wheel(name, "MIT"))
         for name in pyodide_files.PACKAGES
     }
     lock = {
@@ -300,7 +323,7 @@ def fake_distribution(directory: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     }
     contents = {name: name.encode() for name in pyodide_files.PINS}
     contents[pyodide_files.LOCK] = json.dumps(lock).encode()
-    contents[pyodide_files.TORCH] = b"not a wheel"
+    contents[pyodide_files.TORCH] = tiny_wheel("torch", "BSD-3-Clause")
     contents.update(dict(packages.values()))
     for name, data in contents.items():
         (directory / name).write_bytes(data)

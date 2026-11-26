@@ -30,10 +30,12 @@ the history.
 from __future__ import annotations
 
 import argparse
+import email.parser
 import hashlib
 import json
 import shutil
 import sys
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -167,6 +169,110 @@ def install(source: Path, target: Path = VENDOR) -> list[str]:
     for name in names:
         shutil.copyfile(source / name, target / name)
     return names
+
+
+# The licence texts of everything above, one plain text file next to the distribution, which the
+# page "Über" links (DEVELOPMENT_PLAN.md §48). Built from the files themselves: each wheel brings
+# its own licence files, PyTorch's about a hundred of its parts. What no wheel brings lies in
+# licenses/: the MPL-2.0 of Pyodide (Debian's copy, /usr/share/common-licenses/MPL-2.0) and the
+# LICENSE.txt of CPython's 3.14 series (taken from 3.14.6; the terms are those of every 3.x).
+LICENSES = "LICENSES.txt"
+TEXTS = ROOT / "licenses"
+PYODIDE_SOURCE = "https://github.com/pyodide/pyodide"
+CPYTHON_SOURCE = "https://github.com/python/cpython"
+RULE = "=" * 78
+
+
+def wheel_licences(path: Path) -> tuple[str, str, str, list[tuple[str, str]]]:
+    """(name, version, licence as its metadata says, [(file, text)]) of one wheel, the files
+    in the order of their names. A text that is not UTF-8 is shown with replacement marks."""
+    with zipfile.ZipFile(path) as wheel:
+        names = wheel.namelist()
+        meta = next(
+            n
+            for n in names
+            if n.count("/") == 1 and n.endswith(".dist-info/METADATA")
+        )
+        info = email.parser.Parser().parsestr(
+            wheel.read(meta).decode("utf-8", "replace")
+        )
+        folder = meta.removesuffix("METADATA") + "licenses/"
+        texts = [
+            (
+                name.removeprefix(folder),
+                wheel.read(name).decode("utf-8", "replace"),
+            )
+            for name in sorted(names)
+            if name.startswith(folder) and not name.endswith("/")
+        ]
+    licence = (
+        info.get("License-Expression")
+        or info.get("License")
+        or "see the files below"
+    )
+    return info["Name"], info["Version"], " ".join(licence.split()), texts
+
+
+def licences(directory: Path = VENDOR) -> str:
+    """The text of LICENSES: what the distribution in *directory* is made of, and every licence
+    text that comes with it. Requires *directory* to have passed problems()."""
+
+    def part(title: str, lines: list[str], texts: list[tuple[str, str]]) -> str:
+        body = [RULE, title, RULE, *lines, ""]
+        for name, text in texts:
+            body += [f"---- {name} ----", "", text.rstrip("\n"), ""]
+        return "\n".join(body)
+
+    core = [name for name in PINS if name != LOCK]
+    parts = [
+        "\n".join(
+            [
+                'Licences of the software that the page "Develop" loads into the browser',
+                f"(the files under /pyodide/: Pyodide {VERSION} with Python {PYTHON}, its packages,",
+                f"and PyTorch {TORCH_VERSION}). Each part is free software under its own licence;",
+                "this file gives every licence text that the files bring, in full.",
+                "",
+            ]
+        ),
+        part(
+            f"Pyodide {VERSION}",
+            [
+                "Licence: MPL-2.0",
+                f"Files: {', '.join(sorted(core))}",
+                f"Source code: {PYODIDE_SOURCE} (tag {VERSION})",
+                "The WebAssembly module also holds the runtime of Emscripten and the C libraries",
+                "that CPython needs; their licences are named in Pyodide's source code.",
+            ],
+            [("MPL-2.0", (TEXTS / "MPL-2.0.txt").read_text(encoding="utf-8"))],
+        ),
+        part(
+            f"CPython {PYTHON}",
+            [
+                "Licence: PSF-2.0",
+                "Files: python_stdlib.zip and the interpreter in pyodide.asm.wasm",
+                f"Source code: {CPYTHON_SOURCE} (tag v{PYTHON})",
+            ],
+            [
+                (
+                    "LICENSE",
+                    (TEXTS / "CPython-3.14-LICENSE.txt").read_text(
+                        encoding="utf-8"
+                    ),
+                )
+            ],
+        ),
+    ]
+    wheel_names = [name for name, _, _ in wheels(directory).values()]
+    for name in [*sorted(wheel_names), TORCH]:
+        package, version, licence, texts = wheel_licences(directory / name)
+        lines = [f"Licence: {licence}", f"File: {name}"]
+        if name == TORCH:
+            lines.append(
+                "Built for Pyodide by github.com/mmtftr/pyodide-pytorch; PyTorch's source code: "
+                "https://github.com/pytorch/pytorch"
+            )
+        parts.append(part(f"{package} {version}", lines, texts))
+    return "\n".join(parts).rstrip("\n") + "\n"
 
 
 def main(argv: list[str] | None = None) -> int:
