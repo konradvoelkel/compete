@@ -4,7 +4,7 @@ Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
 ## 2026-11-26: Die Sitemap
 
-Dein Auftrag für die SEO-Runde (`DEVELOPMENT_PLAN.md` §48.1).
+Dein Auftrag für die SEO-Runde (`DEVELOPMENT_PLAN.md` §48.1). Im Netz seit 20:18.
 
 - **`/sitemap.xml`** nennt jede öffentliche Seite mit ihren Sprachfassungen (hreflang). Sie
   entsteht aus den fertigen Seiten, und auf dem Server schreibt sie der Auswerter nach jedem

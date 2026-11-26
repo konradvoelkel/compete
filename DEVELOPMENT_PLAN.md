@@ -6475,7 +6475,7 @@ Rolle, unabhängig vom Schalter. Von außen gemessen: `/`, `/en/`, `/pyodide/LIC
 
 ### §48.1 Die Sitemap (2026-11-26)
 
-Konrad: „Bau die sitemap.xml für die SEO-Runde“. Gebaut, nicht committet, nicht im Netz.
+Konrad: „Bau die sitemap.xml für die SEO-Runde“, dann „Ja, ausliefern“. Im Netz seit dem 2026-11-26, 20:18 (unten).
 
 - **Aus den Seiten selbst** (`sitemap()` in `tools/build.py`): jede Seite, die sich als Canonical
   nennt, mit genau dem hreflang-Satz aus ihrem Kopf, `x-default` eingeschlossen. Die Sitemap kann
@@ -6497,4 +6497,14 @@ Konrad: „Bau die sitemap.xml für die SEO-Runde“. Gebaut, nicht committet, n
   geomforms1 und die Startseite; formen1 erst nach dem Umlegen, dann mit Datenseite; geomforms1
   nach dem Herunternehmen nicht mehr, obwohl der Bau seine Seite noch hat.
 - **Offen für Konrad:** die Sitemap in der Search Console einreichen.
+
+**Im Netz seit dem 2026-11-26, 20:18** (`c614517`). Zuerst `site/deploy.sh` um 20:17 mit
+`robots.txt` und der `sitemap.xml` des Baus, dann `site/deploy-app.sh` um 20:18 mit
+`service/score.py` und `tools/build.py`; der Auswerter lief dabei einmal. Von außen gemessen:
+- `robots.txt` nennt die Sitemap; `/sitemap.xml` antwortet 200 als `text/xml; charset=utf-8`,
+  ohne `X-Robots-Tag`.
+- Sie ist die des Auswerters, nicht die des Baus: 39 Seiten, darunter `area51` und `geomforms0`,
+  die der Bau nicht kennt. Jede hat drei hreflang-Einträge, nur die Nutzungsbedingungen (nur
+  deutsch) keinen.
+- Alle 39 Adressen, auch die hreflang-Ziele, antworten 200.
 
