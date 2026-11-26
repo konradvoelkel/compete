@@ -6473,3 +6473,28 @@ Rolle, unabhängig vom Schalter. Von außen gemessen: `/`, `/en/`, `/pyodide/LIC
 `/geomforms0/`, `/robots.txt` und `/geomforms1/data/` ohne die Kopfzeile; `/mod/` und
 `/geomforms0/mod/` 401 mit `noindex, nofollow`.
 
+### §48.1 Die Sitemap (2026-11-26)
+
+Konrad: „Bau die sitemap.xml für die SEO-Runde“. Gebaut, nicht committet, nicht im Netz.
+
+- **Aus den Seiten selbst** (`sitemap()` in `tools/build.py`): jede Seite, die sich als Canonical
+  nennt, mit genau dem hreflang-Satz aus ihrem Kopf, `x-default` eingeschlossen. Die Sitemap kann
+  so nie etwas anderes sagen als die Seiten, und die prüft der Bau schon (`check_languages()`,
+  Nr. 8). Weggelassen werden die 404-Seiten und jede Seite mit `noindex`, in einer Vorschau also
+  alle. Ohne `lastmod`, `priority` und `changefreq`: Google liest die beiden letzten nicht, und
+  ein Datum widerspräche Nr. 9.
+- **Zwei Schreiber, eine Definition.** Der Bau schreibt sie für seinen Baum. Auf dem Server
+  schreibt sie der Auswerter nach jedem Lauf, der jeden Wettbewerb ausgewertet hat, gleich nach
+  den Startseiten (`publish_home()`), in seinen Baum, den Caddy vorzieht. Gelesen wird dafür, was
+  ausgeliefert wird (`served_pages()`): sein Baum vor dem gebauten, nie über einen Link, und nichts
+  unter einem Wettbewerb, der nicht öffentlich ist. Die Wettbewerbe aus der Moderation stehen
+  damit vom ersten Lauf nach ihrem Umlegen darin, ein verdeckter nie, auch wo der Bau noch seine
+  Seiten hat (geomforms1 heruntergenommen).
+- **`robots.txt`** nennt sie in der öffentlichen Fassung: `Sitemap: <Herkunft>/sitemap.xml`.
+- **Gehalten von Tests:** Eine öffentliche Fassung, als XML zurückgelesen, hat je gebaute Seite
+  einen Eintrag mit ihrem eigenen hreflang-Satz. Die Sitemap einer Vorschau ist leer, und
+  `robots.txt` stimmt. Ein öffentlicher Probierstand prüft die Sitemap des Auswerters:
+  geomforms1 und die Startseite; formen1 erst nach dem Umlegen, dann mit Datenseite; geomforms1
+  nach dem Herunternehmen nicht mehr, obwohl der Bau seine Seite noch hat.
+- **Offen für Konrad:** die Sitemap in der Search Console einreichen.
+

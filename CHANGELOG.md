@@ -2,6 +2,16 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-26: Die Sitemap
+
+Dein Auftrag für die SEO-Runde (`DEVELOPMENT_PLAN.md` §48.1).
+
+- **`/sitemap.xml`** nennt jede öffentliche Seite mit ihren Sprachfassungen (hreflang). Sie
+  entsteht aus den fertigen Seiten, und auf dem Server schreibt sie der Auswerter nach jedem
+  Lauf neu, also mit jedem Wettbewerb, den du auf der Moderationsseite umlegst, und ohne die
+  verdeckten.
+- **`robots.txt`** nennt die Sitemap.
+
 ## 2026-11-26: Der Worker versucht fetch und push dreimal
 
 Aus der Server-Sitzung, dein „Ja, bauen und ausliefern“ (`DEVELOPMENT_PLAN.md` §19.12). Im Netz seit 19:51.

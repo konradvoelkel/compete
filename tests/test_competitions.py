@@ -214,6 +214,39 @@ def test_what_is_no_entry_is_left_out_and_said(tmp_path: Path) -> None:
 # ------------------------------------------------------------- made on the page
 
 
+def test_the_scorers_sitemap_names_each_public_competition_and_no_hidden_one(
+    stack: dev.Stack,  # noqa: F811
+    fast: None,
+) -> None:
+    """The public version (§48.1): the scorer writes sitemap.xml over what is served, its own
+    tree before the built one, so that a competition made on the moderation page is in it from
+    the run after its switch, and one that is not public never, also where the build still has
+    its pages."""
+    import dataclasses
+
+    stack.site = dataclasses.replace(stack.site, staging=False)
+    stack.rebuild()
+    stack.score()
+    origin = stack.site.origin
+
+    def listed() -> str:
+        return (stack.board / "sitemap.xml").read_text("utf-8")
+
+    assert f"<loc>{origin}/</loc>" in listed()  # from the built tree
+    assert f"<loc>{origin}/geomforms1/</loc>" in listed()
+    create(stack, BEGINNERS)
+    post(stack, "formen1", {"action": "draw", "after": "0", "confirm": "1"})
+    assert "/formen1/" not in listed()
+    switch(stack, "formen1", True)
+    assert f"<loc>{origin}/formen1/</loc>" in listed()
+    assert f"<loc>{origin}/formen1/data/</loc>" in listed()
+    # geomforms1 taken off: the build still has its page, the sitemap does not name it.
+    switch(stack, GEOM, False)
+    assert (stack.dist / GEOM / "index.html").is_file()
+    assert f"{origin}/geomforms1/" not in listed()
+    assert f"<loc>{origin}/formen1/</loc>" in listed()
+
+
 def test_the_form_of_a_new_challenge_is_filled_from_a_template(
     stack: dev.Stack,  # noqa: F811
 ) -> None:

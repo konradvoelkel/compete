@@ -341,7 +341,11 @@ def first_place(contest: Contest, tables: Path) -> str | None:
 
 
 def publish_home(
-    contests: list[Contest], tables: Path, board: Path, site: sitelib.Site
+    contests: list[Contest],
+    tables: Path,
+    board: Path,
+    site: sitelib.Site,
+    www: Path,
 ) -> int:
     """Write the landing pages into the board's tree, with every public competition of
     *contests* and who leads each. Returns how many files changed. What it publishes of a
@@ -354,7 +358,7 @@ def publish_home(
         for c in public
         if runs.current(c.runs_of(tables / f"{c.slug}.json")) is not None
     }
-    return sum(
+    changed = sum(
         publish(board, rel, content)
         for rel, content in site_build.home_files(
             site,
@@ -363,6 +367,36 @@ def publish_home(
             running=running,
         ).items()
     )
+    # The sitemap over what is served now, written after the landing pages it lists (§48.1).
+    hidden = {c.slug for c in contests if not c.public}
+    pages = served_pages(www, board, hidden)
+    return changed + publish(
+        board,
+        site_build.SITEMAP,
+        site_build.sitemap(site, pages).encode("utf-8"),
+    )
+
+
+def served_pages(www: Path, board: Path, hidden: set[str]) -> dict[str, str]:
+    """Every page the web server answers with, by its path: from the board's tree where a file
+    lies there, from the site otherwise, as Caddy does. Nothing below a competition that is not
+    public (where the build still has its pages), and never through a link."""
+    pages: dict[str, str] = {}
+    for tree in (www, board):  # the board's second: it wins
+        if tree.is_symlink() or not tree.is_dir():
+            continue
+        for top, dirs, files in os.walk(tree):
+            here = Path(top)
+            dirs[:] = sorted(d for d in dirs if not (here / d).is_symlink())
+            for name in files:
+                path = here / name
+                rel = path.relative_to(tree).as_posix()
+                if not name.endswith(".html") or path.is_symlink():
+                    continue
+                if rel.split("/", 1)[0] in hidden:
+                    continue
+                pages[rel] = path.read_text(encoding="utf-8")
+    return pages
 
 
 def run(
@@ -401,7 +435,7 @@ def run(
             done[contest.slug] = type(error).__name__
     if all(isinstance(outcome, tuple) for outcome in done.values()):
         try:
-            publish_home(contests, tables, board, site)
+            publish_home(contests, tables, board, site, www)
         except (Exception, SystemExit) as error:  # noqa: BLE001  (a traceback would quote a team's name)
             done[HOME] = type(error).__name__
     return done

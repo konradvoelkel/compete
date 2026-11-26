@@ -166,7 +166,7 @@ def test_the_scorer_writes_the_board_the_build_writes(
     pictures = build_module.load_competition(SLUG).COMPETITION.training
     assert build_module.board_paths(stack.site) == [
         f"{SLUG}/{name}" for name in names
-    ] + [f"{SLUG}/{pictures}", *HOME]
+    ] + [f"{SLUG}/{pictures}", *HOME, "sitemap.xml"]
 
 
 def test_an_erased_submission_leaves_table_and_board(
@@ -536,7 +536,7 @@ def test_the_scorer_runs_from_the_shipped_files_with_polars_and_numpy_alone(
         path.relative_to(board).as_posix()
         for path in board.rglob("*")
         if path.is_file()
-    ) == sorted([*(f"{SLUG}/{name}" for name in names), *HOME])
+    ) == sorted([*(f"{SLUG}/{name}" for name in names), *HOME, "sitemap.xml"])
     published = json.loads(
         (board / SLUG / "leaderboard.json").read_text(encoding="utf-8")
     )

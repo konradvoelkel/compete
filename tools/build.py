@@ -206,6 +206,62 @@ def home_files(
     }
 
 
+# The sitemap (DEVELOPMENT_PLAN.md §48.1), which robots.txt names in the public version.
+SITEMAP = "sitemap.xml"
+
+
+def sitemap(site: Site, pages: dict[str, str]) -> str:
+    """sitemap.xml from the pages themselves: every page that names itself as canonical, with the
+    hreflang set it carries, so that the sitemap never says other than the pages (check_languages()
+    holds those). *pages* maps a page's path in the tree (geomforms1/index.html) to its HTML. Left
+    out are the pages for an address that leads nowhere and every page that asks not to be
+    indexed, in a preview all of them. One definition for the build and for the scorer, which
+    writes it again with the competitions made on the moderation page (service/score.py)."""
+    missing_pages = {missing_path(lang).lstrip("/") for lang in SITE_LANGS}
+    entries = []
+    for rel, text in pages.items():
+        if (
+            not rel.endswith(".html")
+            or rel in missing_pages
+            or ROBOTS_META in text
+        ):
+            continue
+        url = f"{site.origin}/{rel.removesuffix('index.html')}"
+        links = HEAD_LINK.findall(text)
+        if [href for kind, _, href in links if kind == "canonical"] != [
+            esc(url)
+        ]:
+            continue
+        alternates = [
+            (code, href) for kind, code, href in links if kind == "alternate"
+        ]
+        entries.append((url, alternates))
+    lines = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
+        'xmlns:xhtml="http://www.w3.org/1999/xhtml">',
+    ]
+    for url, alternates in sorted(entries):
+        # The hrefs are as the page escaped them, which XML reads the same way.
+        lines += [
+            "<url>",
+            f"<loc>{esc(url)}</loc>",
+            *(
+                f'<xhtml:link rel="alternate" hreflang="{code}" href="{href}"/>'
+                for code, href in alternates
+            ),
+            "</url>",
+        ]
+    return "\n".join([*lines, "</urlset>"]) + "\n"
+
+
+def robots_txt(site: Site) -> str:
+    """Everything closed in a preview; open in the public version, with the way to the sitemap."""
+    if site.staging:
+        return "User-agent: *\nDisallow: /\n"
+    return f"User-agent: *\nAllow: /\nSitemap: {site.origin}/{SITEMAP}\n"
+
+
 def security_txt(site: Site) -> str:
     """/.well-known/security.txt (RFC 9116): whom to tell about a hole. The contact is the
     imprint, where the address stands; it is not repeated here in plain text."""
@@ -443,11 +499,18 @@ def assemble(
     if site.submit:
         for name in TERMS:
             write(f"{TERMS_PATH.lstrip('/')}index.html", legal_page(site, name))
+    write("robots.txt", robots_txt(site))
+    # Last, when every page of the tree is written: the sitemap reads them back.
     write(
-        "robots.txt",
-        "User-agent: *\nDisallow: /\n"
-        if site.staging
-        else "User-agent: *\nAllow: /\n",
+        SITEMAP,
+        sitemap(
+            site,
+            {
+                rel: (out / rel).read_text(encoding="utf-8")
+                for rel in written
+                if rel.endswith(".html")
+            },
+        ),
     )
     return written, results
 
@@ -650,7 +713,7 @@ def board_paths(site: Site) -> list[str]:
     tree: what the scorer on the server writes again after every submission, and so what the
     web server takes from the scorer's tree where it lies there (DEVELOPMENT_PLAN.md §24; the
     landing pages since §32, because they name who leads; since §40 everything that names the
-    current run or shows its pictures)."""
+    current run or shows its pictures; since §48.1 the sitemap, which lists every competition)."""
     paths = [
         f"{slug}/{name}"
         for slug in COMPETITIONS
@@ -662,7 +725,7 @@ def board_paths(site: Site) -> list[str]:
         for slug in COMPETITIONS
         if (pictures := load_competition(slug).COMPETITION.training)
     ]
-    return paths + home_names()
+    return [*paths, *home_names(), SITEMAP]
 
 
 def main(argv: list[str] | None = None) -> int:

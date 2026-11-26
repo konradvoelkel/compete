@@ -62,10 +62,8 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 
 - **Die Datenseite in der URL-Prüfung der Search Console ansehen** (Indexierung zulässig, Dataset
   erkannt, §41); die Rolle schickt seit dem 2026-11-26, 20:00 kein `noindex` mehr.
-- **`sitemap.xml` mit `hreflang`**, und die Sitemap in der Search Console einreichen (die Property
-  `sc-domain:compete.konradvoelkel.com` gibt es seit dem 2026-11-17): für die Runde der
-  Suchmaschinenoptimierung. Die Seiten der Wettbewerbe aus der Moderation schreibt der Auswerter,
-  also müsste er auch die Sitemap schreiben.
+- **Die Sitemap in der Search Console einreichen**: `https://compete.konradvoelkel.com/sitemap.xml`
+  (§48.1) in der Property `sc-domain:compete.konradvoelkel.com`. `robots.txt` nennt sie schon.
 
 ## Nicht geprüft
 

@@ -382,6 +382,12 @@ uv run python tools/moderate.py --repo DIR --serve
    Seite eines Wettbewerbs nennt dessen Karte in ihrer Sprache, jede andere die der Website
    (`check_cards()`, seit §39, §44). Nach außen zeigt seit §41 genau ein Link: auf den Text der Lizenz, auf den
    Datenseiten; die Microdata nennen ihre Adressen relativ, bis auf ihn und die Schema-Typen.
+   Außerhalb der Seiten nennen `sitemap.xml` und die Zeile `Sitemap:` in `robots.txt` absolute
+   Adressen (§48.1). Die Sitemap entsteht aus den fertigen Seiten (`sitemap()` in
+   `tools/build.py`: jede Seite mit ihrem Canonical und ihrem hreflang), also prüft sie, wer die
+   Seiten prüft. Auf dem Server schreibt sie der Auswerter nach jedem vollen Lauf neu, über alles,
+   was ausgeliefert wird, und ohne Wettbewerbe, die nicht öffentlich sind (`served_pages()` in
+   `service/score.py`).
 9. **Der Build ist deterministisch.** Kein „erzeugt am“ in der Seite; die Abgabezeit ist der letzte
    Commit der Datei, außerhalb von Git die mtime.
 10. **Nichts in `web/brand/` von Hand ändern**, und kein `<style>` in eine SVG-Datei, die die Seite

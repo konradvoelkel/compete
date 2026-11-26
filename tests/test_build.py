@@ -61,6 +61,7 @@ EXPECTED_FILES = [
     "index.html",
     "nutzungsbedingungen/index.html",
     "robots.txt",
+    "sitemap.xml",
     "tools/validate.js",
     "ueber/index.html",
 ]
@@ -254,6 +255,8 @@ def test_preview_marks_every_page(
         assert text.count(sitelib.ROBOTS_META) == 1, rel
         assert text.count(sitelib.BANNER_CLASS) == 1, rel
     assert (out / "robots.txt").read_text() == "User-agent: *\nDisallow: /\n"
+    # A preview's pages ask not to be indexed, so its sitemap lists none of them (§48.1).
+    assert "<url>" not in (out / "sitemap.xml").read_text(encoding="utf-8")
 
 
 def test_public_build_carries_no_preview_marker(
@@ -266,6 +269,51 @@ def test_public_build_carries_no_preview_marker(
             text = (out / rel).read_text(encoding="utf-8")
             assert "noindex" not in text and "staging" not in text, rel
     assert "Disallow" not in (out / "robots.txt").read_text()
+
+
+def test_the_public_sitemap_lists_every_page_with_its_own_languages(
+    tmp_path: Path, public_site: Site, sources: dict[str, dict[str, Path]]
+) -> None:
+    """sitemap.xml (§48.1), read back as XML: one entry per page of the tree, the pages for an
+    address that leads nowhere left out, each with exactly the hreflang set its own head names;
+    robots.txt names the sitemap."""
+    import xml.etree.ElementTree as ET
+
+    out = tmp_path / "dist"
+    build_module.build(out, public_site, **sources)
+    ns = {
+        "s": "http://www.sitemaps.org/schemas/sitemap/0.9",
+        "x": "http://www.w3.org/1999/xhtml",
+    }
+    root = ET.parse(out / "sitemap.xml").getroot()
+    listed = {
+        entry.findtext("s:loc", default="", namespaces=ns): {
+            link.get("hreflang"): link.get("href")
+            for link in entry.findall("x:link", ns)
+        }
+        for entry in root.findall("s:url", ns)
+    }
+    origin = public_site.origin
+    pages = [
+        rel
+        for rel in files(out)
+        if rel.endswith(".html") and not rel.endswith("404.html")
+    ]
+    assert sorted(listed) == sorted(
+        f"{origin}/{rel.removesuffix('index.html')}" for rel in pages
+    )
+    for rel in pages:
+        text = (out / rel).read_text(encoding="utf-8")
+        own = {
+            code: href
+            for kind, code, href in build_module.HEAD_LINK.findall(text)
+            if kind == "alternate"
+        }
+        assert listed[f"{origin}/{rel.removesuffix('index.html')}"] == own, rel
+    assert listed[f"{origin}/"]["en"] == f"{origin}/en/"
+    assert (out / "robots.txt").read_text() == (
+        f"User-agent: *\nAllow: /\nSitemap: {origin}/sitemap.xml\n"
+    )
 
 
 def test_pages_load_nothing_but_the_own_stylesheet(
