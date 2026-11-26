@@ -4,7 +4,7 @@ Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
 ## 2026-11-26: Die öffentliche Fassung
 
-Dein „Mach das“ (`DEVELOPMENT_PLAN.md` §48).
+Dein „Mach das“ (`DEVELOPMENT_PLAN.md` §48). Im Netz seit 19:39 (Seite 19:38).
 
 - **Keine Vorschau mehr:** `STAGING=0`, `robots.txt` erlaubt alles, kein Banner, kein `noindex` im
   Kopf der Seiten. Die Kopfzeile `X-Robots-Tag: noindex` aus der Rolle streicht die Server-Sitzung.

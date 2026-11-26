@@ -6422,3 +6422,16 @@ Spielen gebe und dann später im Blog ankündige.“
   der Link auf „Über“ in beiden Sprachen; der Test, der `PYODIDE` an `STAGING` hielt, ist durch
   diesen ersetzt. Ein öffentlicher Bau besteht die Prüfungen des Baus.
 
+**Im Netz seit dem 2026-11-26, 19:39** (`f3807bf`). Erst `site/deploy.sh` um 19:38: alle Seiten
+ohne Banner und `noindex`, `robots.txt` mit `Allow: /`, `pyodide/LICENSES.txt` neu. Dann
+`site/deploy-app.sh` um 19:39 mit `site/site.env`, `tools/build.py`, `tools/pyodide_files.py` und
+`tools/sitelib.py`; compete-web und compete-mod liefen neu an, Ziehen und Auswerter je einmal. Von
+außen gemessen:
+- `/`, `/en/`, `/geomforms1/` mit Daten-, Entwickeln- und Abgabeseite, `/geomforms0/`, `/ueber/`,
+  `/impressum/` und `/datenschutz/` antworten 200, ohne `<meta name="robots">` und ohne Banner.
+  Das gilt auch für die Seiten, die der Auswerter schreibt.
+- `LICENSES.txt` ist Byte für Byte der Bau und kommt als `text/plain; charset=utf-8`.
+- `/mod/` antwortet 401.
+- Die Rolle schickt noch `X-Robots-Tag: noindex`. Die Server-Sitzung ist gebeten, die Kopfzeile auf
+  Konrads Wort dort zu streichen.
+

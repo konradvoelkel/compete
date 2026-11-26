@@ -342,7 +342,7 @@ uv run python tools/moderate.py --repo DIR --serve
    Kommandozeile; ein Test hält sie gegen die erste.
 4. **Vorschau ist die Vorgabe.** Nur ein ausdrückliches `STAGING=0` baut die öffentliche Fassung, und
    das verlangt `RECHTSTEXTE_FREIGEGEBEN=<Datum>` in `site/site.env`. **Seit dem 2026-11-26 steht
-   dort beides** (§48): Konrad hat die Rechtstexte so freigegeben, wie sie waren. Wer jetzt einen
+   dort beides** (§48, im Netz seit 19:39): Konrad hat die Rechtstexte so freigegeben, wie sie waren. Wer jetzt einen
    Rechtstext ändert, ändert einen geltenden Text: am selben Tag `~/files/work/RECHTSTEXTE.md`
    nachtragen, und Zusagen darin (Löschen aus der Geschichte, Zustand am Ende löschen) sind
    Zusagen. `site/site.env` geht mit dem Dienst auf den Server: Ein Wechsel des Schalters braucht
