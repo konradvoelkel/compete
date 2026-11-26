@@ -16,7 +16,7 @@ Aus der Server-Sitzung, dein „Ja, bauen und ausliefern“ (`DEVELOPMENT_PLAN.m
 Dein „Mach das“ (`DEVELOPMENT_PLAN.md` §48). Im Netz seit 19:39 (Seite 19:38).
 
 - **Keine Vorschau mehr:** `STAGING=0`, `robots.txt` erlaubt alles, kein Banner, kein `noindex` im
-  Kopf der Seiten. Die Kopfzeile `X-Robots-Tag: noindex` aus der Rolle streicht die Server-Sitzung.
+  Kopf der Seiten, und seit 20:00 auch keine Kopfzeile `X-Robots-Tag: noindex` mehr aus der Rolle.
 - **Die Rechtstexte sind von dir freigegeben**, so wie sie waren.
 - **Die Lizenztexte** von Pyodide, CPython, numpy, sympy, mpmath, typing-extensions und PyTorch
   stehen vollständig in `/pyodide/LICENSES.txt`, und „Über“ verlinkt sie.

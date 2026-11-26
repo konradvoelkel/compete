@@ -6465,3 +6465,11 @@ außen gemessen:
 - Die Rolle schickt noch `X-Robots-Tag: noindex`. Die Server-Sitzung ist gebeten, die Kopfzeile auf
   Konrads Wort dort zu streichen.
 
+**Seit 20:00 schickt die Rolle kein `X-Robots-Tag: noindex` mehr** (Server-Commit `01e7ca8`, auf
+Konrads „Yes, deploy it“ dort: `compete_noindex: false`, wie bei assess und code). Die Server-Sitzung
+fand dabei: compete-mod schickt sein eigenes `noindex, nofollow`, aber Caddy streicht es, weil Caddy
+die eine Quelle der Kopfzeilen ist. Darum trägt der Bereich der Moderation es jetzt fest aus der
+Rolle, unabhängig vom Schalter. Von außen gemessen: `/`, `/en/`, `/pyodide/LICENSES.txt`,
+`/geomforms0/`, `/robots.txt` und `/geomforms1/data/` ohne die Kopfzeile; `/mod/` und
+`/geomforms0/mod/` 401 mit `noindex, nofollow`.
+

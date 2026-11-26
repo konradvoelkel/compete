@@ -169,8 +169,8 @@ uv run python tools/moderate.py --repo DIR --serve
   (`dataset_markup()`, `DEVELOPMENT_PLAN.md` §41): in Microdata, nicht JSON-LD, also ohne
   Skript (Nr. 5), mit dem Durchlauf als `version` und der Lizenz aus `COMPETITION.data_license`
   (CC BY 4.0, Konrad Völkel), die die Seite auch sichtbar nennt. Ein Test liest die Microdata
-  zurück. Im Netz seit dem 2026-11-20, 09:10; lesbar für Crawler erst seit der öffentlichen
-  Fassung (§48) und erst, wenn die Rolle kein `X-Robots-Tag: noindex` mehr schickt.
+  zurück. Im Netz seit dem 2026-11-20, 09:10; lesbar für Crawler seit der öffentlichen Fassung
+  (§48; die Rolle schickt seit dem 2026-11-26, 20:00 kein `noindex` mehr).
 - **Die Startseite nennt den ersten Platz** (§32.2): `landing()` und `home_files()` in
   `tools/build.py`. Den Namen kennt nur der Auswerter, also schreibt er auch die Startseiten.
 - **Die Vorschaukarten und `security.txt`** (`DEVELOPMENT_PLAN.md` §39, §44): `brand.card()`

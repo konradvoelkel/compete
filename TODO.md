@@ -60,9 +60,8 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 
 ## Nach der öffentlichen Fassung (§48)
 
-- **`X-Robots-Tag: noindex` kommt noch aus der Rolle**: Die Server-Sitzung streicht die Kopfzeile
-  auf dein Wort dort. Danach die Datenseite in der URL-Prüfung der Search Console ansehen
-  (Indexierung zulässig, Dataset erkannt, §41).
+- **Die Datenseite in der URL-Prüfung der Search Console ansehen** (Indexierung zulässig, Dataset
+  erkannt, §41); die Rolle schickt seit dem 2026-11-26, 20:00 kein `noindex` mehr.
 - **`sitemap.xml` mit `hreflang`**, und die Sitemap in der Search Console einreichen (die Property
   `sc-domain:compete.konradvoelkel.com` gibt es seit dem 2026-11-17): für die Runde der
   Suchmaschinenoptimierung. Die Seiten der Wettbewerbe aus der Moderation schreibt der Auswerter,
