@@ -75,16 +75,19 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
 
 - **Ob der Worker die Aussetzer zur vollen und halben Stunde jetzt übersteht** (§19.12, seit dem
   2026-11-26, 19:51): Die Server-Sitzung liest es beim nächsten Mal im Journal, mit gits Zeile.
+- **Firefox warnt, dass das WebAssembly von „Entwickeln“ die alte Ausnahmebehandlung nutzt**
+  (§49.4): viermal je Lauf „The WebAssembly exception handling 'try' instruction is deprecated“,
+  aus Pyodide oder einem der Räder (welchem, ist nicht ermittelt). Heute läuft alles; nimmt
+  Firefox die Anweisung heraus, bricht „Entwickeln“ dort ab, bis Pyodide und das torch-Rad mit
+  `try_table` gebaut sind. Der Smoke-Test lässt die Warnung durch (`HARMLESS`).
 - **Lizenzen in `pyodide.asm.wasm`:** Das Modul enthält die Laufzeit von Emscripten und die
   C-Bibliotheken, die CPython braucht; `LICENSES.txt` nennt nur, wo ihre Texte stehen (in der Quelle
   von Pyodide), weil die Distribution sie nicht mitbringt (§48).
-- **Nur Chromium.** Kein Firefox, kein Safari, kein echtes Handy, für keine Seite. Am meisten
-  hängt daran bei „Entwickeln“ (der Läufer ist seit Pyodide 314 ein Modul-Worker; ob andere
-  Browser ihn an die CSP seines Skripts halten, ist nicht gemessen), beim Bild-Browser der
-  Datenseite (`DecompressionStream` mit `deflate-raw`) und beim Formular (Firefox und Safari
-  schreiben ihr Formular selbst, gelesen wird es von eigenem Code in `service/multipart.py`).
-  Die Dialoge der Übersicht von `/mod/` (§45.1) öffnen ohne Skript über `commandfor`, was
-  Firefox erst seit 144 und Safari seit 26.2 kann.
+- **Kein echtes Safari und kein Handy.** Seit §49.1 laufen die Browser-Tests auch in
+  Playwrights Firefox und WebKit, der Smoke-Test gegen die laufende Seite ebenso (§49.4); WebKit
+  ist die Engine von Safari, nicht Safari, und keiner der drei ist ein Handy. Die Dialoge der
+  Übersicht von `/mod/` (§45.1) öffnen ohne Skript über `commandfor`, was Firefox erst seit 144
+  und Safari seit 26.2 kann; ältere Fassungen sind nicht gesehen.
 - **Eine Abgabe seit den Auslieferungen vom 2026-11-19:** Team `test123` um 12:07 UTC, über
   das Formular angekommen, bewertet und auf der Bestenliste (Platz 2, gleichauf mit
   „Codebeispiel“). Im Netz ungesehen bleiben: ob der Browser den Teamnamen behält (wenn die
@@ -94,16 +97,18 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
   Caddys Journal hinterlässt (§22.7), ist nicht gemessen.
 - **Dass die Bestenliste im Netz die Zahlen der gezeigten Hälfte trägt**, ist von außen nicht
   zu sehen und nur durch die Tests gehalten.
-- **Im Browser getestet ist nur Chromium** (`tests/test_browser.py`, §43.3), und nur acht
-  einfache Abläufe. Von Hand gesehen und von keinem Test gehalten: die Netzsperre des Läufers
+- **Im Browser getestet sind zehn einfache Abläufe** (`tests/test_browser.py`, §43.3), im Hook
+  und in der CI nur in Chromium, Firefox und WebKit von Hand (`COMPETE_BROWSERS`, §49.1). Von Hand gesehen und von keinem Test gehalten: die Netzsperre des Läufers
   im Browser (unter Node getestet), die Moderationsseite. Nie geklickt: „Kopieren“ bei
   gefülltem Editor (Zwischenablage), „Code als Datei speichern“, der Dateidialog auf
   „Entwickeln“. Seit §46 hat ein Lauf keine Grenze, aber keiner lief im Browser länger als ein
   paar Minuten: Speicher und Drosselung über Stunden sind nicht gemessen.
-- **25 Tests laufen nur, wo `vendor/pyodide/` liegt**, also nicht in der CI, und ein Skip liest
-  sich wie ein Erfolg: alles, was ein Modell wirklich in Pyodide laufen lässt, und die ganze
-  Probe, dass ein Modell lernt. Der Workflow bräuchte einen Schritt, der Pyodides Dateien und
-  das PyTorch-Rad nach Hash holt (48 MB je Lauf, oder ein Cache).
+- **Der erste CI-Lauf mit Pyodide** (§49.2) steht aus: ob die 25 Tests, die ein Modell in Pyodide
+  laufen lassen, auf dem Runner durchgehen (Node des Images, Zeit unter dem Deckel von 25
+  Minuten). Zeigt sich mit dem nächsten Push.
+- **Den Smoke-Test ruft niemand von selbst** (§49.4): Er läuft, wenn ihn jemand startet. Ein Job,
+  den keiner liest, ist keiner (Playbook); ein Zeitplan bräuchte jemanden, der seinen Ausgang
+  ansieht.
 - **Das echte PyTorch ist nur an dem geprüft, was die Tests und zwei Netze tun** (§37.4, §38):
   ein Modell, das lernt, die Absagen der Schnittstelle, das Skript für zu Hause, die Zahlen
   gegen PyTorch nativ. Was ein Modell darüber hinaus braucht und der Bau nicht kann, meldet
@@ -131,12 +136,9 @@ Entscheidungen in `DEVELOPMENT_PLAN.md`.
     Stelle von `submission.csv` würde die Labels als fehlerfreie Abgabe bewerten.
   - `history.follow()` verträgt kein `git fetch` von Hand (§24.11): erkennen oder in der
     Meldung sagen, wie man es behebt.
-- **Der statische Prüfer** für eingereichten Code (§19.4).
-- **`Cross-Origin-Resource-Policy`** aus derselben Prüfung (§42.4 Nr. 2) fehlt im Netz noch;
-  `Permissions-Policy` und `Content-Type` für `.npz` und `.whl` sind seit dem 2026-11-22 da
-  (B51 im Server-Repo). Für Trusted Types auf den Seiten hat `web/develop.js` seine Policy
-  `compete-worker` (§42.8 Nr. 32); die Kopfzeile ist Sache der Server-Sitzung.
-- **Ein Smoke-Test im Browser**, der die laufende Seite misst (fremde Anfragen, Konsole, Prüf-,
-  Entwickeln- und Datenseite); die Audit-Matrix des Playbooks (§4) führt ihn als fehlend.
+- **Trusted Types als Kopfzeile:** `web/develop.js` hat seine Policy `compete-worker` (§42.8
+  Nr. 32); die Kopfzeile ist Sache der Server-Sitzung.
+- **Die Audit-Matrix des Playbooks (§4)** führt für compete den Smoke-Test als fehlend; seit §49.4
+  gibt es ihn. Die Zeile schreibt, wer die Matrix pflegt.
 - **Tags zum Versionsschema**: Wir stehen bei 0.1.0 ohne Tag; der Schnitt zur veröffentlichten
   1.0.0 kommt nach deinem Wort voraussichtlich bei 0.9.0.

@@ -287,6 +287,45 @@ def test_a_strangers_code_is_text_and_nothing_else(
     )
 
 
+def test_the_static_checker_says_where_to_look_and_what_it_quotes_is_text(
+    stack: Any, labels: dict[int, int], on_the_server: Any
+) -> None:
+    """§49.3: the findings stand above the file, each with its line and reason, and the few
+    characters of the file a finding names are escaped and shown like the file itself."""
+    code = (
+        "import os\nopen(f'/{x}</code><script>', 'w')\nopen('/tmp/‮', 'w')\n"
+    ).encode()
+    submit(
+        stack,
+        "Mallory",
+        predictions(labels, 5),
+        (("look.py", code), ("notes.txt", b"import os\n")),
+    )
+    served = on_the_server()
+    link = first(r'href="(/[^"]*\?id=[^"]*)"', served.ask(HERE)[2])
+    page = served.ask(link)[2]
+    shown = main_of(page)
+    assert (
+        '<th scope="row">Statischer Prüfer</th>'
+        '<td class="name">3 Stelle(n) zum Hinsehen in 1 Datei(en)</td>'
+    ) in shown
+    assert "Statischer Prüfer: 3 Stelle(n) zum Hinsehen." in shown
+    assert (
+        "<li>Zeile 1: importiert ein Modul für Prozesse, Dateien, Netz oder Code aus "
+        "Bytes <code>os</code></li>"
+    ) in shown
+    assert (
+        "<code>f&#x27;/{x}&lt;/code&gt;&lt;script&gt;&#x27;</code></li>"
+        in shown
+    )
+    # A character one cannot see reaches the finding written out, as Python writes it.
+    assert "<code>&#x27;/tmp/\\u202e&#x27;</code></li>" in shown
+    assert "<script" not in page and "‮" not in page
+    # The findings come before the file they are about; only Python is read.
+    assert shown.index('<ul class="findings">') < shown.index("<pre")
+    assert shown.count("Statischer Prüfer:") == 1
+
+
 def test_bytes_that_are_no_text_do_not_break_the_page() -> None:
     text, marked, clean = mod.shown(b"a\xff\x00b\x1b[31m\r\n\tc\xef\xbb\xbf")
     assert (text, marked, clean) == (

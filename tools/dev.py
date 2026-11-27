@@ -82,6 +82,20 @@ WORKER = NARROW.replace(
 )
 
 
+# The other headers the role sends on every answer, as seen on the live site with `curl -I` on
+# 2026-11-27. Strict-Transport-Security is left out: this stack speaks plain HTTP.
+# Cross-Origin-Resource-Policy is asked of the role the same day (DEVELOPMENT_PLAN.md §49.5);
+# tools/smoke.py says whether the live site sends it, and every other line here.
+HEADERS = {
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+}
+
+
 def csp_for(path: str) -> str:
     """The policy the role sends for the page or file at *path*."""
     path = path.split("?")[0]
@@ -399,6 +413,8 @@ class Stack:
                     self.send_header(
                         "Content-Security-Policy", csp_for(self.path)
                     )
+                    for name, value in HEADERS.items():
+                        self.send_header(name, value)
                     self.send_header("Cache-Control", "no-cache")
                 super().end_headers()
 

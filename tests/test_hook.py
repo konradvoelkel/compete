@@ -43,6 +43,7 @@ def test_the_workflow_is_read_at_all() -> None:
         "uv run mypy .",
         "node --version",
         "uv run playwright install chromium-headless-shell",
+        "uv run python tools/fetch_pyodide.py",
         "uv run pytest",
     ]
 

@@ -2,6 +2,26 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-27: Andere Browser, Pyodide in der CI, der statische Prüfer, ein Smoke-Test
+
+Dein „Ja, testen“ und „mach auch: …“ (`DEVELOPMENT_PLAN.md` §49).
+
+- **Firefox und WebKit:** Die Browser-Tests laufen auf Wunsch in allen drei Engines
+  (`COMPETE_BROWSERS`), und alle zehn Abläufe gehen in Firefox und WebKit durch, „Entwickeln“ mit
+  Pyodide eingeschlossen.
+- **Pyodide in der CI:** `tools/fetch_pyodide.py` holt die Distribution nach ihren Hashes; CI und
+  Hook rufen es vor den Tests, also laufen die 25 Tests mit Pyodide jetzt auch in der CI.
+- **Der statische Prüfer** (`service/static_check.py`): Auf der Seite einer Abgabe steht über
+  jeder Python-Datei, wo man hinsehen sollte, mit Zeile und Grund (Importe für Prozesse, Dateien
+  und Netz, `eval` und Verwandte, Innereien des Interpreters, Schreiben außerhalb des
+  Arbeitsverzeichnisses, Spuren von Verschleierung, eine fremde Kodierung). Nur Lesen, nichts wird
+  ausgeführt, und nie eine Freigabe.
+- **Ein Smoke-Test gegen die laufende Seite** (`tools/smoke.py`): jede Seite im Browser, die
+  Kopfzeilen gegen den Spiegel des Probierstands, keine fremde Anfrage, keine Meldung auf der
+  Konsole, Prüfseite, Bilder und ein Modell in Pyodide je Wettbewerb.
+- **`Cross-Origin-Resource-Policy: same-origin`** auf allen Antworten, seit 11:03 im Netz (aus der
+  Server-Sitzung, auf dein Wort dort).
+
 ## 2026-11-26: Die Sitemap
 
 Dein Auftrag für die SEO-Runde (`DEVELOPMENT_PLAN.md` §48.1). Im Netz seit 20:18.

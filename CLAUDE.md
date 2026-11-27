@@ -37,6 +37,13 @@ Fassung im Lockfile nennt den Build; fehlt er, scheitern die Tests):
 uv run playwright install chromium-headless-shell
 ```
 
+Dieselben Browser-Tests in Firefox und WebKit, der Engine von Safari (§49.1; die beiden Browser
+mit `uv run playwright install firefox webkit`):
+
+```bash
+COMPETE_BROWSERS=chromium,firefox,webkit uv run pytest tests/test_browser.py
+```
+
 ```bash
 uv run ruff check . && uv run ruff format --check .
 ```
@@ -63,6 +70,22 @@ laufen lassen, überspringen, und der Probierstand hat keine Seite „Entwickeln
 
 ```bash
 uv run python tools/pyodide_files.py --check
+```
+
+Fehlt sie, holt sie dieses Werkzeug nach ihren Hashes (rund 48 MB; CI und Hook rufen es vor den
+Tests, und wo sie schon liegt, holt es nichts, §49.2):
+
+```bash
+uv run python tools/fetch_pyodide.py
+```
+
+Der Smoke-Test gegen die laufende Seite (§49.4): jede verlinkte Seite im Browser, die Kopfzeilen
+der Rolle gegen den Spiegel in `tools/dev.py`, keine fremde Anfrage, nichts auf der Konsole;
+liest nur und schickt kein Formular ab. `--quick` lässt das Modell in Pyodide und die Bilder weg,
+`--url` nimmt eine andere Herkunft:
+
+```bash
+uv run python tools/smoke.py --browsers chromium,firefox,webkit
 ```
 
 Den ganzen Abgabeweg lokal ausprobieren (alles unter `.dev/`, nichts verlässt den Rechner):
@@ -252,7 +275,12 @@ uv run python tools/moderate.py --repo DIR --serve
   §45.3 lädt sie sich, solange ein Auftrag offen ist, über `<meta http-equiv="refresh">` alle
   `REFRESH` Sekunden neu; beides im Netz seit dem 2026-11-24, 14:45); und **`/<slug>/mod/`** für einen Wettbewerb, mit
   seinen Abgaben (die einzelne mit `?id=`), dem Mülleimer, den Durchläufen und den
-  Vorschaublättern (`?bild=`). Das Kürzel `mod` ist gesperrt. Auf dem Server liest sie den Klon
+  Vorschaublättern (`?bild=`). Über jeder Python-Datei einer Abgabe steht, was der **statische
+  Prüfer** findet (`service/static_check.py`, §7, §49.3): nur AST, nichts wird ausgeführt, je
+  Fund Zeile, Grund und ein paar Zeichen der Datei, und nie eine Freigabe. Jede Regel hat
+  Gegenproben in `tests/test_static_check.py`, die Beispielmodelle lösen keine aus; wer eine
+  Regel dazunimmt, gibt ihr beides und einen Satz `static.<regel>` in `SAYS`. Das Kürzel `mod`
+  ist gesperrt. Auf dem Server liest sie den Klon
   des Workers (`python -m service.mod`, hinter Caddys `basic_auth`; im Netz seit dem
   2026-11-18, 02:53, `/mod/` seit dem 2026-11-23, 16:59) und hat dort einen Knopf, den Mülleimer: Er bittet den Worker um eine
   Löschung (Nr. 24, eingeschaltet seit 04:13 desselben Tages). Bei Konrad gibt ihr `Desk` in
@@ -278,7 +306,7 @@ uv run python tools/moderate.py --repo DIR --serve
   [--inclusive]` oder `--regression [--targets D] [--dtype T]`), und das druckt jede Prüfseite
   (`cli_line()`). Im Netz seit dem 2026-11-23, 23:35 (`e5d09eb`, §47.12); das Ziehen ruft den
   Generator dort seit 23:46 über das Socket von `compete-generate` (`compete_draw_generator`).
-- **Auf den Server** geht vom Dienst nur, was `tools/app_files.py` beim Namen nennt (44 Dateien,
+- **Auf den Server** geht vom Dienst nur, was `tools/app_files.py` beim Namen nennt (45 Dateien,
   seit dem Löschen aus der Geschichte auch `service/erasure.py` und `service/history.py`, seit
   §24 `service/score.py` und `service/scoring.py`, seit §25 `tools/contract.py` und dafür die
   Beispielabgabe nicht mehr, seit §26 `tools/pyodide_files.py`, weil die Seitenhülle es
@@ -288,7 +316,7 @@ uv run python tools/moderate.py --repo DIR --serve
   `service/competitions.py`, seit §44 `tools/lettering.py`, weil der Auswerter die Karten
   zeichnet, seit §47 `tools/challenge.py`, `service/generate.py`, die Vorlagen und
   `geomforms1/entry.json`, dafür `evaluate.py`, Generator und Beispiele von geomforms1 und
-  `tools/make_data.py` nicht mehr; Labels und
+  `tools/make_data.py` nicht mehr, seit §49.3 `service/static_check.py`; Labels und
   verborgene Seeds nie, ein Test sucht ihren Inhalt in jeder Datei der Liste),
   geliefert von `site/deploy-app.sh` nach `/srv/compete/app`; installiert wird dort
   `service/requirements.txt`. Was die Rolle `compete` dafür bereitstellt, steht in

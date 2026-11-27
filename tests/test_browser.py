@@ -10,11 +10,14 @@ the data page pages through the pictures, and no page asks another origin for an
 The browser is Playwright's own build of Chromium, pinned by the version of Playwright in the
 lock file; `uv run playwright install chromium-headless-shell` puts it in place (the hook and the
 workflow run it). Missing, the tests fail instead of skipping: a skip reads like a pass.
+`COMPETE_BROWSERS=chromium,firefox,webkit` runs every test in each of them (Playwright's builds
+of Firefox and of WebKit, the engine of Safari; `uv run playwright install firefox webkit`).
 """
 
 from __future__ import annotations
 
 import dataclasses
+import os
 import re
 import threading
 from collections.abc import Iterator
@@ -26,6 +29,7 @@ from urllib.parse import urlsplit
 import build as site_build
 import pytest
 import sitelib
+import smoke
 from conftest import IN_PYODIDE, csv_bytes, guess_source
 from playwright.sync_api import (
     Browser,
@@ -41,12 +45,14 @@ from test_workflow import Clock, stack  # noqa: F401  (the stack is a fixture)
 # How long a page may take for something it does at once: reading a file, answering a form.
 QUICK = 10_000
 CONTRACT = site_build.load_competition("geomforms1").CONTRACT
+# Which engines the tests run in; the hook and the workflow take the default.
+BROWSERS = os.environ.get("COMPETE_BROWSERS", "chromium").split(",")
 
 
-@pytest.fixture(scope="module")
-def browser() -> Iterator[Browser]:
+@pytest.fixture(scope="module", params=BROWSERS)
+def browser(request: pytest.FixtureRequest) -> Iterator[Browser]:
     with sync_playwright() as playwright:
-        launched = playwright.chromium.launch()
+        launched = getattr(playwright, request.param).launch()
         yield launched
         launched.close()
 
@@ -80,7 +86,10 @@ def tab(browser: Browser, stack: Any) -> Iterator[Watched]:  # noqa: F811
     watched = Watched(page, stack.url)
 
     def said(message: ConsoleMessage) -> None:
-        if message.type in ("error", "warning"):
+        # What an engine says of itself and names no script of ours (smoke.HARMLESS, §49.1).
+        if message.type in ("error", "warning") and not smoke.harmless(
+            message.text
+        ):
             watched.console.append(f"{message.type}: {message.text}")
 
     def asked(request: Request) -> None:

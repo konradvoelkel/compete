@@ -30,5 +30,10 @@ node --version
 echo "pre-push: Browser"
 uv run playwright install chromium-headless-shell
 
+# Pyodide mit torch für die Tests, die ein Modell darin laufen lassen; liegt es in vendor/pyodide/
+# schon so, wie es festgenagelt ist, holt das nichts.
+echo "pre-push: Pyodide"
+uv run python tools/fetch_pyodide.py
+
 echo "pre-push: Tests"
 uv run pytest

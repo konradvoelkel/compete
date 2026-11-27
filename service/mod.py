@@ -72,7 +72,15 @@ import rules
 import sitelib
 from sitelib import Problem, Site, esc, fmt_number
 
-from service import competitions, draws, erasure, shape, web, worker
+from service import (
+    competitions,
+    draws,
+    erasure,
+    shape,
+    static_check,
+    web,
+    worker,
+)
 
 LANG = "de"
 PORT = 8773
@@ -163,6 +171,25 @@ SAYS = {
     "dt.scores": "Accuracy / Macro-F1",
     "dt.commit": "Commit im Depot",
     "dt.rule": "Regel",
+    "dt.static": "Statischer Prüfer",
+    "static.count": "{n} Stelle(n) zum Hinsehen in {files} Datei(en)",
+    "static.count.none": "nichts gefunden",
+    "static.none": "Statischer Prüfer: nichts gefunden. Das heißt nur, dass seine Regeln nichts "
+    "fanden, nicht, dass der Code harmlos ist.",
+    "static.some": "Statischer Prüfer: {n} Stelle(n) zum Hinsehen. Er sagt, wo man hinsieht, nie, "
+    "dass Code harmlos ist.",
+    "static.line": "Zeile {line}: {reason}",
+    "static.coding": "erklärt eine andere Kodierung als UTF-8; Python liest die Datei anders, als "
+    "sie hier steht",
+    "static.unreadable": "lässt sich nicht als Python lesen; nichts darin ist geprüft",
+    "static.import": "importiert ein Modul für Prozesse, Dateien, Netz oder Code aus Bytes",
+    "static.dynamic": "führt Code aus einer Zeichenkette aus oder importiert nach Namen",
+    "static.dunder": "greift auf die Innereien des Interpreters zu",
+    "static.write": "schreibt oder löscht, und das Ziel ist kein ausgeschriebener Pfad im "
+    "Arbeitsverzeichnis",
+    "static.encoded": "langes Literal, das kodierte Daten sein könnten",
+    "static.chr": "baut Text aus Zahlen, Zeichen für Zeichen",
+    "static.getattr": "nimmt ein Attribut über einen berechneten Namen",
     "files.heading": "Dateien",
     "files.note": "Fremder Text, unverändert bis auf eines: Zeichen, die man nicht sieht oder die die "
     "Leserichtung ändern, stehen als ⟦U+…⟧ da.",
@@ -604,6 +631,27 @@ def shown(data: bytes) -> tuple[str, int, bool]:
         lambda found: f"⟦U+{ord(found.group()):04X}⟧", text
     )
     return esc(text), marked, clean
+
+
+def is_python(name: str) -> bool:
+    """Whether the static checker reads this file of a submission: Python in code/."""
+    return name.startswith(f"{shape.CODE_DIR}/") and name.endswith(".py")
+
+
+def checked_block(found: list[static_check.Finding]) -> str:
+    """What the static checker says of one file, above the file: a line and a reason for each
+    place, and the few characters of the file that it names, shown like the file itself."""
+    if not found:
+        return f'<p class="note">{say("static.none")}</p>\n'
+    items = "\n".join(
+        f"<li>{say('static.line', line=f.line, reason=SAYS[f'static.{f.rule}'])} "
+        f"<code>{shown(f.subject.encode())[0]}</code></li>"
+        for f in found
+    )
+    return (
+        f'<p class="note">{say("static.some", n=len(found))}</p>\n'
+        f'<ul class="findings">\n{items}\n</ul>\n'
+    )
 
 
 def kb(size: object) -> str:
@@ -1961,6 +2009,25 @@ class Mod:
                 )
             if (record["key"], record["id"]) in marked:
                 facts.append(("dt.rule", say("rule.drop")))
+            checked = {
+                name: static_check.check(data)
+                for name, data in entry.files.items()
+                if is_python(name)
+            }
+            if checked:
+                total = sum(len(found) for found in checked.values())
+                facts.append(
+                    (
+                        "dt.static",
+                        say(
+                            "static.count",
+                            n=total,
+                            files=sum(1 for found in checked.values() if found),
+                        )
+                        if total
+                        else say("static.count.none"),
+                    )
+                )
             listed = "\n".join(
                 f'<tr><th scope="row">{say(key)}</th><td class="name">{value}</td></tr>'
                 for key, value in facts
@@ -2010,6 +2077,8 @@ class Mod:
         if not clean:
             notes.append(say("file.undecodable"))
         note = f'<p class="note">{" ".join(notes)}</p>\n' if notes else ""
+        if is_python(name):
+            note += checked_block(static_check.check(data))
         opened = "" if name.endswith(".csv") else " open"
         return (
             f"<details{opened}>\n<summary>{say('file.summary', name=name, size=kb(len(data)), lines=lines)}</summary>\n"

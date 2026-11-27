@@ -25,7 +25,9 @@ jobs:
     # Named by version, not `ubuntu-latest`: the image is a dependency like any other, and it
     # brings the Node the parity tests run on (Playbook §3.2).
     runs-on: ubuntu-26.04
-    timeout-minutes: 15
+    # A run took two and a half minutes before the tests ran models in Pyodide as well (§49.2);
+    # how much longer they take on a runner is measured on the first runs.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -49,5 +51,9 @@ jobs:
       # tests in tests/test_browser.py run the pages in it, and fail without it.
       - name: Browser for the tests
         run: uv run playwright install chromium-headless-shell
+      # The tests that run a model in Pyodide skip without it, and a skip reads like a pass:
+      # the distribution with torch, about 48 MB, fetched and checked against its pins.
+      - name: Pyodide for the tests
+        run: uv run python tools/fetch_pyodide.py
       - name: Tests
         run: uv run pytest

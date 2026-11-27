@@ -6509,3 +6509,139 @@ Konrad: „Bau die sitemap.xml für die SEO-Runde“, dann „Ja, ausliefern“.
   deutsch) keinen.
 - Alle 39 Adressen, auch die hreflang-Ziele, antworten 200.
 
+
+## §49 Andere Browser, Pyodide in der CI, der statische Prüfer, ein Smoke-Test (2026-11-27)
+
+Konrad: „Ja, testen“ (die Browser-Tests in Firefox und WebKit), dann „mach auch: der statische
+Prüfer für eingereichten Code, die Kopfzeile Cross-Origin-Resource-Policy, ein Smoke-Test gegen
+die laufende Seite, die Pyodide-Tests in der CI“. Fünf Stücke, jedes mit seinem Test.
+
+### §49.1 Firefox und WebKit
+
+`tests/test_browser.py` läuft in jedem Browser, den `COMPETE_BROWSERS` nennt (Vorgabe
+`chromium`; Hook und CI bleiben dabei). Playwrights Firefox 159 und WebKit 27.2 lagen schon seit
+dem 2026-11-15 im Cache, es war nichts zu laden. **Alle zehn Abläufe gehen in beiden durch**,
+auch die zwei mit Pyodide: „Entwickeln“ startet den Modul-Worker unter der CSP seines Skripts,
+das Modell läuft, die Übergabe füllt das Formular. Ebenso das Formular selbst (Firefox und WebKit
+bauen ihr multipart selbst, gelesen von `service/multipart.py`), die Dialoge der Übersicht über
+`commandfor` und das Neuladen per `<meta http-equiv="refresh">`.
+
+Eine Meldung blieb: Firefox schreibt auf der Datenseite die Warnung „The execution of microtasks
+on this page was reordered to avoid unsafe execution.“, ohne Skript und mit Zeile 0, während
+seine eigenen Streams die Bilddatei entpacken (`DecompressionStream`). Der Bild-Browser
+funktioniert dabei. Sie steht in `HARMLESS` in `tools/smoke.py`, und Browser-Tests wie
+Smoke-Test lassen genau die Sätze dieser Liste durch, keinen anderen. Dazu kamen im Smoke-Test
+(§49.4) zwei weitere: Firefox warnt auf „Entwickeln“ viermal je Lauf, dass das WebAssembly von
+Pyodide oder seinen Rädern die alte Anweisung `try` für Ausnahmen nutzt (ein Risiko für später,
+in `TODO.md`), und WebKit sagt auf jeder Seite, dass sie unter COOP ohne COEP nicht
+„cross-origin isolated“ ist. Das braucht hier nichts: Kein Skript nutzt `SharedArrayBuffer`, ein
+Lauf endet, indem sein Worker beendet wird. Mit der abgebrochenen View Transition von Chromium
+(§42.8) sind es vier.
+
+Playwrights WebKit ist die Engine von Safari, nicht Safari, und keiner der drei ist ein Handy.
+
+### §49.2 Pyodide in der CI
+
+`tools/fetch_pyodide.py` holt die Distribution nach ihren Hashes: Kern und Pyodides Räder vom
+CDN des Projekts (`cdn.jsdelivr.net/pyodide/v314.0.8/full/`, dieselben Bytes wie im npm-Paket,
+§33.1), torch aus dem Release von mmtftr, dessen Rad `TORCH` nennt. Erst wird der Kern gegen
+`PINS` gehalten, dann erst nach den Rädern gefragt, die die Lock-Datei nennt; was verändert
+ankommt, beendet den Lauf, bevor etwas in `vendor/` liegt (`pyodide_files.install()` wie bisher).
+Liegt die Distribution schon da, holt es nichts. Ein Abruf wird nach 5 und 20 Sekunden noch
+einmal versucht. `tools/pyodide_files.py` bleibt dabei, nichts zu holen: Es geht mit dem Dienst
+auf den Server, das neue Werkzeug nicht.
+
+Workflow und Hook rufen es vor den Tests (`tests/test_hook.py` hält beide gleich); in der CI
+laufen damit die 25 Tests mit Pyodide mit, die dort bisher übersprangen. Der Deckel des Jobs
+steht auf 25 statt 15 Minuten; ein Lauf dauerte bisher zweieinhalb. Einmal von Hand in einen
+leeren Ordner geholt: 10 Dateien, 48,5 MB in fünf Sekunden, Byte für Byte die in `vendor/pyodide/`.
+Ohne Cache: 48 MB je Lauf sind weniger als eine weitere Action, die festgenagelt sein will.
+
+### §49.3 Der statische Prüfer
+
+`service/static_check.py`, gebaut nach §7. Er liest den AST einer Python-Datei und nennt die
+Stellen zum Hinsehen, je mit Zeile, Regel und ein paar Zeichen der Datei:
+
+- **`import`**: Module für Prozesse, Dateisystem, Netz oder Code aus Bytes: die Liste von §7
+  (`os`, `subprocess`, `socket`, `ctypes`, `shutil`, `urllib`, `requests`, `multiprocessing`),
+  dazu `builtins`, `importlib`, `pickle`, `marshal`, `http`, `ssl`, `pty`, `ftplib`, `smtplib`.
+  Relative Importe (die eigenen Dateien der Abgabe) nicht.
+- **`dynamic`**: `eval`, `exec`, `compile`, `__import__`, als Namen, auch ohne Aufruf. Nicht als
+  Attribut: `model.eval()` und `torch.compile` sind gewöhnlicher Code.
+- **`dunder`**: `__builtins__`, `__subclasses__`, `__globals__` und ihre Verwandten, als
+  Attribut, als Name oder als Zeichenkette (`getattr(f, "__globals__")`).
+- **`write`**: `open` zum Schreiben, die Schreibmethoden von `pathlib`, `torch.save` und die
+  `save`-Familie von numpy, wenn das Ziel kein ausgeschriebener relativer Pfad im
+  Arbeitsverzeichnis ist. Ein berechnetes Ziel ist ein Fund: Der Prüfer kann nicht wissen, wohin.
+- **Verschleierung**: lange Literale aus base64 oder Hexziffern und Bytes, die kein Text sind
+  (`encoded`); `chr()` dreimal in einer Anweisung oder einmal in einer Comprehension oder in
+  `map()` (`chr`); `getattr` und Verwandte mit berechnetem Namen (`getattr`).
+- **`coding`**: eine erklärte Kodierung außer UTF-8. Die Seite zeigt die Bytes als UTF-8, Python
+  liest sie nach der Angabe: In UTF-7 ist `+AAo-` ein Zeilenumbruch, und aus einer harmlosen Zeile
+  werden zwei, deren zweite `import os` ist. Gelesen wird der AST deshalb so, wie Python die Datei
+  liest, und der Fund steht in Zeile 3, die es auf der Seite nicht gibt.
+- **`unreadable`**: was sich nicht als Python lesen lässt, mit der Art des Fehlers. Darin ist nichts
+  geprüft, und die Seite sagt das.
+
+**Wo er läuft:** auf der Seite einer Abgabe (`/<slug>/mod/?id=…`), über jeder Python-Datei unter
+`code/`, dazu eine Zeile in der Tabelle der Abgabe. Ohne Knopf: Er führt nichts aus, nur
+`ast.parse` und `ast.walk`, also ist das Öffnen der Seite der Abruf, und beim Eingang einer
+Abgabe läuft nichts (§6). Andere Dateien als `.py` liest er nicht. Was er aus der Datei zitiert,
+geht durch dieselbe Darstellung wie die Datei; ein unsichtbares Zeichen kommt von `ast.unparse`
+schon ausgeschrieben an (`'‮'`).
+
+**Was er nie sagt:** dass Code harmlos ist. Ohne Fund steht da „nichts gefunden. Das heißt nur,
+dass seine Regeln nichts fanden“. Der Sandkasten bleibt die Grenze (§8.3).
+
+**Gegen fremde Bytes:** Jede Art, wie `ast.parse` scheitern kann (Syntax, Nullbyte, fremde
+Kodierung, Rekursion, Speicher), ist ein Fund `unreadable`, nie eine Ausnahme auf der Seite;
+gemessen an 100 000 geschachtelten Klammern, einer Million Minuszeichen, 200 000 Attributen und
+5 000 geschachtelten Aufrufen, jedes unter einer Zehntelsekunde. `ast.walk` geht ohne Rekursion;
+`ast.unparse`, das rekursiert, nennt nur kleine Teile und wird gekappt. Ein Test hält fest, dass
+eine Datei, die beim Import schreiben würde, nichts schreibt.
+
+**Gehalten von Tests** (`tests/test_static_check.py`): je Regel Gegenproben, die sie auslösen
+müssen, gewöhnlicher Code, der still bleiben muss, und die Beispielmodelle (`geomforms1/examples/`,
+`vorlagen/*/beispiel.py`) ohne einen Fund. Auf der Seite (`tests/test_mod.py`): Zeile, Grund,
+zitierte Zeichen als Text, Fund vor der Datei, nur Python gelesen. Er geht mit der
+Moderationsseite auf den Server (`tools/app_files.py`, 45 Dateien).
+
+### §49.4 Der Smoke-Test gegen die laufende Seite
+
+`tools/smoke.py`, mit Playwright, in den Browsern, die `--browsers` nennt. Von den zwei
+Startseiten folgt er jedem Link auf eine Seite der eigenen Herkunft und öffnet sie; jede verlinkte
+Datei fragt er einmal ohne Inhalt ab. Jede Antwort muss 200 sein und die Kopfzeilen der Rolle
+tragen, und zwar genau die, die `tools/dev.py` spiegelt, mit der CSP je Adresse aus `csp_for()`:
+Ein Unterschied zwischen Spiegel und Server fällt damit in beide Richtungen auf. Keine Seite darf
+eine fremde Herkunft fragen, etwas werfen oder auf der Konsole etwas sagen. Dann:
+
+- **jede Prüfseite** liest eine kaputte Datei und die Beispielabgabe, beides im Browser;
+- **die Datenseite** jedes Wettbewerbs lädt seine Bilder und blättert im Testsatz;
+- **„Entwickeln“** jedes Wettbewerbs lädt das Beispiel in den Editor (`#example`), lässt es in
+  Pyodide laufen und geht weiter zum Formular, das ungesendet bleibt.
+
+Er liest nur und schickt nichts ab, was jemand aufräumen müsste; die Moderationsseiten lässt er
+aus. `--quick` lässt Bilder und Pyodide weg. Damit er nicht verrottet, läuft er in
+`tests/test_smoke.py` gegen den lokalen Stack, schnell und mit Pyodide; seine Prüfung der
+Kopfzeilen wird an verdorbenen Antworten gehalten.
+
+`tools/dev.py` schickt dafür jetzt auch die übrigen Kopfzeilen der Rolle (`HEADERS`:
+COOP, CORP, Permissions-Policy, Referrer-Policy, nosniff, X-Frame-Options), abgelesen am
+2026-11-27 mit `curl -I`; nur HSTS nicht, der Stand spricht HTTP. Erst damit sah der lokale
+WebKit den Hinweis zur Isolation (§49.1), den Safari im Netz schon immer bekam.
+
+**Gegen die laufende Seite, 2026-11-27:** vor der Kopfzeile von §49.5 der schnelle Lauf in
+Chromium: 39 Seiten, 8 Dateien, als einziges Problem die fehlende
+`Cross-Origin-Resource-Policy` an jeder Antwort; die CSP stimmte an jeder Adresse mit dem Spiegel
+überein. Nach 11:03 der volle Lauf in allen drei Browsern (drei Minuten, je Wettbewerb Bilder und
+ein Modell in Pyodide): Chromium ohne Problem, Firefox und WebKit nur mit den Meldungen, die seitdem
+in `HARMLESS` stehen, danach der schnelle Lauf in beiden ohne Problem.
+
+### §49.5 Cross-Origin-Resource-Policy
+
+Der offene Wunsch Nr. 2 aus §42.4. Angefragt bei der Server-Sitzung am 2026-11-27; dort auf
+Konrads „Yes, deploy it“ **im Netz seit 11:03**: `Cross-Origin-Resource-Policy: same-origin` im
+gemeinsamen Header-Block von `compete.caddy.j2`, auf allen Antworten. Die Server-Sitzung hat
+vorher gesucht, ob eine andere Rolle oder die Website etwas von compete einbettet: nein. Der
+erste schnelle Smoke-Test, kurz davor, fand genau diese Zeile auf allen 39 Seiten und 8
+Dateien als fehlend, sonst nichts.

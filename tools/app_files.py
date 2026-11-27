@@ -54,6 +54,7 @@ SERVICE = (
     "service/score.py",
     "service/scoring.py",
     "service/shape.py",
+    "service/static_check.py",
     "service/store.py",
     "service/teams.py",
     "service/web.py",
