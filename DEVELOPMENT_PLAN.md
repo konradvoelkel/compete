@@ -6557,6 +6557,10 @@ steht auf 25 statt 15 Minuten; ein Lauf dauerte bisher zweieinhalb. Einmal von H
 leeren Ordner geholt: 10 Dateien, 48,5 MB in fünf Sekunden, Byte für Byte die in `vendor/pyodide/`.
 Ohne Cache: 48 MB je Lauf sind weniger als eine weitere Action, die festgenagelt sein will.
 
+**Der erste Lauf auf dem Runner** (`fa99996`, 2026-11-27): grün, 11 Minuten 27 statt
+zweieinhalb. Die Distribution kam in 17 Sekunden (10 Dateien, 48,5 MB), und alle 1011 Tests
+liefen, keiner übersprungen, in 10 Minuten 54. Der Deckel von 25 Minuten lässt also Luft.
+
 ### §49.3 Der statische Prüfer
 
 `service/static_check.py`, gebaut nach §7. Er liest den AST einer Python-Datei und nennt die
@@ -6605,6 +6609,12 @@ müssen, gewöhnlicher Code, der still bleiben muss, und die Beispielmodelle (`g
 `vorlagen/*/beispiel.py`) ohne einen Fund. Auf der Seite (`tests/test_mod.py`): Zeile, Grund,
 zitierte Zeichen als Text, Fund vor der Datei, nur Python gelesen. Er geht mit der
 Moderationsseite auf den Server (`tools/app_files.py`, 45 Dateien).
+
+**Im Netz seit dem 2026-11-27, 11:24** (`fa99996`, auf Konrads „commit und push und deploy“):
+`site/deploy-app.sh`, neu `service/static_check.py`, geändert `service/mod.py`, der Rest nur
+Zeitstempel; `compete-web` und `compete-mod` neu gestartet und aktiv, Auswerter und Ziehen je
+einmal gelaufen. Von außen: `/mod/` antwortet 401, der Smoke-Test ohne Problem. Die Seite einer
+Abgabe liegt hinter dem Passwort; gesehen hat den Prüfer dort noch niemand (`TODO.md`).
 
 ### §49.4 Der Smoke-Test gegen die laufende Seite
 

@@ -15,7 +15,7 @@ Dein „Ja, testen“ und „mach auch: …“ (`DEVELOPMENT_PLAN.md` §49).
   jeder Python-Datei, wo man hinsehen sollte, mit Zeile und Grund (Importe für Prozesse, Dateien
   und Netz, `eval` und Verwandte, Innereien des Interpreters, Schreiben außerhalb des
   Arbeitsverzeichnisses, Spuren von Verschleierung, eine fremde Kodierung). Nur Lesen, nichts wird
-  ausgeführt, und nie eine Freigabe.
+  ausgeführt, und nie eine Freigabe. Im Netz seit 11:24.
 - **Ein Smoke-Test gegen die laufende Seite** (`tools/smoke.py`): jede Seite im Browser, die
   Kopfzeilen gegen den Spiegel des Probierstands, keine fremde Anfrage, keine Meldung auf der
   Konsole, Prüfseite, Bilder und ein Modell in Pyodide je Wettbewerb.
