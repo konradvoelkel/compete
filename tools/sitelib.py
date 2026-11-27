@@ -300,6 +300,8 @@ STRINGS = {
         "submit.send": "Einreichen",
         "run.empty": "Der Editor ist leer.",
         "run.loading": "Pyodide und torch werden geladen, beim ersten Mal etwa {mb} MB …",
+        # While train() runs, then from predict() on (§53): the second sentence goes on from the first.
+        "run.training": "Dein Code läuft: erst train …",
         "run.running": "Dein Code läuft: erst train, dann predict …",
         "run.done": "Fertig nach {seconds} s. {name} ist erzeugt und unten geprüft.",
         "run.failed": "Dein Code ist mit einem Fehler abgebrochen.",
@@ -762,6 +764,7 @@ STRINGS = {
         "submit.send": "Submit",
         "run.empty": "The editor is empty.",
         "run.loading": "Loading Pyodide and torch, about {mb} MB the first time …",
+        "run.training": "Your code is running: first train …",
         "run.running": "Your code is running: first train, then predict …",
         "run.done": "Done after {seconds} s. {name} has been made and is checked below.",
         "run.failed": "Your code stopped with an error.",
@@ -1724,6 +1727,7 @@ TORCH_SOURCE = "github.com/mmtftr/pyodide-pytorch"
 RUN_STATES = {
     "empty": (),
     "loading": ("mb",),
+    "training": (),
     "running": (),
     "done": ("seconds", "name"),
     "failed": (),

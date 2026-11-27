@@ -39,14 +39,15 @@
     'os.chdir(work)',
     'sys.path[:0] = [work, lib]',
     'import harness',
-    'result = harness.run(module, data, out, header)',
+    'result = harness.run(module, data, out, header, phase)',
   ].join('\n');
 
   /*
    * job: { model: {name, bytes}, data: {name, bytes}, harness: bytes, torch: where the wheel
    *        lies (an address in the browser, a path under Node), packages: [name],
    *        header: 'index,class', output: {name, max} }
-   * say(kind, line): 'out' and 'err' for what the model prints.
+   * say(kind, line): 'out' and 'err' for what the model prints, 'phase' with 'train' right
+   *   before train() and 'predict' right before predict() (web/harness.py, §53).
    * Resolves to { ok: true, files: {name: bytes}, versions, seconds } or, when the model did
    * not get to its predictions, { ok: false, kind, ... } as web/harness.py says it: 'error'
    * with the traceback as detail, 'exit' with the status, or how the interface was not kept
@@ -82,6 +83,7 @@
       data: job.data.name,
       out: job.output.name,
       header: job.header,
+      phase: function (name) { say('phase', String(name)); },
     });
     await pyodide.runPythonAsync(CALL, { globals: scope });
     var answer = scope.get('result');
@@ -174,7 +176,11 @@
         packages: options.packages,
         header: options.header,
         output: { name: 'submission.csv', max: Infinity },
-      }, function (kind, line) { (kind === 'out' ? process.stdout : process.stderr).write(line + '\n'); });
+      }, function (kind, line) {
+        // A phase is the runner's own line, never the model's: a test can read the order.
+        if (kind === 'phase') return process.stderr.write('runner: phase ' + line + '\n');
+        (kind === 'out' ? process.stdout : process.stderr).write(line + '\n');
+      });
       if (!result.ok) {
         if (result.kind === 'error') process.stderr.write(result.detail);
         // One line a test can read: how the run ended, with what the harness found.

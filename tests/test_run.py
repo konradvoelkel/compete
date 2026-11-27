@@ -338,6 +338,38 @@ def test_a_class_the_competition_does_not_have_is_written_and_left_to_the_check(
 
 
 @IN_PYODIDE
+def test_the_runner_says_when_train_begins_and_when_predict_begins(
+    small_data: Path, tmp_path: Path
+) -> None:
+    """§53: the page says "first train" while train() runs and adds predict when it begins. The
+    runner tells it in this order, between what the model prints, and of a model that fails in
+    train() only the first."""
+    body = (
+        "def train(x, y):\n    print('learning')\n\n\n"
+        "def predict(x):\n    print('guessing')\n"
+        "    return torch.zeros(len(x), dtype=torch.long)\n"
+    )
+    done = run_model(model(body), tmp_path / "good", small_data)
+    assert done.returncode == 0, done.stderr
+    phases = [
+        line
+        for line in done.stderr.splitlines()
+        if line.startswith("runner: phase ")
+    ]
+    assert phases == ["runner: phase train", "runner: phase predict"]
+    assert done.stdout == "learning\nguessing\n"
+
+    broken = "def train(x, y):\n    raise ValueError('nein')\n\n\ndef predict(x):\n    pass\n"
+    done = run_model(model(broken), tmp_path / "broken", small_data)
+    assert done.returncode == 1
+    assert [
+        line
+        for line in done.stderr.splitlines()
+        if line.startswith("runner: phase ")
+    ] == ["runner: phase train"]
+
+
+@IN_PYODIDE
 def test_a_model_that_fails_says_where_in_its_own_file_and_hands_back_nothing(
     small_data: Path, tmp_path: Path
 ) -> None:

@@ -2,6 +2,18 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-27: „Entwickeln“ sagt, ob train oder predict läuft
+
+Dein Wunsch (`DEVELOPMENT_PLAN.md` §53). Noch nicht im Netz.
+
+- Während `train()` steht „Dein Code läuft: erst train …“, ab `predict()` „Dein Code läuft: erst
+  train, dann predict …“.
+
+## 2026-11-27: Browser-Tests, die unter Last kippten
+
+Dein „Erst Tests stabilisieren“ (`DEVELOPMENT_PLAN.md` §52). Prüfungen warten jetzt so lange wie
+Aktionen, 30 statt 5 und 10 Sekunden; ein bestandener Test wird dadurch nicht langsamer.
+
 ## 2026-11-27: Feinschliff nach der Durchsicht der Seite
 
 Deine Bitte um eine gründliche Durchsicht, dann „Ja, beheben“ und „Ja, alles“

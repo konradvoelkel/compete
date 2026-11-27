@@ -6808,3 +6808,57 @@ oben und unten, der Smoke-Test in allen drei Browsern ohne Problem.
 Der erste Push scheiterte im Hook an `test_the_overview_asks_in_a_dialog_and_sends_only_from_there`
 bei einer Last von 24 auf der Maschine; allein dreimal grün, dann die ganze Suite und der zweite
 Push. Am Vortag kippte unter ähnlicher Last schon einmal ein Test (`TODO.md`).
+
+## §52 Browser-Tests, die unter Last kippten (2026-11-27)
+
+Konrad: „Erst Tests stabilisieren“. Zweimal fiel im Hook ein Test, als die Maschine mit anderer
+Arbeit beschäftigt war (Last um 12 am 2026-11-26, um 24 am 2026-11-27, zuletzt
+`test_the_overview_asks_in_a_dialog_and_sends_only_from_there`); allein und im nächsten Lauf war
+er grün. Die Meldung selbst ist nicht festgehalten: Vom Push blieben nur die letzten Zeilen. Wer
+einen gescheiterten Hook sieht, liest seine ganze Ausgabe.
+
+**Nachgestellt, aber nicht ausgelöst:** Unter künstlicher Rechenlast (32 Prozesse, die nur rechnen,
+auf 16 Kernen, Last über 40) liefen die Browser-Tests dreimal und die ganze Suite zweimal grün.
+In 48 Kopien des Dialog-Tests neben den Pyodide-Tests brauchte das Absenden höchstens 0,73 s.
+Reine Rechenlast erklärt den Ausfall also nicht; Ein- und Ausgabe oder Speicher anderer Arbeit
+auf derselben Maschine (die Platte ist zu 94 % voll) bleiben die wahrscheinlichste Ursache.
+
+**Der Fehler im Aufbau:** `QUICK` (10 s), „wie lange eine Seite für etwas braucht, das sie sofort
+tut“, galt nur für Aktionen (`page.set_default_timeout`). Eine Prüfung mit `expect(...)` wartete
+die Vorgabe von Playwright, 5 s. Und das Absenden auf der Moderationsseite des Stacks führt den
+Auftrag sofort aus (Ziehen, Auswerten, Neubauen); stockt die Maschine, braucht das länger.
+
+**Geändert:** `QUICK` ist 30 s und gilt auch für jede Prüfung ohne eigene Grenze
+(`expect.set_options` in `tests/test_browser.py`); der Smoke-Test gibt jeder Prüfung `QUICK`
+ausdrücklich mit. Die Schleife, die auf das Neuladen der Übersicht wartet (§45.3), wartet ebenso
+lange statt 5 s. Ein bestandener Test wartet darauf nie; die Suite ist nicht langsamer.
+
+**Belegt:** Den Auftrag im Stack künstlich um 12 s verzögert, scheitert der Dialog-Test mit den
+alten Grenzen („Locator.click: Timeout 10000ms exceeded“) und besteht mit den neuen. Unter einer
+Last um 45 danach: die Browser-Tests in Chromium, Firefox und WebKit samt Smoke-Test (36) und die
+ganze Suite (1035) grün.
+
+Ob es im Hook hält, zeigen erst die nächsten Pushes unter echter Last (`TODO.md`).
+
+## §53 Erst train, dann predict, so wie es läuft (2026-11-27)
+
+Konrad: „Dein Code läuft: erst train, dann predict …“ sei unpraktisch; besser stehe erst „Dein
+Code läuft: erst train“, und erst wenn train durch ist, komme „, dann predict …“ dazu.
+
+Bisher meldete der Worker nur einmal, dass das Modell beginnt, und die Seite schrieb den ganzen
+Satz. Jetzt:
+
+- **`web/harness.py`** nimmt einen Rückruf `phase` (optional) und sagt ihm „train“ unmittelbar vor
+  `train()` und „predict“ unmittelbar vor `predict()`. Die Schnittstelle des Modells bleibt, wie sie
+  ist (Nr. 32); `run_script()` für zu Hause braucht den Rückruf nicht.
+- **`web/runner.js`** reicht ihn als JavaScript-Funktion hinein (`phase`) und meldet jede Phase als
+  Nachricht `phase`. Unter Node schreibt die Kommandozeile sie als eigene Zeile `runner: phase …` auf
+  den Fehlerkanal, nie zwischen die Ausgabe des Modells.
+- **`web/develop.js`** zeigt ab dem Start des Modells „Dein Code läuft: erst train …“
+  (`run.training`, neu in `RUN_STATES`) und ab `predict()` den bisherigen Satz „Dein Code läuft:
+  erst train, dann predict …“ (`run.running`), in beiden Sprachen.
+
+Gehalten von `tests/test_run.py` (unter Node: die Phasen in dieser Reihenfolge, zwischen dem, was
+das Modell druckt; bei einem Fehler in `train()` nur die erste) und `tests/test_browser.py` (ein
+Modell, das in `train()` und `predict()` je drei Sekunden schläft: die Seite zeigt erst den einen,
+dann den anderen Satz), in Chromium, Firefox und WebKit grün.

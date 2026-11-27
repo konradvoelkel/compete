@@ -43,7 +43,12 @@ from playwright.sync_api import (
 from test_workflow import Clock, stack  # noqa: F401  (the stack is a fixture)
 
 # How long a page may take for something it does at once: reading a file, answering a form.
-QUICK = 10_000
+# Generous on purpose (§52): a passing test does not wait for it, and on a machine that other
+# work keeps busy, a form the desk carries out at once (draw, score, rebuild) took longer than
+# the five seconds Playwright gives an assertion of itself. So it holds for both, the actions
+# (set_default_timeout in each page) and every expect() without a timeout of its own.
+QUICK = 30_000
+expect.set_options(timeout=QUICK)
 CONTRACT = site_build.load_competition("geomforms1").CONTRACT
 # Which engines the tests run in; the hook and the workflow take the default.
 BROWSERS = os.environ.get("COMPETE_BROWSERS", "chromium").split(",")
@@ -326,8 +331,9 @@ def test_while_the_server_works_the_overview_loads_itself_again(
         expect(page.locator(".waiting li")).to_have_text(
             "geomforms1 von der Website nehmen"
         )
-        # Loaded again, by a GET; the one POST was the button's.
-        for _ in range(50):
+        # Loaded again, by a GET; the one POST was the button's. A second after the answer, or
+        # later on a busy machine: waited for as long as anything else here (QUICK).
+        for _ in range(QUICK // 100):
             if loads.count("GET") >= 2:
                 break
             page.wait_for_timeout(100)
@@ -523,6 +529,46 @@ def test_an_empty_editor_offers_the_example_and_never_replaces_code(
         page.reload()
         expect(editor).to_have_value("print(1)")
         expect(start).to_be_hidden()
+    finally:
+        context.close()
+
+
+# A model that takes its time in train() and in predict(), so that the page is seen in both.
+SLOW_MODEL = """import time
+
+import torch
+
+
+def train(x, y):
+    time.sleep(3)
+
+
+def predict(x):
+    time.sleep(3)
+    return torch.zeros(len(x), dtype=torch.long)
+"""
+
+
+@IN_PYODIDE
+def test_the_page_says_train_first_and_adds_predict_when_it_begins(
+    browser: Browser, developing: str
+) -> None:
+    """§53: "first train" while train() runs; ", then predict" only once train() is through."""
+    context = browser.new_context(locale="de-DE")
+    try:
+        page = context.new_page()
+        page.set_default_timeout(QUICK)
+        page.goto(developing + "/geomforms1/develop/")
+        page.locator("#editor").fill(SLOW_MODEL)
+        page.locator("#run-go").click()
+        state = page.locator("#run-state")
+        expect(state).to_have_text(
+            sitelib.t("de", "run.training"), timeout=300_000
+        )
+        expect(state).to_have_text(
+            sitelib.t("de", "run.running"), timeout=QUICK
+        )
+        expect(page.locator("#next")).to_be_visible(timeout=QUICK)
     finally:
         context.close()
 

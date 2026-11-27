@@ -130,6 +130,10 @@ deine Entscheidung, am ehesten zum Blogbeitrag. Durchgesehen am 2026-11-27, 95 C
 
 ## Nicht geprüft
 
+- **Ob die Browser-Tests im Hook jetzt unter Last halten** (§52): Die Wartezeiten sind 30 s statt
+  5 und 10 s, und ein künstlich verzögerter Server zeigt, dass genau das den Ausfall abfängt. Die
+  eigentliche Ursache vom 2026-11-27 ist nicht festgehalten, und nachstellen ließ sie sich mit
+  Rechenlast allein nicht. Kippt wieder einer, die ganze Ausgabe des Hooks lesen.
 - **Ein echtes Verwerfen im Netz** (§50): Seit dem 2026-11-27, 14:11 eingeschaltet, aber jede
   Liste war bisher leer. Das erste kommt mit der sechsten Abgabe eines Teams; dann im Depot ein
   Commit „… verworfen“, auf der Moderationsseite fünf Abgaben des Teams, das Hauptbuch mit einer
@@ -181,10 +185,6 @@ deine Entscheidung, am ehesten zum Blogbeitrag. Durchgesehen am 2026-11-27, 95 C
 
 ## Noch zu bauen
 
-- **Browser-Tests, die unter Last kippen:** Am 2026-11-26 und am 2026-11-27 fiel je ein Test im
-  Hook, als die Maschine eine Last um 12 und um 24 hatte, zuletzt
-  `test_the_overview_asks_in_a_dialog_and_sends_only_from_there`; allein und im nächsten Lauf grün.
-  Die Wartezeiten (`QUICK` in `tests/test_browser.py`) oder die Zahl der Worker unter Last ansehen.
 
 - **Sätze für Daten, die keine Bilder sind**: „Entwickeln“ und die Datenseite sprechen von
   Bildern, auch wo `x` andere Zahlen sind (§47.10).

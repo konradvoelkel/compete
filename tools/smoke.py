@@ -248,7 +248,7 @@ class Smoke:
         field_.set_input_files(
             {"name": "broken.csv", "mimeType": "text/csv", "buffer": BROKEN}
         )
-        expect(field_).to_have_attribute("aria-invalid", "true")
+        expect(field_).to_have_attribute("aria-invalid", "true", timeout=QUICK)
         slug = urlsplit(page.url).path.strip("/").split("/")[0]
         sample = page.context.request.get(
             f"{self.origin}/{slug}/data/sample_submission.csv"
@@ -263,8 +263,8 @@ class Smoke:
                 "buffer": sample.body(),
             }
         )
-        expect(result).to_contain_text(ok)
-        expect(field_).to_have_attribute("aria-invalid", "false")
+        expect(result).to_contain_text(ok, timeout=QUICK)
+        expect(field_).to_have_attribute("aria-invalid", "false", timeout=QUICK)
 
     def data_page(self, page: Page) -> None:
         """The picture browser loads the competition's file of pictures and shows a page, then
@@ -273,16 +273,16 @@ class Smoke:
         page.locator("#browse-load").click()
         expect(grid.locator("canvas").first).to_be_visible(timeout=RUN)
         page.locator("#browse-set").select_option("test")
-        expect(grid.locator("canvas").first).to_be_visible()
+        expect(grid.locator("canvas").first).to_be_visible(timeout=QUICK)
         step = page.locator("#browse-next")
         if step.is_enabled():
             first = grid.inner_text()
             step.click()
-            expect(grid).not_to_have_text(first)
+            expect(grid).not_to_have_text(first, timeout=QUICK)
 
     def develop_page(self, page: Page) -> None:
         """The example model in the editor runs in Pyodide, and the way on fills the form."""
-        expect(page.locator("#editor")).not_to_have_value("")
+        expect(page.locator("#editor")).not_to_have_value("", timeout=QUICK)
         page.locator("#run-go").click()
         expect(page.locator("#next")).to_be_visible(timeout=RUN)
         with page.expect_navigation():
@@ -290,7 +290,7 @@ class Smoke:
         if not urlsplit(page.url).path.endswith("/submit/"):
             self.fail(page, "the way on from a run does not lead to the form")
             return
-        expect(page.locator("#handover")).to_be_visible()
+        expect(page.locator("#handover")).to_be_visible(timeout=QUICK)
 
 
 def harmless(text: str) -> bool:

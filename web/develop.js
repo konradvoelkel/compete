@@ -363,7 +363,9 @@
       if (over) return;
       var message = event.data;
       if (message.kind === 'out' || message.kind === 'err') print(message.value);
-      else if (message.kind === 'state') { timing(); say('running'); }
+      // First train alone, and from predict() on the whole sentence (§53).
+      else if (message.kind === 'state') { timing(); say('training'); }
+      else if (message.kind === 'phase') say(message.value === 'predict' ? 'running' : 'training');
       else if (message.kind === 'failed') { end(); print(message.value); say('broken'); }
       else if (message.kind === 'done') { end(); finish(source, message.value); }
     };

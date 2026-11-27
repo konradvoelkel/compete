@@ -40,6 +40,7 @@ import importlib
 import os
 import sys
 import traceback
+from collections.abc import Callable
 from typing import Any
 
 # What train() and predict() get. tools/sitelib.py says the same on the page; a test holds the
@@ -115,9 +116,17 @@ def versions() -> dict[str, str]:
     }
 
 
-def run(module: str, data: str, out: str, header: str) -> dict[str, Any]:
+def run(
+    module: str,
+    data: str,
+    out: str,
+    header: str,
+    phase: Callable[[str], object] | None = None,
+) -> dict[str, Any]:
     """Train the model in the module named *module* on the pictures in the file *data*, let it
-    predict the test pictures, and write the file *out* under *header*.
+    predict the test pictures, and write the file *out* under *header*. *phase*, where given, is
+    told "train" right before train() and "predict" right before predict(): the page says which
+    of the two runs (DEVELOPMENT_PLAN.md §53).
 
     Returns {"ok": True, "versions": ...}, or {"ok": False, "kind": ..., ...} with the kind of
     failure: "error" with the traceback as "detail", "exit" with the status, or what Refused
@@ -149,7 +158,11 @@ def run(module: str, data: str, out: str, header: str) -> dict[str, Any]:
         for name in FUNCTIONS:
             if not callable(getattr(model, name, None)):
                 raise Refused("missing", name=name)
+        if phase is not None:
+            phase("train")
         model.train(x_train, y_train)
+        if phase is not None:
+            phase("predict")
         values = classes(model.predict(x_test), rows, target, width)
     except Refused as refused:
         return {"ok": False, "kind": refused.kind, **refused.values}
