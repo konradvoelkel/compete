@@ -6746,3 +6746,15 @@ gewöhnliche Auswertung schreibt sie.
 Smoke-Test ohne Problem. Eingeschaltet ist es damit nicht: Um das Verzeichnis und die Option ist
 die Server-Sitzung am selben Tag gebeten. Der erste Lauf danach kann bei geomforms1 Abgaben von
 vor dem Zurücksetzen verwerfen, wo ein Team dort mehrere hat; die neuste je Team bleibt.
+
+**Eingeschaltet seit dem 2026-11-27, 14:11** (Server-Sitzung, auf Konrads „Yes, deploy it“ dort):
+Schalter `compete_verwerfen`, Verzeichnis `/var/lib/compete-score-discards` (`2750`,
+`compete-score:compete-worker`, nicht in der Sicherung), `--discards` am Auswerter (mit
+`ReadWritePaths`) und am Worker (nur lesend), kein `PathChanged` darauf. Dort gemessen: Um 14:20
+schrieb der Auswerter je Wettbewerb seine Liste (0640, Gruppe `compete-worker`); um 14:30 las der
+Worker sie zum ersten Mal, Status 0, jede Liste leer (je Wettbewerb eine gewertete Abgabe), kein
+Commit „verworfen“, der Auswerter danach mit 0 geänderten Dateien: Die beiden stoßen einander
+nicht an. Die Abgaben bei geomforms1 von vor dem Zurücksetzen haben nichts ausgelöst. Von hier
+nachgesehen: jede Bestenliste unverändert mit ihrer einen Abgabe, der Smoke-Test ohne Problem.
+Ein echtes Verwerfen im Netz hat noch niemand gesehen; das erste kommt mit dem sechsten Eingang
+eines Teams.

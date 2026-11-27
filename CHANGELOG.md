@@ -4,8 +4,8 @@ Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
 ## 2026-11-27: Höchstens fünf Abgaben je Team, auf dem Server
 
-Dein „Ja, bauen“ und „Ja, alles“ (`DEVELOPMENT_PLAN.md` §50). Der Code ist seit 13:24 auf dem
-Server; es wirkt, sobald die Server-Sitzung das Verzeichnis der Listen eingerichtet hat.
+Dein „Ja, bauen“ und „Ja, alles“ (`DEVELOPMENT_PLAN.md` §50). Im Netz seit 14:11 (der Code seit
+13:24, eingeschaltet von der Server-Sitzung).
 
 - **Nach jeder Auswertung** schreibt der Auswerter auf, was die Regel verwirft: je Team bleiben
   die vier besten und die neuste. Der Worker nimmt es beim nächsten Lauf aus dem aktuellen Stand

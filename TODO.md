@@ -37,21 +37,15 @@ nach; fast alles braucht deine Hand oder dein Wort.
    „am Ende eines Semesters oder Jahres“ veröffentlicht werden. Ein Ende steht nirgends: ein Datum
    festlegen, es in der Ankündigung nennen, und für den Tag danach planen, was gelöscht wird
    (Zustand auf dem Server, Depot der Abgaben, Gewinnerprüfung §9).
-5. **Höchstens fünf Abgaben je Team: der Code ist auf dem Server, eingeschaltet noch nicht**
-   (§50). Der Auswerter schreibt nach jeder Auswertung, was die Regel verwirft, der Worker nimmt
-   es aus dem aktuellen Stand des Depots. Es fehlt die Rolle (§50.4: ein Verzeichnis und
-   `--discards` für Auswerter und Worker), angefragt bei der Server-Sitzung am 2026-11-27; sie
-   wartet dort auf dein Wort. Danach einmal auf der Moderationsseite nachsehen. Zwei Sätze zum
-   Lesen:
-   - Die Grenze gilt je Team über alle Durchläufe, und der laufende geht vor (§50.2). Startest du
-     einen zweiten Durchlauf, verschwindet ein Team von der alten Bestenliste, sobald es im neuen
-     vier gültige Abgaben hat.
+### Sollte
+
+5. **Zwei Festlegungen zum Verwerfen lesen** (§50, seit dem 2026-11-27, 14:11 im Netz):
+   - Die Grenze von fünf gilt je Team über alle Durchläufe, und der laufende geht vor (§50.2).
+     Startest du einen zweiten Durchlauf, verschwindet ein Team von der alten Bestenliste, sobald
+     es im neuen vier gültige Abgaben hat.
    - Der Datenschutztext sagt „die übrigen verwirft der Verantwortliche, wenn er das Depot
      aufräumt“. Das bleibt wahr; genauer wäre „nach jeder Auswertung“. Ein geltender Text, also
      nur auf dein Wort und mit `~/files/work/RECHTSTEXTE.md`.
-
-### Sollte
-
 6. **Label-Probing: über den Rang bleibt jedes Label erratbar** (`DEVELOPMENT_PLAN.md` §30.3).
    Die Bestenliste zeigt die Zahlen auf 2 000 der 4 000 Testbilder und ordnet nach allen, wie
    du es vorgegeben hast. Wer zwei Teamnamen benutzt und eine Abgabe in einem Label ändert,
@@ -130,6 +124,10 @@ deine Entscheidung, am ehesten zum Blogbeitrag. Durchgesehen am 2026-11-27, 95 C
 
 ## Nicht geprüft
 
+- **Ein echtes Verwerfen im Netz** (§50): Seit dem 2026-11-27, 14:11 eingeschaltet, aber jede
+  Liste war bisher leer. Das erste kommt mit der sechsten Abgabe eines Teams; dann im Depot ein
+  Commit „… verworfen“, auf der Moderationsseite fünf Abgaben des Teams, das Hauptbuch mit einer
+  weniger.
 - **Durchläufe im Netz:** Durchlauf 2 läuft seit dem 2026-11-20, 00:41 (§40.4), und eine
   Abgabe darauf steht auf der Bestenliste. Nicht gesehen: wie lange das Ziehen auf dem Server
   dauerte und wie viel Speicher es brauchte (das Journal von `compete-draw`).
