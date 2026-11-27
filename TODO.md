@@ -181,6 +181,11 @@ deine Entscheidung, am ehesten zum Blogbeitrag. Durchgesehen am 2026-11-27, 95 C
 
 ## Noch zu bauen
 
+- **Browser-Tests, die unter Last kippen:** Am 2026-11-26 und am 2026-11-27 fiel je ein Test im
+  Hook, als die Maschine eine Last um 12 und um 24 hatte, zuletzt
+  `test_the_overview_asks_in_a_dialog_and_sends_only_from_there`; allein und im nächsten Lauf grün.
+  Die Wartezeiten (`QUICK` in `tests/test_browser.py`) oder die Zahl der Worker unter Last ansehen.
+
 - **Sätze für Daten, die keine Bilder sind**: „Entwickeln“ und die Datenseite sprechen von
   Bildern, auch wo `x` andere Zahlen sind (§47.10).
 - **`tools/moderate.py` abbauen** (deine Antwort vom 2026-11-18: bei dir wird nicht mehr

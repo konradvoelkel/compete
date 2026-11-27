@@ -4,7 +4,8 @@ Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
 ## 2026-11-27: Feinschliff nach der Durchsicht der Seite
 
-Deine Bitte um eine gründliche Durchsicht, dann „Ja, beheben“ (`DEVELOPMENT_PLAN.md` §51).
+Deine Bitte um eine gründliche Durchsicht, dann „Ja, beheben“ und „Ja, alles“
+(`DEVELOPMENT_PLAN.md` §51). Im Netz seit 16:13.
 
 - **Die Knöpfe auf dem Handy** sind 44 statt 60 Pixel hoch, das Wort steht in der Mitte.
 - **Über dem leeren Editor** steht „Mit dem Beispiel anfangen“.

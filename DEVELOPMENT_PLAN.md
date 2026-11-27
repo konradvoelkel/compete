@@ -6797,3 +6797,14 @@ die Rechtstexte. Urteil: gut; was folgt, war Feinschliff.
 der Startseite; die Kurzbeschreibungen einheitlich (Punkt am Ende, „Metric: accuracy“ klein oder
 groß); die Reihenfolge der Wettbewerbe; Berliner Zeit statt UTC auf den Bestenlisten, wo die
 Regeln den Berliner Tag zählen; die Zeile „Beispiel“.
+
+**Im Netz seit dem 2026-11-27, 16:13** (`d25b8ca`, auf Konrads „Ja, alles“): `site/deploy.sh` um
+16:12 (`develop.js`, `style.css` und die Seiten mit geänderten Sätzen), `site/deploy-app.sh` um
+16:13 (`tools/challenge.py`, `tools/sitelib.py`), der Auswerter rendert damit die Seiten der
+Wettbewerbe. Von außen nachgesehen: jeder geänderte Satz auf seiner Seite, der Knopf über dem
+Editor füllt ihn mit dem Beispiel, die Link-Knöpfe in Chromium mit „Pixel 7“ 44 px hoch mit 11 px
+oben und unten, der Smoke-Test in allen drei Browsern ohne Problem.
+
+Der erste Push scheiterte im Hook an `test_the_overview_asks_in_a_dialog_and_sends_only_from_there`
+bei einer Last von 24 auf der Maschine; allein dreimal grün, dann die ganze Suite und der zweite
+Push. Am Vortag kippte unter ähnlicher Last schon einmal ein Test (`TODO.md`).
