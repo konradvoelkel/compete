@@ -6558,7 +6558,7 @@ leeren Ordner geholt: 10 Dateien, 48,5 MB in fünf Sekunden, Byte für Byte die 
 Ohne Cache: 48 MB je Lauf sind weniger als eine weitere Action, die festgenagelt sein will.
 
 **Der erste Lauf auf dem Runner** (`fa99996`, 2026-11-27): grün, 11 Minuten 27 statt
-zweieinhalb. Die Distribution kam in 17 Sekunden (10 Dateien, 48,5 MB), und alle 1011 Tests
+zweieinhalb. Die Distribution kam in zwei Sekunden (10 Dateien, 48,5 MB), und alle 1011 Tests
 liefen, keiner übersprungen, in 10 Minuten 54. Der Deckel von 25 Minuten lässt also Luft.
 
 ### §49.3 Der statische Prüfer
