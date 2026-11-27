@@ -492,6 +492,41 @@ def test_a_model_runs_on_the_develop_page_and_its_file_goes_to_the_form(
         context.close()
 
 
+@IN_PYODIDE
+def test_an_empty_editor_offers_the_example_and_never_replaces_code(
+    browser: Browser, developing: str
+) -> None:
+    """§51: whoever comes to the editor by "Zum Editor" finds it empty, and the way to start
+    with the example stands above it, as long as it is empty and no longer."""
+    context = browser.new_context(locale="de-DE")
+    try:
+        page = context.new_page()
+        page.set_default_timeout(QUICK)
+        page.goto(developing + "/geomforms1/develop/")
+        start, take = (
+            page.locator("#example-start"),
+            page.locator("#example-take"),
+        )
+        editor = page.locator("#editor")
+        expect(take).to_be_visible()
+        expect(take).to_have_text(sitelib.t("de", "develop.take"))
+        take.click()
+        expect(editor).not_to_have_value("")
+        expect(start).to_be_hidden()
+        assert page.evaluate("document.activeElement.id") == "editor"
+        assert "def train" in editor.input_value()
+        editor.fill("")
+        expect(take).to_be_visible()
+        editor.fill("print(1)")
+        expect(start).to_be_hidden()
+        # The code stays in the tab: back on the page, it is there and the way in is not.
+        page.reload()
+        expect(editor).to_have_value("print(1)")
+        expect(start).to_be_hidden()
+    finally:
+        context.close()
+
+
 # A model that never ends: it learns forever.
 ENDLESS = """def train(x, y):
     while True:

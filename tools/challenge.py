@@ -714,6 +714,19 @@ def task_text(entry: Entry, lang: str, picture: bool) -> str:
     )
 
 
+def whole_numbers(size: int, lang: str) -> str:
+    """The classes a file may hold, in words: "0 oder 1" for two, else "von 0 bis k − 1"."""
+    if size == 2:
+        return {
+            "de": "<code>0</code> oder <code>1</code>",
+            "en": "<code>0</code> or <code>1</code>",
+        }[lang]
+    return {
+        "de": f"die ganzen Zahlen von <code>0</code> bis <code>{size - 1}</code>",
+        "en": f"the whole numbers from <code>0</code> to <code>{size - 1}</code>",
+    }[lang]
+
+
 def writing_text(
     entry: Entry, contract: Contract, lang: str, picture: bool
 ) -> str:
@@ -748,8 +761,8 @@ def writing_text(
         if kind is Kind.CLASSIFICATION:
             rule = (
                 "Gibt dein Modell Wahrscheinlichkeiten aus, entscheide dich vorher: In der Datei "
-                f"stehen nur die ganzen Zahlen von <code>0</code> bis <code>{entry.size - 1}</code>, "
-                "kein <code>0.0</code>, kein <code>0.73</code>, kein <code>True</code> und kein Wort."
+                f"stehen nur {whole_numbers(entry.size, 'de')}, kein <code>0.0</code>, kein "
+                "<code>0.73</code>, kein <code>True</code> und kein Wort."
             )
         elif kind is Kind.INCLUSIVE:
             rule = (
@@ -784,9 +797,9 @@ def writing_text(
     )
     if kind is Kind.CLASSIFICATION:
         rule = (
-            "If your model puts out probabilities, decide first: the file holds only the whole "
-            f"numbers from <code>0</code> to <code>{entry.size - 1}</code>, no <code>0.0</code>, no "
-            "<code>0.73</code>, no <code>True</code> and no word."
+            "If your model puts out probabilities, decide first: the file holds only "
+            f"{whole_numbers(entry.size, 'en')}, no <code>0.0</code>, no <code>0.73</code>, no "
+            "<code>True</code> and no word."
         )
     elif kind is Kind.INCLUSIVE:
         rule = (

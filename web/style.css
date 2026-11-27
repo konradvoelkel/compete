@@ -33,8 +33,10 @@
 }
 
 /* Width with padding and edge where a width is set (§42.3 Nr. 23): the column, the fields, the
-   table cells. Not on everything: a block without a width fills its line either way. */
-main, body > footer, .top nav.lang, input, select, textarea, button, th, td { box-sizing: border-box; }
+   table cells; and the link buttons, whose height is set on a touch screen (below): without it
+   they stood 60 px tall with the word at the top (§51). Not on everything: a block without a
+   width fills its line either way. */
+main, body > footer, .top nav.lang, input, select, textarea, button, a.button, th, td { box-sizing: border-box; }
 /* The browser draws what the page does not: scrollbars, the file chooser, a tick box. Told that
    the page has a light and a dark side, it draws them in the one that is showing; untold, it
    drew light scrollbars into the dark page. */
@@ -485,6 +487,8 @@ dialog.ask button.cancel {
   form.submit input[type="text"], form.submit button, .develop button, a.button,
   .browse button:not(.pic), .browse select, .browse input { min-height: 2.75rem; }
   td button, dialog.ask button.cancel { min-width: 2.75rem; min-height: 2.75rem; justify-content: center; }
+  /* The word in the middle of the taller link button, as a <button> has it of itself. */
+  a.button { display: inline-flex; align-items: center; }
 }
 /* In forced colors the current page of the path is still marked, by its line. */
 @media (forced-colors: active) {

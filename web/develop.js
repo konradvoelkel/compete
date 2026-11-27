@@ -35,6 +35,10 @@
   // the address is meant to give the editor (§42.3 Nr. 20).
   var example = document.getElementById('example-code');
   if (!box || !editor || !go || !state || !log || !note || !csv || !example) return;
+  // Above the editor while it is empty: the way to start with the example (§51). Pages made
+  // before it have none.
+  var offer = document.getElementById('example-start');
+  var take = document.getElementById('example-take');
   // Without these there is no way to run anything or to hand the result to the check.
   if (!window.Worker || !window.DataTransfer || !window.File || !window.CompeteValidator) return;
   box.hidden = false;
@@ -135,9 +139,18 @@
     given = source;
     keep(KEPT, source);
     stale();
+    starting();
   }
+  function starting() { if (offer && take) offer.hidden = editor.value.trim() !== ''; }
 
-  editor.addEventListener('input', function () { keepSoon(); remark(''); stale(); });
+  editor.addEventListener('input', function () { keepSoon(); remark(''); stale(); starting(); });
+  if (offer && take) {
+    take.addEventListener('click', function () {
+      // Only into an empty editor, like the button in the example: code somebody wrote stays.
+      if (!editor.value.trim()) put(example.textContent);
+      editor.focus();
+    });
+  }
 
   // Tab indents. Escape lets the next Tab through, so the keyboard gets out of the editor.
   var released = false;
@@ -417,6 +430,7 @@
   } else if (window.location.hash === '#example') {
     put(example.textContent);
   }
+  starting();
   // Asked for the example: the editor it went into (or the work that stays) is where one lands
   // (§42.3 Nr. 20).
   if (window.location.hash === '#example') editor.focus();

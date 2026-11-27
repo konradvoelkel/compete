@@ -2,6 +2,16 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-27: Feinschliff nach der Durchsicht der Seite
+
+Deine Bitte um eine gründliche Durchsicht, dann „Ja, beheben“ (`DEVELOPMENT_PLAN.md` §51).
+
+- **Die Knöpfe auf dem Handy** sind 44 statt 60 Pixel hoch, das Wort steht in der Mitte.
+- **Über dem leeren Editor** steht „Mit dem Beispiel anfangen“.
+- **Texte:** „Über“ nennt einen Seed statt zwei; „Ausgewertet wird kurz nach dem Eingang“ statt
+  „in Durchläufen“; der Pfad überall groß; „Dein Code“ statt „Inferenzcode“; „nur 0 oder 1“ bei
+  zwei Klassen; die Beispielzeilen einer Regression ohne negative Werte.
+
 ## 2026-11-27: Höchstens fünf Abgaben je Team, auf dem Server
 
 Dein „Ja, bauen“ und „Ja, alles“ (`DEVELOPMENT_PLAN.md` §50). Im Netz seit 14:11 (der Code seit

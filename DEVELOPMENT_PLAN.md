@@ -6758,3 +6758,42 @@ nicht an. Die Abgaben bei geomforms1 von vor dem Zurücksetzen haben nichts ausg
 nachgesehen: jede Bestenliste unverändert mit ihrer einen Abgabe, der Smoke-Test ohne Problem.
 Ein echtes Verwerfen im Netz hat noch niemand gesehen; das erste kommt mit dem sechsten Eingang
 eines Teams.
+
+## §51 Durchsicht der Seite im Netz (2026-11-27)
+
+Konrad: „Schau dir die aktuell ausgespielte Webseite gründlich an und bewerte, ob das so gut ist“,
+dann „Ja, beheben“. Durchgesehen im eingebauten Browser: Start- und Wettbewerbsseiten aller drei
+Wettbewerbe, Daten, Entwickeln (ein Lauf des Beispiels im Netz, 13,7 s, gültig, weiter zum
+Formular, nicht abgeschickt), Prüfen, Einreichen, Handy-Breite, Dunkelmodus, Englisch, „Über“,
+die Rechtstexte. Urteil: gut; was folgt, war Feinschliff.
+
+**Behoben:**
+
+- **Die Knöpfe auf Touch-Geräten** (seit §42.7): `a.button` hatte als einziges Element mit
+  Mindesthöhe kein `box-sizing: border-box` und stand mit 2,75 rem Inhalt plus Polster 60 px hoch,
+  das Wort oben. Jetzt 44 px, und auf Touch-Geräten mittig (`inline-flex`); gemessen in
+  Chromium mit „Pixel 7“: vorher 60 px (9 oben, 29 unten), jetzt 44 px (11 und 11), auf dem
+  Desktop unverändert 41 px.
+- **„Über“, Deutsch und Englisch:** „aus zwei Seeds“ war seit §47.3 falsch; ein Durchlauf hat einen.
+- **Ein leerer Editor:** Wer über „Zum Editor“ kam, sah ein leeres Feld; das Beispiel steckte im
+  zugeklappten Text. Über dem Editor steht jetzt „Mit dem Beispiel anfangen“, solange er leer ist
+  (`develop.take`, `#example-take`): Der Knopf füllt nur einen leeren Editor, wie der im Beispiel,
+  und verschwindet mit dem ersten Zeichen. Ein Browser-Test hält das. Beim Bauen überschrieb die
+  neue Variable `start` die gleichnamige Funktion, die den Lauf startet; die Browser-Tests mit
+  Pyodide fanden es, die Variable heißt jetzt `offer`.
+- **„Abgaben werden in Durchläufen ausgewertet“** (`rule.delay`) stieß sich mit „Durchlauf“ als
+  Ziehung der Daten (§40) und stimmte nicht mehr: Ausgewertet wird kurz nach dem Eingang.
+- **Der Pfad** nannte „prüfen“ und „einreichen“ klein, „Daten“ und „Entwickeln“ groß; englisch
+  „check“, „submit“ und „data“ klein. Jetzt alle groß.
+- **„Inferenzcode“** im Formular: `model.py` trainiert auch. Jetzt „Dein Code“.
+- **„nur die ganzen Zahlen von 0 bis 1“** bei zwei Klassen: jetzt „nur 0 oder 1“
+  (`whole_numbers()` in `tools/challenge.py`), ab drei Klassen wie bisher.
+- **Die Beispielzeilen einer Regression** zeigten `-1.5` und `2.5e-3`, bei area51 also eine negative
+  Fläche. Jetzt `12.5`, `3`, `0.25`, `1.5e2`; dass ein Minus erlaubt ist, sagt weiter der Satz
+  darunter. Werte im Bereich des Wettbewerbs wären besser, aber die Fakten einer Challenge kennen
+  ihn nicht.
+
+**Für Konrad, Inhalt statt Code** (`TODO.md`, „Vor der Übergabe“ Nr. 7): ein einleitender Satz auf
+der Startseite; die Kurzbeschreibungen einheitlich (Punkt am Ende, „Metric: accuracy“ klein oder
+groß); die Reihenfolge der Wettbewerbe; Berliner Zeit statt UTC auf den Bestenlisten, wo die
+Regeln den Berliner Tag zählen; die Zeile „Beispiel“.

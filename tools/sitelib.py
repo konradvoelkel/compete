@@ -176,7 +176,7 @@ STRINGS = {
         "verborgenen Klassen und schreibt die Bestenliste neu. Sie zeigt die Zahlen auf der Hälfte der "
         "Testbilder und reiht nach allen.",
         "about.server.draw": "Ein neuer Durchlauf zieht Trainings- und Testbilder neu, auf dem Server und aus "
-        "zwei Seeds, die keine Seite zeigt. Jede Abgabe zählt für den Durchlauf, in dem sie einging, und "
+        "einem Seed, den keine Seite zeigt. Jede Abgabe zählt für den Durchlauf, in dem sie einging, und "
         "jeder Durchlauf wird für sich gereiht.",
         "about.static": "Alles andere sind fertige Dateien. Die Seiten laden ein Stylesheet und, wo geprüft, "
         "gezeichnet oder gerechnet wird, eigene Skripte von dieser Adresse. Nichts kommt von fremden Servern.",
@@ -254,7 +254,7 @@ STRINGS = {
         "check.title": "Abgabe prüfen · {title}",
         "check.description": "Prüft eine Abgabedatei für „{title}“ im Browser, ohne sie hochzuladen.",
         "check.heading": "Abgabe prüfen",
-        "check.crumb": "prüfen",
+        "check.crumb": "Prüfen",
         "check.intro": "Wähle deine CSV-Datei. Sie wird in deinem Browser geprüft und nicht hochgeladen.",
         "check.pick": "CSV-Datei wählen",
         "check.same": "Geprüft wird mit demselben Prüfer wie auf der Kommandozeile; seine Meldungen sind englisch.",
@@ -270,7 +270,7 @@ STRINGS = {
         "submit.title": "Einreichen · {title}",
         "submit.description": "Abgabe für „{title}“: Teamname, Vorhersagen und Code.",
         "submit.heading": "Einreichen",
-        "submit.crumb": "einreichen",
+        "submit.crumb": "Einreichen",
         "submit.intro": "Wähle deine Vorhersagen und gib einen Teamnamen an. Auf der Bestenliste erscheint "
         "die Abgabe, sobald sie ausgewertet ist.",
         "submit.team": "Teamname",
@@ -292,7 +292,7 @@ STRINGS = {
         "submit.checkonly": "Nur prüfen, ohne einzureichen",
         "submit.optional": "Optional: Code und Umgebung",
         "submit.code": "Code",
-        "submit.code.hint": "Dein Inferenzcode: höchstens {files} Textdateien, zusammen {kb} kB. Keine Unterordner, "
+        "submit.code.hint": "Dein Code: höchstens {files} Textdateien, zusammen {kb} kB. Keine Unterordner, "
         "keine Archive, keine Gewichte.",
         "submit.env": "UMGEBUNG.md",
         "submit.env.hint": "Fassungen, Seed, Startbefehl und die Hardware, auf der du trainiert hast. "
@@ -429,6 +429,8 @@ STRINGS = {
         "develop.keys": "Die Tabulatortaste rückt ein; Esc und dann Tab verlässt den Editor. Dein Code bleibt in "
         "diesem Tab erhalten, auch wenn du die Seite neu lädst; gespeichert wird er nur in deinem Browser.",
         "develop.copy": "Kopieren",
+        # Above the editor while it is empty (§51): the example goes in, nothing is replaced.
+        "develop.take": "Mit dem Beispiel anfangen",
         "develop.taken": "Das Beispiel steht jetzt im Editor.",
         "develop.copied": "Im Editor steht schon Code: Das Beispiel liegt in der Zwischenablage.",
         "develop.nocopy": "Die Zwischenablage ist nicht erreichbar. Markiere das Beispiel und kopiere es von Hand.",
@@ -519,7 +521,7 @@ STRINGS = {
         "eingereichte.",
         "rule.limit": "Der Wettbewerb speichert höchstens {n} Abgaben und {mb} MB. Ist der Platz voll, nimmt er "
         "vorübergehend nichts mehr an und sagt das; das liegt dann nicht an deiner Datei.",
-        "rule.delay": "Abgaben werden in Durchläufen ausgewertet. Bis dahin ist deine Datei angekommen, steht "
+        "rule.delay": "Ausgewertet wird kurz nach dem Eingang. Bis dahin ist deine Datei angekommen, steht "
         "aber noch nicht auf der Bestenliste.",
         "rule.public": "Öffentlich werden der Teamname, die Kennzahlen und der Zeitpunkt, nicht deine Vorhersagen.",
         "rule.private": "Die Abgaben liegen in einem privaten Depot bei GitHub. Das Depot wird nicht veröffentlicht.",
@@ -639,8 +641,8 @@ STRINGS = {
         "about.server.score": "A process of its own, without network access, compares the predictions with "
         "the hidden classes and writes the leaderboard anew. It shows the numbers on half of the test images "
         "and ranks by all of them.",
-        "about.server.draw": "A new run draws the training and test images anew, on the server and from two "
-        "seeds that no page shows. Every submission counts for the run it arrived in, and each run is ranked "
+        "about.server.draw": "A new run draws the training and test images anew, on the server and from one "
+        "seed that no page shows. Every submission counts for the run it arrived in, and each run is ranked "
         "on its own.",
         "about.static": "Everything else is finished files. The pages load one stylesheet and, where something "
         "is checked, drawn or computed, scripts of their own from this address. Nothing comes from other "
@@ -715,7 +717,7 @@ STRINGS = {
         "check.title": "Check your submission · {title}",
         "check.description": "Checks a submission file for {title} in your browser, without uploading it.",
         "check.heading": "Check your submission",
-        "check.crumb": "check",
+        "check.crumb": "Check",
         "check.intro": "Pick your CSV file. It is checked in your browser and not uploaded.",
         "check.pick": "Choose CSV file",
         "check.same": "This is the same checker as on the command line; its messages are English.",
@@ -731,7 +733,7 @@ STRINGS = {
         "submit.title": "Submit · {title}",
         "submit.description": "Submit to {title}: team name, predictions and code.",
         "submit.heading": "Submit",
-        "submit.crumb": "submit",
+        "submit.crumb": "Submit",
         "submit.intro": "Pick your predictions and give a team name. A submission appears on the "
         "leaderboard once it has been evaluated.",
         "submit.team": "Team name",
@@ -753,7 +755,7 @@ STRINGS = {
         "submit.checkonly": "Check only, without submitting",
         "submit.optional": "Optional: code and environment",
         "submit.code": "Code",
-        "submit.code.hint": "Your inference code: at most {files} text files, {kb} kB together. No subfolders, "
+        "submit.code.hint": "Your code: at most {files} text files, {kb} kB together. No subfolders, "
         "no archives, no weights.",
         "submit.env": "UMGEBUNG.md",
         "submit.env.hint": "Versions, seed, start command and the hardware you trained on. At most {kb} kB.",
@@ -885,6 +887,7 @@ STRINGS = {
         "develop.keys": "The tab key indents; Esc and then Tab leaves the editor. Your code stays in this tab "
         "even if you reload the page; it is stored only in your browser.",
         "develop.copy": "Copy",
+        "develop.take": "Start from the example",
         "develop.taken": "The example is in the editor now.",
         "develop.copied": "There is code in the editor already: the example is on the clipboard.",
         "develop.nocopy": "The clipboard cannot be reached. Select the example and copy it by hand.",
@@ -914,7 +917,7 @@ STRINGS = {
         "data.description": "The images of {title}: a preview, the format of the file, and all images to "
         "page through.",
         "data.heading": "Data",
-        "data.crumb": "data",
+        "data.crumb": "Data",
         "data.intro": "First a look at a few images, then the files and their format, and below all images "
         "to page through.",
         "data.preview": "Preview",
@@ -976,8 +979,8 @@ STRINGS = {
         "submitted last.",
         "rule.limit": "The competition stores at most {n} submissions and {mb} MB. When it is full it accepts "
         "nothing for the time being and says so; that is then not about your file.",
-        "rule.delay": "Submissions are evaluated in rounds. Until then your file has arrived but is not "
-        "on the leaderboard yet.",
+        "rule.delay": "A submission is evaluated shortly after it arrives. Until then your file has arrived "
+        "but is not on the leaderboard yet.",
         "rule.public": "What becomes public: the team name, the scores and the time. Not your predictions.",
         "rule.private": "Submissions are kept in a private repository at GitHub. The repository will not be "
         "made public.",
@@ -1546,7 +1549,9 @@ def format_section(contract: Contract, lang: str) -> str:
             for turn in (0, 1)
         ] + [",".join("0" * width), ",".join("1" * width)]
     else:
-        values = ["0.25", "-1.5", "3", "2.5e-3"]
+        # The lines show what a number may look like; the sentence above says the rest, the minus
+        # sign included. No negative value here: most targets (an area, a count) have none.
+        values = ["12.5", "3", "0.25", "1.5e2"]
         if width == 1:
             value = say(
                 "format.rule.target",
@@ -2190,6 +2195,7 @@ def develop_page(
 {evaluated(competition, lang, run)}
 
 <div id="develop" class="develop" hidden {attrs}>
+<p id="example-start" hidden><button type="button" id="example-take">{esc(t(lang, "develop.take"))}</button></p>
 <p><label for="editor">{esc(t(lang, "develop.editor", name=MODEL_NAME))}</label>
 <textarea id="editor" rows="24" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="editor-keys"></textarea></p>
 <p><button type="button" id="run-go" aria-describedby="run-go-hint">{esc(t(lang, "develop.go"))}</button>

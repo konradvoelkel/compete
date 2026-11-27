@@ -54,7 +54,13 @@ nach; fast alles braucht deine Hand oder dein Wort.
    gezeigt wird. Für einen freiwilligen Wettbewerb ohne Preise kann man es hinnehmen.
 7. **Die Seiten einmal lesen wie jemand aus dem Kurs:** Startseite, eine Wettbewerbsseite mit den
    Spielregeln (§14), „Entwickeln“, die Abgabeseite, „Über“ (§36). Das ist das Review der
-   deutschen Texte, das bisher auf „später“ stand (§43 Nr. 2, Nr. 7).
+   deutschen Texte, das bisher auf „später“ stand (§43 Nr. 2, Nr. 7). Aus der Durchsicht vom
+   2026-11-27 (§51), alles Inhalt und deine Wahl:
+   - Die Startseite sagt nicht, was das hier ist und wie man anfängt; ein, zwei Sätze oben.
+   - Die Kurzbeschreibungen der Wettbewerbe (Moderationsseite) sind uneinheitlich: einmal mit
+     Punkt, zweimal ohne; englisch „Metric: accuracy.“ neben „Metric: Accuracy“.
+   - Die Reihenfolge geomforms1, geomforms0, area51; als Steigerung läge geomforms0 vorn.
+   - Die Bestenlisten nennen Zeiten in UTC, die Regeln zählen den Berliner Tag.
 8. **Einmal auf einem echten Handy und in echtem Safari.** Die Tests laufen in Playwrights
    Chromium, Firefox und WebKit; WebKit ist die Engine von Safari, nicht Safari, und keiner der
    drei ist ein Handy. Am meisten hängt daran bei „Entwickeln“ (rund 50 MB beim ersten Lauf, der
