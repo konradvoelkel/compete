@@ -6655,3 +6655,87 @@ gemeinsamen Header-Block von `compete.caddy.j2`, auf allen Antworten. Die Server
 vorher gesucht, ob eine andere Rolle oder die Website etwas von compete einbettet: nein. Der
 erste schnelle Smoke-Test, kurz davor, fand genau diese Zeile auf allen 39 Seiten und 8
 Dateien als fehlend, sonst nichts.
+
+## §50 Das Verwerfen nach §4.9 auf dem Server (2026-11-27)
+
+Konrad: „Ja, bauen“, auf die Frage, ob die Sitzung das automatische Verwerfen über fünf Abgaben
+je Team baut. Bisher setzte die Regel nur der Schreibtisch bei Konrad durch (`tools/dev.py
+moderate --prune`); auf dem Server verwarf nichts, und Seite wie Datenschutztext versprechen
+„höchstens fünf je Teamname“.
+
+### §50.1 Wer entscheidet, wer ausführt
+
+Ränge brauchen die Labels, und die liest nur der Auswerter (Nr. 27); entfernen braucht den
+Schlüssel, und den hält nur der Worker. Der Worker kann die Punktetabelle nicht lesen und soll es
+nicht: Sie liegt bei den Labels. Also:
+
+- **Der Auswerter schreibt nach jedem Wettbewerb, den er bewertet hat, eine Liste**
+  `<discards>/<slug>.json` (`service/discard.py`): Wettbewerb und je Eintrag Schlüssel und Id
+  dessen, was die Regel aus dem verwirft, was jetzt im Klon liegt. Geschrieben in einem Umbenennen,
+  Modus 0640, nur wenn sie sich ändert.
+- **Der Worker liest die Listen bei jedem Lauf** (`discard_listed()` in `service/worker.py`),
+  nach den Commits der Schlange und vor dem Push, und nimmt je Wettbewerb in einem Commit heraus,
+  was eine Liste nennt und in seinem Baum liegt: „geomforms1: 2 verworfen (je Team bleiben die
+  4 besten und die neuste)“. Ein Push für beides. Das Hauptbuch vergisst das Verworfene über
+  denselben Weg wie das Gelöschte (`before - in_tree`, `store.forget()`): Damit ist der Rückweg
+  vom Verwerfen zum Zähler aus §19.4 geschlossen.
+- **Verworfen, nicht gelöscht:** Die Abgabe verlässt den aktuellen Stand und bleibt in der
+  Geschichte, wie der Datenschutztext es sagt. Löschen bleibt `service/erasure.py`.
+
+Die Liste ist der Stand der letzten Auswertung; was sie nennt, wird beim nächsten Lauf des
+Workers verworfen, nach der nächsten Abgabe oder spätestens mit seinem Zeitgeber. Eine Liste
+von früher bleibt richtig: Was zu einem Zeitpunkt weder unter den vier besten noch die neuste war,
+wird es durch spätere Abgaben nicht mehr. Nur wenn ein Team seine besten löschen lässt, wäre eine
+schon verworfene behalten worden; sie steht dann noch in der Geschichte.
+
+### §50.2 Die Regel, wo §4.9 nichts sagt
+
+§4.9 stammt von vor den Durchläufen (§40). Die Sitzung hat festgelegt:
+
+- **Die Grenze gilt je Team über alle Durchläufe**, wie Seite und Datenschutztext sie sagen.
+  Gereiht wird nie über Durchläufe hinweg: Bei den Plätzen geht der spätere Durchlauf vor, darin
+  nach den Kennzahlen von §4.9. Wer im laufenden Durchlauf vier gültige Abgaben hat, behält von
+  früheren keine, und seine Zeile auf deren Bestenliste verschwindet; mit weniger behält er die
+  besten früheren dazu. Die neuste bleibt in jedem Fall.
+- **Was vor dem ersten Durchlauf eines Wettbewerbs einging** (§43.6, etwa vor einem Zurücksetzen),
+  hat keine Kennzahl und zählt wie eine abgelehnte Abgabe: Es fällt zuerst, außer es ist die
+  neuste.
+- **Eine Definition:** `discard.to_drop()`; `tools/moderate.py` nimmt sie, statt eine eigene zu
+  haben.
+
+### §50.3 Der Worker glaubt einer Liste so wenig wie einem Auftrag
+
+Wie die Schlange (§19.10) und die Löschaufträge (§23): Das Verzeichnis wird einmal geöffnet,
+jede Liste darunter nur über den Deskriptor gelesen, als Datei von höchstens `MAX` Bytes unter
+einem Namen, der ein Kürzel ist; ihr Inhalt hat genau zwei Felder, der Wettbewerb ist der des
+Namens, jeder Eintrag genau Schlüssel und Id, geprüft wie in `erasure.valid()`, höchstens
+`STORED_MAX` Einträge, und der Pfad wird aus den geprüften Teilen gebaut (`erasure.path_of`).
+Dazu zwei Sperren, die keine Liste aufhebt: **Die neuste Abgabe eines Teams** (die höchste Id im
+Baum) **wird nie verworfen**, und nichts, was nicht als Abgabe in seinem Baum liegt. Was keine
+Liste ist (ein Link, ein Verzeichnis, kaputtes JSON), wird übersprungen, und der Lauf endet mit
+Status 1, damit jemand hinsieht (`unreadable_lists()`). Der Worker schreibt in das Verzeichnis
+nie. Eine feindliche Liste könnte also höchstens verwerfen, was die Regel behalten hätte, und das
+steht in der Geschichte.
+
+Gehalten von `tests/test_discard.py` (die Regel, das Format, zwölf feindliche Listen, fünf
+kaputte Bytefolgen, der Worker gegen die neuste, gegen Fremdes und gegen Link, Verzeichnis und
+kaputte Liste) und `tests/test_workflow.py`: sieben Abgaben durch den ganzen Weg, nach jeder
+Worker und Auswerter wie auf dem Server; zwei Commits „1 verworfen“, fünf bleiben, alle sieben in
+der Geschichte, das Hauptbuch zählt fünf, und am Schreibtisch ist nichts mehr zu verwerfen.
+
+### §50.4 Was die Rolle dafür braucht
+
+Abgeschaltet, bis die Rolle es einschaltet: Ohne `--discards` schreibt der Auswerter keine Liste
+und der Worker liest keine.
+
+- **Ein Verzeichnis für die Listen**, Eigentümer der Benutzer des Auswerters, Gruppe die des
+  Workers, Modus `2750`: Der Auswerter schreibt, der Worker (und die Moderationsseite, die in
+  derselben Gruppe ist) liest, niemand sonst schreibt. Nicht in die Sicherung: Eine Liste nennt
+  Teams.
+- **`compete-score`:** `--discards DIR` und das Verzeichnis in `ReadWritePaths`.
+- **`compete-worker`:** `--discards DIR`, nur lesend.
+- **Reihenfolge:** zuerst `site/deploy-app.sh` (die alten Module kennen die Option nicht, und
+  Worker wie Auswerter brächen ab), dann die Rolle.
+
+`compete-draw` bewertet nach einem Ziehen ebenfalls (`draw.carry_out()`), ohne Liste; die nächste
+gewöhnliche Auswertung schreibt sie.

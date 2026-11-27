@@ -217,6 +217,9 @@ class Stack:
         # Where the moderation page on the server leaves its requests to erase (service/erasure.py).
         self.requests = self.base / "erase-requests"
         self.requests.mkdir(exist_ok=True)
+        # Where the scorer leaves its lists of what the rule discards (service/discard.py).
+        self.discards = self.base / "discards"
+        self.discards.mkdir(exist_ok=True)
         # The seed history (service/runs.py), for this user alone as on the server.
         self.seeds = self.base / "seeds"
         self.seeds.mkdir(mode=0o700, exist_ok=True)
@@ -256,6 +259,7 @@ class Stack:
             BRANCH,
             requests=self.requests,
             ledger=self.store.forget,
+            discards=self.discards,
         )
 
     def score(self) -> dict:
@@ -281,6 +285,7 @@ class Stack:
                 site=self.site,
                 seeds=self.seeds,
                 folder=self.competitions,
+                discards=self.discards,
             )
 
     def carry(self) -> tuple[list[str], bool]:

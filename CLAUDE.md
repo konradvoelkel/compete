@@ -306,7 +306,7 @@ uv run python tools/moderate.py --repo DIR --serve
   [--inclusive]` oder `--regression [--targets D] [--dtype T]`), und das druckt jede Prüfseite
   (`cli_line()`). Im Netz seit dem 2026-11-23, 23:35 (`e5d09eb`, §47.12); das Ziehen ruft den
   Generator dort seit 23:46 über das Socket von `compete-generate` (`compete_draw_generator`).
-- **Auf den Server** geht vom Dienst nur, was `tools/app_files.py` beim Namen nennt (45 Dateien,
+- **Auf den Server** geht vom Dienst nur, was `tools/app_files.py` beim Namen nennt (46 Dateien,
   seit dem Löschen aus der Geschichte auch `service/erasure.py` und `service/history.py`, seit
   §24 `service/score.py` und `service/scoring.py`, seit §25 `tools/contract.py` und dafür die
   Beispielabgabe nicht mehr, seit §26 `tools/pyodide_files.py`, weil die Seitenhülle es
@@ -316,7 +316,8 @@ uv run python tools/moderate.py --repo DIR --serve
   `service/competitions.py`, seit §44 `tools/lettering.py`, weil der Auswerter die Karten
   zeichnet, seit §47 `tools/challenge.py`, `service/generate.py`, die Vorlagen und
   `geomforms1/entry.json`, dafür `evaluate.py`, Generator und Beispiele von geomforms1 und
-  `tools/make_data.py` nicht mehr, seit §49.3 `service/static_check.py`; Labels und
+  `tools/make_data.py` nicht mehr, seit §49.3 `service/static_check.py`, seit §50
+  `service/discard.py`; Labels und
   verborgene Seeds nie, ein Test sucht ihren Inhalt in jeder Datei der Liste),
   geliefert von `site/deploy-app.sh` nach `/srv/compete/app`; installiert wird dort
   `service/requirements.txt`. Was die Rolle `compete` dafür bereitstellt, steht in
@@ -477,6 +478,11 @@ uv run python tools/moderate.py --repo DIR --serve
     mit `dir_fd` lesen (`O_NOFOLLOW` schützt allein das letzte Glied eines Pfads). Wer dem
     Web-Prozess ein neues Feld oder eine neue Datei gibt, trägt beides in `shape.py` und in
     `read_item` ein und bekommt dafür einen Fall unter `SPOILS` in `tests/test_service.py`.
+    **Dasselbe gilt für die Listen des Auswerters** (`service/discard.py`, §50): Der Worker
+    verwirft, was sie nennen, nur wenn es als Abgabe in seinem Baum liegt, und nie die neuste
+    eines Teams; er liest das Verzeichnis nur und meldet, was keine Liste ist, mit Status 1.
+    Wer der Liste ein Feld gibt, trägt es in `discard.parse()` ein und gibt ihm einen Fall unter
+    `HOSTILE_LISTS` in `tests/test_discard.py`.
 19. **Nichts von einer Abgabe auf den Fehlerkanal.** Was die Prozesse drucken, liegt monatelang im
     Journal. Fehler werden mit ihrer Art gemeldet, nie mit Traceback, Argumenten oder Werten; zwei
     Tests halten den Wortlaut fest. Die eine Ausnahme (§19.12): Scheitert beim Worker `fetch` oder
@@ -555,8 +561,10 @@ uv run python tools/moderate.py --repo DIR --serve
     `Host` der Website, `Sec-Fetch-Site: same-origin` und das Token. Was nach einem Lauf nicht
     mehr im Baum des Workers liegt, nimmt er aus dem Hauptbuch. Was der Knopf nicht erreicht,
     sagt die Seite selbst; wer eines davon schließt, streicht dort den Satz.
-27. **Auf dem Server liest nur der Auswerter die Labels, und er schreibt nur in zwei eigene
-    Verzeichnisse** (`service/score.py`, `DEVELOPMENT_PLAN.md` §24). Er liest die Abgaben wie die
+27. **Auf dem Server liest nur der Auswerter die Labels, und er schreibt nur in eigene
+    Verzeichnisse** (`service/score.py`, `DEVELOPMENT_PLAN.md` §24): Tabellen, Bestenliste und
+    seit §50 die Listen dessen, was die Regel von §4.9 verwirft (Schlüssel und Id, nichts aus den
+    Labels). Er liest die Abgaben wie die
     Moderationsseite (`mod.read_clone`, nie über einen Pfad ein zweites Mal) und wertet einen
     Klon mit etwas darin, das keine Abgabe ist, gar nicht aus: Ein Link könnte auf die Labels
     zeigen. Was ihn verlässt, sind Kennzahlen und die Anzahl hinter einem Ablehnungsgrund; wer

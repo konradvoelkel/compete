@@ -51,7 +51,7 @@ import numpy as np
 import sitelib
 from contest import Contest
 
-from service import competitions, mod, runs, scoring
+from service import competitions, discard, mod, runs, scoring
 
 # For the moderation page, which is another user of the same group: owner writes, group reads.
 TABLE_MODE = 0o640
@@ -207,8 +207,11 @@ def score(
     site: sitelib.Site,
     seeds: Path | None = None,
     folder: Path | None = None,
+    discards: Path | None = None,
 ) -> tuple[int, int]:
-    """Score one competition and write its table and, where it is public, its board. Requires
+    """Score one competition and write its table, its list of what the rule of §4.9 discards
+    (into *discards*, where it is given: service/discard.py), and, where it is public, its
+    board. Requires
     the labels of every run a submission belongs to and of the current one, the published
     pictures of the current run, and *tables* and *board* as existing directories; raises
     NotScored where one of these is missing, the seed history does not fit together, or the
@@ -240,7 +243,10 @@ def score(
     truths = {current: truth_of(current)} if current else {}
     # The two places to write to are the role's, made with the role's modes. A scorer that made
     # them itself would make them under its umask, closed to the page and the web server.
-    for place_name, place in (("tables", tables), ("board", board)):
+    places = [("tables", tables), ("board", board)]
+    if discards is not None:
+        places.append(("discards", discards))
+    for place_name, place in places:
         if not place.is_dir():
             raise NotScored(f"no directory for the {place_name}")
     # Everything that can refuse comes before the first write: the clone must hold submissions
@@ -277,6 +283,21 @@ def score(
     changed = int(
         scoring.write_table(table, contest, rows, mode=TABLE_MODE, runs=history)
     )
+    if discards is not None:
+        # What was received before the first run has no score and counts as rejected: the cap
+        # is per team, and the newest of a team stays in any case (§43.6, §50).
+        before = [
+            {
+                "key": entry.submission["key"],
+                "id": entry.submission["id"],
+                "submitted": entry.submission["received"],
+                "valid": False,
+                "run": 0,
+            }
+            for entry, number in zip(entries, belongs, strict=True)
+            if not number
+        ]
+        changed += discard.write(discards, name, rows + before)
     # The preview sheets of the current run, for the moderation page (§43.7).
     sheets = contest.preview_files(pictures) if pictures else {}
     for sheet, content in sheets.items():
@@ -408,6 +429,7 @@ def run(
     site: sitelib.Site | None = None,
     seeds: Path | None = None,
     folder: Path | None = None,
+    discards: Path | None = None,
 ) -> dict[str, Outcome]:
     """Score every competition, this repository's and those made on the moderation page
     (*folder*). Requires the worker's clone, the directory of the labels, the served site
@@ -421,7 +443,16 @@ def run(
     for contest in contests:
         try:
             done[contest.slug] = score(
-                contest, clone, labels, tables, www, board, site, seeds, folder
+                contest,
+                clone,
+                labels,
+                tables,
+                www,
+                board,
+                site,
+                seeds,
+                folder,
+                discards,
             )
         except NotScored as refusal:
             done[contest.slug] = str(refusal)
@@ -484,6 +515,11 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         help="the competitions made on the moderation page, <slug>.json (read)",
     )
+    p.add_argument(
+        "--discards",
+        type=Path,
+        help="where the lists of what the rule discards go, <slug>.json, for the worker",
+    )
     args = p.parse_args(argv)
     if not args.tables.is_dir():
         print("service.score: no directory for the tables", file=sys.stderr)
@@ -497,6 +533,7 @@ def main(argv: list[str] | None = None) -> int:
             args.board,
             seeds=args.seeds,
             folder=args.competitions,
+            discards=args.discards,
         )
     failed = False
     for slug, result in done.items():

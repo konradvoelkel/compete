@@ -62,7 +62,7 @@ from typing import Any
 
 import rules
 
-from service import erasure, history, shape, teams
+from service import discard, erasure, history, shape, teams
 
 IDENTITY = {
     "GIT_AUTHOR_NAME": "compete",
@@ -540,6 +540,80 @@ def owe(clone: Path, sids: set[str]) -> None:
     os.replace(fresh, note)
 
 
+def discard_listed(clone: Path, lists: int) -> dict[str, int]:
+    """Remove from the tree what the scorer's lists name (service/discard.py), one commit per
+    competition, and return how many per competition. Nothing is pushed here.
+
+    *lists* is the open directory, read through its descriptor only, and never written: it is
+    the scorer's. A list that is no list is skipped (unreadable_lists() reports it). An entry
+    counts only for a submission in the tree, and never for the newest of its team, whatever the
+    list says: the highest id of a team stays.
+    """
+    present = history.ids_in_tree(plumbing(clone))
+    newest: dict[tuple[str, str], str] = {}
+    for slug, key, sid in present:
+        newest[(slug, key)] = max(newest.get((slug, key), ""), sid)
+    removed = {}
+    for name in sorted(
+        entry for entry in os.listdir(lists) if not entry.startswith(".")
+    ):
+        try:
+            wanted = discard.parse(name, plain_file(name, discard.MAX, lists))
+        except Refused:
+            wanted = None
+        if wanted is None:
+            continue
+        slug = name.removesuffix(".json")
+        gone = sorted(
+            {
+                (key, sid)
+                for key, sid in wanted
+                if (slug, key, sid) in present and newest[(slug, key)] != sid
+            }
+        )
+        if not gone:
+            continue
+        for key, sid in gone:
+            git(
+                clone,
+                "rm",
+                "-r",
+                "--quiet",
+                "--",
+                erasure.path_of({"competition": slug, "key": key, "id": sid}),
+            )
+        git(
+            clone,
+            "commit",
+            "--quiet",
+            "-m",
+            f"{slug}: {len(gone)} verworfen (je Team bleiben die "
+            f"{rules.KEEP_BEST} besten und die neuste)",
+        )
+        removed[slug] = len(gone)
+    return removed
+
+
+def unreadable_lists(lists: Path) -> list[str]:
+    """The files in the scorer's directory of lists that are no list, for the run's report."""
+    handle = open_directory(lists)
+    try:
+        bad = []
+        for name in sorted(
+            entry for entry in os.listdir(handle) if not entry.startswith(".")
+        ):
+            try:
+                data = plain_file(name, discard.MAX, handle)
+            except Refused:
+                bad.append(name)
+                continue
+            if discard.parse(name, data) is None:
+                bad.append(name)
+        return bad
+    finally:
+        os.close(handle)
+
+
 def in_tree(clone: Path) -> set[str]:
     """The id of every submission in the clone's tree, empty for a clone that has none yet."""
     if not (clone / ".git").is_dir() or not has(clone, "HEAD"):
@@ -554,12 +628,14 @@ def run(
     branch: str = "submissions",
     requests: Path | None = None,
     ledger: Any = None,
+    discards: Path | None = None,
 ) -> list[str]:
-    """Commit and push everything queued, then erase what was asked for. Returns the ids that
-    were pushed.
+    """Commit everything queued, discard what the scorer's lists name, push, then erase what
+    was asked for. Returns the ids that were pushed.
 
     What is refused is set aside (see refused()) and does not hold up the rest. *requests* is
-    the directory of service/erasure.py, *ledger* takes the ids that are gone (Store.forget).
+    the directory of service/erasure.py, *ledger* takes the ids that are gone (Store.forget),
+    *discards* is the scorer's directory of lists (service/discard.py).
     """
     # The queue itself must be a directory and not a link to one: it lies in a directory the web
     # process owns. The same goes for the requests, which the moderation page owns.
@@ -567,6 +643,11 @@ def run(
     asking = (
         open_directory(requests)
         if requests is not None and requests.exists()
+        else None
+    )
+    lists = (
+        open_directory(discards)
+        if discards is not None and discards.exists()
         else None
     )
     try:
@@ -606,7 +687,12 @@ def run(
                     date=record["received"],
                 )
             pushed.append(name)
-        if pushed:
+        discarded = (
+            discard_listed(clone, lists)
+            if lists is not None and has(clone, "HEAD")
+            else {}
+        )
+        if pushed or discarded:
             git(clone, "push", "--quiet", "origin", f"HEAD:refs/heads/{branch}")
         for name in pushed:
             # Relative to the open queue, like the reading. A link that was swapped in for the
@@ -630,6 +716,8 @@ def run(
         os.close(handle)
         if asking is not None:
             os.close(asking)
+        if lists is not None:
+            os.close(lists)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -653,6 +741,11 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         help="the moderation page's requests to erase (service/erasure.py)",
     )
+    p.add_argument(
+        "--discards",
+        type=Path,
+        help="the scorer's lists of what the rule discards (service/discard.py)",
+    )
     args = p.parse_args(argv)
     queue = args.state / "queue"
 
@@ -671,6 +764,7 @@ def main(argv: list[str] | None = None) -> int:
             args.branch,
             requests=args.requests,
             ledger=ledger,
+            discards=args.discards,
         )
     except GitFailed as failure:
         print(
@@ -686,10 +780,18 @@ def main(argv: list[str] | None = None) -> int:
             flush=True,
         )
         return 1
-    aside = refused(queue) + (
-        refused(args.requests)
-        if args.requests and args.requests.is_dir()
-        else []
+    aside = (
+        refused(queue)
+        + (
+            refused(args.requests)
+            if args.requests and args.requests.is_dir()
+            else []
+        )
+        + (
+            unreadable_lists(args.discards)
+            if args.discards and args.discards.is_dir()
+            else []
+        )
     )
     print(
         f"service.worker: {len(done)} submission(s) pushed, {len(aside)} set aside as refused",

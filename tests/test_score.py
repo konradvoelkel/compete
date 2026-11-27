@@ -80,9 +80,9 @@ def test_what_arrives_is_scored_and_stands_on_the_board(
     submit(stack, "Bob", predictions(labels, 40))
     assert ranked(stack) == []
 
-    # The table, the three files of the board, and the two preview sheets the moderation page
-    # shows next to the table (§43.7).
-    assert stack.score() == {SLUG: (2, 6)}
+    # The table, the three files of the board, the two preview sheets the moderation page
+    # shows next to the table (§43.7), and the list of what the rule discards (§50).
+    assert stack.score() == {SLUG: (2, 7)}
 
     rows = table(stack)
     assert rows["competition"] == SLUG and rows["n_test"] == len(labels)

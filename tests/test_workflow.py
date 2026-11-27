@@ -342,8 +342,10 @@ def test_a_client_we_did_not_write_sends_the_same_form(
 def test_discarding_keeps_four_and_the_newest_and_the_next_submission_still_lands(
     stack: Any, labels: dict[int, int]
 ) -> None:
-    """§4.9 through the whole path, and the one place where two writers meet: the moderation
-    pushes its discard commit to the branch the worker pushes to."""
+    """§4.9 through the whole path, as on the server (§50): after every scoring the scorer lists
+    what the rule discards, and the worker's next run takes it off the branch in a commit of its
+    own, between the submissions it pushes. The ledger forgets what went, the history keeps it,
+    and at the owner's desk nothing is left to discard."""
     for wrong in (60, 10, 50, 20, 40, 30, 70):
         assert (
             send(
@@ -354,40 +356,37 @@ def test_discarding_keeps_four_and_the_newest_and_the_next_submission_still_land
             )[0]
             == 200
         )
-    before = stack.store.totals("geomforms1")
-    assert before[0] == 7
-
-    rows, dropped = stack.moderate(prune=True)["geomforms1"]
-    assert sorted(r["accuracy"] for r in dropped) == [
-        0.7,
-        0.75,
-    ]  # 60 and 50 wrong
-    assert sorted(r["accuracy"] for r in rows) == [
+    # The fifth scoring listed the one with 60 wrong, the sixth the one with 50 wrong; the sixth
+    # and seventh run of the worker took them off. The newest (70 wrong) stays.
+    tree = "submissions:geomforms1/submissions/ada"
+    kept = git(stack.remote, "ls-tree", "-d", "--name-only", tree).splitlines()
+    scored = json.loads((stack.base / "tables" / "geomforms1.json").read_text())
+    rows = {row["id"]: row for row in scored["scored"]}
+    assert sorted(rows[sid]["accuracy"] for sid in kept) == [
         0.65,
         0.8,
         0.85,
         0.9,
         0.95,
-    ]  # the newest (70 wrong) stays
-    assert len(rows) == rules.KEEP_PER_TEAM
-    kept = git(
-        stack.remote,
-        "ls-tree",
-        "-d",
-        "--name-only",
-        "submissions:geomforms1/submissions/ada",
+    ]
+    assert len(kept) == rules.KEEP_PER_TEAM
+    subjects = git(
+        stack.remote, "log", "--format=%s", "submissions"
     ).splitlines()
-    assert sorted(kept) == sorted(r["id"] for r in rows)
-    assert "2 verworfen" in git(
-        stack.remote, "log", "-1", "--format=%s", "submissions"
-    )
-    assert (
-        stack.store.totals("geomforms1")[0] == 5
-        and stack.store.totals("geomforms1")[1] < before[1]
-    )
+    assert [line for line in subjects if "verworfen" in line] == [
+        "geomforms1: 1 verworfen (je Team bleiben die 4 besten und die neuste)"
+    ] * 2
+    # Discarded, not erased: both are still in the history.
+    ever = git(
+        stack.remote, "log", "--format=", "--name-only", "submissions", "--"
+    ).splitlines()
+    assert len({line.split("/")[3] for line in ever if "/ada/" in line}) == 7
+    assert stack.store.totals("geomforms1")[0] == rules.KEEP_PER_TEAM
     assert board(stack) == [("1", "Ada", "0,9500")]
+    assert stack.moderate(prune=True)["geomforms1"][1] == []
 
-    # The worker's clone is now behind the branch. It has to take the discard commit first.
+    # The best so far: four stay, the newest among them. The scorer lists two, the worker's
+    # next run takes them off, and a list carried out changes nothing on a run after that.
     assert (
         send(
             stack,
@@ -398,11 +397,25 @@ def test_discarding_keeps_four_and_the_newest_and_the_next_submission_still_land
         == 200
     )
     assert list(stack.store.queue.iterdir()) == []
-    rows, dropped = stack.moderate(prune=True)["geomforms1"]
     assert board(stack) == [("1", "Ada", "1,0000")]
     assert (
-        len(rows) == rules.KEEP_BEST and len(dropped) == 2
-    )  # the newest is the best: four stay
+        len(
+            json.loads((stack.discards / "geomforms1.json").read_text())["drop"]
+        )
+        == 2
+    )
+    stack.work()
+    stack.score()
+    kept = git(stack.remote, "ls-tree", "-d", "--name-only", tree).splitlines()
+    assert len(kept) == rules.KEEP_BEST
+    assert stack.store.totals("geomforms1")[0] == rules.KEEP_BEST
+    assert (
+        json.loads((stack.discards / "geomforms1.json").read_text())["drop"]
+        == []
+    )
+    head = git(stack.remote, "rev-parse", "submissions")
+    stack.work()
+    assert git(stack.remote, "rev-parse", "submissions") == head
 
 
 def test_the_addresses_answer_as_the_role_is_meant_to(

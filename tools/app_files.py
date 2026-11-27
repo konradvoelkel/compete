@@ -48,6 +48,8 @@ SERVICE = (
     "service/runs.py",
     # The competitions made on the moderation page (§43.7): read by everyone, written by the draw.
     "service/competitions.py",
+    # What the rule of §4.9 discards (§50): the scorer writes a list, the worker carries it out.
+    "service/discard.py",
     # The scorer: the one process that reads the hidden labels, and scoring.py, the rows it
     # writes (DEVELOPMENT_PLAN.md §24). The labels themselves are never on this list: the
     # role puts them where only the scorer reads.

@@ -2,6 +2,17 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-11-27: Höchstens fünf Abgaben je Team, auf dem Server
+
+Dein „Ja, bauen“ (`DEVELOPMENT_PLAN.md` §50). Gebaut und getestet, noch nicht im Netz.
+
+- **Nach jeder Auswertung** schreibt der Auswerter auf, was die Regel verwirft: je Team bleiben
+  die vier besten und die neuste. Der Worker nimmt es beim nächsten Lauf aus dem aktuellen Stand
+  des Depots, in einem Commit je Wettbewerb; in der Geschichte bleibt es.
+- **Der Zähler des Dienstes vergisst, was verworfen ist**, und die Grenze von 1000 Abgaben je
+  Wettbewerb füllt sich nicht mehr mit Verworfenem.
+- **Die neuste Abgabe eines Teams verwirft der Worker nie**, was immer eine Liste sagt.
+
 ## 2026-11-27: Andere Browser, Pyodide in der CI, der statische Prüfer, ein Smoke-Test
 
 Dein „Ja, testen“ und „mach auch: …“ (`DEVELOPMENT_PLAN.md` §49).

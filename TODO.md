@@ -37,11 +37,16 @@ nach; fast alles braucht deine Hand oder dein Wort.
    „am Ende eines Semesters oder Jahres“ veröffentlicht werden. Ein Ende steht nirgends: ein Datum
    festlegen, es in der Ankündigung nennen, und für den Tag danach planen, was gelöscht wird
    (Zustand auf dem Server, Depot der Abgaben, Gewinnerprüfung §9).
-5. **Höchstens fünf Abgaben je Team.** Die Seite und der Datenschutztext sagen, dass je Team
-   höchstens fünf stehen bleiben und du die übrigen beim Aufräumen verwirfst; auf dem Server
-   verwirft nichts von selbst, und ein Team darf zehn am Tag abgeben. Entweder regelmäßig von Hand
-   mit dem Mülleimer, oder das Verwerfen auf den Server bauen („`tools/moderate.py` abbauen“ unter
-   „Noch zu bauen“).
+5. **Höchstens fünf Abgaben je Team: gebaut, noch nicht im Netz** (§50). Der Auswerter schreibt
+   nach jeder Auswertung, was die Regel verwirft, der Worker nimmt es aus dem aktuellen Stand des
+   Depots. Es fehlen die Auslieferung des Dienstes und danach die Rolle (§50.4: ein Verzeichnis
+   und `--discards` für Auswerter und Worker), in dieser Reihenfolge. Dazu zwei Sätze zum Lesen:
+   - Die Grenze gilt je Team über alle Durchläufe, und der laufende geht vor (§50.2). Startest du
+     einen zweiten Durchlauf, verschwindet ein Team von der alten Bestenliste, sobald es im neuen
+     vier gültige Abgaben hat.
+   - Der Datenschutztext sagt „die übrigen verwirft der Verantwortliche, wenn er das Depot
+     aufräumt“. Das bleibt wahr; genauer wäre „nach jeder Auswertung“. Ein geltender Text, also
+     nur auf dein Wort und mit `~/files/work/RECHTSTEXTE.md`.
 
 ### Sollte
 
@@ -174,9 +179,8 @@ deine Entscheidung, am ehesten zum Blogbeitrag. Durchgesehen am 2026-11-27, 95 C
   Bildern, auch wo `x` andere Zahlen sind (§47.10).
 - **`tools/moderate.py` abbauen** (deine Antwort vom 2026-11-18: bei dir wird nicht mehr
   ausgewertet, §30.4). Daran hängt:
-  - **Wo das Verwerfen lebt.** „Höchstens fünf Abgaben je Team“ setzt heute nur
-    `tools/dev.py moderate --prune` bei dir durch; auf dem Server verwirft nichts. Dazu das
-    Verwerfen nach der Zählgrenze 1000 und der Platzgrenze (§19.4).
+  - **Das Verwerfen nach der Zählgrenze 1000 und der Platzgrenze** (§19.4); das nach dem Deckel
+    je Team macht seit §50 der Server.
   - Das Kommando ohne `--serve` liest die Abgaben über Pfade und folgt Links; ein Link an der
     Stelle von `submission.csv` würde die Labels als fehlerfreie Abgabe bewerten.
   - `history.follow()` verträgt kein `git fetch` von Hand (§24.11): erkennen oder in der

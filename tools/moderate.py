@@ -46,10 +46,9 @@ sys.path.insert(
     1, str(Path(__file__).resolve().parent.parent)
 )  # the package service/, for --serve
 
-import rules  # noqa: E402
 from build import COMPETITIONS, load_competition  # noqa: E402
 
-from service import erasure, history, scoring  # noqa: E402
+from service import discard, erasure, history, scoring  # noqa: E402
 
 
 def git(repo: Path, *args: str) -> str:
@@ -97,31 +96,8 @@ def score(repo: Path, slug: str, truth: np.ndarray) -> list[dict]:
     return rows
 
 
-def to_drop(rows: list[dict]) -> list[dict]:
-    """§4.9: a team keeps the KEEP_BEST best ranked of its submissions and, on top, the newest.
-
-    Rank is accuracy, then macro F1, then the earlier submission (§1.6); for an inclusive
-    classification Hamming accuracy, then macro F1; for a regression MSE, then MAE, smaller
-    first (§43.7, §47.2). A rejected submission has no rank and goes first --
-    unless it is the newest, which always stays, so its reason stays readable.
-    """
-
-    def rank_of(r: dict) -> tuple:
-        if "mse" in r:
-            return (r["mse"], r["mae"], r["submitted"], r["id"])
-        first = r["hamming"] if "hamming" in r else r["accuracy"]
-        return (-first, -r["macro_f1"], r["submitted"], r["id"])
-
-    teams: dict[str, list[dict]] = {}
-    for row in rows:
-        teams.setdefault(row["key"], []).append(row)
-    dropped = []
-    for group in teams.values():
-        ranked = sorted((r for r in group if r["valid"]), key=rank_of)
-        newest = max(group, key=lambda r: (r["submitted"], r["id"]))
-        keep = {r["id"] for r in ranked[: rules.KEEP_BEST]} | {newest["id"]}
-        dropped += [r for r in group if r["id"] not in keep]
-    return sorted(dropped, key=lambda r: (r["key"], r["id"]))
+# §4.9, the one definition: the same rule the scorer hands the worker on the server.
+to_drop = discard.to_drop
 
 
 # A name for exactly one set of submissions: the page shows a list, somebody confirms it, and
