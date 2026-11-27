@@ -4,7 +4,7 @@ Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
 ## 2026-11-27: „Entwickeln“ sagt, ob train oder predict läuft
 
-Dein Wunsch (`DEVELOPMENT_PLAN.md` §53). Noch nicht im Netz.
+Dein Wunsch (`DEVELOPMENT_PLAN.md` §53). Im Netz seit 18:16.
 
 - Während `train()` steht „Dein Code läuft: erst train …“, ab `predict()` „Dein Code läuft: erst
   train, dann predict …“.

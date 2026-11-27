@@ -6862,3 +6862,16 @@ Gehalten von `tests/test_run.py` (unter Node: die Phasen in dieser Reihenfolge, 
 das Modell druckt; bei einem Fehler in `train()` nur die erste) und `tests/test_browser.py` (ein
 Modell, das in `train()` und `predict()` je drei Sekunden schläft: die Seite zeigt erst den einen,
 dann den anderen Satz), in Chromium, Firefox und WebKit grün.
+
+**Im Netz seit dem 2026-11-27, 18:16** (`9d331f2`, auf Konrads „Ja, alles“): zuerst
+`site/deploy-app.sh` um 18:15 (`tools/sitelib.py`: der neue Satz steht als `data-training` auf der
+Seite, die der Auswerter rendert), dann `site/deploy.sh` um 18:16 (`develop.js`, `runner.js`,
+`harness.py`). In dieser Reihenfolge, weil ein neues Skript auf einer alten Seite während `train()`
+keinen Satz gefunden hätte. An der echten Seite mitgelesen, ein Modell mit je drei Sekunden in
+`train()` und `predict()`: 0,0 s „wird geladen“, 4,2 s „erst train …“, 19,0 s „erst train, dann
+predict …“, 22,0 s „Fertig nach 17,7 s“. Der Smoke-Test ohne Problem.
+
+**Noch ungenau:** „erst train“ erscheint, sobald Pyodide selbst geladen ist (Nachricht `state`),
+also vor dem Laden von torch und dem Import des Modells; bis `train()` wirklich beginnt, vergingen
+dort rund zwölf Sekunden. Mit derselben Nachricht beginnt die Uhr „Läuft seit“. Genauer wäre beides
+erst mit der Phase `train` (`TODO.md`).

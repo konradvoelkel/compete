@@ -185,6 +185,10 @@ deine Entscheidung, am ehesten zum Blogbeitrag. Durchgesehen am 2026-11-27, 95 C
 
 ## Noch zu bauen
 
+- **„erst train“ und die Uhr erst mit `train()`** (§53): Heute erscheinen beide, sobald Pyodide
+  geladen ist, rund zwölf Sekunden vor `train()`, solange torch noch lädt. Nur `web/develop.js`:
+  bei `state` weiter „wird geladen“, bei der Phase `train` Satz und Uhr.
+
 
 - **Sätze für Daten, die keine Bilder sind**: „Entwickeln“ und die Datenseite sprechen von
   Bildern, auch wo `x` andere Zahlen sind (§47.10).
