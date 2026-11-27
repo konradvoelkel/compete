@@ -6739,3 +6739,10 @@ und der Worker liest keine.
 
 `compete-draw` bewertet nach einem Ziehen ebenfalls (`draw.carry_out()`), ohne Liste; die nächste
 gewöhnliche Auswertung schreibt sie.
+
+**Der Code ist seit dem 2026-11-27, 13:24 auf dem Server** (`e4f2b35`, auf Konrads „Ja, alles“):
+`site/deploy-app.sh` mit 46 Dateien, neu `service/discard.py`, geändert `service/score.py` und
+`service/worker.py`; beide Einheiten aktiv, Auswerter und Ziehen je einmal gelaufen, der
+Smoke-Test ohne Problem. Eingeschaltet ist es damit nicht: Um das Verzeichnis und die Option ist
+die Server-Sitzung am selben Tag gebeten. Der erste Lauf danach kann bei geomforms1 Abgaben von
+vor dem Zurücksetzen verwerfen, wo ein Team dort mehrere hat; die neuste je Team bleibt.

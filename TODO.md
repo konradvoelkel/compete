@@ -37,10 +37,12 @@ nach; fast alles braucht deine Hand oder dein Wort.
    „am Ende eines Semesters oder Jahres“ veröffentlicht werden. Ein Ende steht nirgends: ein Datum
    festlegen, es in der Ankündigung nennen, und für den Tag danach planen, was gelöscht wird
    (Zustand auf dem Server, Depot der Abgaben, Gewinnerprüfung §9).
-5. **Höchstens fünf Abgaben je Team: gebaut, noch nicht im Netz** (§50). Der Auswerter schreibt
-   nach jeder Auswertung, was die Regel verwirft, der Worker nimmt es aus dem aktuellen Stand des
-   Depots. Es fehlen die Auslieferung des Dienstes und danach die Rolle (§50.4: ein Verzeichnis
-   und `--discards` für Auswerter und Worker), in dieser Reihenfolge. Dazu zwei Sätze zum Lesen:
+5. **Höchstens fünf Abgaben je Team: der Code ist auf dem Server, eingeschaltet noch nicht**
+   (§50). Der Auswerter schreibt nach jeder Auswertung, was die Regel verwirft, der Worker nimmt
+   es aus dem aktuellen Stand des Depots. Es fehlt die Rolle (§50.4: ein Verzeichnis und
+   `--discards` für Auswerter und Worker), angefragt bei der Server-Sitzung am 2026-11-27; sie
+   wartet dort auf dein Wort. Danach einmal auf der Moderationsseite nachsehen. Zwei Sätze zum
+   Lesen:
    - Die Grenze gilt je Team über alle Durchläufe, und der laufende geht vor (§50.2). Startest du
      einen zweiten Durchlauf, verschwindet ein Team von der alten Bestenliste, sobald es im neuen
      vier gültige Abgaben hat.
