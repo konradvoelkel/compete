@@ -6881,3 +6881,8 @@ Import des Modells schon lief; Code auf oberster Ebene eines Moduls ist selten m
 Der Browser-Test bekam ein Modell, das beim Import eine Zeile druckt und vier Sekunden schläft:
 Solange es importiert wird, steht „wird geladen“ da und keine Uhr. Gegen das Skript von 18:16
 scheitert der Test, gegen das neue besteht er, in Chromium, Firefox und WebKit.
+
+**Im Netz seit dem 2026-11-28, 01:30** (`e39300f`): `site/deploy.sh`, nur `assets/develop.js`.
+An der echten Seite mitgelesen, dasselbe Modell wie im Test: bis 18,4 s „wird geladen“ ohne Uhr,
+auch nach der Zeile des Imports bei 14,5 s; dann „erst train …“ mit Uhr, bei 21,4 s „dann
+predict …“, bei 24,5 s „Fertig nach 20,8 s“. Der Smoke-Test ohne Problem.
