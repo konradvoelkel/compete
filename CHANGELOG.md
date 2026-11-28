@@ -8,6 +8,8 @@ Dein Wunsch (`DEVELOPMENT_PLAN.md` §53). Im Netz seit 18:16.
 
 - Während `train()` steht „Dein Code läuft: erst train …“, ab `predict()` „Dein Code läuft: erst
   train, dann predict …“.
+- Nachgeschärft, noch nicht im Netz: Bis `train()` wirklich beginnt, steht weiter „Pyodide und
+  torch werden geladen“, und erst dann beginnt die Uhr.
 
 ## 2026-11-27: Browser-Tests, die unter Last kippten
 

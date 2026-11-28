@@ -329,8 +329,8 @@
     var from = policy ? policy.createScriptURL(text('worker')) : text('worker');
     var worker = new Worker(from, { type: 'module' });
     var over = false;
-    // When the model began, 0 while Pyodide is still arriving: the clock is for the model, and
-    // how long Pyodide takes depends on the line. A timer in a tab in the background fires
+    // When train() began, 0 while Pyodide and torch are still arriving: the clock is for the
+    // model, and how long the loading takes depends on the line (§53). A timer in a tab in the background fires
     // seldom; the clock reads the time anew each time, so it is never behind for long.
     var began = 0;
     var ticking = 0;
@@ -363,9 +363,11 @@
       if (over) return;
       var message = event.data;
       if (message.kind === 'out' || message.kind === 'err') print(message.value);
-      // First train alone, and from predict() on the whole sentence (§53).
-      else if (message.kind === 'state') { timing(); say('training'); }
-      else if (message.kind === 'phase') say(message.value === 'predict' ? 'running' : 'training');
+      // Until train() begins, the page goes on saying that Pyodide and torch load: the runner's
+      // 'state' comes before torch and before the model is imported. Then train alone, with the
+      // clock, and from predict() on the whole sentence (§53).
+      else if (message.kind === 'phase' && message.value === 'train') { if (!began) timing(); say('training'); }
+      else if (message.kind === 'phase' && message.value === 'predict') say('running');
       else if (message.kind === 'failed') { end(); print(message.value); say('broken'); }
       else if (message.kind === 'done') { end(); finish(source, message.value); }
     };

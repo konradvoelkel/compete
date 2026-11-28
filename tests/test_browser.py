@@ -533,10 +533,14 @@ def test_an_empty_editor_offers_the_example_and_never_replaces_code(
         context.close()
 
 
-# A model that takes its time in train() and in predict(), so that the page is seen in both.
+# A model that takes its time when it is imported, in train() and in predict(), and says when
+# it is imported: so that the page is seen in each of the three.
 SLOW_MODEL = """import time
 
 import torch
+
+print("imported")
+time.sleep(4)
 
 
 def train(x, y):
@@ -553,7 +557,9 @@ def predict(x):
 def test_the_page_says_train_first_and_adds_predict_when_it_begins(
     browser: Browser, developing: str
 ) -> None:
-    """§53: "first train" while train() runs; ", then predict" only once train() is through."""
+    """§53: until train() begins, the page says that Pyodide and torch load, also while the
+    model is imported, and shows no clock; "first train" and the clock come with train(), and
+    ", then predict" only once train() is through."""
     context = browser.new_context(locale="de-DE")
     try:
         page = context.new_page()
@@ -561,14 +567,17 @@ def test_the_page_says_train_first_and_adds_predict_when_it_begins(
         page.goto(developing + "/geomforms1/develop/")
         page.locator("#editor").fill(SLOW_MODEL)
         page.locator("#run-go").click()
-        state = page.locator("#run-state")
-        expect(state).to_have_text(
-            sitelib.t("de", "run.training"), timeout=300_000
+        state, clock = page.locator("#run-state"), page.locator("#run-clock")
+        loading = sitelib.STRINGS["de"]["run.loading"].split(",")[0]
+        expect(page.locator("#run-out")).to_contain_text(
+            "imported", timeout=300_000
         )
-        expect(state).to_have_text(
-            sitelib.t("de", "run.running"), timeout=QUICK
-        )
-        expect(page.locator("#next")).to_be_visible(timeout=QUICK)
+        expect(state).to_contain_text(loading)
+        expect(clock).to_be_hidden()
+        expect(state).to_have_text(sitelib.t("de", "run.training"))
+        expect(clock).to_be_visible()
+        expect(state).to_have_text(sitelib.t("de", "run.running"))
+        expect(page.locator("#next")).to_be_visible()
     finally:
         context.close()
 

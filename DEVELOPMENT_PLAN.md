@@ -6871,7 +6871,13 @@ keinen Satz gefunden hätte. An der echten Seite mitgelesen, ein Modell mit je d
 `train()` und `predict()`: 0,0 s „wird geladen“, 4,2 s „erst train …“, 19,0 s „erst train, dann
 predict …“, 22,0 s „Fertig nach 17,7 s“. Der Smoke-Test ohne Problem.
 
-**Noch ungenau:** „erst train“ erscheint, sobald Pyodide selbst geladen ist (Nachricht `state`),
-also vor dem Laden von torch und dem Import des Modells; bis `train()` wirklich beginnt, vergingen
-dort rund zwölf Sekunden. Mit derselben Nachricht beginnt die Uhr „Läuft seit“. Genauer wäre beides
-erst mit der Phase `train` (`TODO.md`).
+**Nachgeschärft** (Konrad: „Ja, nachschärfen“): „erst train“ erschien, sobald Pyodide selbst
+geladen war (Nachricht `state`), also vor dem Laden von torch und dem Import des Modells; bis
+`train()` wirklich begann, vergingen im Netz rund zwölf Sekunden, und mit derselben Nachricht
+begann die Uhr „Läuft seit“. Jetzt beachtet `web/develop.js` `state` nicht mehr (der Läufer
+schickt es weiter): Bis zur Phase `train` steht „Pyodide und torch werden geladen …“, mit ihr
+kommen Satz und Uhr. Wer davor abbricht, liest „Abgebrochen, bevor dein Code lief“, auch wenn der
+Import des Modells schon lief; Code auf oberster Ebene eines Moduls ist selten mehr als Importe.
+Der Browser-Test bekam ein Modell, das beim Import eine Zeile druckt und vier Sekunden schläft:
+Solange es importiert wird, steht „wird geladen“ da und keine Uhr. Gegen das Skript von 18:16
+scheitert der Test, gegen das neue besteht er, in Chromium, Firefox und WebKit.
