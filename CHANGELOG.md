@@ -16,7 +16,7 @@ mit `# ty: ignore[…]` und Grund an der Zeile.
 
 Titel „Wettbewerbe zur Vorlesung Einführung in Deep Learning“ (englisch „Competitions for the
 course Introduction to Deep Learning“) und ein Satz, was compete ist und für wen (§54, Befund
-aus der SEO-Durchsicht).
+aus der SEO-Durchsicht). Im Netz seit 19:12 (beide Auslieferungen).
 
 ## 2026-11-27: „Entwickeln“ sagt, ob train oder predict läuft
 
