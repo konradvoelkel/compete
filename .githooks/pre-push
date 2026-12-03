@@ -22,6 +22,9 @@ uv run ruff format --check .
 echo "pre-push: Typen"
 uv run mypy .
 
+echo "pre-push: Typen (ty)"
+uv run ty check
+
 # tests/test_parity.py überspringt ohne Node, und ein Skip liest sich wie ein Erfolg.
 echo "pre-push: Node"
 node --version

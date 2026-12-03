@@ -52,6 +52,13 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy .
 ```
 
+Daneben läuft `ty` (seit 2026-12-03, `[tool.ty]` in `pyproject.toml`); eine Unterdrückung ist
+`# ty: ignore[regel]` mit Grund, neben dem `# type: ignore[…]` für mypy:
+
+```bash
+uv run ty check
+```
+
 ```bash
 uv run python tools/build.py
 ```

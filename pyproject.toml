@@ -21,6 +21,7 @@ dev = [
     "ruff>=0.6",
     # Only the tests' oracle: the evaluator counts accuracy and F1 itself.
     "scikit-learn>=1.3",
+    "ty>=1.1.0",
 ]
 # What the services need on the server: the evaluator's own code reads a CSV with polars and the
 # published pictures with numpy, and counts the two scores without scikit-learn.
@@ -83,3 +84,18 @@ exclude = ['^dist/', '^\.dev/', '^vendor/', '^vorlagen/']
 module = "generator"
 disallow_untyped_defs = false
 disallow_incomplete_defs = false
+
+# ty runs next to mypy (since 2026-12-03, on the owner's word). Same scope as mypy: no built
+# trees, no vendored distribution, no templates. Modules in tools/ import each other by bare name
+# (sitelib, rules, ...), so tools/ is a search path; torch exists only inside Pyodide.
+[tool.ty.environment]
+extra-paths = ["tools", "geomforms1"]
+
+[tool.ty.src]
+exclude = ["dist/", ".dev/", "vendor/", "vorlagen/"]
+
+[[tool.ty.overrides]]
+include = ["web/harness.py", "geomforms1/examples/*.py"]
+
+[tool.ty.overrides.rules]
+import-not-found = "ignore"

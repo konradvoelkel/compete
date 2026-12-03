@@ -134,7 +134,7 @@ def carried(stand: dev.Stack) -> tuple[list[str], bool]:
         stand.dist,
         stand.board,
         stand.site,
-        now=stand.now,  # type: ignore[arg-type]  # the stand's clock
+        now=stand.now,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]  # the stand's clock
         folder=stand.competitions,
     )
 

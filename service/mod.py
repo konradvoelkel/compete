@@ -2628,7 +2628,7 @@ def make_handler(
     puts the site and the submit service there); *assets* is the repository, for a start that has
     neither and must serve the stylesheet itself."""
 
-    class Handler(base):  # type: ignore[valid-type,misc]  # the base class is the caller's choice
+    class Handler(base):  # type: ignore[valid-type,misc]  # ty: ignore[unsupported-base]  # the base class is the caller's choice
         timeout = 30
 
         def version_string(self) -> str:
@@ -2802,7 +2802,7 @@ class Server(web.QuietServer):
     # web.py).
     at_once = 8
 
-    def handle_error(self, *_: Any) -> None:
+    def handle_error(self, request: Any, sender: Any, /) -> None:
         print(
             f"service.mod: {type(sys.exception()).__name__} in a request",
             file=sys.stderr,

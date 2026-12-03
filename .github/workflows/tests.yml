@@ -44,6 +44,9 @@ jobs:
       # Not strict (pyproject.toml): it checks every function that carries annotations.
       - name: Types
         run: uv run mypy .
+      # Second type checker next to mypy (pyproject.toml, [tool.ty]).
+      - name: Types (ty)
+        run: uv run ty check
       # tests/test_parity.py skips without Node, and a skip reads like a pass.
       - name: Node is present
         run: node --version

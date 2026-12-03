@@ -483,7 +483,7 @@ def begin_challenge(
     final = {
         **record,
         "since": since.isoformat(),
-        "generator_sha256": sha256(record["generator"].encode("utf-8")),
+        "generator_sha256": sha256(str(record["generator"]).encode("utf-8")),
         "facts": facts.as_json(),
         "files": {"pictures": sha256(archive), "labels": sha256(truth)},
     }

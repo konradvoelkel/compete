@@ -2,6 +2,22 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-12-03: ty neben mypy
+
+Dein Wunsch, nach dem ersten Vollrelease (ty 1.1.0). Eingerichtet in `pyproject.toml`
+(`[tool.ty]`: derselbe Umfang wie mypy, `tools/` als Suchpfad, `torch` nur in Pyodide), in CI und
+im Hook, `tests/test_hook.py` hält beide gegeneinander. Von 25 Meldungen waren echt und behoben:
+die Signaturen von `process_request`, `process_request_thread` und `handle_error` im Server
+(`service/web.py`, `service/mod.py`), `Iterator` statt `Generator` an zwei `@contextmanager`
+(`service/score.py`) und ein ungeprüfter Typ in `service/draw.py`; der Rest sind Fehlalarme, jeder
+mit `# ty: ignore[…]` und Grund an der Zeile.
+
+## 2026-12-03: Startseite mit Kursnamen im Titel
+
+Titel „Wettbewerbe zur Vorlesung Einführung in Deep Learning“ (englisch „Competitions for the
+course Introduction to Deep Learning“) und ein Satz, was compete ist und für wen (§54, Befund
+aus der SEO-Durchsicht).
+
 ## 2026-11-27: „Entwickeln“ sagt, ob train oder predict läuft
 
 Dein Wunsch (`DEVELOPMENT_PLAN.md` §53). Im Netz seit 18:16.

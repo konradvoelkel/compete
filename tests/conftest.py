@@ -77,11 +77,15 @@ def entry_of(spec: tuple[str, str], public: bool = False) -> challenge.Entry:
     template = challenge.templates()[name]
     arrays = drawn_template(name)
     facts = challenge.facts_of(arrays, template.task, template.size)
+    fields: dict[str, Any] = {
+        **template.fields,
+        "generator": small_generator(name),
+    }
     return challenge.Entry(
         slug=slug,
         task=template.task,
         size=template.size,
-        **{**template.fields, "generator": small_generator(name)},
+        **fields,
         public=public,
         created="2026-11-23T12:00:00+00:00",
         facts=facts,

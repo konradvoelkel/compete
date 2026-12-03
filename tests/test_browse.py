@@ -105,8 +105,8 @@ def test_the_reader_takes_an_archive_that_is_not_deflated_and_wider_numbers(
         "target": "Float32Array",
     }
     stored, packed = tmp_path / "stored.npz", tmp_path / "packed.npz"
-    np.savez(stored, **arrays)  # type: ignore[arg-type]  # numpy's stub wants every keyword to be allow_pickle
-    np.savez_compressed(packed, **arrays)  # type: ignore[arg-type]  # as above
+    np.savez(stored, **arrays)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]  # numpy's stub wants every keyword to be allow_pickle
+    np.savez_compressed(packed, **arrays)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]  # as above
     assert read(stored, tmp_path) == expected(arrays, types)
     assert read(packed, tmp_path) == expected(arrays, types)
 
@@ -124,7 +124,7 @@ def test_the_reader_takes_the_labels_a_challenge_may_have(
         "halves": np.array([0.1, -2.5, 65504, 6e-8], np.float16),
     }
     stored = tmp_path / "labels.npz"
-    np.savez(stored, **arrays)  # type: ignore[arg-type]  # numpy's stub wants every keyword to be allow_pickle
+    np.savez(stored, **arrays)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]  # numpy's stub wants every keyword to be allow_pickle
     seen = {
         "rows": arrays["rows"].astype(np.uint8),
         "classes": arrays["classes"].astype(np.float64),

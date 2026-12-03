@@ -43,7 +43,7 @@ import fcntl
 import os
 import sys
 import time
-from collections.abc import Iterator
+from collections.abc import Generator
 from pathlib import Path
 
 import build as site_build
@@ -79,7 +79,7 @@ class Held:
         self.handle = handle
 
     @contextlib.contextmanager
-    def released(self) -> Iterator[None]:
+    def released(self) -> Generator[None]:
         """Let the others write for a while, and wait for the lock again after: the draw while
         a challenge's generator runs, which may take minutes (DEVELOPMENT_PLAN.md §47.12). Who
         holds the lock writes nothing meanwhile."""
@@ -91,7 +91,7 @@ class Held:
 
 
 @contextlib.contextmanager
-def locked(tables: Path) -> Iterator[Held]:
+def locked(tables: Path) -> Generator[Held]:
     """One writer at a time: the scorer after the worker, and the draw of a new run, which
     scores when it is done, run as the same user and write the same files. Whoever comes
     second waits. The lock is a file in *tables*, the one place both write anyway."""

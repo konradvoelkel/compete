@@ -53,7 +53,7 @@ HEADERS = {
 def make_handler(
     app: App, base: type[BaseHTTPRequestHandler] = BaseHTTPRequestHandler
 ) -> type[Any]:
-    class Handler(base):  # type: ignore[valid-type,misc]  # the base class is the caller's choice
+    class Handler(base):  # type: ignore[valid-type,misc]  # ty: ignore[unsupported-base]  # the base class is the caller's choice
         def version_string(self) -> str:
             # Not the library's name and version: a visitor has no use for them.
             return "compete"
@@ -166,24 +166,24 @@ class QuietServer(ThreadingHTTPServer):
         self.places = threading.BoundedSemaphore(self.at_once)
         super().__init__(*args, **kwargs)
 
-    def process_request(self, *connection: Any) -> None:
+    def process_request(self, request: Any, sender: Any, /) -> None:  # ty: ignore[lost-keyword-for-regular-parameter]  # the library's keyword would name the sender's address
         """Start the handler's thread once a place is free. Waiting here means no further
         connection is accepted meanwhile; they queue in the kernel. (What the library hands
         over is passed on as it is: the sender's address is in it, and nothing here reads it.)"""
         self.places.acquire()
         try:
-            super().process_request(*connection)
+            super().process_request(request, sender)
         except BaseException:
             self.places.release()
             raise
 
-    def process_request_thread(self, *connection: Any) -> None:
+    def process_request_thread(self, request: Any, sender: Any, /) -> None:  # ty: ignore[lost-keyword-for-regular-parameter]  # the library's keyword would name the sender's address
         try:
-            super().process_request_thread(*connection)
+            super().process_request_thread(request, sender)
         finally:
             self.places.release()
 
-    def handle_error(self, *_: Any) -> None:
+    def handle_error(self, request: Any, sender: Any, /) -> None:  # ty: ignore[lost-keyword-for-regular-parameter]  # the library's keyword would name the sender's address
         print(
             f"service.web: {type(sys.exception()).__name__} in a request",
             file=sys.stderr,

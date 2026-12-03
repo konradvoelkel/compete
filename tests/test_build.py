@@ -1618,7 +1618,7 @@ def test_the_about_page_names_the_versions_that_are_pinned(
     for rel in files(out):
         if rel.endswith(".html"):
             page = (out / rel).read_text(encoding="utf-8")
-            lang = build_module.HTML_LANG.search(page).group(1)  # type: ignore[union-attr]  # every built page names its language
+            lang = build_module.HTML_LANG.search(page).group(1)  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]  # every built page names its language
             assert (
                 f'<a href="{sitelib.about_path(lang)}">{sitelib.STRINGS[lang]["nav.about"]}</a>'
                 in page
@@ -2056,7 +2056,7 @@ def test_every_page_has_a_card_that_says_what_it_shows(
         if not rel.endswith(".html"):
             continue
         text = (out / rel).read_text(encoding="utf-8")
-        lang = build_module.HTML_LANG.search(text).group(1)  # type: ignore[union-attr]  # every built page names its language
+        lang = build_module.HTML_LANG.search(text).group(1)  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]  # every built page names its language
         tags = {
             key or name: html.unescape(value)
             for key, name, value in build_module.OPEN_GRAPH.findall(text)

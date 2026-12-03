@@ -472,11 +472,12 @@ def inclusive_entry() -> challenge.Entry:
     found = generate.call(INCLUSIVE, 0)
     facts = challenge.facts_of(found, "inclusive", 2)
     template = challenge.templates()["leer"]
+    fields: dict[str, Any] = {**template.fields, "generator": INCLUSIVE}
     return challenge.Entry(
         slug="zwei1",
         task="inclusive",
         size=2,
-        **{**template.fields, "generator": INCLUSIVE},
+        **fields,
         facts=facts,
         illustration=challenge.illustration_of(found, "inclusive", facts),
     )
