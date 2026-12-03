@@ -174,10 +174,10 @@ def landing(
         lang=lang,
         path=home_path(lang),
         alternates={code: home_path(code) for code in SITE_LANGS},
-        title=t(lang, "home.title"),
+        title=t(lang, "home.page_title", course=t(lang, "home.course_name")),
         description=t(lang, "home.description", course=first.course),
-        body=f"<header>\n<h1>{mark()}{esc(t(lang, 'home.title'))}</h1>\n<p>{course}</p>\n</header>\n"
-        + "\n".join(cards),
+        body=f"<header>\n<h1>{mark()}{esc(t(lang, 'home.title'))}</h1>\n<p>{course}</p>\n"
+        f"<p>{esc(t(lang, 'home.about'))}</p>\n</header>\n" + "\n".join(cards),
     )
 
 

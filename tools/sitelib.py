@@ -194,6 +194,10 @@ STRINGS = {
         "umgezogen.",
         "missing.home": "Zu den Wettbewerben",
         "home.description": "Machine-Learning-Wettbewerbe zur Vorlesung {course}.",
+        "home.course_name": "Einführung in Deep Learning",
+        "home.page_title": "Wettbewerbe zur Vorlesung {course}",
+        "home.about": "compete ist eine Bestenliste im Kaggle-Stil für Studierende: Du trainierst ein "
+        "Deep-Learning-Modell für eine Aufgabe, gibst deine Vorhersagen ab und siehst deinen Rang.",
         "home.leader": "Platz 1: {team}",
         "board.title": "{title} · Bestenliste",
         "board.description": "Bestenliste zur Klassifikationsaufgabe „{title}“ ({course}).",
@@ -662,6 +666,10 @@ STRINGS = {
         "missing.text": "This page does not exist. Perhaps the address is mistyped, or the page has moved.",
         "missing.home": "Go to the competitions",
         "home.description": "Machine-learning competitions for the course {course}.",
+        "home.course_name": "Introduction to Deep Learning",
+        "home.page_title": "Competitions for the course {course}",
+        "home.about": "compete is a Kaggle-style leaderboard for students: you train a deep-learning "
+        "model for a task, submit your predictions and see your rank.",
         "home.leader": "First place: {team}",
         "board.title": "{title} · Leaderboard",
         "board.description": "Leaderboard for the {title} classification challenge ({course}).",
