@@ -113,6 +113,18 @@ WITH_THE_FORM = (
 SCRIPT_BODY = re.compile(r"<script\b[^>]*>(.*?)</script[^>]*>", re.S | re.I)
 
 
+def is_a_list(html: str) -> bool:
+    """Whether *html* is one list and nothing else: items back to back inside <ul> or <ol>.
+    Plain string work, so that nothing can backtrack."""
+    for tag in ("ul", "ol"):
+        if html.startswith(f"<{tag}>") and html.endswith(f"</li></{tag}>"):
+            items = html.removeprefix(f"<{tag}>").removesuffix(f"</{tag}>")
+            return all(
+                item.startswith("<li>") for item in items.split("</li>")[:-1]
+            )
+    return False
+
+
 def pictures_of(text: str) -> list[str]:
     """Where the pictures of a page come from, in their order. Fails for a picture that does not
     say its size and what it shows: the page must not jump when it loads, and it has readers
@@ -460,12 +472,7 @@ def test_every_page_is_landmarks_lists_and_named_boxes(
         navs = re.findall(r"<nav\b([^>]*)>(.*?)</nav>", text, re.S)
         for attrs, inside in navs:
             assert re.search(r'aria-label="[^"]+"', attrs), (rel, attrs)
-            assert re.fullmatch(
-                r"<(ul|ol)>(<li>(?:(?!</li>).)*</li>)+</\1>", inside
-            ), (
-                rel,
-                inside,
-            )
+            assert is_a_list(inside), (rel, inside)
             assert " · " not in inside and "> / <" not in inside, rel
         path = [inside for attrs, inside in navs if 'class="crumbs"' in attrs]
         if rel.startswith(("geomforms1/", "ueber/", "en/about/")):
