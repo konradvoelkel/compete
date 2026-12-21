@@ -13,7 +13,7 @@ verwaltet nur `~/files/work/server` (Rolle `compete`); dieses Repo liefert nur D
 
 | Datei | Aufgabe |
 |---|---|
-| `DEVELOPMENT_PLAN.md` | Entscheidungen mit Begründung und wer sie getroffen hat. Stabile Abschnittsnummern. |
+| `DEVELOPMENT_PLAN.md` | Entscheidungen mit Begründung; die Abschnittsnummern (§) im Code meinen diese Datei. Seit dem 2026-12-21 nur lokal (gitignored) und stellenweise veraltet. |
 | `TODO.md` | Nur Offenes: was auf Konrad wartet, was nicht geprüft ist, was noch zu bauen ist. |
 | `CHANGELOG.md` | Größere Änderungen, datiert. |
 | `README.md` | Englisch: was das ist und wie man es benutzt. |

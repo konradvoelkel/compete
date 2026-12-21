@@ -10,7 +10,7 @@ seit dem 2026-12-21 öffentlich, das Depot der Abgaben bleibt privat.
 |---|---|
 | Was ist offen, was wartet auf Konrad, was ist nicht geprüft? | `TODO.md` |
 | Was hat sich wann geändert? | `CHANGELOG.md` |
-| Warum ist es so gebaut? | `DEVELOPMENT_PLAN.md` |
+| Warum ist es so gebaut? | `DEVELOPMENT_PLAN.md` (nur lokal, veraltet) |
 | Wie ist es aufgebaut, was beißt? | `CLAUDE.md` |
 | Wie benutzt man es? | `README.md` |
 

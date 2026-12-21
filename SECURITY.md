@@ -37,8 +37,7 @@ Was nicht dazuzählt:
   Absicht aus, im Browser dessen, der ihn schreibt; eine Datei von dort beweist nichts, und der
   Dienst prüft sie wie jede andere.
 - **Ein Label über den Rang erraten**: Mit zwei Teamnamen lässt sich am Platz ablesen, ob eine
-  geänderte Vorhersage besser war. Das ist bekannt und eine offene Entscheidung, keine Lücke
-  (`DEVELOPMENT_PLAN.md` §30.3).
+  geänderte Vorhersage besser war. Das ist bekannt und eine offene Entscheidung, keine Lücke.
 - Fehler in Pyodide, CPython, numpy oder im WebAssembly-Bau von PyTorch selbst: die bitte dort
   melden, wo sie herkommen. Bei uns gehört dazu nur, wie wir sie einbinden.
 - Last allein (viele Anfragen); dafür gibt es Kontingente und Grenzen am Server.

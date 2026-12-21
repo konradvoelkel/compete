@@ -12,6 +12,9 @@ Auf GitHub eingeschaltet: Secret Scanning mit Push-Schutz, Dependabot (Warnungen
 Sicherheits-Updates) und CodeQL (Default-Setup, ohne Workflow-Datei). Jede Seite verlinkt in der
 Fußzeile das Repo („Quellcode“); das ist noch nicht ausgeliefert.
 
+`DEVELOPMENT_PLAN.md` ist aus dem Repo genommen und liegt nur noch lokal (gitignored); ältere
+Commits enthalten es weiter.
+
 ## 2026-12-03: ty neben mypy
 
 Dein Wunsch, nach dem ersten Vollrelease (ty 1.1.0). Eingerichtet in `pyproject.toml`

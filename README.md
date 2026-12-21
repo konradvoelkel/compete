@@ -8,8 +8,8 @@ service that takes submissions through a form.
 | Path | Purpose |
 |---|---|
 | `geomforms1/entry.json`, `vorlagen/geomforms1/` | The competition *geomforms1*, a challenge since §47.6: its entry (template, run 1 brought along, the facts of its data) and its template (generator, example, texts). `geomforms1/evaluate.py` scores a directory of submissions from the command line |
-| `tools/contest.py` | What every competition does: scores (accuracy and macro F1 for a classification, MSE and MAE for a regression), ranks and renders its pages (`DEVELOPMENT_PLAN.md` §43.7) |
-| `tools/challenge.py`, `vorlagen/` | Challenges (`DEVELOPMENT_PLAN.md` §47): a generator (`generate(seed)`, numpy), an example model, texts and a task that is fixed (k classes one per case, k classes each there or not, or d values); everything else is derived. The templates the moderation page starts a new one from |
+| `tools/contest.py` | What every competition does: scores (accuracy and macro F1 for a classification, MSE and MAE for a regression), ranks and renders its pages |
+| `tools/challenge.py`, `vorlagen/` | Challenges: a generator (`generate(seed)`, numpy), an example model, texts and a task that is fixed (k classes one per case, k classes each there or not, or d values); everything else is derived. The templates the moderation page starts a new one from |
 | `service/generate.py` | One call of a challenge's generator in a process of its own: never where labels or seeds can be read (§47.4) |
 | `service/competitions.py` | The challenges made on the moderation page, one JSON file each on the server: their entry, public or not. Never a seed or a label |
 | `tools/contract.py` | The contract of a submission file, said once: how many lines, which header, what a prediction is. Pages, service, scorer and data tool read it from the competition's declaration |
@@ -26,8 +26,8 @@ service that takes submissions through a form.
 | `service/` | The submit service: `web.py`/`app.py` take the form, count and check; `store.py` keeps counters and the queue; `worker.py` commits each submission to the submissions repository |
 | `tools/moderate.py` | The owner's desk, kept for the local stack: scores a clone of the submissions repository against the hidden labels and discards by the rules. The leaderboard that is seen is not built from its table any more; the server scores by itself (`service/score.py`). With `--serve` it is the moderation page on 127.0.0.1, with buttons to score, to discard, and a bin that erases one submission from the history of the repository |
 | `tools/dev.py` | The whole submission path on one machine, to try it |
-| `service/score.py`, `service/scoring.py` | The scorer for the server: after every submission it scores what lies in the worker's clone and writes the score table and the leaderboard into directories of its own. The one process there that reads the hidden labels (`DEVELOPMENT_PLAN.md` §24); in operation since 2026-11-18. It also writes the landing pages, which name the team in first place |
-| `service/runs.py`, `service/draws.py`, `service/draw.py` | Runs (`DEVELOPMENT_PLAN.md` §40): which there are and where their labels lie, the requests for a new one the moderation page leaves, and the draw that carries them out on the server |
+| `service/score.py`, `service/scoring.py` | The scorer for the server: after every submission it scores what lies in the worker's clone and writes the score table and the leaderboard into directories of its own. The one process there that reads the hidden labels; in operation since 2026-11-18. It also writes the landing pages, which name the team in first place |
+| `service/runs.py`, `service/draws.py`, `service/draw.py` | Runs: which there are and where their labels lie, the requests for a new one the moderation page leaves, and the draw that carries them out on the server |
 | `service/history.py`, `service/erasure.py` | Erasing from the history of the submissions repository: the branch written anew without a submission or a team, and the requests the moderation page on the server leaves for the worker |
 | `tools/app_files.py`, `site/deploy-app.sh` | What of the service goes to the server (an allowlist by name), and the script that ships it and installs `service/requirements.txt` |
 | `tools/rules.py` | Every number of the submission rules; the page prints them, the service enforces them |
@@ -104,7 +104,7 @@ checkbox for the terms of use (`texte/nutzungsbedingungen.html`: no personal dat
 goes into the public domain, no warranty, no prizes). The service checks the caps and the file's form (with the evaluator's own check,
 against the competition's contract; it never holds a label), counts ten submissions a day per team name and 500
 a day per competition, and queues what it accepts. A worker commits each submission to a
-repository of its own, one commit each. `DEVELOPMENT_PLAN.md` §19 has the decisions.
+repository of its own, one commit each.
 
 The server scores by itself (`service/score.py`, §24; in operation since 2026-11-18): a process
 of its own, without network and without a key, reads the hidden labels, scores every submission
@@ -113,7 +113,7 @@ with the same code and to the same bytes as a build from the same table. Nothing
 the owner's machine any more; what a build writes is the fallback under the server's pages. The
 local stack below runs the scorer after every submission.
 
-A competition has runs (`DEVELOPMENT_PLAN.md` §40): a run is one draw of its data. geomforms1's
+A competition has runs: a run is one draw of its data. geomforms1's
 run 1 came with the repository, until the owner resets it on the moderation page (§43.6); since
 then every run is drawn, run 1 too. A run is asked for on the moderation page, with a box to
 tick, and drawn on the server by `service/draw.py`, under the scorer's user, from one seed: what
@@ -124,7 +124,7 @@ where the scorer publishes them while the competition is public. Every submissio
 the labels of the run it arrived in; the leaderboard shows the current run on top and every
 earlier one below it, each ranked on its own. Public is the number of a run and when it began,
 never a seed. The picture file keeps its address in every run; it is saved as
-`geomforms1-run<n>.npz`, and every page names it so (`DEVELOPMENT_PLAN.md` §40.5).
+`geomforms1-run<n>.npz`, and every page names it so.
 
 New competitions, challenges, are made on the moderation page (§47): a generator, an example
 model, texts and a task, from a template or from scratch. The draw runs the generator with seed 0
@@ -136,8 +136,7 @@ before. The command-line validator checks against a contract named in full
 and 1, or `--regression` with `--targets D` and `--dtype float16|float32|float64`), which is what
 every check page prints.
 
-A second way to make the predictions is in the browser (`PYODIDE` in `site/site.env`,
-`DEVELOPMENT_PLAN.md` §26 and §27): the competition page gets a
+A second way to make the predictions is in the browser (`PYODIDE` in `site/site.env`): the competition page gets a
 third panel, "Develop", and a page with an editor for one file, `model.py`, that provides
 `train(x, y)` and `predict(x)`. The browser trains and predicts in Pyodide, writes
 `submission.csv`, checks it, and takes code and file along to the submit form. What a model
@@ -145,7 +144,7 @@ gets and returns is said in `web/harness.py`; `geomforms1/examples/` holds the s
 model and one that guesses. `import torch` is the real PyTorch 2.13, an experimental
 WebAssembly build from github.com/mmtftr/pyodide-pytorch, CPU only and on one thread. A small
 fully connected network trains on the whole data set in a few seconds per epoch, a small
-convolutional one in under a minute (`DEVELOPMENT_PLAN.md` §37.4, §38).
+convolutional one in under a minute.
 
 Where the files of the distribution already lie in a directory, they can be copied in without
 fetching anything; the tool keeps only files whose hashes it knows:
@@ -179,14 +178,13 @@ uv run python tools/moderate.py --repo DIR --serve
 
 The same page runs on the server at `/geomforms1/mod/`, behind a password (since 2026-11-18).
 There it reads the worker's clone and has one button, the bin: it leaves a request, and the
-worker erases the submission from the repository and its history (`DEVELOPMENT_PLAN.md` §22,
-§23). The labels and the two buttons above stay on the owner's machine. The overview of all
+worker erases the submission from the repository and its history. The labels and the two buttons above stay on the owner's machine. The overview of all
 competitions is at `/mod/` (since 2026-11-23, §45): create one from a template, put it on the
 site or take it down, reset, delete; a challenge's own page edits it (`?bearbeiten=1`, §47.5).
 
 The worker holds the key to the submissions repository and does not trust the queue: what a
 healthy web process would never write is set aside as `queue/.refused-<id>`, and the worker then
-ends with a failure until somebody has looked (`DEVELOPMENT_PLAN.md` §19.10 has the commands).
+ends with a failure until somebody has looked.
 
 The form is built only with `SUBMIT=1` in `site/site.env`. Without it the site says that
 submitting is not open yet, so the built tree can be deployed at any time.
@@ -269,8 +267,7 @@ earlier submission; equal scores share a rank. A team is listed once, with its b
 the time shown is when the service received it. For a file placed by hand in
 `geomforms1/submissions/<name>.csv` the name is the file name and the time is its last commit.
 
-The public numbers are those on one half of the test cases, the ranking goes by all of them
-(`DEVELOPMENT_PLAN.md` §30). Each run is ranked on its own, and the server keeps five submissions
+The public numbers are those on one half of the test cases, the ranking goes by all of them. Each run is ranked on its own, and the server keeps five submissions
 per team (§50).
 
 ## Hosting
