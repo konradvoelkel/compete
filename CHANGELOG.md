@@ -10,7 +10,7 @@ gitleaks 8.30.1 über die Geschichte aller Branches ohne Fund.
 
 Auf GitHub eingeschaltet: Secret Scanning mit Push-Schutz, Dependabot (Warnungen und
 Sicherheits-Updates) und CodeQL (Default-Setup, ohne Workflow-Datei). Jede Seite verlinkt in der
-Fußzeile das Repo („Quellcode“); das ist noch nicht ausgeliefert.
+Fußzeile das Repo („Quellcode“); im Netz seit dem 2026-12-21, 19:05.
 
 `DEVELOPMENT_PLAN.md` ist aus dem Repo genommen und liegt nur noch lokal (gitignored); ältere
 Commits enthalten es weiter.
