@@ -8,7 +8,7 @@ service that takes submissions through a form.
 | Path | Purpose |
 |---|---|
 | `geomforms1/entry.json`, `vorlagen/geomforms1/` | The competition *geomforms1*, a challenge since §47.6: its entry (template, run 1 brought along, the facts of its data) and its template (generator, example, texts). `geomforms1/evaluate.py` scores a directory of submissions from the command line |
-| `tools/contest.py` | What every competition does: scores (accuracy and macro F1 for a classification, RMSE and MAE for a regression), ranks and renders its pages (`DEVELOPMENT_PLAN.md` §43.7) |
+| `tools/contest.py` | What every competition does: scores (accuracy and macro F1 for a classification, MSE and MAE for a regression), ranks and renders its pages (`DEVELOPMENT_PLAN.md` §43.7) |
 | `tools/challenge.py`, `vorlagen/` | Challenges (`DEVELOPMENT_PLAN.md` §47): a generator (`generate(seed)`, numpy), an example model, texts and a task that is fixed (k classes one per case, k classes each there or not, or d values); everything else is derived. The templates the moderation page starts a new one from |
 | `service/generate.py` | One call of a challenge's generator in a process of its own: never where labels or seeds can be read (§47.4) |
 | `service/competitions.py` | The challenges made on the moderation page, one JSON file each on the server: their entry, public or not. Never a seed or a label |
@@ -41,7 +41,8 @@ service that takes submissions through a form.
 
 ## Local use
 
-Python 3.13 through [uv](https://docs.astral.sh/uv/); Node only for the validator.
+Python 3.13 through [uv](https://docs.astral.sh/uv/). Node runs the validator, and the tests need
+it too, as well as `curl`.
 
 ```bash
 uv sync --frozen
@@ -53,12 +54,26 @@ Only in a checkout without the hidden labels (it never overwrites any):
 uv run python tools/placeholder_data.py
 ```
 
+The pages that run a model in the browser (`PYODIDE=1` in `site/site.env`) need the pinned
+Pyodide distribution with PyTorch in `vendor/pyodide/`, which is not part of the repository. This
+fetches it, about 48 MB, and checks every file against its hash:
+
+```bash
+uv run python tools/fetch_pyodide.py
+```
+
 ```bash
 uv run python tools/build.py
 ```
 
 ```bash
 python3 -m http.server 8771 --bind 127.0.0.1 -d dist
+```
+
+The browser tests need Playwright's Chromium:
+
+```bash
+uv run playwright install chromium-headless-shell
 ```
 
 ```bash
@@ -78,7 +93,8 @@ node tools/validate.js path/to/submission.csv
 ```
 
 The same check runs in the browser at `/geomforms1/check/` (English: `/geomforms1/en/check/`), without
-Node. These two pages are the only ones that load script; every other page is plain HTML and CSS.
+Node. Script is loaded only by the check, data, develop and submit pages; every other page is plain
+HTML and CSS.
 
 ## Submitting
 
@@ -100,9 +116,9 @@ local stack below runs the scorer after every submission.
 A competition has runs (`DEVELOPMENT_PLAN.md` §40): a run is one draw of its data. geomforms1's
 run 1 came with the repository, until the owner resets it on the moderation page (§43.6); since
 then every run is drawn, run 1 too. A run is asked for on the moderation page, with a box to
-tick, and drawn on the server by `service/draw.py`, under the scorer's user, from two seeds: what
-the owner typed into the form (at least twenty digits, none that a run had before), the rest
-drawn by itself (`secrets`). The seeds go into a history only that user reads
+tick, and drawn on the server by `service/draw.py`, under the scorer's user, from one seed: what
+the owner typed into the form (at least twenty digits, none that a run had before), or one drawn
+by itself (`secrets`). The seeds go into a history only that user reads
 (`service/runs.py`), the labels next to the others, the pictures next to the score tables, from
 where the scorer publishes them while the competition is public. Every submission is scored against
 the labels of the run it arrived in; the leaderboard shows the current run on top and every
@@ -120,8 +136,8 @@ before. The command-line validator checks against a contract named in full
 and 1, or `--regression` with `--targets D` and `--dtype float16|float32|float64`), which is what
 every check page prints.
 
-A second way to make the predictions is built as a trial, while the site is a preview
-(`PYODIDE` in `site/site.env`, `DEVELOPMENT_PLAN.md` §26 and §27): the competition page gets a
+A second way to make the predictions is in the browser (`PYODIDE` in `site/site.env`,
+`DEVELOPMENT_PLAN.md` §26 and §27): the competition page gets a
 third panel, "Develop", and a page with an editor for one file, `model.py`, that provides
 `train(x, y)` and `predict(x)`. The browser trains and predicts in Pyodide, writes
 `submission.csv`, checks it, and takes code and file along to the submit form. What a model
@@ -131,16 +147,12 @@ WebAssembly build from github.com/mmtftr/pyodide-pytorch, CPU only and on one th
 fully connected network trains on the whole data set in a few seconds per epoch, a small
 convolutional one in under a minute (`DEVELOPMENT_PLAN.md` §37.4, §38).
 
-With the switch on, the build needs the pinned distribution in `vendor/pyodide/`, which is not
-part of the repository, and the local stack has the page once it lies there:
+Where the files of the distribution already lie in a directory, they can be copied in without
+fetching anything; the tool keeps only files whose hashes it knows:
 
 ```bash
 uv run python tools/pyodide_files.py --install DIR
 ```
-
-`DIR` is a directory that already holds Pyodide 314.0.8 with the wheels its lock file names
-for numpy, typing-extensions, sympy and mpmath, and the torch wheel of the pinned release. The
-tool keeps only files whose hashes it knows and fetches nothing.
 
 Try the whole path locally; everything stays under `.dev/`:
 
@@ -181,7 +193,7 @@ submitting is not open yet, so the built tree can be deployed at any time.
 
 ## The real test set
 
-`geomforms1/data/` holds the set the competition runs on: `geomforms1.npz` (16384 training
+`geomforms1/data/` holds the set run 1 came with (every later draw happens on the server, see above): `geomforms1.npz` (16384 training
 pictures with labels, 4000 test pictures without), `sample_submission.csv` and `manifest.json`,
 all tracked, and the two hidden, git-ignored files `ground_truth.csv` and
 `ground_truth.seed.json`. A clone has only the public half; `tools/placeholder_data.py` writes
@@ -215,7 +227,8 @@ The interface is German and English. Every page exists once per language under i
 by `hreflang` and a language switcher: the landing page at `/` (German) and `/en/`, a competition in
 its first language at `/<slug>/` and in every further one at `/<slug>/<lang>/`. A challenge has
 German and English (`LANGS` in `tools/challenge.py`). The words shared by all pages live in
-`STRINGS` in `tools/sitelib.py`; a challenge's own text is made from its entry. The legal pages are German only, and the validator's messages English only.
+`STRINGS` in `tools/sitelib.py`; a challenge's own text is made from its entry. Imprint and privacy text exist in both languages (the German one is binding), the terms of use
+in German only, and the validator's messages in English only.
 
 ## The contract of a submission file
 
@@ -256,11 +269,18 @@ earlier submission; equal scores share a rank. A team is listed once, with its b
 the time shown is when the service received it. For a file placed by hand in
 `geomforms1/submissions/<name>.csv` the name is the file name and the time is its last commit.
 
+The public numbers are those on one half of the test cases, the ranking goes by all of them
+(`DEVELOPMENT_PLAN.md` §30). Each run is ranked on its own, and the server keeps five submissions
+per team (§50).
+
 ## Hosting
 
 The site runs on the owner's own server behind Caddy, not on GitHub Pages. `site/deploy.sh` delivers
-`dist/` by rsync; the server itself is managed in a separate repository. Until release the site is
-built as a preview: `noindex`, a banner on every page, `robots.txt` blocks everything.
+`dist/` by rsync; the server itself is managed in a separate repository. The site has been public
+since 2026-11-26. A build is a preview unless `site/site.env` says `STAGING=0` and names the date
+the legal texts were approved: `noindex`, a banner on every page, `robots.txt` blocks everything.
+To run an instance of your own, replace address and contact in `site/site.env` and the legal texts
+in `texte/`: they name the operator of this site.
 
 The server sends a Content-Security-Policy that allows script only on the check, develop, data
 and submit pages (`/*/check/`, `/*/*/check/` and so on). A check page is therefore always linked by its address with the trailing slash
@@ -269,4 +289,7 @@ that; two tests in `tests/test_build.py` hold both.
 
 ## Licence
 
-MIT, see `LICENSE`.
+The code is under the MIT licence, see `LICENSE`. The published pictures of the competitions are
+under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), Konrad Völkel. Pyodide, CPython,
+PyTorch and the other parts a browser loads keep their own licences; the build writes their texts
+to `pyodide/LICENSES.txt`.
