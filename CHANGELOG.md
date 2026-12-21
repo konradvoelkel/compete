@@ -2,6 +2,16 @@
 
 Größere Änderungen, datiert. Offenes steht in `TODO.md`.
 
+## 2026-12-21: Das Repo ist öffentlich
+
+`konradvoelkel/compete` hat Konrad auf öffentlich gestellt; `compete-submissions` bleibt privat.
+Davor: README und STATUS.md auf den heutigen Stand, der alte Branch gelöscht, ein Lauf von
+gitleaks 8.30.1 über die Geschichte aller Branches ohne Fund.
+
+Auf GitHub eingeschaltet: Secret Scanning mit Push-Schutz, Dependabot (Warnungen und
+Sicherheits-Updates) und CodeQL (Default-Setup, ohne Workflow-Datei). Jede Seite verlinkt in der
+Fußzeile das Repo („Quellcode“); das ist noch nicht ausgeliefert.
+
 ## 2026-12-03: ty neben mypy
 
 Dein Wunsch, nach dem ersten Vollrelease (ty 1.1.0). Eingerichtet in `pyproject.toml`

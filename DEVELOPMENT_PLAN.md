@@ -746,7 +746,7 @@ zusammen, scheitert also, wenn nur eines davon wandert.
 > `'wasm-unsafe-eval'`, und nur für das Skript des Workers (§26.4, gemessen).
 
 **Konrads ursprüngliche Idee** war, den Pyodide-Container von `code.konradvoelkel.com` (Depot
-`~/files/work/__drafts/code`, dort `eidl/`) mitzuliefern, damit Teilnehmende ihren Code im
+`~/files/work/code`, dort `eidl/`) mitzuliefern, damit Teilnehmende ihren Code im
 Browser laufen lassen.
 
 **Mit §2 ruhte darauf zunächst nichts mehr** — er wäre Bequemlichkeit für Leute ohne lokales

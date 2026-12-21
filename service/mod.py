@@ -106,7 +106,7 @@ ACTING = {
 # What changes how a line reads without being seen: control codes except tab and line ends, the
 # soft hyphen, zero-width characters, the marks and overrides of writing direction, the BOM.
 HIDDEN = re.compile(
-    "[\u0000-\u0008\u000b-\u000c\u000e-\u001f\u007f-\u009f\u00ad\u061c\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff\ufff9-\ufffb]"
+    r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\xad\u061c\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff\ufff9-\ufffb]"
 )
 
 # The files a start without the built site serves itself (tools/moderate.py --serve): what the

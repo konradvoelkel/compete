@@ -122,6 +122,7 @@ STRINGS = {
         "draw.submit": "Abgaben zählen für den laufenden Durchlauf {n}. Die Vorhersagen müssen zu dessen "
         "Testbildern gehören.",
         "nav.about": "Über",
+        "nav.source": "Quellcode",
         "og.alt": "Das Zeichen von compete, der Name der Vorlesung und neun Bilder aus einem Wettbewerb.",
         "og.alt.competition": "Das Zeichen von compete, der Titel „{title}“ und neun Bilder, wie der "
         "Wettbewerb sie zeigt.",
@@ -596,6 +597,7 @@ STRINGS = {
         "draw.submit": "Submissions count for the current run {n}. The predictions have to belong to its "
         "test images.",
         "nav.about": "About",
+        "nav.source": "Source code",
         "og.alt": "The mark of compete, the name of the course and nine images from a competition.",
         "og.alt.competition": "The mark of compete, the title “{title}” and nine images like those of the "
         "competition.",
@@ -1390,6 +1392,10 @@ def mark() -> str:
     )
 
 
+# The repository of this site, public since 2026-12-21. Linked in the footer of every page.
+SOURCE_URL = "https://github.com/konradvoelkel/compete"
+
+
 def page(
     site: Site,
     *,
@@ -1468,6 +1474,7 @@ def page(
                 if site.submit
                 else []
             ),
+            f'<a href="{SOURCE_URL}">{esc(t(lang, "nav.source"))}</a>',
         ]
     )
     return f"""<!doctype html>

@@ -30,7 +30,7 @@ import moderate as moderation
 import pytest
 import rules
 from conftest import ROOT, first, form
-from sitelib import Site
+from sitelib import SOURCE_URL, Site
 from test_workflow import Clock, git, predictions
 
 from service import erasure, mod, worker
@@ -275,9 +275,12 @@ def test_a_strangers_code_is_text_and_nothing_else(
         < shown.index("<details>\n<summary>submission")
     )
     targets = re.findall(r'(?:href|src|action)="([^"]*)"', page)
-    assert targets and all(
+    # The one address elsewhere is the footer's link to the repository, the same on every page.
+    assert targets.count(SOURCE_URL) == 1
+    assert all(
         t.startswith(("/", stack.site.origin + "/")) and not t.startswith("//")
         for t in targets
+        if t != SOURCE_URL
     )
     for name, value in mod.READING.items():
         assert headers.get_all(name) == [value], name

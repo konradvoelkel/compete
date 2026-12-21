@@ -416,8 +416,9 @@ uv run python tools/moderate.py --repo DIR --serve
    zurück: eigene Herkunft, gebaute Zielseite, richtige Sprache, gegenseitig gleich; `og:url` ist
    das Canonical, die Vorschaukarte ist gebaut und hat die Größe, die die Seite erklärt, und eine
    Seite eines Wettbewerbs nennt dessen Karte in ihrer Sprache, jede andere die der Website
-   (`check_cards()`, seit §39, §44). Nach außen zeigt seit §41 genau ein Link: auf den Text der Lizenz, auf den
-   Datenseiten; die Microdata nennen ihre Adressen relativ, bis auf ihn und die Schema-Typen.
+   (`check_cards()`, seit §39, §44). Nach außen zeigen zwei Links: seit dem 2026-12-21 auf jeder Seite der in der
+   Fußzeile auf das Repo (`SOURCE_URL` in `tools/sitelib.py`), und seit §41 auf den Datenseiten der
+   auf den Text der Lizenz; die Microdata nennen ihre Adressen relativ, bis auf ihn und die Schema-Typen.
    Außerhalb der Seiten nennen `sitemap.xml` und die Zeile `Sitemap:` in `robots.txt` absolute
    Adressen (§48.1). Die Sitemap entsteht aus den fertigen Seiten (`sitemap()` in
    `tools/build.py`: jede Seite mit ihrem Canonical und ihrem hreflang), also prüft sie, wer die

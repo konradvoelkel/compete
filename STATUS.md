@@ -4,7 +4,7 @@ Stand 2026-12-21. Die Seite ist seit dem 2026-11-26 öffentlich unter
 [compete.konradvoelkel.com](https://compete.konradvoelkel.com/) (§48): Abgabe über das Formular,
 Auswertung auf dem Server, Moderationsseite, „Entwickeln“ im Browser. Öffentliche Wettbewerbe
 waren zuletzt `geomforms1`, `geomforms0` und `area51`. Fassung 0.1.0, noch ohne Tag. Das Repo ist
-privat.
+seit dem 2026-12-21 öffentlich, das Depot der Abgaben bleibt privat.
 
 | Frage | Datei |
 |---|---|

@@ -73,25 +73,6 @@ nach; fast alles braucht deine Hand oder dein Wort.
 10. **Unmittelbar vorher der Smoke-Test** in allen drei Browsern (`tools/smoke.py --browsers
     chromium,firefox,webkit`, drei Minuten).
 
-### Nicht nötig dafür: das Repo öffentlich machen
-
-Die Studierenden brauchen nur die Seite. Was sie zum Mitmachen brauchen, liefert sie schon aus:
-den Validator, den Harness, das Skript für zu Hause und die fünf Zeilen des Vergleichs. Nicht
-öffentlich werden darf in jedem Fall das **Depot der Abgaben** (`compete-submissions`): Seite und
-Datenschutztext sagen „Das Depot wird nicht veröffentlicht“. Für das Code-Repo `compete` ist es
-deine Entscheidung, am ehesten zum Blogbeitrag. Durchgesehen am 2026-11-27, 95 Commits:
-- **Unbedenklich:** keine Datei mit Labels, Seeds oder lokaler Umgebung in der ganzen Geschichte,
-  keine Adresse des Servers, eine Autorenadresse auf deiner Domain; MIT steht in `LICENSE`. Die
-  gezeigte Hälfte (§30) hängt an einem Hash über alle Labels, offener Code schwächt sie nicht.
-- **Zu entscheiden:** Die Generatoren in `vorlagen/` sind die Verteilungen aller drei Wettbewerbe,
-  soweit du sie auf der Moderationsseite nicht geändert hast. Öffentlich hieße: Jeder kann
-  beliebig viele Trainingsbilder genau dieser Verteilung ziehen. Die Testsätze bleiben geheim,
-  ihre Seeds liegen nur auf dem Server.
-- **Zu entscheiden:** `DEVELOPMENT_PLAN.md`, `TODO.md` und `CLAUDE.md` sind Arbeitsnotizen, mit
-  dem ganzen Aufbau des Servers; ob sie so hinausgehen oder ein öffentlicher Stand ohne sie.
-- **Vorher:** ein Scanner für Geheimnisse über die ganze Geschichte (etwa gitleaks); die Suche
-  von heute war eine nach Mustern, keine vollständige.
-
 ## Wartet auf Konrad
 
 ### Tun
@@ -130,6 +111,10 @@ deine Entscheidung, am ehesten zum Blogbeitrag. Durchgesehen am 2026-11-27, 95 C
 
 ## Nicht geprüft
 
+- **Ob laufende Wettbewerbe noch die unveränderte Vorlage als Generator nutzen.** Die Vorlagen
+  in `vorlagen/` sind seit dem 2026-12-21 öffentlich; wo eine unverändert läuft, kann jeder
+  Trainingsbilder derselben Verteilung ziehen. Abhilfe: im Mod-Interface abwandeln und neu
+  ziehen, am besten vor der Übergabe des Links.
 - **Ob die Browser-Tests im Hook jetzt unter Last halten** (§52): Die Wartezeiten sind 30 s statt
   5 und 10 s, und ein künstlich verzögerter Server zeigt, dass genau das den Ausfall abfängt. Die
   eigentliche Ursache vom 2026-11-27 ist nicht festgehalten, und nachstellen ließ sie sich mit

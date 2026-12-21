@@ -109,6 +109,9 @@ WITH_THE_FORM = (
     "assets/form.js",
 )
 
+# What stands between a script tag and its end, however the tag is written.
+SCRIPT_BODY = re.compile(r"<script\b[^>]*>(.*?)</script[^>]*>", re.S | re.I)
+
 
 def pictures_of(text: str) -> list[str]:
     """Where the pictures of a page come from, in their order. Fails for a picture that does not
@@ -352,7 +355,7 @@ def test_pages_load_nothing_but_the_own_stylesheet(
             assert forms == [], rel
         if rel in SCRIPTED_PAGES:
             seen_scripted.append(rel)
-            bodies = re.findall(r"<script[^>]*>(.*?)</script>", text, re.S)
+            bodies = re.findall(SCRIPT_BODY, text)
             assert [body for body in bodies if body.strip()] == [], rel
             wanted = (
                 {BROWSE}
@@ -410,6 +413,12 @@ def test_pages_load_nothing_but_the_own_stylesheet(
             "/assets/apple-touch-icon.png",
         ]
         assert re.findall(r'<link[^>]*href="([^"]*)"', rest) == own, rel
+        # One link leads away from every page: to the repository, in the footer. Nothing is
+        # loaded from there.
+        rest, sources_linked = re.subn(
+            f'<a href="{re.escape(sitelib.SOURCE_URL)}">', "<a>", rest
+        )
+        assert sources_linked == 1, rel
         assert not re.search(r"https?://", rest), rel
     assert sorted(seen_scripted) == sorted(SCRIPTED_PAGES)
     assert sorted(seen_forms) == sorted(FORM_PAGES)
@@ -451,7 +460,9 @@ def test_every_page_is_landmarks_lists_and_named_boxes(
         navs = re.findall(r"<nav\b([^>]*)>(.*?)</nav>", text, re.S)
         for attrs, inside in navs:
             assert re.search(r'aria-label="[^"]+"', attrs), (rel, attrs)
-            assert re.fullmatch(r"<(ul|ol)>(<li>.*?</li>)+</\1>", inside), (
+            assert re.fullmatch(
+                r"<(ul|ol)>(<li>(?:(?!</li>).)*</li>)+</\1>", inside
+            ), (
                 rel,
                 inside,
             )
@@ -568,8 +579,12 @@ def test_an_address_that_leads_nowhere_has_a_page_in_each_language(
         links = re.findall(
             r'(?:href|src)="([^"]*)"', build_module.HEAD_LINK.sub("", text)
         )
-        assert links and all(
-            url.startswith("/") and not url.startswith("//") for url in links
+        # Every file by an absolute path; the footer's link to the repository is the exception.
+        assert links.count(sitelib.SOURCE_URL) == 1, rel
+        assert all(
+            url.startswith("/") and not url.startswith("//")
+            for url in links
+            if url != sitelib.SOURCE_URL
         ), rel
         assert "<script" not in text and "<form" not in text, rel
 
@@ -1333,7 +1348,7 @@ def test_with_pyodide_every_page_loads_exactly_its_scripts(
         assert (len(re.findall(r"<form\b", text)) == 1) == (
             rel in FORM_PAGES
         ), rel
-        bodies = re.findall(r"<script[^>]*>(.*?)</script>", text, re.S)
+        bodies = re.findall(SCRIPT_BODY, text)
         assert [body for body in bodies if body.strip()] == [], rel
         if scripts_of(text):
             seen[rel] = scripts_of(text)
